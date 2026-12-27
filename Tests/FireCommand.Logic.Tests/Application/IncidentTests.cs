@@ -102,6 +102,27 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void RecallAll_PacksUpAndReturnsEveryoneToTheirVehicle()
+        {
+            Select(HoseSquad);
+            Commands.Board(Engine);
+            Arrive();
+            Select(Engine);
+            Commands.Leave();
+            Run(10);
+            Commands.ToggleHydrant(Hydrant("hydrant.02"));
+            Arrive();
+            Run(15);
+            Assert.That(Water.HasHoses(Engine), Is.True);
+
+            Commands.RecallAll();
+            Arrive();
+            Assert.That(Water.HasHoses(Engine), Is.False);
+            Assert.That(Commands.Crew.CrewOf(Engine), Is.EquivalentTo(HoseSquad));
+            Assert.That(Commands.Crew.VehicleOf(Attack[0]), Is.Null);
+        }
+
+        [Test]
         public void EmptyTank_IsReported_AndHydrantRefillsIt()
         {
             Run(10);

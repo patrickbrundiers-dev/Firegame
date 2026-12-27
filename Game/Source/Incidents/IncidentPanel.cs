@@ -8,6 +8,7 @@ using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Game.Presentation;
+using FireCommand.Game.Settings;
 using Godot;
 
 namespace FireCommand.Game.Incidents;
@@ -15,58 +16,87 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Zeigt Ziele und Lage des Einsatzes und danach die Bewertung.</summary>
 public partial class IncidentPanel : CanvasLayer
 {
-    private const int TopBelowHeader = 150;
+    private const int DistanceToEdge = 16;
+    private const int Width = 400;
 
     private TacticalCommands _commands;
+    private Label _title;
     private Label _status;
+    private Label _hint;
+    private VBoxContainer _hintBox;
+    private GameSettings _settings;
     private PanelContainer _report;
-    private Label _reportText;
+    private Label _reportPoints;
+    private GridContainer _reportTable;
+    private Button _reopen;
 
     private Incident Incident => _commands.Operations.Incident;
 
-    public void Initialize(TacticalCommands commands, StrategyCamera camera, Action onLeave)
+    public void Initialize(TacticalCommands commands, StrategyCamera camera, GameSettings settings, Action onLeave)
     {
+        _settings = settings;
         _commands = commands;
         ProcessMode = ProcessModeEnum.Always;
 
-        PanelContainer panel = UiStyle.CreatePanel();
-        panel.Position = new Vector2(16, TopBelowHeader);
-        panel.CustomMinimumSize = new Vector2(400, 0);
+        PanelContainer panel = UiStyle.CreatePanel(accented: true);
+        panel.Position = new Vector2(DistanceToEdge, DistanceToEdge);
+        panel.CustomMinimumSize = new Vector2(Width, 0);
         AddChild(panel);
         var list = new VBoxContainer();
         panel.AddChild(list);
-        _status = new Label();
-        list.AddChild(_status);
+        _title = UiStyle.AddLabel(list, string.Empty, 22);
+        _status = UiStyle.AddLabel(list, string.Empty);
         UiStyle.AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
+        _hintBox = new VBoxContainer();
+        list.AddChild(_hintBox);
+        _hintBox.AddChild(new HSeparator());
+        UiStyle.AddLabel(_hintBox, "NÄCHSTER SCHRITT", 13, UiStyle.Warning);
+        _hint = UiStyle.AddLabel(_hintBox, string.Empty);
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hint.CustomMinimumSize = new Vector2(Width - 40, 0);
 
-        _report = UiStyle.CreatePanel();
+        var center = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        VBoxContainer reportList = UiStyle.AddDialog(center, "Einsatz beendet", out _report);
         _report.Visible = false;
-        _report.CustomMinimumSize = new Vector2(460, 0);
-        AddChild(_report);
-        _report.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        _report.GrowHorizontal = Control.GrowDirection.Both;
-        _report.GrowVertical = Control.GrowDirection.Both;
-        var reportList = new VBoxContainer();
-        _report.AddChild(reportList);
-        _reportText = new Label();
-        _reportText.AddThemeFontSizeOverride("font_size", 20);
-        reportList.AddChild(_reportText);
-        UiStyle.AddButton(reportList, "Zur Wache", onLeave);
-        UiStyle.AddButton(reportList, "Einsatzort ansehen", () => _report.Visible = false);
+        _reportPoints = UiStyle.AddLabel(reportList, string.Empty, 44, UiStyle.Good);
+        _reportPoints.HorizontalAlignment = HorizontalAlignment.Center;
+        _reportTable = new GridContainer { Columns = 2 };
+        _reportTable.AddThemeConstantOverride("h_separation", 60);
+        reportList.AddChild(_reportTable);
+        reportList.AddChild(new HSeparator());
+        UiStyle.Highlight(UiStyle.AddMenuButton(reportList, "Zur Wache", onLeave));
+        UiStyle.AddMenuButton(reportList, "Einsatzort ansehen", ToggleReport);
+        _reopen = UiStyle.AddButton(list, "Auswertung anzeigen", ToggleReport);
+        _reopen.Visible = false;
+    }
+
+    /// <summary>Solange der Spieler sich umsieht, führt ein Knopf zur Auswertung zurück.</summary>
+    private void ToggleReport()
+    {
+        _report.Visible = !_report.Visible;
+        _reopen.Visible = !_report.Visible;
     }
 
     public override void _Process(double delta)
     {
+        _title.Text = Incident.Phase == IncidentPhase.Active
+            ? $"{IncidentTexts.NameOf(Incident.Scenario.Kind)}   {Clock(Incident.Seconds)}"
+            : Incident.Phase == IncidentPhase.Waiting ? "Bereitschaft" : "Einsatz beendet";
+        GuideStep step = IncidentGuide.NextStep(_commands);
+        _hintBox.Visible = _settings.ShowHints && step != GuideStep.None;
+        _hint.Text = IncidentTexts.HintFor(step, Incident.Scenario);
         _status.Text = Incident.Phase switch
         {
-            IncidentPhase.Waiting => "Kein Einsatz. Die Feuerwehr ist bereit.",
+            IncidentPhase.Waiting => "Die Feuerwehr ist bereit.",
             IncidentPhase.Active => DescribeSituation(),
-            _ => $"Einsatz beendet: {Incident.Report.Points} von 100 Punkten"
+            _ => $"{Incident.Report.Points} von 100 Punkten"
         };
 
-        if (Incident.Report != null && _reportText.Text.Length == 0)
+        if (Incident.Report != null && _reportPoints.Text.Length == 0)
         {
-            _reportText.Text = Describe(Incident.Report);
+            Show(Incident.Report);
             _report.Visible = true;
         }
     }
@@ -77,7 +107,6 @@ public partial class IncidentPanel : CanvasLayer
         IncidentScenario scenario = Incident.Scenario;
         var lines = new List<string>
         {
-            $"{IncidentTexts.NameOf(scenario.Kind).ToUpperInvariant()}   {Clock(Incident.Seconds)}",
             scenario.Place,
             Incident.IsExplored ? "✓ Lage erkundet" : "○ Lage erkunden",
             DescribeCasualty()
@@ -126,16 +155,24 @@ public partial class IncidentPanel : CanvasLayer
         }
     }
 
-    private static string Describe(IncidentReport report)
+    private void Show(IncidentReport report)
     {
-        string person = report.PersonRescued ? "Person gerettet" : "Person nicht gerettet";
-        return "EINSATZ BEENDET\n\n"
-            + (report.HadCasualty ? $"{person}: {report.RescuePoints} von {report.MaxRescuePoints}\n" : string.Empty)
-            + $"Brandschaden {report.Damage * 100:0} %: {report.DamagePoints} von {report.MaxDamagePoints}\n"
-            + $"Notrückzüge {report.EmergencyRetreats}: {report.SafetyPoints} von {IncidentReport.MaxSafetyPoints}\n"
-            + $"Dauer {Clock(report.Seconds)}: {report.TimePoints} von {IncidentReport.MaxTimePoints}\n"
-            + $"Wasserverbrauch: {report.Liters:0} l\n\n"
-            + $"Gesamt: {report.Points} von 100 Punkten\n";
+        _reportPoints.Text = $"{report.Points} von 100";
+        _reportPoints.AddThemeColorOverride("font_color", report.Points >= 75 ? UiStyle.Good : report.Points >= 50 ? UiStyle.Warning : UiStyle.Bad);
+        if (report.HadCasualty)
+            AddLine(report.PersonRescued ? "Person gerettet" : "Person nicht gerettet", report.RescuePoints, report.MaxRescuePoints);
+        AddLine($"Brandschaden {report.Damage * 100:0} %", report.DamagePoints, report.MaxDamagePoints);
+        AddLine($"Notrückzüge: {report.EmergencyRetreats}", report.SafetyPoints, IncidentReport.MaxSafetyPoints);
+        AddLine($"Dauer {Clock(report.Seconds)}", report.TimePoints, IncidentReport.MaxTimePoints);
+        UiStyle.AddLabel(_reportTable, "Wasserverbrauch", 19);
+        UiStyle.AddLabel(_reportTable, $"{report.Liters:0} l", 19).HorizontalAlignment = HorizontalAlignment.Right;
+    }
+
+    private void AddLine(string text, int points, int maximum)
+    {
+        UiStyle.AddLabel(_reportTable, text, 19).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        Color color = points >= maximum * 0.75 ? UiStyle.Good : points >= maximum * 0.4 ? UiStyle.Warning : UiStyle.Bad;
+        UiStyle.AddLabel(_reportTable, $"{points} von {maximum}", 19, color).HorizontalAlignment = HorizontalAlignment.Right;
     }
 
     private static string Clock(double seconds) => $"{(int)seconds / 60:00}:{(int)seconds % 60:00}";

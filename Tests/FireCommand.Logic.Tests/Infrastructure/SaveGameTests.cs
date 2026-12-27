@@ -73,6 +73,22 @@ namespace FireCommand.Infrastructure.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => _store.Load(4));
         }
 
+        [Test]
+        public void LatestSlot_IncludesAutomaticSave()
+        {
+            Assert.That(_store.LatestSlot(), Is.Null);
+            Assert.That(_store.Peek(1), Is.Null);
+            _store.Save(2, _department);
+            _department.EndDay();
+            _store.Save(SaveGameStore.AutomaticSlot, _department);
+            File.SetLastWriteTimeUtc(Path.Combine(_directory, "spielstand-2.json"), DateTime.UtcNow.AddMinutes(-5));
+            Assert.That(_store.LatestSlot(), Is.EqualTo(SaveGameStore.AutomaticSlot));
+            Assert.That(_store.Peek(SaveGameStore.AutomaticSlot).Day, Is.EqualTo(_department.Day));
+
+            File.SetLastWriteTimeUtc(Path.Combine(_directory, "spielstand-2.json"), DateTime.UtcNow.AddMinutes(5));
+            Assert.That(_store.LatestSlot(), Is.EqualTo(2));
+        }
+
         [TestCase("\"Version\": 2", "\"Version\": 3")]
         [TestCase("\"Version\": 2", "\"Version\": 0")]
         [TestCase("\"Day\": 2", "\"Day\": 0")]

@@ -1,6 +1,6 @@
 # GRAFIK – STATUS
 
-Stand: 27.12.2026, zur Abnahme. Patrick hat diese Arbeit nach Phase 6 vor den Release gezogen und nach der ersten Fassung um Nachbesserung gebeten, vor allem um realistischere Feuerwehrautos.
+Stand: 27.12.2026, abgenommen. Patrick hat diese Arbeit nach Phase 6 vor den Release gezogen und nach der ersten Fassung um Nachbesserung gebeten, vor allem um realistischere Feuerwehrautos.
 
 ![Fahrzeuge an der Wache](Images/grafik-fahrzeuge.png)
 ![Ausrücken](Images/grafik-ausruecken.png)
@@ -33,7 +33,7 @@ Gemessen an drei Ansichten der Wache ohne laufenden Einsatz: rund 770 bis 1.700 
 - Rollläden bleiben geschlossen, Geräte werden nicht sichtbar entnommen.
 - Bewegliche Türen gibt es nur rechts, dort steigt die Besatzung ein und aus.
 - Personen können durch Büsche laufen.
-- Die Bedienoberfläche ist unverändert, sie gehört zu Phase 7.
+- Die Bedienoberfläche auf diesen Bildern ist älter, den neuen Stand zeigt [PHASE_7_STATUS.md](PHASE_7_STATUS.md).
 - Kontrollbilder für die Modelle: `Game/Tests/FigurePreview.tscn`, `VehiclePreview.tscn` und `CityPreview.tscn`.
 
 ## Tests

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
@@ -15,23 +16,18 @@ public partial class ContextMenu : PanelContainer
         AddChild(_list);
     }
 
-    public void Open(Vector2 position, params (string Text, Action Run)[] entries)
+    public void Open(Vector2 position, IEnumerable<(string Text, Action Run)> entries)
     {
-        foreach (Node old in _list.GetChildren())
-        {
-            _list.RemoveChild(old);
-            old.QueueFree();
-        }
+        UiStyle.Clear(_list);
 
         foreach ((string text, Action run) in entries)
         {
-            var button = new Button { Text = text, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };
-            button.Pressed += () =>
+            Button button = UiStyle.AddButton(_list, text, () =>
             {
                 Close();
                 run();
-            };
-            _list.AddChild(button);
+            });
+            button.Alignment = HorizontalAlignment.Left;
         }
 
         Visible = true;

@@ -36,13 +36,16 @@ namespace FireCommand.Domain.Vehicles
 
     public sealed class Vehicle
     {
-        public Vehicle(string id, VehicleType type)
+        /// <param name="callSign">Funkrufname aus Wache, Fahrzeugart und laufender Nummer.</param>
+        public Vehicle(string id, string callSign, VehicleType type)
         {
             Id = id;
+            CallSign = callSign;
             Type = type;
         }
 
         public string Id { get; }
+        public string CallSign { get; }
         public VehicleType Type { get; }
     }
 }

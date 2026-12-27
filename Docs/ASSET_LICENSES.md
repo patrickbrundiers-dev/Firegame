@@ -5,6 +5,8 @@
 | `Figuren/einsatzkraft*` | Projekt Fire Command; Kopf und Körperform nach MakeHuman | Eigene Arbeit, MakeHuman-Anteil CC0 1.0 | Kleidung, Helm, Geräte, Skelett und Texturen selbst erstellt |
 | `Figuren/person_a*`, `person_b*` | MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 1.0 | Körper, Kleidung, Haare und Texturen, zusammengestellt und vereinfacht |
 | `Fahrzeuge/*` | Projekt Fire Command | Eigene Arbeit | Freie Entwürfe ohne Vorbild eines Herstellers |
+| `Ton/*` | Projekt Fire Command | Eigene Arbeit | Mit `Tools/Ton/klang.py` berechnet, keine Aufnahmen |
+| `Oberflaeche/*` | Projekt Fire Command | Eigene Arbeit | Startbild aus dem Spiel, Symbol selbst gezeichnet |
 | `Stadt/*`, `Effekte/*`, `Shader/*` | Projekt Fire Command | Eigene Arbeit | Aus Skripten erzeugt |
 
 - Die MakeHuman-Daten stammen aus dem npm-Paket `ara3d-data` 1.4.0 (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). Dessen Bewegungsdaten werden nicht verwendet, alle Bewegungen sind selbst programmiert.

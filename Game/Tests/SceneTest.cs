@@ -44,7 +44,9 @@ public abstract partial class SceneTest : Node
         }
 
         GD.Print(_failures == 0 ? $"{GetType().Name}: bestanden" : $"{GetType().Name}: {_failures} Fehler");
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+        SceneTree tree = GetTree();
+        tree.Paused = false;
+        await GameExit.Quit(tree, this, _failures == 0 ? 0 : 1);
     }
 
     /// <summary>Startet den Einsatz mit voller Besetzung ohne Umweg über die Wache.</summary>

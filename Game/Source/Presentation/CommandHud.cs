@@ -10,20 +10,28 @@ using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Game.Incidents;
+using FireCommand.Game.Settings;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
 
-/// <summary>Anzeige der Einsatzleitung: Fahrzeuge, Trupps, Auftragsstatus, Meldungen und Bedienhinweise.</summary>
+/// <summary>Anzeige der Einsatzleitung: Fahrzeuge, Trupps, Auftragsstatus, Meldungen und Übersichtskarte.</summary>
 public partial class CommandHud : CanvasLayer
 {
     private const int MaxMessages = 5;
-    private const int PanelWidth = 360;
+    private const int PanelWidth = 340;
+
+    /// <summary>Breite der Übersichtskarte, passend zur Liste darüber.</summary>
+    public const int MapWidth = PanelWidth;
+
+    private const int MessageWidth = 440;
     private const int Margin = 16;
+    private const int PanelPadding = 24;
 
     private readonly Dictionary<string, Button> _buttons = new();
     private readonly Dictionary<string, List<string>> _newMessages = new();
     private readonly List<string> _messages = new();
+    private List<string> _shownMessages = new();
 
     private IReadOnlyList<Firefighter> _units;
     private IReadOnlyList<Squad> _squads;
@@ -32,12 +40,20 @@ public partial class CommandHud : CanvasLayer
     private ScrollContainer _scroll;
     private Control _list;
     private CommandFeedback _feedback;
-    private Label _header;
-    private Label _messageLog;
+    private Label _frameRate;
+    private Control _pause;
+    private VBoxContainer _messageLog;
+    private PanelContainer _messagePanel;
+    private Control _panel;
+    private Control _mapPanel;
+    private GameSettings _settings;
 
+    /// <param name="onMenu">Öffnet das Pausemenü.</param>
     public void Initialize(
-        IReadOnlyList<Squad> squads, IReadOnlyList<Firefighter> units, TacticalCommands commands, CommandFeedback feedback)
+        IReadOnlyList<Squad> squads, IReadOnlyList<Firefighter> units, TacticalCommands commands, CommandFeedback feedback,
+        GameSettings settings, MiniMap map, Action onMenu)
     {
+        _settings = settings;
         _units = units;
         _squads = squads;
         _vehicles = commands.Traffic.Vehicles.ToList();
@@ -49,10 +65,20 @@ public partial class CommandHud : CanvasLayer
         _commands.Operations.Notified += ReportNotice;
         ProcessMode = ProcessModeEnum.Always;
 
-        _header = AddLabel(Control.LayoutPreset.TopLeft);
-        _messageLog = AddLabel(Control.LayoutPreset.BottomLeft);
-        _messageLog.GrowVertical = Control.GrowDirection.Begin;
-        AddChild(CreatePanel(squads));
+        _pause = CreatePauseSign();
+        AddChild(_pause);
+        _messagePanel = UiStyle.CreatePanel();
+        AddChild(_messagePanel);
+        _messagePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, Margin);
+        _messagePanel.GrowVertical = Control.GrowDirection.Begin;
+        _messagePanel.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _messagePanel.Visible = false;
+        _messageLog = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _messagePanel.AddChild(_messageLog);
+        _panel = CreatePanel(squads, onMenu);
+        AddChild(_panel);
+        _mapPanel = CreateMapPanel(map);
+        AddChild(_mapPanel);
     }
 
     public override void _ExitTree()
@@ -65,17 +91,15 @@ public partial class CommandHud : CanvasLayer
 
     public override void _Process(double delta)
     {
-        string pause = GetTree().Paused ? "PAUSE" : "läuft";
-        _header.Text =
-            $"FIRE COMMAND ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
-            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Einsatzort oder Hydrant\n" +
-            "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
-            "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";
+        _pause.Visible = GetTree().Paused;
+        _frameRate.Visible = _settings.ShowFrameRate;
+        _frameRate.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
 
         foreach (Vehicle vehicle in _vehicles)
         {
             int crew = _commands.Crew.CrewOf(vehicle.Id).Count;
-            ShowEntry(vehicle.Id, $"{vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}] – {DescribeVehicle(vehicle.Id)}");
+            int status = (int)RadioStatusReport.Of(vehicle.Id, _commands.Traffic, Incident);
+            ShowEntry(vehicle.Id, $"{vehicle.CallSign} · {vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}]\nStatus {status} – {DescribeVehicle(vehicle.Id)}");
         }
 
         foreach (Firefighter unit in _units)
@@ -88,7 +112,7 @@ public partial class CommandHud : CanvasLayer
         }
 
         // Mit zwei Wachen kann die Liste höher werden als das Fenster, dann lässt sie sich scrollen.
-        float available = GetViewport().GetVisibleRect().Size.Y - 2 * Margin;
+        float available = GetViewport().GetVisibleRect().Size.Y - _mapPanel.Size.Y - 3 * Margin - PanelPadding;
         _scroll.CustomMinimumSize = new Vector2(PanelWidth, Math.Min(_list.GetCombinedMinimumSize().Y, available));
         ShowNewMessages();
     }
@@ -98,13 +122,37 @@ public partial class CommandHud : CanvasLayer
     private void ShowEntry(string id, string text)
     {
         bool selected = _commands.Selection.Contains(id);
-        _buttons[id].Text = (selected ? "▶ " : "   ") + text;
+        _buttons[id].Text = text;
         _buttons[id].SetPressedNoSignal(selected);
     }
 
-    private Control CreatePanel(IReadOnlyList<Squad> squads)
+    private static Control CreatePauseSign()
     {
-        var panel = new PanelContainer { Name = "Einsatzleitung", CustomMinimumSize = new Vector2(PanelWidth, 0) };
+        PanelContainer sign = UiStyle.CreatePanel();
+        sign.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop, Control.LayoutPresetMode.Minsize, Margin);
+        sign.GrowHorizontal = Control.GrowDirection.Both;
+        sign.MouseFilter = Control.MouseFilterEnum.Ignore;
+        var list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        sign.AddChild(list);
+        UiStyle.AddLabel(list, "PAUSE", 26, UiStyle.Warning).HorizontalAlignment = HorizontalAlignment.Center;
+        UiStyle.AddLabel(list, "Befehle bleiben möglich, weiter mit der Leertaste", 14, UiStyle.Muted);
+        return sign;
+    }
+
+    private static Control CreateMapPanel(MiniMap map)
+    {
+        PanelContainer panel = UiStyle.CreatePanel();
+        panel.AddChild(map);
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight, Control.LayoutPresetMode.Minsize, Margin);
+        panel.GrowHorizontal = Control.GrowDirection.Begin;
+        panel.GrowVertical = Control.GrowDirection.Begin;
+        return panel;
+    }
+
+    private Control CreatePanel(IReadOnlyList<Squad> squads, Action onMenu)
+    {
+        PanelContainer panel = UiStyle.CreatePanel();
+        panel.Name = "Einsatzleitung";
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, Margin);
         panel.GrowHorizontal = Control.GrowDirection.Begin;
 
@@ -114,12 +162,14 @@ public partial class CommandHud : CanvasLayer
         panel.AddChild(_scroll);
         _scroll.AddChild(list);
         list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        list.AddChild(new Label { Text = "EINSATZLEITUNG", HorizontalAlignment = HorizontalAlignment.Center });
+        var head = new HBoxContainer();
+        list.AddChild(head);
+        UiStyle.AddLabel(head, "Einsatzleitung", 20).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _frameRate = UiStyle.AddLabel(head, string.Empty, 14, UiStyle.Muted);
+        UiStyle.AddButton(head, "Menü", onMenu);
 
         foreach (Vehicle vehicle in _vehicles)
             AddEntry(list, vehicle.Id);
-        UiStyle.AddButton(list, "Absitzen (V)", _commands.Leave);
-        UiStyle.AddButton(list, "Drehleiter auf- oder abbauen (L)", _commands.ToggleLadder);
         list.AddChild(new HSeparator());
 
         foreach (Squad squad in squads.Where(squad => _units.Any(unit => unit.SquadId == squad.Id)))
@@ -131,7 +181,7 @@ public partial class CommandHud : CanvasLayer
         }
 
         UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
-        UiStyle.AddButton(list, "Auftrag abbrechen (X)", _commands.Cancel);
+        UiStyle.AddButton(list, "Alle abbauen und aufsitzen", _commands.RecallAll);
         return panel;
     }
 
@@ -139,6 +189,7 @@ public partial class CommandHud : CanvasLayer
     {
         Button button = UiStyle.AddButton(list, string.Empty, () => Select(new[] { id }));
         button.ToggleMode = true;
+        UiStyle.Style(button);
         button.Alignment = HorizontalAlignment.Left;
         _buttons.Add(id, button);
     }
@@ -149,17 +200,6 @@ public partial class CommandHud : CanvasLayer
             _commands.Selection.Add(ids);
         else
             _commands.Selection.Set(ids);
-    }
-
-    private Label AddLabel(Control.LayoutPreset corner)
-    {
-        var label = new Label { MouseFilter = Control.MouseFilterEnum.Ignore };
-        label.AddThemeFontSizeOverride("font_size", 18);
-        label.AddThemeConstantOverride("outline_size", 6);
-        label.AddThemeColorOverride("font_outline_color", Colors.Black);
-        AddChild(label);
-        label.SetAnchorsAndOffsetsPreset(corner, Control.LayoutPresetMode.Minsize, Margin);
-        return label;
     }
 
     private void ReportProblem(MoveOrder order)
@@ -188,10 +228,34 @@ public partial class CommandHud : CanvasLayer
         _newMessages.Clear();
         if (_messages.Count > MaxMessages)
             _messages.RemoveRange(0, _messages.Count - MaxMessages);
-        _messageLog.Text = string.Join('\n', _messages);
+        if (_messages.SequenceEqual(_shownMessages))
+            return;
+
+        _shownMessages = _messages.ToList();
+        _messagePanel.Visible = true;
+        UiStyle.Clear(_messageLog);
+        foreach (string text in _messages)
+        {
+            Label line = UiStyle.AddLabel(_messageLog, text, 16, ColorOf(text));
+            line.MouseFilter = Control.MouseFilterEnum.Ignore;
+            line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            line.CustomMinimumSize = new Vector2(MessageWidth, 0);
+        }
+
+        // Nach langen Meldungen soll die Tafel wieder kleiner werden.
+        _messagePanel.ResetSize();
+        _messagePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, Margin);
     }
 
-    private string NameOf(string id)
+    private static Color? ColorOf(string message) => message[0] switch
+    {
+        '!' => UiStyle.Warning,
+        '✖' => UiStyle.Bad,
+        _ => null
+    };
+
+    /// <summary>Anzeigename einer Einsatzkraft, eines Trupps oder eines Fahrzeugs.</summary>
+    public string NameOf(string id)
     {
         return _units.FirstOrDefault(unit => unit.Id == id)?.Name 
             ?? _squads.FirstOrDefault(squad => squad.Id == id)?.Name

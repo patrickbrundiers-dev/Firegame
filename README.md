@@ -13,12 +13,13 @@ Eigenständiges 3D-Feuerwehr-Echtzeitstrategiespiel für Windows-PC.
 - Godot 4.8 (.NET), C#, Windows x64 (ersetzt Unity seit dem 27.12.2026)
 
 ## Aktueller Stand
-Phase 6 ist abgenommen, die fertige Grafik liegt zur Abnahme vor: [Docs/GRAFIK_STATUS.md](Docs/GRAFIK_STATUS.md). Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
+Release-Kandidat 1.0.0-rc1 (Phase 7) liegt zur Abnahme vor: [Docs/PHASE_7_STATUS.md](Docs/PHASE_7_STATUS.md). Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
 
 Voraussetzungen: .NET 10 SDK und [Godot 4.8, Ausgabe „.NET“](https://godotengine.org/download/archive/4.8-stable/).
 
 - Logik-Tests: `dotnet test Tests/FireCommand.Logic.Tests`
 - Spiel öffnen: in Godot `Game/project.godot` importieren und starten
+- Installationsprogramm bauen: Windows-Export aus Godot nach `Builds/Windows`, danach der Aufruf aus `Tools/Installer/FireCommand.nsi` (NSIS)
 
 ## Einstieg für Claude Code
 1. Repository in ein lokales Arbeitsverzeichnis entpacken.

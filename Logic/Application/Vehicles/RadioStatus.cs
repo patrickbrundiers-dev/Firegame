@@ -1,0 +1,28 @@
+using FireCommand.Application.Incidents;
+using FireCommand.Domain.Incidents;
+
+namespace FireCommand.Application.Vehicles
+{
+    /// <summary>Statusmeldungen der Fahrzeuge, Nummern wie im deutschen Behördenfunk üblich.</summary>
+    public enum RadioStatus
+    {
+        ReadyOnRadio = 1,
+        ReadyAtStation = 2,
+        OnTheWay = 3,
+        AtIncident = 4,
+        NotReady = 6
+    }
+
+    public static class RadioStatusReport
+    {
+        public static RadioStatus Of(string vehicleId, RoadTraffic traffic, Incident incident)
+        {
+            bool active = incident.Phase == IncidentPhase.Active;
+            if (active && traffic.IsMoving(vehicleId))
+                return RadioStatus.OnTheWay;
+            if (active && traffic.PoseOf(vehicleId).Position.DistanceTo(incident.Entrance) <= WaterSupply.MaxHoseLength)
+                return RadioStatus.AtIncident;
+            return traffic.IsAtStation(vehicleId) ? RadioStatus.ReadyAtStation : RadioStatus.ReadyOnRadio;
+        }
+    }
+}

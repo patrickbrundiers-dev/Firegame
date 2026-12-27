@@ -13,10 +13,12 @@ using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Game.Audio;
 using FireCommand.Game.City;
 using FireCommand.Game.Incidents;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
+using FireCommand.Game.Settings;
 using FireCommand.Game.Units;
 using FireCommand.Game.Vehicles;
 using Godot;
@@ -29,7 +31,9 @@ namespace FireCommand.Game;
 /// </summary>
 public partial class DistrictScene : Node3D
 {
-    private const double SimulationStep = 0.1;
+    /// <summary>Sekunden je Schritt der Simulation.</summary>
+    public const double SimulationStep = 0.1;
+
     private const int MaxStepsPerFrame = 10;
 
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
@@ -38,14 +42,23 @@ public partial class DistrictScene : Node3D
     private readonly Dictionary<string, string> _aboard = new();
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
     private List<CarBody> _cars;
+    private Daylight _daylight;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Einsatz.</summary>
     public event Action<IncidentReport> Left;
+
+    /// <summary>Der Spieler möchte das Pausemenü oder die Hilfe sehen.</summary>
+    public event Action MenuRequested;
+    public event Action HelpRequested;
+
+    /// <summary>Einstellungen des Spielers. Vor dem Einhängen in den Szenenbaum festlegen.</summary>
+    public GameSettings Settings { get; set; } = new();
 
     /// <summary>Ausrückende Kräfte. Vor dem Einhängen in den Szenenbaum festlegen.</summary>
     public Deployment Deployment { get; set; } = Deployment.Starter();
 
     public CityLayout Layout { get; private set; }
+    public DistrictSound Sound { get; private set; }
     public Node3D City { get; private set; }
     public WalkableArea Walkable { get; private set; }
     public StrategyCamera StrategyCamera { get; private set; }
@@ -59,7 +72,10 @@ public partial class DistrictScene : Node3D
         Layout = Domain.World.City.Create();
         City = CityBuilder.Build(Layout);
         AddChild(City);
-        AddChild(new Daylight());
+        _daylight = new Daylight();
+        AddChild(_daylight);
+        ApplySettings();
+        Settings.Changed += ApplySettings;
         foreach (StationSite site in Layout.Stations)
         {
             StationGates gates = StationGates.Create(Layout.Buildings.Single(building => building.Id == site.BuildingId));
@@ -72,7 +88,7 @@ public partial class DistrictScene : Node3D
         StrategyCamera.Zoom(14);
         var view = new StrategyCameraController { Name = "Kamera" };
         AddChild(view);
-        view.Initialize(StrategyCamera);
+        view.Initialize(StrategyCamera, Settings);
 
         CreateUnits();
         CreateCommands();
@@ -108,8 +124,30 @@ public partial class DistrictScene : Node3D
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space })
-            GetTree().Paused = !GetTree().Paused;
+        if (input is not InputEventKey { Pressed: true, Echo: false } key)
+            return;
+
+        switch (key.Keycode)
+        {
+            case Key.Space:
+                GetTree().Paused = !GetTree().Paused;
+                break;
+            case Key.Escape:
+                MenuRequested?.Invoke();
+                break;
+            case Key.F1:
+                HelpRequested?.Invoke();
+                break;
+        }
+    }
+
+    public override void _ExitTree() => Settings.Changed -= ApplySettings;
+
+    private void ApplySettings()
+    {
+        AudioChannels.Apply(Settings);
+        DisplaySettings.ApplyQuality(GetViewport(), Settings.Quality);
+        _daylight.SetQuality(Settings.Quality);
     }
 
     private void CreateUnits()
@@ -216,13 +254,24 @@ public partial class DistrictScene : Node3D
         inputLayer.AddChild(menu);
         input.Initialize(Units.Values.ToList(), Vehicles.Values.ToList(), Commands, StrategyCamera, Layout, menu);
 
+        var map = new MiniMap { Name = "Karte" };
+        map.Initialize(Layout, Commands, StrategyCamera, Units, CommandHud.MapWidth);
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StationCatalog.All.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback);
+        hud.Initialize(StationCatalog.All.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
+        var bar = new ActionBar { Name = "Befehle" };
+        AddChild(bar);
+        bar.Initialize(Commands, hud.NameOf);
 
         var panel = new IncidentPanel { Name = "Lage" };
         AddChild(panel);
-        panel.Initialize(Commands, StrategyCamera, () => Left?.Invoke(Commands.Operations.Incident.Report));
+        panel.Initialize(Commands, StrategyCamera, Settings, () => Left?.Invoke(Commands.Operations.Incident.Report));
+
+        var interfaceSound = new InterfaceSound { Name = "Meldetoene" };
+        AddChild(interfaceSound);
+        Sound = new DistrictSound { Name = "Geraeusche" };
+        AddChild(Sound);
+        Sound.Initialize(Commands, _feedback, Vehicles, _gates.Select(gate => gate.Gates), StrategyCamera, interfaceSound);
     }
 
     private StationSite SiteOf(string stationId) => Layout.Stations.Single(site => site.Id == stationId);
@@ -260,5 +309,4 @@ public partial class DistrictScene : Node3D
             pose.Local(-front, side).ToWorld(), pose.Local(-front, -side).ToWorld()
         };
     }
-
 }

@@ -1,0 +1,61 @@
+using System;
+using FireCommand.Game.Presentation;
+using Godot;
+
+namespace FireCommand.Game.Menu;
+
+/// <summary>Übersicht über Bedienung und Ablauf eines Einsatzes.</summary>
+public partial class HelpPanel : Control
+{
+    private static readonly (string Input, string Effect)[] Controls =
+    {
+        ("Linksklick", "Einheit auswählen"),
+        ("Linke Taste ziehen", "Mehrere Einheiten auswählen"),
+        ("Strg und Linksklick", "Auswahl ergänzen"),
+        ("Rechtsklick", "Gehen, fahren, einsteigen, Einsatzort oder Hydrant"),
+        ("Doppelklick", "Zur Einheit springen"),
+        ("WASD oder Bildrand", "Karte verschieben"),
+        ("Mausrad", "Heran- und herauszoomen"),
+        ("Mittlere Taste ziehen", "Ansicht drehen"),
+        ("Leertaste", "Pause, Befehle bleiben möglich"),
+        ("V, L, X", "Absitzen, Drehleiter, Auftrag abbrechen"),
+        ("Esc", "Auswahl aufheben, danach Menü"),
+        ("F1", "Diese Hilfe")
+    };
+
+    private static readonly string[] Rules =
+    {
+        "Ein Einsatz läuft meist so ab: einsteigen, anfahren, absitzen, Lage erkunden, Menschen retten, löschen.",
+        "Ins Gebäude dürfen nur Trupps aus zwei Kräften mit Atemschutz. Bei wenig Luft kommen sie von selbst heraus.",
+        "Der Tank des Löschfahrzeugs reicht nicht lange. Schließe früh einen Hydranten an, blaue Punkte auf der Karte.",
+        "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",
+        "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit.",
+        "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
+    };
+
+    public static HelpPanel Create(Action onClose)
+    {
+        var help = new HelpPanel { Name = "Hilfe", ProcessMode = ProcessModeEnum.Always };
+        help.SetAnchorsPreset(LayoutPreset.FullRect);
+        VBoxContainer list = UiStyle.AddDialog(help, "Hilfe", out _);
+        var table = new GridContainer { Columns = 2 };
+        table.AddThemeConstantOverride("h_separation", 28);
+        list.AddChild(table);
+        foreach ((string input, string effect) in Controls)
+        {
+            UiStyle.AddLabel(table, input, 17, UiStyle.Warning);
+            UiStyle.AddLabel(table, effect, 17);
+        }
+
+        list.AddChild(new HSeparator());
+        foreach (string rule in Rules)
+        {
+            Label label = UiStyle.AddLabel(list, rule, 17);
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.CustomMinimumSize = new Vector2(760, 0);
+        }
+
+        UiStyle.AddMenuButton(list, "Schließen", onClose).SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        return help;
+    }
+}

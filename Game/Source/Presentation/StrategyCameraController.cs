@@ -1,4 +1,5 @@
 using FireCommand.Application.CameraControl;
+using FireCommand.Game.Settings;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
@@ -11,10 +12,12 @@ public partial class StrategyCameraController : Camera3D
     private const float EdgePixels = 12;
 
     private StrategyCamera _camera;
+    private GameSettings _settings;
     private bool _pointerInWindow;
 
-    public void Initialize(StrategyCamera camera)
+    public void Initialize(StrategyCamera camera, GameSettings settings)
     {
+        _settings = settings;
         _camera = camera;
         Fov = 60;
         Near = 1;
@@ -48,7 +51,7 @@ public partial class StrategyCameraController : Camera3D
     public override void _Process(double delta)
     {
         Vector2 pan = KeyboardPan();
-        if (_pointerInWindow && !Input.IsMouseButtonPressed(MouseButton.Middle))
+        if (_settings.EdgeScrolling && _pointerInWindow && !Input.IsMouseButtonPressed(MouseButton.Middle))
             pan += EdgePan();
 
         pan = pan.LimitLength();

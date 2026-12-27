@@ -24,9 +24,12 @@ public partial class StationTest : SceneTest
 
     protected override async Task Prepare()
     {
-        _main = new MainScene { SaveDirectory = _saves };
+        _main = new MainScene { SaveDirectory = _saves, SettingsPath = Path.Combine(_saves, "einstellungen.cfg") };
+        Directory.CreateDirectory(_saves);
         AddChild(_main);
         await Frames(3);
+        await ClickButton("Neue Feuerwehr");
+        await Frames(2);
     }
 
     protected override async Task Run()

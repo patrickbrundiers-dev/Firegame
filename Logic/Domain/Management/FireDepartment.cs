@@ -64,7 +64,7 @@ namespace FireCommand.Domain.Management
 
         public const int DailyWage = 120;
         public const int DailyVehicleCost = 80;
-        public const int IncidentBasePay = 1500;
+        public const int IncidentBasePay = 600;
         public const int IncidentPayPerPoint = 30;
 
         private const int BreathingCourseDays = 2;

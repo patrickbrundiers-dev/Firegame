@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using FireCommand.Domain.Management;
 
 namespace FireCommand.Infrastructure
@@ -25,6 +26,9 @@ namespace FireCommand.Infrastructure
     {
         public const int SlotCount = 3;
 
+        /// <summary>Platz, den das Spiel nach jedem Tag selbst beschreibt.</summary>
+        public const int AutomaticSlot = 0;
+
         private readonly string _directory;
 
         public SaveGameStore(string directory)
@@ -33,6 +37,16 @@ namespace FireCommand.Infrastructure
         }
 
         public bool Exists(int slot) => File.Exists(PathOf(slot)) || File.Exists(BackupOf(slot));
+
+        /// <returns>Zuletzt beschriebener Platz oder null, wenn es noch keinen Spielstand gibt.</returns>
+        public int? LatestSlot() => Enumerable.Range(AutomaticSlot, SlotCount + 1)
+            .Where(Exists)
+            .OrderByDescending(slot => File.GetLastWriteTimeUtc(File.Exists(PathOf(slot)) ? PathOf(slot) : BackupOf(slot)))
+            .Select(slot => (int?)slot)
+            .FirstOrDefault();
+
+        /// <returns>Feuerwehr eines Platzes für die Anzeige oder null, wenn er leer oder unlesbar ist.</returns>
+        public FireDepartment Peek(int slot) => TryRead(PathOf(slot), out _) ?? TryRead(BackupOf(slot), out _);
 
         /// <exception cref="IOException">Der Datenträger ist voll oder schreibgeschützt.</exception>
         public void Save(int slot, FireDepartment department)
@@ -80,9 +94,9 @@ namespace FireCommand.Infrastructure
 
         private string PathOf(int slot)
         {
-            if (slot < 1 || slot > SlotCount)
+            if (slot < AutomaticSlot || slot > SlotCount)
                 throw new ArgumentOutOfRangeException(nameof(slot));
-            return Path.Combine(_directory, $"spielstand-{slot}.json");
+            return Path.Combine(_directory, slot == AutomaticSlot ? "automatisch.json" : $"spielstand-{slot}.json");
         }
 
         private string BackupOf(int slot) => PathOf(slot) + ".bak";

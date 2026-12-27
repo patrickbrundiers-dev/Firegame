@@ -52,7 +52,14 @@ namespace FireCommand.Application
             walking = Operations.Release(walking);
             if (walking.Count > 0)
                 CrewOrders.Move(walking, target);
+            Drive(target);
+        }
 
+        /// <summary>Schickt die ausgewählten Fahrzeuge auf die Straße am Einsatzort, egal wie weit das Objekt davon entfernt liegt.</summary>
+        public void DriveToIncident() => Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
+
+        private void Drive(MapPoint target)
+        {
             // Drehleitern zuerst, damit sie den Platz direkt am Objekt bekommen.
             foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder))
             {
@@ -66,6 +73,19 @@ namespace FireCommand.Application
         }
 
         public void Board(string vehicleId) => Crew.Board(Operations.Release(SelectedUnits), vehicleId);
+
+        /// <summary>
+        /// Beendet alle Aufträge, baut die Leitungen ab und schickt jeden zu dem Fahrzeug, mit dem er gekommen ist.
+        /// Trupps im Gebäude kommen zuerst heraus und brauchen danach einen neuen Befehl.
+        /// </summary>
+        public void RecallAll()
+        {
+            List<string> outside = Operations.Units.Select(unit => unit.Id)
+                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null).ToList();
+            foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
+                Crew.Board(crew, crew.Key);
+            Operations.Water.DisconnectAllHydrants();
+        }
 
         public void Explore() => Operations.Explore(SelectedUnits);
 

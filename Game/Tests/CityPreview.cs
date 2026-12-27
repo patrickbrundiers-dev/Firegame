@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Linq;
 using FireCommand.Domain.World;
+using FireCommand.Game.Settings;
 using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbilder der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...].</summary>
+/// <summary>Kontrollbilder und Messwerte der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...], wahlweise --grafik=Low.</summary>
 public partial class CityPreview : Node3D
 {
     private const int FramesPerView = 4;
@@ -14,6 +15,7 @@ public partial class CityPreview : Node3D
     private double[][] _views;
     private string _path;
     private int _frame;
+    private ulong _started;
 
     public override void _Ready()
     {
@@ -21,6 +23,9 @@ public partial class CityPreview : Node3D
         _path = Value("--bild");
         _views = Value("--blick").Split(';').Select(v => v.Split(',').Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
         _district = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
+        string quality = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--grafik="))?.Split('=')[1];
+        if (quality != null)
+            _district.Settings.Quality = System.Enum.Parse<GraphicsQuality>(quality);
         AddChild(_district);
         foreach (CanvasLayer layer in _district.GetChildren().OfType<CanvasLayer>())
             layer.Visible = false;
@@ -34,12 +39,15 @@ public partial class CityPreview : Node3D
         _district.StrategyCamera.Zoom(-100);
         _district.StrategyCamera.Zoom(System.Math.Log(place[2] / 160) / System.Math.Log(0.9));
         _district.StrategyCamera.Rotate(place[3] - _district.StrategyCamera.YawDegrees);
+        if (_frame % FramesPerView == 1)
+            _started = Time.GetTicksUsec();
         if (++_frame % FramesPerView != 0)
             return;
 
+        double milliseconds = (Time.GetTicksUsec() - _started) / 1000.0 / (FramesPerView - 1);
         ulong Count(RenderingServer.RenderingInfo info) => RenderingServer.GetRenderingInfo(info);
         GD.Print($"Bild {view}: {Count(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} Zeichenaufrufe, "
-            + $"{Count(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} Dreiecke, {Count(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB Grafikspeicher");
+            + $"{Count(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} Dreiecke, {milliseconds:0} ms je Bild, Logik {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, {Count(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB Grafikspeicher");
         GetViewport().GetTexture().GetImage().SavePng($"{_path}{view}.png");
         if (view == _views.Length - 1)
             GetTree().Quit();

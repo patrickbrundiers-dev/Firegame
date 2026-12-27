@@ -54,6 +54,23 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void RadioStatus_FollowsTheVehicle()
+        {
+            var incident = _commands.Operations.Incident;
+            RadioStatus Status() => RadioStatusReport.Of(Engine, _traffic, incident);
+            Board(Engine, "a");
+            Assert.That(Status(), Is.EqualTo(RadioStatus.ReadyAtStation));
+
+            incident.RaiseAlarm();
+            Send(Engine, Incident);
+            Run(2);
+            Assert.That(Status(), Is.EqualTo(RadioStatus.OnTheWay));
+
+            Run(120);
+            Assert.That(Status(), Is.EqualTo(RadioStatus.AtIncident));
+        }
+
+        [Test]
         public void Vehicle_DrivesToIncident_StaysOnRoad_AndParksAtTheEdge()
         {
             Board(Engine, "a");

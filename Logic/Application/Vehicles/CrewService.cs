@@ -28,6 +28,7 @@ namespace FireCommand.Application.Vehicles
         private readonly ICrewPlacement _placement;
         private readonly CommandFeedback _feedback;
         private readonly Dictionary<string, string> _aboard = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _lastVehicle = new Dictionary<string, string>();
         private readonly Dictionary<string, Boarding> _boarding = new Dictionary<string, Boarding>();
 
         public CrewService(
@@ -45,6 +46,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>ID des Fahrzeugs, in dem die Einsatzkraft sitzt, sonst null.</summary>
         public string VehicleOf(string unitId) => _aboard.TryGetValue(unitId, out string vehicleId) ? vehicleId : null;
+
+        /// <summary>Fahrzeug, mit dem die Einsatzkraft zuletzt unterwegs war, sonst null.</summary>
+        public string LastVehicleOf(string unitId) => _lastVehicle.TryGetValue(unitId, out string vehicleId) ? vehicleId : null;
 
         public IReadOnlyList<string> CrewOf(string vehicleId)
         {
@@ -118,6 +122,7 @@ namespace FireCommand.Application.Vehicles
             }
 
             _aboard.Add(order.UnitId, boarding.VehicleId);
+            _lastVehicle[order.UnitId] = boarding.VehicleId;
             _placement.Hide(order.UnitId);
             Changed?.Invoke(order.UnitId);
         }

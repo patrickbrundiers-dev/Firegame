@@ -12,7 +12,9 @@ Direkte Steuerung ist verbindlich. Der Spieler kann Einzelpersonen oder Gruppen 
 - Mausrad: Zoom
 - Mittlere Maustaste: Kamera drehen/verschieben
 - Leertaste: Pause/Weiter
-- Escape: Kontextmenü schließen/Abbrechen
+- Escape: Kontextmenü schließen, Auswahl aufheben, danach Pausemenü
+- V: Absitzen, L: Drehleiter, X: Auftrag abbrechen
+- F1: Hilfe
 
 ## Auswahlregeln
 - Nur auswählbare, aktive Einheiten erhalten Selection State.
@@ -27,6 +29,7 @@ Created → Validated → Accepted → Executing → Completed / Blocked / Faile
 - Auswahlmarker gut sichtbar, aber nicht überladen.
 - Befehlsziel und Pfadvorschau.
 - Status-/Fehlerhinweise pro Einheit.
+- Befehlsleiste am unteren Rand zeigt die Befehle zur aktuellen Auswahl.
 - Schneller Wechsel zwischen Einzel- und Gruppenansicht.
 - Alle Aktionen per Maus ausführbar; Tastatur-Shortcuts ergänzen.
 - Eingaben konfigurierbar halten.

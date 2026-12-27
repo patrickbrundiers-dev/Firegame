@@ -52,8 +52,13 @@ public partial class ScreenshotTour : Node
     public override async void _Ready()
     {
         FireDepartment department = _main.Station.Department;
-        while (department.Budget < StationCatalog.East.Price + 4 * FireDepartment.HiringCost)
+        while (department.Budget < StationCatalog.East.Price + 4 * FireDepartment.HiringCost || department.Vehicles.Any(vehicle => !vehicle.IsDeployable))
+        {
             department.CompleteIncident(new IncidentReport(true, 0.08, 1, 340, 1200), Deployment.Starter());
+            foreach (VehicleRecord vehicle in department.Vehicles.Where(vehicle => vehicle.Condition < 0.5).ToList())
+                department.Repair(vehicle);
+        }
+
         department.OpenStation(StationCatalog.East);
         for (int i = 0; i < 3; i++)
             department.Hire(department.Applicants[0]);

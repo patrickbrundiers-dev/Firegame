@@ -11,16 +11,22 @@ public static class UiStyle
     public static readonly Color Warning = new(1f, 0.78f, 0.30f);
     public static readonly Color Bad = new(1f, 0.45f, 0.38f);
     public static readonly Color Muted = new(0.68f, 0.72f, 0.78f);
+    public static readonly Color Accent = new(0.80f, 0.15f, 0.11f);
 
+    private static readonly Color PanelColor = new(0.055f, 0.070f, 0.095f, 0.88f);
+    private static readonly Color ButtonColor = new(0.17f, 0.21f, 0.27f, 0.95f);
     private static readonly NumberFormatInfo German = new() { NumberGroupSeparator = ".", NegativeSign = "-" };
 
     public static string Euro(int amount) => amount.ToString("#,0", German) + " €";
 
-    public static PanelContainer CreatePanel()
+    /// <param name="accented">Roter Balken am linken Rand für wichtige Tafeln.</param>
+    public static PanelContainer CreatePanel(bool accented = false)
     {
-        var box = new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.08f, 0.82f) };
+        var box = new StyleBoxFlat { BgColor = PanelColor, BorderColor = accented ? Accent : new Color(1, 1, 1, 0.07f) };
+        box.SetBorderWidthAll(accented ? 0 : 1);
+        box.BorderWidthLeft = accented ? 4 : 1;
         box.SetContentMarginAll(12);
-        box.SetCornerRadiusAll(4);
+        box.SetCornerRadiusAll(6);
         var panel = new PanelContainer();
         panel.AddThemeStyleboxOverride("panel", box);
         return panel;
@@ -36,7 +42,7 @@ public static class UiStyle
         return label;
     }
 
-    public static void Style(Button button) => SetColors(button, new Color(0.24f, 0.29f, 0.36f, 0.95f));
+    public static void Style(Button button) => SetColors(button, ButtonColor);
 
     /// <summary>Hebt den wichtigsten Knopf einer Ansicht hervor.</summary>
     public static void Highlight(Button button) => SetColors(button, new Color(0.70f, 0.13f, 0.10f));
@@ -45,8 +51,12 @@ public static class UiStyle
     {
         button.AddThemeStyleboxOverride("normal", CreateButtonBox(color));
         button.AddThemeStyleboxOverride("hover", CreateButtonBox(color.Lightened(0.15f)));
-        button.AddThemeStyleboxOverride("pressed", CreateButtonBox(color.Darkened(0.35f)));
-        button.AddThemeStyleboxOverride("disabled", CreateButtonBox(new Color(0.14f, 0.16f, 0.19f, 0.9f)));
+        StyleBoxFlat pressed = CreateButtonBox(new Color(0.12f, 0.30f, 0.20f, 0.95f));
+        pressed.BorderColor = Good;
+        pressed.BorderWidthLeft = 3;
+        button.AddThemeStyleboxOverride("pressed", button.ToggleMode ? pressed : CreateButtonBox(color.Darkened(0.35f)));
+        button.AddThemeStyleboxOverride("hover_pressed", button.ToggleMode ? pressed : CreateButtonBox(color.Darkened(0.35f)));
+        button.AddThemeStyleboxOverride("disabled", CreateButtonBox(new Color(0.11f, 0.13f, 0.16f, 0.85f)));
     }
 
     private static StyleBoxFlat CreateButtonBox(Color color)
@@ -64,5 +74,43 @@ public static class UiStyle
         button.Pressed += onPressed;
         parent.AddChild(button);
         return button;
+    }
+
+    /// <summary>Großer Knopf für Menüs.</summary>
+    public static Button AddMenuButton(Container parent, string text, Action onPressed)
+    {
+        Button button = AddButton(parent, text, onPressed);
+        button.CustomMinimumSize = new Vector2(340, 46);
+        button.AddThemeFontSizeOverride("font_size", 20);
+        return button;
+    }
+
+    /// <summary>Tafel in der Bildmitte mit Überschrift, die mit ihrem Inhalt wächst.</summary>
+    public static VBoxContainer AddDialog(Control parent, string title, out PanelContainer panel)
+    {
+        panel = CreatePanel();
+        parent.AddChild(panel);
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        panel.GrowHorizontal = Control.GrowDirection.Both;
+        panel.GrowVertical = Control.GrowDirection.Both;
+        var margin = new MarginContainer();
+        foreach (string side in new[] { "left", "right", "top", "bottom" })
+            margin.AddThemeConstantOverride($"margin_{side}", 12);
+        panel.AddChild(margin);
+        var list = new VBoxContainer();
+        list.AddThemeConstantOverride("separation", 10);
+        margin.AddChild(list);
+        if (title != null)
+            AddLabel(list, title, 26).HorizontalAlignment = HorizontalAlignment.Center;
+        return list;
+    }
+
+    public static void Clear(Node parent)
+    {
+        foreach (Node old in parent.GetChildren())
+        {
+            parent.RemoveChild(old);
+            old.QueueFree();
+        }
     }
 }

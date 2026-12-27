@@ -57,6 +57,7 @@ public partial class UnitCommandInput : Control
         if (_menu.Visible && input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
             _menu.Close();
+            GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -73,8 +74,10 @@ public partial class UnitCommandInput : Control
                 _dragging |= start.DistanceTo(_dragEnd) > DragThreshold;
                 QueueRedraw();
                 break;
-            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }:
+            // Ohne Auswahl bleibt Esc für das Pausemenü übrig.
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } when Selection.UnitIds.Count > 0:
                 Selection.Set(Array.Empty<string>());
+                GetViewport().SetInputAsHandled();
                 break;
             case InputEventKey { Pressed: true, Echo: false, Keycode: Key.X }:
                 _commands.Cancel();
@@ -173,49 +176,12 @@ public partial class UnitCommandInput : Control
         else if (HydrantAt(screenPosition) is { } hydrant && SelectedUnits.Any())
             _commands.ToggleHydrant(hydrant);
         else if (hit.PlaceId == (incident.Site.BuildingId ?? incident.Site.Id) && incident.Phase == IncidentPhase.Active)
-            OpenIncidentMenu(screenPosition);
+            _menu.Open(screenPosition, IncidentActions.For(_commands));
         else
             _commands.Move(hit.Position.ToMap());
     }
 
     private IEnumerable<string> SelectedUnits => _units.Select(unit => unit.Unit.Id).Where(Selection.Contains);
-
-    private void OpenIncidentMenu(Vector2 position)
-    {
-        IncidentScenario scenario = _commands.Operations.Incident.Scenario;
-        if (SelectedUnits.Any() && scenario.Kind == IncidentKind.TrafficAccident)
-        {
-            _menu.Open(position,
-                ("Lage erkunden", _commands.Explore),
-                ("Brandschutz sicherstellen", _commands.Secure),
-                ("Person befreien (Rettungsgerät)", _commands.FreeTrapped),
-                ("Feuer löschen", _commands.AttackOutside));
-        }
-        else if (SelectedUnits.Any() && !scenario.HasInterior)
-        {
-            _menu.Open(position,
-                ("Lage erkunden", _commands.Explore),
-                ("Feuer löschen", _commands.AttackOutside));
-        }
-        else if (SelectedUnits.Any())
-        {
-            _menu.Open(position,
-                ("Lage erkunden", _commands.Explore),
-                ("Person retten (Atemschutz)", _commands.RescueInside),
-                ("Innenangriff (Atemschutz)", _commands.AttackInside),
-                ("Außenangriff", _commands.AttackOutside));
-        }
-        else if (scenario.HasInterior)
-        {
-            _menu.Open(position,
-                ("Drehleiter auf- oder abbauen", _commands.ToggleLadder),
-                ("Person über Drehleiter retten", _commands.RescueWithLadder));
-        }
-        else
-        {
-            _commands.Move(_commands.Operations.Incident.Entrance);
-        }
-    }
 
     private Hydrant HydrantAt(Vector2 position)
     {

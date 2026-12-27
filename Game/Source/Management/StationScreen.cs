@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
 using FireCommand.Game.Presentation;
@@ -24,6 +25,10 @@ public partial class StationScreen : CanvasLayer
     private MarginContainer _root;
 
     public event Action IncidentRequested;
+    public event Action MenuRequested;
+
+    /// <summary>Ein Tag ohne Einsatz ist vorbei.</summary>
+    public event Action DayEnded;
 
     public FireDepartment Department { get; private set; }
 
@@ -32,9 +37,19 @@ public partial class StationScreen : CanvasLayer
         Department = department;
         _store = store;
 
-        var background = new ColorRect { Color = new Color(0.13f, 0.16f, 0.20f) };
-        AddChild(background);
-        background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var picture = new TextureRect
+        {
+            Texture = GD.Load<Texture2D>("res://Assets/Oberflaeche/titel.jpg"),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered
+        };
+        var shade = new ColorRect { Color = new Color(0.07f, 0.09f, 0.12f, 0.80f) };
+        foreach (Control background in new Control[] { picture, shade })
+        {
+            AddChild(background);
+            background.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
+
         _root = new MarginContainer();
         foreach (string side in new[] { "left", "right", "top", "bottom" })
             _root.AddThemeConstantOverride($"margin_{side}", 20);
@@ -53,11 +68,7 @@ public partial class StationScreen : CanvasLayer
 
     private void Refresh()
     {
-        foreach (Node old in _root.GetChildren())
-        {
-            _root.RemoveChild(old);
-            old.QueueFree();
-        }
+        UiStyle.Clear(_root);
 
         var page = new VBoxContainer();
         page.AddThemeConstantOverride("separation", 14);
@@ -106,11 +117,18 @@ public partial class StationScreen : CanvasLayer
         ManagementProblem problem = Department.CheckReadiness();
         if (problem != ManagementProblem.None)
             UiStyle.AddLabel(row, Describe(problem), 18, UiStyle.Warning);
-        UiStyle.AddButton(row, "Tag ohne Einsatz beenden", () => ShowNews(Department.EndDay()));
+        UiStyle.AddButton(row, "Tag ohne Einsatz beenden", EndDay);
         Button start = UiStyle.AddButton(row, "Zum nächsten Einsatz", () => IncidentRequested?.Invoke());
         start.Disabled = problem != ManagementProblem.None;
         start.AddThemeFontSizeOverride("font_size", 20);
         UiStyle.Highlight(start);
+        UiStyle.AddButton(row, "Menü", () => MenuRequested?.Invoke());
+    }
+
+    private void EndDay()
+    {
+        ShowNews(Department.EndDay());
+        DayEnded?.Invoke();
     }
 
     private void AddCrew(Container section)
@@ -167,12 +185,13 @@ public partial class StationScreen : CanvasLayer
         foreach (VehicleRecord vehicle in Department.Vehicles)
         {
             string name = vehicle.Vehicle.Type.Name;
-            AddCell(table, name);
+            AddCell(table, $"{name}, {vehicle.Vehicle.CallSign}");
             AddCell(table, $"{vehicle.Condition * 100:0} %", vehicle.Condition < VehicleRecord.MinCondition ? UiStyle.Bad : null);
             string state = vehicle.IsInWorkshop
                 ? $"Werkstatt, noch {Days(vehicle.WorkshopDaysLeft)}"
                 : vehicle.IsDeployable ? "einsatzbereit" : "nicht fahrbereit";
-            AddCell(table, state, vehicle.IsDeployable ? UiStyle.Good : UiStyle.Warning);
+            RadioStatus status = vehicle.IsDeployable ? RadioStatus.ReadyAtStation : RadioStatus.NotReady;
+            AddCell(table, $"{(int)status} – {state}", vehicle.IsDeployable ? UiStyle.Good : UiStyle.Warning);
             int cost = FireDepartment.RepairCostOf(vehicle);
             if (vehicle.IsInWorkshop || cost == 0)
                 AddCell(table, vehicle.IsInWorkshop ? "in Arbeit" : "keine Wartung nötig", UiStyle.Muted);

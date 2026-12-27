@@ -1,4 +1,5 @@
 using System;
+using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 
@@ -27,6 +28,28 @@ public static class IncidentTexts
         };
         return $"! ALARM: {NameOf(scenario.Kind)}, {scenario.Place}, {danger}";
     }
+
+    /// <summary>Hinweis für neue Spieler mit der nötigen Bedienung.</summary>
+    public static string HintFor(GuideStep step, IncidentScenario scenario) => step switch
+    {
+        GuideStep.None => string.Empty,
+        GuideStep.WaitForAlarm => "Warte auf den Alarm. Du kannst die Trupps schon einsteigen lassen.",
+        GuideStep.BoardCrew => "Trupps auswählen und mit Rechtsklick auf ein Löschfahrzeug einsteigen lassen.",
+        GuideStep.DriveToIncident => "Fahrzeug auswählen und unten „Zum Einsatzort fahren“ wählen. Auf der Karte pulsiert der Ort orange.",
+        GuideStep.WaitForArrival => "Die Fahrzeuge sind unterwegs.",
+        GuideStep.LeaveVehicle => "Löschfahrzeug auswählen und die Besatzung mit V absitzen lassen.",
+        GuideStep.Explore => "Einen Trupp auswählen und unten „Lage erkunden“ wählen.",
+        GuideStep.SecureFuel => "Kraftstoff läuft aus. Einen Trupp den Brandschutz sicherstellen lassen.",
+        GuideStep.FreeTrapped => "Einen Trupp aus zwei Kräften die Person befreien lassen.",
+        GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen, oder die Drehleiter dafür nehmen.",
+        GuideStep.ConnectHydrant => "Das Wasser im Tank geht zur Neige. Einen Trupp mit Rechtsklick auf einen Hydranten schicken.",
+        GuideStep.ExtinguishFire => scenario.HasInterior
+            ? "Einen Trupp löschen lassen. Der Innenangriff wirkt stärker, braucht aber Atemschutz."
+            : "Einen Trupp das Feuer löschen lassen.",
+        GuideStep.ReinforceAttack => "Das Feuer breitet sich aus. Setze einen weiteren Trupp zum Löschen ein.",
+        GuideStep.WaitForCrews => "Die Trupps arbeiten. Behalte Feuer und Atemluft im Blick.",
+        _ => throw new ArgumentOutOfRangeException(nameof(step))
+    };
 
     /// <summary>Lage einer Einheit im Gebäude, etwa "2. OG, Westseite".</summary>
     public static string PlaceOf(FireCell cell, Incident incident)

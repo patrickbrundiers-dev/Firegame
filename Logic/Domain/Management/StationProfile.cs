@@ -46,7 +46,7 @@ namespace FireCommand.Domain.Management
             Squads = new[] { new Squad("squad.east-attack", "Angriffstrupp Ost"), new Squad("squad.east-water", "Wassertrupp Ost") },
             Vehicles = new[] { StarterFleet.EastEngine },
             Capacity = 6,
-            Price = 15000,
+            Price = 25000,
             DailyGrant = 500
         };
 

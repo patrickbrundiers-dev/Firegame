@@ -40,6 +40,8 @@ namespace FireCommand.Application.Vehicles
     {
         public const double MaxDistanceToRoad = 30;
 
+        private const double StationRadius = 8;
+
         private const double Acceleration = 3;
         private const double TurnDegreesPerSecond = 80;
         private const double SpotSpacing = 2;
@@ -78,7 +80,16 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Lage vor dem letzten Schritt, zum Glätten der Darstellung.</summary>
         public VehiclePose PreviousPoseOf(string vehicleId) => _drivers[vehicleId].PreviousPose;
 
+        public MapPoint PositionOfNode(string roadNodeId) => _roads.PositionOf(roadNodeId);
+
         public bool IsMoving(string vehicleId) => _drivers[vehicleId].IsMoving;
+
+        /// <summary>Steht das Fahrzeug an seiner Wache, auch auf dem Stellplatz daneben?</summary>
+        public bool IsAtStation(string vehicleId)
+        {
+            Driver driver = _drivers[vehicleId];
+            return !driver.IsMoving && driver.Pose.Position.DistanceTo(driver.Home) < StationRadius;
+        }
 
         /// <summary>Noch zu fahrende Wegpunkte.</summary>
         public IEnumerable<MapPoint> RemainingPath(string vehicleId)
@@ -350,6 +361,7 @@ namespace FireCommand.Application.Vehicles
             public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway)
             {
                 Vehicle = vehicle;
+                Home = pose.Position;
                 Pose = pose;
                 PreviousPose = pose;
                 Goal = pose.Position;
@@ -357,6 +369,7 @@ namespace FireCommand.Application.Vehicles
             }
 
             public Vehicle Vehicle { get; }
+            public MapPoint Home { get; }
             public VehiclePose Pose { get; set; }
             public VehiclePose PreviousPose { get; set; }
             public MapPoint Goal { get; set; }

@@ -1,0 +1,146 @@
+using System.Collections.Generic;
+using System.Linq;
+using FireCommand.Application;
+using FireCommand.Application.CameraControl;
+using FireCommand.Application.Incidents;
+using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Fire;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.World;
+using FireCommand.Game.City;
+using FireCommand.Game.Presentation;
+using FireCommand.Game.Vehicles;
+using Godot;
+
+namespace FireCommand.Game.Audio;
+
+/// <summary>Geräusche eines Einsatzes: Fahrzeuge, Feuer, Wasser, Tore und Meldungen. Verändert die Simulation nie.</summary>
+public partial class DistrictSound : Node3D
+{
+    /// <summary>Gehört wird näher am Geschehen, als die Kamera steht, sonst wäre beim Herauszoomen alles still.</summary>
+    private const float ListenerShare = 0.4f;
+    private const float IdlePitch = 0.75f;
+    private const float PitchPerSpeed = 0.065f;
+
+    private readonly Dictionary<string, VehicleSound> _vehicles = new();
+    private readonly Dictionary<string, string> _aboard = new();
+    private readonly List<(StationGates Gates, AudioStreamPlayer3D Player)> _gates = new();
+    private readonly AudioListener3D _listener = new() { Name = "Ohr" };
+    private readonly AudioStreamPlayer _city = Sound.CreateLoop("stadt", AudioChannels.Ambience);
+    private readonly AudioStreamPlayer3D _fire = Sound.CreateAt("feuer", AudioChannels.Effects, loops: true);
+    private readonly AudioStreamPlayer3D _water = Sound.CreateAt("wasser", AudioChannels.Effects, loops: true, volumeDb: -6);
+    private readonly AudioStreamPlayer3D _tools = Sound.CreateAt("rettungsgeraet", AudioChannels.Effects, loops: true, volumeDb: -4);
+
+    private TacticalCommands _commands;
+    private CommandFeedback _feedback;
+    private StrategyCamera _camera;
+    private InterfaceSound _interface;
+
+    public void Initialize(
+        TacticalCommands commands, CommandFeedback feedback, IReadOnlyDictionary<string, VehicleNode> vehicles,
+        IEnumerable<StationGates> gates, StrategyCamera camera, InterfaceSound interfaceSound)
+    {
+        _commands = commands;
+        _feedback = feedback;
+        _camera = camera;
+        _interface = interfaceSound;
+        ProcessMode = ProcessModeEnum.Pausable;
+
+        foreach ((string id, VehicleNode node) in vehicles)
+            _vehicles.Add(id, new VehicleSound(node));
+        foreach (StationGates gate in gates)
+        {
+            AudioStreamPlayer3D player = Sound.CreateAt("tor", AudioChannels.Effects, loops: true, volumeDb: -4);
+            gate.AddChild(player);
+            _gates.Add((gate, player));
+        }
+
+        AddChild(_listener);
+        _listener.MakeCurrent();
+        AddChild(_city);
+        _city.Play();
+        Vector3 center = Incident.Area.Center.ToWorld(3);
+        foreach (AudioStreamPlayer3D player in new[] { _fire, _water, _tools })
+        {
+            AddChild(player);
+            player.Position = center;
+        }
+
+        _commands.Operations.Notified += OnNotified;
+        _commands.Crew.Changed += OnCrewChanged;
+        _commands.Selection.Changed += OnSelectionChanged;
+        _feedback.Refused += OnRefused;
+    }
+
+    private Incident Incident => _commands.Operations.Incident;
+
+    /// <summary>Fahrzeug, das gerade mit Martinhorn fährt, sonst null.</summary>
+    public string SirenVehicle { get; private set; }
+
+    public bool IsFireAudible => _fire.Playing;
+
+    public bool IsWaterAudible => _water.Playing;
+
+    public override void _ExitTree()
+    {
+        _commands.Operations.Notified -= OnNotified;
+        _commands.Crew.Changed -= OnCrewChanged;
+        _commands.Selection.Changed -= OnSelectionChanged;
+        _feedback.Refused -= OnRefused;
+        foreach (AudioStreamPlayer3D player in new[] { _fire, _water, _tools }.Concat(_gates.Select(gate => gate.Player)))
+            player.Stop();
+        _city.Stop();
+        foreach (VehicleSound vehicle in _vehicles.Values)
+            vehicle.Stop();
+    }
+
+    public override void _Process(double delta)
+    {
+        Camera3D view = GetViewport().GetCamera3D();
+        if (view != null)
+            _listener.GlobalTransform = new Transform3D(view.GlobalBasis, _camera.Focus.ToWorld().Lerp(view.GlobalPosition, ListenerShare));
+
+        // Mehrere Martinhörner gleichzeitig wären nur Lärm, das vorderste genügt.
+        SirenVehicle = Incident.Phase == IncidentPhase.Active
+            ? _vehicles.Keys.FirstOrDefault(_commands.Traffic.IsMoving)
+            : null;
+        foreach ((string id, VehicleSound vehicle) in _vehicles)
+        {
+            bool running = _commands.Crew.CrewOf(id).Count > 0 || _commands.Traffic.IsMoving(id) || _commands.Operations.Water.HasHoses(id);
+            double speed = _commands.Traffic.PreviousPoseOf(id).Position.DistanceTo(_commands.Traffic.PoseOf(id).Position) / DistrictScene.SimulationStep;
+            vehicle.Update(running, IdlePitch + (float)speed * PitchPerSpeed, SirenVehicle == id, (float)delta);
+        }
+
+        foreach ((StationGates gate, AudioStreamPlayer3D player) in _gates)
+            Sound.Keep(player, gate.IsMoving);
+
+        double heat = Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning).Sum(cell => cell.Intensity);
+        Sound.Keep(_fire, heat > 0);
+        _fire.VolumeDb = Mathf.LinearToDb(Mathf.Clamp(0.25f + (float)heat * 0.35f, 0, 1.3f));
+        Sound.Keep(_water, _commands.Operations.Tasks.Any(task => task.IsSpraying));
+        Sound.Keep(_tools, _commands.Operations.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
+    }
+
+    private void OnNotified(IncidentNotice notice, string id) => _interface.Play(notice switch
+    {
+        IncidentNotice.Alarm => "alarm",
+        IncidentNotice.PersonRescued or IncidentNotice.FireOut => "erfolg",
+        IncidentNotice.PersonLost => "verlust",
+        IncidentNotice.FuelIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir => "warnung",
+        _ => "funk"
+    });
+
+    private void OnCrewChanged(string unitId)
+    {
+        string vehicleId = _commands.Crew.VehicleOf(unitId);
+        if (vehicleId != null)
+            _aboard[unitId] = vehicleId;
+        else
+            _aboard.Remove(unitId, out vehicleId);
+        _vehicles[vehicleId].SlamDoor();
+    }
+
+    private void OnSelectionChanged() => _interface.Play("klick");
+
+    private void OnRefused(string id, RefusalReason reason) => _interface.Play("abgelehnt");
+}

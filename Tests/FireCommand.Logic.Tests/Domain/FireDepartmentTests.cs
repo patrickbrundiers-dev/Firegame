@@ -11,6 +11,35 @@ namespace FireCommand.Domain.Tests
 {
     public sealed class FireDepartmentTests
     {
+        /// <summary>Wer oft schlecht abschneidet und alles warten lässt, kommt nur langsam voran, geht aber nicht pleite.</summary>
+        [TestCase(20, false)]
+        [TestCase(60, true)]
+        [TestCase(90, true)]
+        public void Economy_CarriesEveryPlayer(int points, bool canExpand)
+        {
+            FireDepartment department = FireDepartment.CreateNew(3);
+            var report = new IncidentReport(points >= 50, points == 90 ? 0.1 : points == 60 ? 0.4 : 0.45, points == 90 ? 0 : 3, points == 20 ? 700 : 600, 0);
+            int lowest = int.MaxValue;
+            int? expansionDay = null;
+            while (department.Day <= 40)
+            {
+                foreach (VehicleRecord vehicle in department.Vehicles.Where(v => v.Condition < 0.5))
+                    department.Repair(vehicle);
+                if (department.CheckReadiness() == ManagementProblem.None)
+                    department.CompleteIncident(report, department.CreateDeployment());
+                else
+                    department.EndDay();
+                lowest = System.Math.Min(lowest, department.Budget);
+                if (department.Budget >= StationCatalog.East.Price)
+                    expansionDay ??= department.Day;
+            }
+
+            TestContext.Out.WriteLine($"WIRTSCHAFT {report.Points} Punkte: niedrigster Stand {lowest}, nach 40 Tagen {department.Budget}, "
+                + $"{department.IncidentCount} Einsätze, zweite Wache ab Tag {expansionDay}");
+            Assert.That(lowest, Is.GreaterThan(0));
+            Assert.That(expansionDay != null, Is.EqualTo(canExpand));
+        }
+
         private static readonly IncidentReport GoodReport = new IncidentReport(true, 0, 0, 200, 500);
 
         private FireDepartment _department;

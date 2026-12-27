@@ -35,7 +35,12 @@ namespace FireCommand.Application.Incidents
     {
         private const int MinSquadSize = 2;
         private const double NozzleLitersPerSecond = 8;
+
+        /// <summary>Durch das Fenster erreicht nur ein Teil des Wassers den Brand.</summary>
         private const double OutsideEffect = 0.5;
+
+        /// <summary>Ein Auto lässt sich von außen fast vollständig treffen.</summary>
+        private const double OutsideEffectOnVehicles = 0.8;
         private const double DistanceToBuilding = 10;
         private const double DistanceToVehicles = 6;
 
@@ -90,6 +95,7 @@ namespace FireCommand.Application.Incidents
 
         public Incident Incident { get; }
         public WaterSupply Water { get; }
+        public IReadOnlyCollection<Firefighter> Units => _units.Values;
         public IReadOnlyList<CrewTask> Tasks => _tasks;
 
         /// <summary>Drehleiter, die gerade eine Person rettet, sonst null.</summary>
@@ -376,7 +382,7 @@ namespace FireCommand.Application.Incidents
                     if (task.Cell == null)
                         Finish(task);
                     else
-                        Spray(task, seconds, OutsideEffect);
+                        Spray(task, seconds, Incident.Scenario.HasInterior ? OutsideEffect : OutsideEffectOnVehicles);
                     break;
                 case CrewTaskKind.AttackInside:
                     AttackFromInside(task, seconds);

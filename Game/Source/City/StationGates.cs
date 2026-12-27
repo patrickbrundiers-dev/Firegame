@@ -27,6 +27,8 @@ public partial class StationGates : Node3D
     /// <summary>Sollen die beiden Ausfahrten offen stehen?</summary>
     public bool ShouldOpen { get; set; }
 
+    public bool IsMoving => _opening != (ShouldOpen ? 1 : 0);
+
     /// <summary>Anteil, zu dem die Tore offen sind.</summary>
     public float Opening => _opening;
 

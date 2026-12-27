@@ -1,6 +1,17 @@
 # Changelog
 
-## Grafik (zur Abnahme)
+## Phase 7 – Release-Kandidat 1.0.0-rc1 (zur Abnahme)
+- Startmenü, Pausemenü, Einstellungen, Hilfe und automatischer Spielstand.
+- Übersichtskarte, Befehlsleiste und Vorschlag für den nächsten Schritt im Einsatz.
+- Funkrufname und Funkstatus für jedes Fahrzeug.
+- Befehle „Zum Einsatzort fahren“ und „Alle abbauen und aufsitzen“.
+- Geräusche für Fahrzeuge, Feuer, Wasser, Stadt und Meldungen mit getrennten Lautstärken.
+- Drei Grafikstufen, Vollbild und Anzeige der Bildrate.
+- Vergütung neu abgestimmt, Feuerwache Ost kostet 25.000 € statt 15.000 €.
+- Ein Strahlrohr löscht Fahrzeugbrände langsamer, ein zweiter Trupp hilft.
+- Installationsprogramm für Windows, in GitHub Actions unter Windows geprüft.
+
+## Grafik
 - Einsatzkräfte im bestätigten Look mit Skelett, Laufen, Löschen, Knien, Geräteeinsatz und Atemschutz.
 - HLF 20, LF 10 und DLK 23/12 nach Rückmeldung neu gebaut: gewölbtes Fahrerhaus mit Innenraum, Rollläden, Warnmarkierung, Dachausrüstung und Haspeln.
 - Räder drehen und lenken, Türen öffnen sich, Einsatzkräfte steigen sichtbar ein und aus.
