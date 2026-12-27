@@ -1,34 +1,31 @@
 # PHASE 1 – STATUS
 
-Stand: 27.12.2026. Die Skripte sind geschrieben, wurden aber noch **nicht** in Unity ausgeführt.
+Stand: 27.12.2026. Engine: Godot 4.8 (.NET).
 
-![Vorschau der Teststadt](Images/phase-1-vorschau-stadt.png)
+![Stadtgebiet](Images/phase-1-stadt.png)
+![Feuerwache](Images/phase-1-wache.png)
+![Einsatzort](Images/phase-1-einsatzort.png)
 
-*Vorschau aus den Stadtdaten des Spiels, außerhalb von Unity gerendert. Kein Bild aus dem laufenden Spiel.*
+*Bilder aus dem laufenden Spiel, aufgenommen ohne Grafikkarte. Die angezeigte Bildrate ist deshalb nicht aussagekräftig.*
 
 | Nr. | Arbeitspaket | Stand |
 |---|---|---|
-| 1.1 | Unity-Projekt | Editor-Version, Paketliste und Einrichtungsskript vorhanden. Erstes Öffnen steht aus |
-| 1.2 | Greybox-Stadt | Daten getestet, Aufbau in Unity steht aus |
-| 1.3 | Kamera | Rechenlogik getestet, Bedienung in Unity steht aus |
-| 1.4 | Personennavigation | Skript und PlayMode-Tests geschrieben, nicht ausgeführt |
+| 1.1 | Spielprojekt anlegen | Fertig, mit Godot statt Unity |
+| 1.2 | Greybox-Stadt | Fertig: Straßen, Wache, Mehrfamilienhaus, Gewerbe, Wohnhäuser, Hydranten |
+| 1.3 | Kamera | Umgesetzt, Rechenlogik getestet. Bedienung mit echter Maus noch nicht geprüft |
+| 1.4 | Personennavigation | Fertig und getestet |
 | 1.5 | Straßengraph | Fertig und getestet |
-| 1.6 | Windows-Build und Messung | Build-Skript geschrieben, nicht ausgeführt. Die Testszene zeigt die Bildrate an |
+| 1.6 | Windows-Build und Messung | Der Build wird bei jedem Pull Request erstellt und unter Windows ohne Bildausgabe gestartet. Die Messung der Bildrate auf einem echten PC steht aus |
 
 ## Tests
-- 28 von 28 Logik-Tests bestanden: `dotnet test Tests/FireCommand.Logic.Tests`.
-- Die Laufzeit-Skripte wurden gegen die Schnittstellen von Unity 2021.3 kompiliert, das Input System dabei nur als Platzhalter. Das ersetzt keine Prüfung mit 6000.7.1f1.
-- Die Editor-Skripte und PlayMode-Tests sind ungeprüft.
+- Logik: `dotnet test Tests/FireCommand.Logic.Tests` (28 Tests)
+- Stadt und Navigation: `godot --path Game --headless res://Tests/WalkerTest.tscn` (7 Prüfungen)
+- Beides läuft bei jedem Pull Request. Dort entsteht auch das Windows-Programm `FireCommand-Windows`.
 
-## Erster Start am Windows-PC
-1. Unity Hub installieren und darüber den Editor `6000.7.1f1` mit „Windows Build Support“.
-2. Im Hub „Add project from disk“ wählen und den Ordner `Game` öffnen.
-3. Falls Unity fragt, das neue Input System aktivieren und den Editor neu starten lassen.
-4. Im Menü **Fire Command > Projekt einrichten** wählen.
-5. Szene `Assets/FireCommand/Scenes/DistrictTest` öffnen und auf Play drücken.
-6. Tests über **Window > General > Test Runner** ausführen.
+## Spielbilder aufnehmen
+Unter Linux ohne Grafikkarte, vorher einmal `dotnet build Game/FireCommand.sln`:
 
-Die dabei erzeugten Dateien (`.meta`, `ProjectSettings`, `packages-lock.json`, Szene) gehören ins Repository.
+`xvfb-run -a -s "-screen 0 1600x900x24" godot --path Game --rendering-driver opengl3 --rendering-method gl_compatibility --fixed-fps 10 -- --screenshot=/tmp/spiel.png`
 
 ## Bedienung der Testszene
 Rechtsklick: Testfigur gehen lassen. Mausrad: Zoom. Mittlere Maustaste: drehen. Bildschirmrand oder WASD: verschieben. Leertaste: Pause.

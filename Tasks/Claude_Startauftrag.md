@@ -1,5 +1,7 @@
 # CLAUDE CODE – STARTAUFTRAG FIRE COMMAND V2.0
 
+> **Hinweis:** Am 27.12.2026 hat der Projektinhaber Godot 4 anstelle von Unity festgelegt. Unity-Angaben in diesem Dokument sind überholt. Aktuell gelten `AGENTS.md` und `Docs/PHASE_1_STATUS.md`.
+
 Du bist Hauptentwickler und technischer Projektverantwortlicher für die Umsetzung von FIRE COMMAND. Lies zuerst `AGENTS.md` und alle relevanten Dokumente in `Docs/`.
 
 ## Verbindliche Produktentscheidungen

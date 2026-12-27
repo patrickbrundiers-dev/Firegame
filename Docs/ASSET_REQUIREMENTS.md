@@ -4,7 +4,7 @@
 Mitteleuropäisches Feuerwehrumfeld, leicht stilisiert-realistisch. Aus isometrischer Kamera müssen Einheiten, Fahrzeuge, Gefahren und Interaktionsziele klar lesbar sein.
 
 ## Maßstab
-Vor Asset-Produktion eine verbindliche Unity-Maßstabskonvention festlegen (z. B. 1 Unity Unit = 1 Meter) und in allen Modellen anwenden.
+Vor Asset-Produktion eine verbindliche Maßstabskonvention festlegen (1 Godot-Einheit = 1 Meter) und in allen Modellen anwenden.
 
 ## Erste benötigte Assets
 ### Fahrzeuge

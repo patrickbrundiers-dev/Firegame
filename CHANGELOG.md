@@ -2,8 +2,9 @@
 
 ## Phase 1 – 3D-Welt (in Arbeit)
 - Straßennetz, erstes Stadtgebiet und Kamerasteuerung mit Tests ergänzt.
-- Unity-Skripte für Greybox-Stadt, Personennavigation, Testszene, Projekteinrichtung und Windows-Build ergänzt; noch nicht in Unity ausgeführt.
-- Unity 6.7 LTS (6000.7.1f1) festgelegt.
+- Umstieg von Unity auf Godot 4.8 auf Entscheidung des Projektinhabers.
+- Greybox-Stadt, Personennavigation und Testszene in Godot umgesetzt.
+- Automatische Tests, Windows-Build und Startprüfung unter Windows bei jedem Pull Request.
 - Bieberfelde als Referenz dokumentiert.
 
 ## Phase 0 – Projektfundament

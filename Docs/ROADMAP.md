@@ -1,7 +1,7 @@
 # ROADMAP UND MEILENSTEINE
 
 ## M0 – Projektfundament
-Ergebnis: Unity-Projektentscheidung dokumentiert, Repository, Regeln, Architektur, Testskelett und Buildprozess vorbereitet.
+Ergebnis: Engine-Entscheidung dokumentiert, Repository, Regeln, Architektur, Testskelett und Buildprozess vorbereitet.
 Abnahme: Dokumente vollständig, offene technische Fragen benannt, keine unfreigegebene Gameplay-Implementierung.
 
 ## M1 – 3D-Welt und Kamera

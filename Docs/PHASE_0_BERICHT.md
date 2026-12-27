@@ -1,5 +1,7 @@
 # PHASE 0 – BERICHT UND VORSCHLAG FÜR PHASE 1
 
+> **Hinweis:** Am 27.12.2026 hat der Projektinhaber Godot 4 anstelle von Unity festgelegt. Unity-Angaben in diesem Dokument sind überholt. Aktuell gelten `AGENTS.md` und `Docs/PHASE_1_STATUS.md`.
+
 Stand: 27.12.2026. Der Projektinhaber hat Phase 1 am selben Tag mit Unity 6.7 LTS freigegeben. Fortschritt: [PHASE_1_STATUS.md](PHASE_1_STATUS.md).
 
 ## 1. Kurzfassung

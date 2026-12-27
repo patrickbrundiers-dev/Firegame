@@ -4,7 +4,7 @@
 Entwickle FIRE COMMAND als eigenständiges, modular aufgebautes 3D-Echtzeitstrategiespiel für Windows-PC. Dieses Dokument gilt für alle KI-Agenten und Entwickler im Repository.
 
 ## Nicht verhandelbare Produktentscheidungen
-1. Unity 6 LTS, C#, URP, Windows x64.
+1. Godot 4 (.NET), C#, Windows x64. Am 27.12.2026 vom Projektinhaber anstelle von Unity festgelegt.
 2. 3D-Welt mit isometrischer, frei drehbarer und zoombarer Kamera.
 3. Einsatzsimulation und Feuerwehrmanagement sind gleichwertige Hauptsäulen.
 4. Hybrides Spielgefühl: glaubwürdige Systeme, verständliche Bedienung.
@@ -30,16 +30,16 @@ Entwickle FIRE COMMAND als eigenständiges, modular aufgebautes 3D-Echtzeitstrat
 - Simulation, Präsentation, Eingabe und Persistenz trennen.
 - Abhängigkeiten möglichst über Interfaces und klar definierte Events.
 - Keine monolithischen God-Objects oder unkontrollierten Singletons.
-- ScriptableObjects für statische Spieldaten und Konfigurationen.
+- Statische Spieldaten und Konfigurationen als eigene Daten, getrennt vom Laufzeitzustand.
 - Laufzeit-Zustände nicht versehentlich als globale Asset-Daten speichern.
 - Missions- und Einsatzdefinitionen datengetrieben halten.
-- Unity ECS/DOTS nur nach messbarem Performancebedarf einführen.
+- Datenorientierte Sonderlösungen nur nach messbarem Performancebedarf einführen.
 - Kein Multiplayer-Framework und keine Netzwerkabhängigkeit hinzufügen.
 - Speichern/Laden versionieren und migrationsfähig planen.
 
-## Unity- und C#-Regeln
-- Unity-API-Aufrufe nur dort, wo sie benötigt werden; reine Simulationslogik möglichst engine-agnostisch halten.
-- Keine unnötigen `Update()`-Schleifen pro Objekt; zentrale Ticks oder Events bevorzugen, wenn sinnvoll.
+## Godot- und C#-Regeln
+- Reine Spiellogik liegt in `Logic/` und verweist nicht auf Godot. Godot-Aufrufe gehören nach `Game/`.
+- Keine unnötigen `_Process()`-Schleifen pro Objekt; zentrale Ticks oder Events bevorzugen, wenn sinnvoll.
 - Zeitabhängige Simulation über kontrollierte Simulationszeit führen.
 - Zufallsgeneratoren seedbar machen, damit Tests reproduzierbar sind.
 - Null-/Fehlerzustände explizit behandeln.
@@ -47,8 +47,8 @@ Entwickle FIRE COMMAND als eigenständiges, modular aufgebautes 3D-Echtzeitstrat
 - Keine Asset- oder Paketabhängigkeit ohne Begründung.
 
 ## Qualitätssicherung
-- EditMode-Tests für deterministische Logik.
-- PlayMode-Tests für Szenen, Navigation und Interaktionen.
+- NUnit-Tests in `Tests/` für deterministische Logik.
+- Godot-Testszenen in `Game/Tests/` für Szenen, Navigation und Interaktionen.
 - Kritische Tests für Befehlszustände, Navigation, Feuer, Wasser, Rettung und Save/Load.
 - Vor Meilensteinabnahme einen Windows-x64-Build erstellen und manuell smoke-testen.
 - Codex prüft Architektur, Korrektheit, Risiken und Testabdeckung unabhängig.

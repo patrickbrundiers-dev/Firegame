@@ -10,12 +10,15 @@ Eigenständiges 3D-Feuerwehr-Echtzeitstrategiespiel für Windows-PC.
 - KI unterstützt die Ausführung erteilter Aufträge; die taktischen Entscheidungen bleiben beim Spieler
 - Weltwachstum: kleines Stadtgebiet → Stadt → Region → Großregion
 - Einzelspieler-only, lokale Simulation und Spielstände
-- Unity 6 LTS, C#, URP, Windows x64
+- Godot 4.8 (.NET), C#, Windows x64 (ersetzt Unity seit dem 27.12.2026)
 
 ## Aktueller Stand
 Phase 1 läuft: [Docs/PHASE_1_STATUS.md](Docs/PHASE_1_STATUS.md). Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
 
-Logik-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/FireCommand.Logic.Tests`
+Voraussetzungen: .NET 10 SDK und [Godot 4.8, Ausgabe „.NET“](https://godotengine.org/download/archive/4.8-stable/).
+
+- Logik-Tests: `dotnet test Tests/FireCommand.Logic.Tests`
+- Spiel öffnen: in Godot `Game/project.godot` importieren und starten
 
 ## Einstieg für Claude Code
 1. Repository in ein lokales Arbeitsverzeichnis entpacken.
@@ -33,9 +36,10 @@ Logik-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/Fir
 - `Docs/`: Game Design, Architektur, Systeme, Roadmap, Tests und Assetspezifikation
 - `Tasks/`: Startauftrag für Claude und Review-Auftrag für Codex
 - `Plans/`: Entwicklungsplan und Meilensteinplan
-- `Game/`: Unity-Projekt
-- `Tests/`: Testlauf der Spiellogik ohne Unity
-- `Assets/`: Konzeptreferenzen (nicht Teil des Unity-Projekts) und eigens erstellte schematische UI-/Icon-Referenzen
+- `Logic/`: Spiellogik ohne Godot
+- `Game/`: Godot-Projekt
+- `Tests/`: Tests der Spiellogik
+- `Assets/`: Konzeptreferenzen (nicht Teil des Spiels) und eigens erstellte schematische UI-/Icon-Referenzen
 
 ## Hinweis zu Assets
 Die enthaltenen Grafiken sind Konzept- und Platzhalterreferenzen, keine fertigen, produktionsreifen 3D-Modelle oder lizenzierten Fahrzeugdaten. Vor Veröffentlichung müssen alle externen Assets und Marken-/Fahrzeugdarstellungen auf Nutzungsrechte geprüft werden.

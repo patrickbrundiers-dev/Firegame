@@ -4,19 +4,19 @@
 Modulare, testbare Singleplayer-Architektur. Keine Netzwerk- oder Multiplayer-Abhängigkeit.
 
 ## Technologie
-- Unity 6 LTS (konkrete Patchversion bei Projektanlage fixieren)
+- Godot 4.8, Ausgabe „.NET“ (Version fixiert, Wechsel nur bewusst)
 - C#
-- URP
-- Unity Input System
-- Unity AI Navigation/NavMesh, sofern für den gewählten Unity-Stand passend
-- Unity Test Framework
+- Godot-Renderer „Forward+“
+- Godot-Eingabe
+- Godot NavigationServer3D für Personen
+- NUnit für Logik, Godot-Testszenen für Integration
 - SQLite nur falls die Spielstand-/Managementanforderungen es rechtfertigen; für erste Prototypen kann versioniertes JSON ausreichend sein.
 
 ## Schichten
 1. Presentation: Kamera, Animation, VFX, Audio, UI.
 2. Application: Spielerbefehle, Einsatzabläufe, Use Cases.
 3. Domain/Simulation: Einheitenzustände, Feuer, Wasser, Missionen, Managementregeln.
-4. Infrastructure: Speichern/Laden, Konfiguration, Unity-Adapter.
+4. Infrastructure: Speichern/Laden, Konfiguration, Godot-Adapter.
 
 ## Modulgrenzen
 - Core: Spielzeit, Spielzustand, Event-/Service-Komposition.
@@ -51,10 +51,10 @@ Zentrale, kontrollierte Simulationsuhr. Kritische Simulationen laufen in definie
 Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung.
 
 ## Persistenz
-Spielstände lokal und versioniert. Save DTOs getrennt von Unity-MonoBehaviours und ScriptableObjects. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern.
+Spielstände lokal und versioniert. Save DTOs getrennt von Godot-Knoten und Ressourcen. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern.
 
 ## Performance
 Früh Profiling auf repräsentativer Testszene. Keine vorschnelle ECS-Einführung. Objekt-Pooling für häufige VFX/temporäre Objekte, wenn Messungen es rechtfertigen. Sichtbarkeit und Simulationstakt für größere Weltbereiche später optimieren.
 
 ## Tests
-Domain-Logik bevorzugt ohne Unity-Szene testbar. EditMode für Regeln; PlayMode für Integration, Navigation, UI und Szenen.
+Domain-Logik bevorzugt ohne Godot-Szene testbar. NUnit für Regeln; Godot-Testszenen für Integration, Navigation, UI und Szenen.

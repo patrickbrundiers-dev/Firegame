@@ -1,19 +1,10 @@
-# Unity (Projektordner Game/)
-/Game/[Ll]ibrary/
-/Game/[Tt]emp/
-/Game/[Oo]bj/
-/Game/[Bb]uild/
-/Game/[Bb]uilds/
-/Game/[Ll]ogs/
-/Game/[Uu]ser[Ss]ettings/
-/Game/[Mm]emoryCaptures/
-/Game/*.csproj
-/Game/*.sln
-/Game/*.slnx
+# Godot
+/Game/.godot/
+/Builds/
 
 # .NET
-/Tests/**/bin/
-/Tests/**/obj/
+bin/
+obj/
 TestResults/
 
 # IDE / Betriebssystem

@@ -1,21 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Führt dieselben EditMode-Tests ohne Unity-Editor aus. Die Quellen liegen nur in Game/. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <LangVersion>9.0</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Game/Assets/FireCommand/Core/**/*.cs" LinkBase="Core" />
-    <Compile Include="../../Game/Assets/FireCommand/Domain/**/*.cs" LinkBase="Domain" />
-    <Compile Include="../../Game/Assets/FireCommand/Application/**/*.cs" LinkBase="Application" />
-    <Compile Include="../../Game/Assets/FireCommand/Tests/EditMode/**/*.cs" LinkBase="Tests/EditMode" />
-  </ItemGroup>
-  <ItemGroup>
+    <ProjectReference Include="../../Logic/FireCommand.Logic.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />

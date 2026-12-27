@@ -1,8 +1,8 @@
 # TEST STRATEGY
 
 ## Testebenen
-- EditMode: Domain-Regeln, Zustandsautomaten, Brand-/Wasserregeln, Auftragsvalidierung.
-- PlayMode: Szenenintegration, Auswahl, Input, Navigation, Fahrzeugbewegung, Interaktionen.
+- NUnit (`Tests/`): Domain-Regeln, Zustandsautomaten, Brand-/Wasserregeln, Auftragsvalidierung.
+- Godot-Testszenen (`Game/Tests/`): Szenenintegration, Auswahl, Input, Navigation, Fahrzeugbewegung, Interaktionen.
 - Build Smoke Test: Windows x64 Start, Hauptmenü, Laden/Starten einer Testmission, Speichern/Laden.
 
 ## Kritische Testfälle
