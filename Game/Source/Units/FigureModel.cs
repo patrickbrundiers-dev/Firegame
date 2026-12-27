@@ -1,0 +1,200 @@
+using System;
+using Godot;
+
+namespace FireCommand.Game.Units;
+
+/// <summary>Bewegliche Personenfigur mit Skelett. Haltung und Schritte werden zur Laufzeit berechnet.</summary>
+public partial class FigureModel : Node3D
+{
+    private const string Folder = "res://Assets/Figuren/";
+    private const float BlendPerSecond = 9f;
+    private const float WalkSpeed = 1.4f;
+    private const float RunSpeed = 4f;
+    private const float WalkStride = 1.45f;
+    private const float RunStride = 2.7f;
+
+    /// <summary>Höhe des Kniegelenks über dem Boden, wenn die Figur kniet.</summary>
+    private const float KneeRadius = 0.07f;
+    private const float AnkleHeight = 0.10f;
+
+    private static ShaderMaterial _clothing;
+    private static ShaderMaterial _equipment;
+
+    private Skeleton3D _skeleton;
+    private Bone _hips, _belly, _chest, _head;
+    private Bone _upperArmLeft, _lowerArmLeft, _handLeft, _upperArmRight, _lowerArmRight, _handRight;
+    private Bone _thighLeft, _shinLeft, _footLeft, _thighRight, _shinRight, _footRight;
+    private Node3D _nozzle;
+    private Node3D _mask;
+    private FigurePose _pose;
+    private float _cycle;
+    private double _seconds;
+    private float _thighLength;
+    private float _shinLength;
+
+    public bool HoldsNozzle
+    {
+        get => _nozzle?.Visible ?? false;
+        set => SetVisible(_nozzle, value);
+    }
+
+    public bool WearsMask
+    {
+        get => _mask?.Visible ?? false;
+        set => SetVisible(_mask, value);
+    }
+
+    public static FigureModel CreateFirefighter(bool withApparatus, double phase)
+    {
+        _clothing ??= CreateClothing();
+        _equipment ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/geraet.gdshader") };
+        FigureModel figure = Load("einsatzkraft", phase);
+        foreach (Node child in figure._skeleton.GetChildren())
+        {
+            if (child is MeshInstance3D mesh)
+                mesh.MaterialOverride = mesh.Name == "Einsatzkraft" ? _clothing : _equipment;
+        }
+
+        figure._nozzle = figure._skeleton.GetNode<Node3D>("Strahlrohr");
+        figure._mask = figure._skeleton.GetNode<Node3D>("Maske");
+        figure._skeleton.GetNode<Node3D>("Atemschutz").Visible = withApparatus;
+        figure.HoldsNozzle = false;
+        figure.WearsMask = false;
+        return figure;
+    }
+
+    /// <param name="variant">Wählt eine der vorhandenen Zivilpersonen.</param>
+    public static FigureModel CreateCivilian(int variant)
+    {
+        string name = Math.Abs(variant) % 2 == 0 ? "person_a" : "person_b";
+        FigureModel figure = Load(name, 0);
+        var material = new StandardMaterial3D
+        {
+            AlbedoTexture = GD.Load<Texture2D>($"{Folder}{name}.png"),
+            Roughness = 0.8f,
+            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
+            AlphaScissorThreshold = 0.35f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled
+        };
+        figure._skeleton.GetNode<MeshInstance3D>("Person").MaterialOverride = material;
+        return figure;
+    }
+
+    /// <param name="metersPerSecond">Tatsächliche Geschwindigkeit, damit die Schritte zum Weg passen.</param>
+    public void Animate(FigureActivity activity, float metersPerSecond, float delta)
+    {
+        _seconds += delta;
+        FigurePose target;
+        if (metersPerSecond > 0.2f)
+        {
+            float effort = Mathf.Clamp((metersPerSecond - WalkSpeed) / (RunSpeed - WalkSpeed), 0, 1);
+            _cycle = Mathf.PosMod(_cycle + metersPerSecond / Mathf.Lerp(WalkStride, RunStride, effort) * Mathf.Tau * delta, Mathf.Tau);
+            target = FigurePose.Stride(_cycle, effort);
+        }
+        else
+        {
+            target = FigurePose.Of(activity, _seconds);
+        }
+
+        // Im Lauf muss die Haltung den Schritten rasch folgen, sonst schleifen die Füße.
+        float rate = metersPerSecond > 0.2f ? BlendPerSecond * 3 : BlendPerSecond;
+        _pose = _pose.Lerp(target, 1 - Mathf.Exp(-rate * delta));
+        Apply();
+    }
+
+    private static FigureModel Load(string name, double phase)
+    {
+        var figure = new FigureModel { Name = "Figur", _seconds = phase };
+        var scene = GD.Load<PackedScene>($"{Folder}{name}.glb").Instantiate<Node3D>();
+        figure.AddChild(scene);
+        figure._skeleton = (Skeleton3D)scene.FindChild("Skeleton3D", owned: false);
+        figure.FindBones();
+        figure.Apply();
+        return figure;
+    }
+
+    private static ShaderMaterial CreateClothing()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/einsatzkraft.gdshader") };
+        foreach (string map in new[] { "farbe", "material", "normalen" })
+            material.SetShaderParameter(map, GD.Load<Texture2D>($"{Folder}einsatzkraft_{map}.png"));
+        return material;
+    }
+
+    private static void SetVisible(Node3D node, bool visible)
+    {
+        if (node != null)
+            node.Visible = visible;
+    }
+
+    private void FindBones()
+    {
+        Bone Find(string name) => new(_skeleton, name);
+        (_hips, _belly, _chest, _head) = (Find("Hueften"), Find("Bauch"), Find("Brust"), Find("Kopf"));
+        (_upperArmLeft, _lowerArmLeft, _handLeft) = (Find("OberarmL"), Find("UnterarmL"), Find("HandL"));
+        (_upperArmRight, _lowerArmRight, _handRight) = (Find("OberarmR"), Find("UnterarmR"), Find("HandR"));
+        (_thighLeft, _shinLeft, _footLeft) = (Find("OberschenkelL"), Find("UnterschenkelL"), Find("FussL"));
+        (_thighRight, _shinRight, _footRight) = (Find("OberschenkelR"), Find("UnterschenkelR"), Find("FussR"));
+        _thighLength = _thighLeft.Height - _shinLeft.Height;
+        _shinLength = _shinLeft.Height - _footLeft.Height;
+    }
+
+    private void Apply()
+    {
+        _hips.Turn(_pose.Hips);
+        _belly.Turn(_pose.Belly);
+        _chest.Turn(_pose.Chest);
+        _head.Turn(_pose.Head);
+        _upperArmLeft.Turn(_pose.UpperArmLeft);
+        _lowerArmLeft.Turn(_pose.LowerArmLeft);
+        _handLeft.Turn(_pose.HandLeft);
+        _upperArmRight.Turn(_pose.UpperArmRight);
+        _lowerArmRight.Turn(_pose.LowerArmRight);
+        _handRight.Turn(_pose.HandRight);
+        _thighLeft.Turn(_pose.ThighLeft);
+        _shinLeft.Turn(_pose.ShinLeft);
+        _footLeft.Turn(_pose.FootLeft);
+        _thighRight.Turn(_pose.ThighRight);
+        _shinRight.Turn(_pose.ShinRight);
+        _footRight.Turn(_pose.FootRight);
+
+        // Die Hüfte sinkt so weit ab, dass das tiefere Bein den Boden berührt.
+        float reach = Mathf.Max(ReachOf(_pose.ThighLeft.X, _pose.ShinLeft.X), ReachOf(_pose.ThighRight.X, _pose.ShinRight.X));
+        _hips.Lower(_thighLength + _shinLength + AnkleHeight - reach);
+    }
+
+    private float ReachOf(float thigh, float knee)
+    {
+        float toKnee = _thighLength * Mathf.Cos(thigh);
+        return Mathf.Max(toKnee + KneeRadius, toKnee + _shinLength * Mathf.Cos(thigh + knee) + AnkleHeight);
+    }
+
+    /// <summary>Knochen, der sich um die Achsen der ganzen Figur drehen lässt, gleich wie er im Modell ausgerichtet ist.</summary>
+    private sealed class Bone
+    {
+        private readonly Skeleton3D _skeleton;
+        private readonly int _index;
+        private readonly Quaternion _toParent;
+        private readonly Quaternion _own;
+        private readonly Vector3 _restPosition;
+
+        public Bone(Skeleton3D skeleton, string name)
+        {
+            _skeleton = skeleton;
+            _index = skeleton.FindBone(name);
+            int parent = skeleton.GetBoneParent(_index);
+            Transform3D rest = skeleton.GetBoneGlobalRest(_index);
+            _own = rest.Basis.GetRotationQuaternion();
+            _toParent = parent < 0 ? Quaternion.Identity : skeleton.GetBoneGlobalRest(parent).Basis.GetRotationQuaternion().Inverse();
+            _restPosition = skeleton.GetBoneRest(_index).Origin;
+            Height = rest.Origin.Y;
+        }
+
+        public float Height { get; }
+
+        public void Turn(Vector3 angles) =>
+            _skeleton.SetBonePoseRotation(_index, _toParent * Quaternion.FromEuler(angles) * _own);
+
+        public void Lower(float distance) => _skeleton.SetBonePosePosition(_index, _restPosition + Vector3.Down * distance);
+    }
+}

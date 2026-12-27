@@ -1,48 +1,92 @@
+using System.Linq;
 using Godot;
 
 namespace FireCommand.Game.Incidents;
 
-/// <summary>Erzeugt die Effekte des Einsatzes ohne externe Grafikdateien.</summary>
+/// <summary>Erzeugt die Partikeleffekte des Einsatzes und Beschriftungen in der Welt.</summary>
 public static class ParticleFactory
 {
     private const float JetSeconds = 0.9f;
     private const float Gravity = 9.8f;
 
-    private static readonly Texture2D SoftDot = CreateSoftDot();
+    private static readonly Texture2D FlameShape = GD.Load<Texture2D>("res://Assets/Effekte/flamme.png");
+
+    /// <summary>Weiche Rauchwolke, auch für Rußspuren an der Wand.</summary>
+    public static Texture2D Puff { get; } = GD.Load<Texture2D>("res://Assets/Effekte/rauch.png");
 
     public static CpuParticles3D CreateFlames()
     {
-        CpuParticles3D particles = Create(26, 0.8f, 0.9f);
+        CpuParticles3D particles = Create(30, 0.75f, 1.15f, FlameShape, glowing: false);
         particles.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
-        particles.EmissionBoxExtents = new Vector3(0.5f, 0.3f, 0.2f);
+        particles.EmissionBoxExtents = new Vector3(0.5f, 0.25f, 0.12f);
         particles.Direction = Vector3.Up;
-        particles.Spread = 15;
-        particles.Gravity = Vector3.Up * 2;
-        particles.InitialVelocityMin = 1.2f;
-        particles.InitialVelocityMax = 2.8f;
-        particles.ColorRamp = Ramp(new Color(1f, 0.62f, 0.10f, 0.95f), new Color(0.85f, 0.12f, 0.02f, 0));
+        particles.Spread = 12;
+        particles.Gravity = Vector3.Up * 2.5f;
+        particles.InitialVelocityMin = 1.0f;
+        particles.InitialVelocityMax = 2.4f;
+        particles.AngleMin = -14;
+        particles.AngleMax = 14;
+        particles.ScaleAmountCurve = Shape((0, 0.55f), (0.3f, 1), (1, 0.25f));
+        particles.ColorRamp = Ramp((0, new Color(1.7f, 0.95f, 0.30f, 0)), (0.12f, new Color(1.8f, 0.80f, 0.16f, 0.9f)),
+            (0.55f, new Color(1.4f, 0.32f, 0.03f, 0.75f)), (1, new Color(0.35f, 0.03f, 0, 0)));
+        return particles;
+    }
+
+    public static CpuParticles3D CreateSparks()
+    {
+        CpuParticles3D particles = Create(9, 1.8f, 0.055f, Puff, glowing: true);
+        particles.Direction = Vector3.Up;
+        particles.Spread = 28;
+        particles.Gravity = new Vector3(0.5f, 0.6f, 0);
+        particles.InitialVelocityMin = 1.5f;
+        particles.InitialVelocityMax = 3.5f;
+        particles.ColorRamp = Ramp((0, new Color(1, 0.75f, 0.35f)), (0.7f, new Color(1, 0.35f, 0.05f)), (1, new Color(0.6f, 0.05f, 0, 0)));
         return particles;
     }
 
     public static CpuParticles3D CreateSmoke()
     {
-        CpuParticles3D particles = Create(14, 4f, 1.6f);
+        CpuParticles3D particles = Create(30, 7f, 1.9f, Puff, glowing: false);
         particles.Direction = Vector3.Up;
-        particles.Spread = 14;
-        particles.Gravity = new Vector3(0.35f, 0.3f, 0);
-        particles.InitialVelocityMin = 1.5f;
-        particles.InitialVelocityMax = 2.6f;
+        particles.Spread = 13;
+        particles.Gravity = new Vector3(0.32f, 0.22f, 0);
+        particles.InitialVelocityMin = 1.3f;
+        particles.InitialVelocityMax = 2.3f;
+        particles.AngleMin = -180;
+        particles.AngleMax = 180;
+        particles.AngularVelocityMin = -14;
+        particles.AngularVelocityMax = 14;
         particles.ScaleAmountMin = 1;
-        particles.ColorRamp = Ramp(new Color(0.09f, 0.09f, 0.10f, 0.55f), new Color(0.25f, 0.25f, 0.27f, 0));
+        particles.ScaleAmountCurve = Shape((0, 0.35f), (0.3f, 0.9f), (1, 1.9f));
+        particles.ColorRamp = Ramp((0, new Color(0.10f, 0.09f, 0.09f, 0)), (0.08f, new Color(0.10f, 0.09f, 0.09f, 0.72f)),
+            (0.5f, new Color(0.20f, 0.19f, 0.19f, 0.48f)), (1, new Color(0.42f, 0.42f, 0.43f, 0)));
         return particles;
     }
 
+    /// <summary>Wasserstrahl aus gestreckten Tropfen, die in Flugrichtung zeigen.</summary>
     public static CpuParticles3D CreateJet()
     {
-        CpuParticles3D particles = Create(160, JetSeconds, 0.35f);
-        particles.Spread = 1.2f;
+        CpuParticles3D particles = Create(320, JetSeconds, 1, Puff, glowing: false);
+        particles.Mesh = CreateStreak();
+        particles.ParticleFlagAlignY = true;
+        particles.Spread = 0.9f;
         particles.Gravity = Vector3.Down * Gravity;
-        particles.ColorRamp = Ramp(new Color(0.75f, 0.88f, 1f, 0.95f), new Color(0.85f, 0.93f, 1f, 0.6f));
+        particles.ScaleAmountCurve = Shape((0, 0.35f), (0.5f, 0.9f), (1, 1.7f));
+        particles.ColorRamp = Ramp((0, new Color(0.90f, 0.96f, 1f, 0.85f)), (0.7f, new Color(0.85f, 0.93f, 1f, 0.55f)), (1, new Color(0.9f, 0.95f, 1f, 0.15f)));
+        return particles;
+    }
+
+    /// <summary>Sprühnebel dort, wo der Strahl auftrifft.</summary>
+    public static CpuParticles3D CreateSpray()
+    {
+        CpuParticles3D particles = Create(26, 1.1f, 0.9f, Puff, glowing: false);
+        particles.Direction = Vector3.Up;
+        particles.Spread = 80;
+        particles.Gravity = Vector3.Down * 2.5f;
+        particles.InitialVelocityMin = 0.8f;
+        particles.InitialVelocityMax = 2.4f;
+        particles.ScaleAmountCurve = Shape((0, 0.4f), (1, 1.6f));
+        particles.ColorRamp = Ramp((0, new Color(0.92f, 0.96f, 1f, 0.40f)), (1, new Color(0.95f, 0.97f, 1f, 0)));
         return particles;
     }
 
@@ -69,41 +113,59 @@ public static class ParticleFactory
         OutlineSize = 14
     };
 
-    private static CpuParticles3D Create(int amount, float seconds, float size) => new()
+    private static CpuParticles3D Create(int amount, float seconds, float size, Texture2D texture, bool glowing) => new()
     {
         Emitting = false,
         Amount = amount,
         Lifetime = seconds,
         LocalCoords = false,
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        Mesh = new QuadMesh
+        Mesh = new QuadMesh { Size = Vector2.One * size, Material = CreateMaterial(texture, glowing, BaseMaterial3D.BillboardModeEnum.Particles) }
+    };
+
+    private static StandardMaterial3D CreateMaterial(Texture2D texture, bool glowing, BaseMaterial3D.BillboardModeEnum billboard) => new()
+    {
+        AlbedoTexture = texture,
+        VertexColorUseAsAlbedo = true,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BlendMode = glowing ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        BillboardMode = billboard,
+        BillboardKeepScale = true
+    };
+
+    /// <summary>Zwei gekreuzte Flächen, damit der Tropfen aus jeder Richtung sichtbar ist.</summary>
+    private static ArrayMesh CreateStreak()
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (Vector3 side in new[] { Vector3.Right * 0.07f, Vector3.Back * 0.07f })
         {
-            Size = Vector2.One * size,
-            Material = new StandardMaterial3D
+            Vector3 up = Vector3.Up * 0.75f;
+            (Vector3 Place, Vector2 Uv)[] corners = { (-side - up, new(0, 1)), (side - up, new(1, 1)), (side + up, new(1, 0)), (-side + up, new(0, 0)) };
+            foreach (int index in new[] { 0, 1, 2, 0, 2, 3 })
             {
-                AlbedoTexture = SoftDot,
-                VertexColorUseAsAlbedo = true,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
-                BillboardKeepScale = true
+                tool.SetUV(corners[index].Uv);
+                tool.AddVertex(corners[index].Place);
             }
         }
+
+        tool.SetMaterial(CreateMaterial(Puff, glowing: false, BaseMaterial3D.BillboardModeEnum.Disabled));
+        return tool.Commit();
+    }
+
+    private static Gradient Ramp(params (float Offset, Color Color)[] points) => new()
+    {
+        Offsets = points.Select(point => point.Offset).ToArray(),
+        Colors = points.Select(point => point.Color).ToArray()
     };
 
-    private static Gradient Ramp(Color start, Color end) => new()
+    private static Curve Shape(params (float At, float Value)[] points)
     {
-        Offsets = new[] { 0f, 1f },
-        Colors = new[] { start, end }
-    };
-
-    private static Texture2D CreateSoftDot() => new GradientTexture2D
-    {
-        Width = 64,
-        Height = 64,
-        Fill = GradientTexture2D.FillEnum.Radial,
-        FillFrom = new Vector2(0.5f, 0.5f),
-        FillTo = new Vector2(1f, 0.5f),
-        Gradient = Ramp(Colors.White, new Color(1, 1, 1, 0))
-    };
+        var curve = new Curve { MaxValue = 2 };
+        foreach ((float at, float value) in points)
+            curve.AddPoint(new Vector2(at, value));
+        return curve;
+    }
 }

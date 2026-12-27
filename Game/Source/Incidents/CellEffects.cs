@@ -1,34 +1,44 @@
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
+using FireCommand.Game.City;
 using Godot;
 
 namespace FireCommand.Game.Incidents;
 
-/// <summary>Fenster, Flammen und Rauch einer Einheit des Einsatzes.</summary>
+/// <summary>Brennende Fenster, Flammen, Rauch und Feuerschein einer Einheit des Einsatzes.</summary>
 public partial class CellEffects : Node3D
 {
     private const double VisibleSmoke = 0.25;
-    private const float WindowSpacing = 4.5f;
+    private const float PaneDistance = 0.045f;
+    private const float FlameDistance = 0.35f;
+    private const float SmokeDistance = 0.9f;
+    private const float LightDistance = 1.8f;
 
-    /// <summary>Abstand zur Wand, damit Mauer und Dachüberstand die Effekte nicht abschneiden.</summary>
-    private const float EffectDistance = 0.9f;
+    private readonly ShaderMaterial _window = new() { Shader = GD.Load<Shader>("res://Assets/Shader/brandraum.gdshader") };
+    private readonly StandardMaterial3D _soot = new()
+    {
+        AlbedoTexture = ParticleFactory.Puff,
+        AlbedoColor = new Color(0.02f, 0.02f, 0.02f, 0),
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 1
+    };
 
-    private static readonly Color Glass = new(0.10f, 0.14f, 0.18f);
-    private static readonly Color Soot = new(0.02f, 0.02f, 0.02f);
-    private static readonly Color Glow = new(1f, 0.42f, 0.08f);
-
-    private readonly StandardMaterial3D _window = new() { AlbedoColor = Glass, Roughness = 0.3f, EmissionEnabled = true, Emission = Glow };
     private readonly List<CpuParticles3D> _flames = new();
     private readonly List<CpuParticles3D> _smoke = new();
+    private readonly List<CpuParticles3D> _sparks = new();
+    private readonly List<OmniLight3D> _lights = new();
+    private double _seconds;
 
     /// <param name="facades">Außenwände der Wohnung, Blickrichtung ist jeweils -Z.</param>
-    public static CellEffects Create(IEnumerable<Transform3D> facades)
+    public static CellEffects Create(IEnumerable<Transform3D> facades, FacadePlan plan)
     {
         var effects = new CellEffects();
+        effects._window.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
         foreach (Transform3D facade in facades)
         {
             foreach (float side in new[] { -0.5f, 0.5f })
-                effects.AddWindow(facade.TranslatedLocal(new Vector3(side * WindowSpacing, 0, 0)));
+                effects.AddWindow(facade.TranslatedLocal(new Vector3(side * plan.Spacing, 0, 0)), plan.WindowSize);
+            effects.AddLight(facade.Origin - facade.Basis.Z * LightDistance);
         }
 
         return effects;
@@ -39,54 +49,92 @@ public partial class CellEffects : Node3D
     {
         var effects = new CellEffects();
         foreach (Vector3 place in places)
-            effects.AddFire(place);
+            effects.AddFire(place, place + Vector3.Up * 0.8f);
+        effects.AddLight(places[0] + Vector3.Up * 1.2f);
         return effects;
     }
+
+    public override void _Process(double delta) => _seconds += delta;
 
     public void Show(FireCell cell)
     {
         var intensity = (float)cell.Intensity;
         bool burning = cell.State == FireCellState.Burning;
         bool sooty = cell.State is FireCellState.Extinguished or FireCellState.BurntOut;
-        _window.AlbedoColor = sooty ? Soot : Glass;
-        _window.EmissionEnergyMultiplier = burning ? 0.5f + intensity * 2.5f : 0;
+        _window.SetShaderParameter("brand", burning ? 0.2f + intensity * 0.8f : 0);
+        _window.SetShaderParameter("russ", sooty ? 0.95f : 0);
+        float marks = sooty ? 0.85f : burning ? Mathf.Min(0.75f, (float)(1 - cell.Fuel) * 3) : 0;
+        _soot.AlbedoColor = new Color(0.02f, 0.02f, 0.02f, marks);
 
         foreach (CpuParticles3D flames in _flames)
         {
             flames.Emitting = burning;
-            flames.ScaleAmountMin = 0.5f + intensity * 0.7f;
-            flames.ScaleAmountMax = 0.9f + intensity * 1.4f;
+            flames.ScaleAmountMin = 0.45f + intensity * 0.6f;
+            flames.ScaleAmountMax = 0.8f + intensity * 1.2f;
         }
+
+        foreach (CpuParticles3D sparks in _sparks)
+            sparks.Emitting = burning && intensity > 0.4f;
 
         foreach (CpuParticles3D smoke in _smoke)
         {
             smoke.Emitting = cell.Smoke > VisibleSmoke;
-            smoke.ScaleAmountMax = 1.5f + (float)cell.Smoke * 2.5f;
+            smoke.ScaleAmountMax = 1.3f + (float)cell.Smoke * 1.9f;
+        }
+
+        float flicker = 0.85f + 0.15f * Mathf.Sin((float)_seconds * 17) * Mathf.Sin((float)_seconds * 7.3f);
+        foreach (OmniLight3D light in _lights)
+        {
+            light.Visible = burning;
+            light.LightEnergy = (1.2f + intensity * 4.5f) * flicker;
         }
     }
 
-    private void AddWindow(Transform3D place)
+    private void AddWindow(Transform3D place, Vector2 size)
     {
+        // Das Viereck blickt nach +Z, die Außenseite der Wand liegt bei -Z.
+        Transform3D outward = place.RotatedLocal(Vector3.Up, Mathf.Pi);
         AddChild(new MeshInstance3D
         {
-            Mesh = new BoxMesh { Size = new Vector3(1.8f, 1.7f, 0.12f) },
-            Transform = place,
-            MaterialOverride = _window
+            Mesh = new QuadMesh { Size = size - Vector2.One * 0.06f },
+            Transform = outward.TranslatedLocal(new Vector3(0, 0, PaneDistance)),
+            MaterialOverride = _window,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(size.X * 1.7f, 2.6f) },
+            Transform = outward.TranslatedLocal(new Vector3(0, size.Y / 2 + 0.7f, 0.10f)),
+            MaterialOverride = _soot,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
 
-        AddFire(place.Origin - place.Basis.Z * EffectDistance);
+        Vector3 top = place.Origin + Vector3.Up * size.Y * 0.3f;
+        AddFire(place.Origin + Vector3.Down * 0.25f - place.Basis.Z * FlameDistance, top - place.Basis.Z * SmokeDistance);
     }
 
-    private void AddFire(Vector3 place)
+    private void AddFire(Vector3 flamePlace, Vector3 smokePlace)
     {
         CpuParticles3D flames = ParticleFactory.CreateFlames();
-        flames.Position = place + Vector3.Down * 0.3f;
+        flames.Position = flamePlace;
         _flames.Add(flames);
         AddChild(flames);
 
+        CpuParticles3D sparks = ParticleFactory.CreateSparks();
+        sparks.Position = flamePlace;
+        _sparks.Add(sparks);
+        AddChild(sparks);
+
         CpuParticles3D smoke = ParticleFactory.CreateSmoke();
-        smoke.Position = place + Vector3.Up * 0.7f;
+        smoke.Position = smokePlace;
         _smoke.Add(smoke);
         AddChild(smoke);
+    }
+
+    private void AddLight(Vector3 place)
+    {
+        var light = new OmniLight3D { Position = place, LightColor = new Color(1, 0.48f, 0.16f), OmniRange = 13, OmniAttenuation = 1.2f, Visible = false };
+        _lights.Add(light);
+        AddChild(light);
     }
 }

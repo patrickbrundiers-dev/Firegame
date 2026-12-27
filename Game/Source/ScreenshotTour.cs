@@ -3,19 +3,26 @@ using System.Linq;
 using System.Threading.Tasks;
 using FireCommand.Application;
 using FireCommand.Application.Incidents;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Application.CameraControl;
+using FireCommand.Game.Presentation;
+using FireCommand.Game.Units;
 using Godot;
 
 namespace FireCommand.Game;
 
 /// <summary>
-/// Nimmt Spielbilder für Berichte auf und beendet das Spiel. Aufruf mit "-- --screenshot=Pfad.png".
+/// Nimmt Spielbilder für Berichte auf und beendet das Spiel. Aufruf mit "-- --screenshot=Pfad.png",
+/// dazu wahlweise "--only=wohnhaus" für einen einzelnen Teil.
 /// </summary>
 public partial class ScreenshotTour : Node
 {
     private const string Argument = "--screenshot=";
+    private const string OnlyArgument = "--only=";
 
     private const int MaxWaitSeconds = 150;
 
@@ -61,9 +68,70 @@ public partial class ScreenshotTour : Node
 
         _main.Station.Visible = false;
         Deployment ready = department.CreateDeployment();
-        await ShowAccident(ready);
-        await ShowWarehouse(ready);
+        if (IsWanted("wohnhaus"))
+            await ShowApartments();
+        if (IsWanted("unfall"))
+            await ShowAccident(ready);
+        if (IsWanted("lagerhalle"))
+            await ShowWarehouse(ready);
         GetTree().Quit();
+    }
+
+    private static bool IsWanted(string part) =>
+        OS.GetCmdlineUserArgs().All(a => !a.StartsWith(OnlyArgument, StringComparison.Ordinal) || a == OnlyArgument + part);
+
+    private async Task ShowApartments()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        _district.StrategyCamera.LookAt(new MapPoint(-68, -17));
+        _district.StrategyCamera.Rotate(-52);
+        Zoom(24);
+        await Save("wache-nah");
+
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        string[] vehicles = _district.Vehicles.Keys.ToArray();
+        commands.Selection.Set(CrewOf(starter, "squad.attack").Concat(CrewOf(starter, "squad.water")));
+        commands.Board(StarterFleet.Engine.Id);
+        commands.Selection.Set(CrewOf(starter, "squad.hose"));
+        commands.Board(StarterFleet.Ladder.Id);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(vehicles);
+        commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
+        await Play(1);
+        await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
+        commands.Selection.Set(new[] { StarterFleet.Ladder.Id });
+        commands.ToggleLadder();
+        await PlayUntil(() => commands.Ladders.StateOf(StarterFleet.Ladder.Id) == LadderState.Raised);
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(starter, "squad.attack"));
+        commands.Explore();
+        await PlayUntil(() => commands.Operations.Incident.IsExplored);
+        commands.Selection.Set(CrewOf(starter, "squad.attack").Concat(CrewOf(starter, "squad.water")));
+        commands.AttackOutside();
+        await PlayUntil(() => commands.Operations.Tasks.Count(task => task.IsSpraying) == 2);
+        await Play(2);
+        MapPoint entrance = commands.Operations.Incident.Entrance;
+        _district.StrategyCamera.LookAt(new MapPoint(entrance.X - 17, entrance.Z + 1));
+        _district.StrategyCamera.Rotate(52 + 28);
+        Zoom(42);
+        await Save("wohnhaus");
+
+        FirefighterNode nozzle = _district.Units[commands.Operations.Tasks.First(task => task.IsSpraying).UnitIds[0]];
+        _district.StrategyCamera.LookAt(nozzle.GlobalPosition.ToMap());
+        _district.StrategyCamera.Rotate(-75);
+        Zoom(9);
+        await Save("trupp-nah");
+    }
+
+    private void Zoom(double distance)
+    {
+        StrategyCamera camera = _district.StrategyCamera;
+        camera.Zoom(Math.Log(distance / camera.Distance) / Math.Log(0.9));
     }
 
     private async Task ShowAccident(Deployment ready)
@@ -79,7 +147,7 @@ public partial class ScreenshotTour : Node
         commands.Selection.Set(CrewOf(ready, "squad.attack"));
         commands.FreeTrapped();
         await PlayUntil(() => commands.Operations.Tasks.Any(task => task.Phase == CrewTaskPhase.Working));
-        LookAtIncident(zoom: 11);
+        LookAtIncident(zoom: 17);
         await Play(3);
         await Save("unfall");
     }
@@ -92,7 +160,7 @@ public partial class ScreenshotTour : Node
         commands.Selection.Set(CrewOf(ready, "squad.attack").Concat(CrewOf(ready, "squad.east-attack")));
         commands.AttackOutside();
         await PlayUntil(() => commands.Operations.Tasks.Count(task => task.IsSpraying) == 2);
-        LookAtIncident(zoom: 4);
+        LookAtIncident(zoom: 10);
         await Play(4);
         await Save("lagerhalle");
 
@@ -151,11 +219,15 @@ public partial class ScreenshotTour : Node
             GD.PushError("Die Aufnahme hat den gewünschten Moment nicht erreicht.");
     }
 
-    /// <summary>Lässt das Spiel ohne Zeichnen weiterlaufen, das spart ohne Grafikkarte viel Zeit.</summary>
+    /// <summary>Lässt das Spiel ohne Stadtansicht weiterlaufen, das spart ohne Grafikkarte viel Zeit.</summary>
     private async Task Play(double seconds)
     {
-        RenderingServer.RenderLoopEnabled = false;
+        // Mit OpenGL lässt sich das Zeichnen ganz abschalten. Mit Vulkan bleibt das Spiel dabei stehen.
+        bool openGl = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+        RenderingServer.RenderLoopEnabled = !openGl;
+        GetViewport().Disable3D = !openGl;
         await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        GetViewport().Disable3D = false;
         RenderingServer.RenderLoopEnabled = true;
     }
 

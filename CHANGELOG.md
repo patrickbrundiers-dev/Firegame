@@ -1,6 +1,16 @@
 # Changelog
 
-## Phase 6 – Weltwachstum (zur Abnahme)
+## Grafik (zur Abnahme)
+- Einsatzkräfte im bestätigten Look mit Skelett, Laufen, Löschen, Knien, Geräteeinsatz und Atemschutz.
+- Zwei Zivilpersonen statt der bisherigen Platzhalter.
+- Ausgearbeitete Modelle für HLF 20, LF 10 und DLK 23/12 mit Blaulicht, beweglicher Leiter und Korb.
+- Wohnhäuser, Mehrfamilienhäuser, Wachen, Hallen, Märkte und Bürohaus mit Fenstern, Türen, Toren und Dächern.
+- Straßen mit Gehwegen, Zebrastreifen, Haltlinien, Höfen und Parkplätzen, dazu Bäume, Büsche, Laternen, Hydranten und Autos.
+- Abendlicht, Feuerschein, Funken, Rußspuren, dichterer Rauch, Wasserstrahl mit Sprühnebel und plastische Schläuche.
+- Die Kamera kommt bis auf 9 m heran.
+- Ausnahmen im Protokoll lassen die Integrationstests in GitHub Actions jetzt scheitern.
+
+## Phase 6 – Weltwachstum
 - Oststadt mit Wohnhäusern, Einkaufsmarkt, Bürohaus und Gewerbegebiet, die Karte ist fast doppelt so groß.
 - Neun Einsatzlagen in fünf Arten: Wohnungsbrand, Hausbrand, Gewerbebrand, Fahrzeugbrand und Verkehrsunfall.
 - Verkehrsunfall mit eingeklemmter Person, Rettungsgerät und auslaufendem Kraftstoff.

@@ -1,0 +1,47 @@
+using System.Globalization;
+using System.Linq;
+using FireCommand.Domain.World;
+using Godot;
+
+namespace FireCommand.Game.Tests;
+
+/// <summary>Kontrollbilder der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...].</summary>
+public partial class CityPreview : Node3D
+{
+    private const int FramesPerView = 4;
+
+    private DistrictScene _district;
+    private double[][] _views;
+    private string _path;
+    private int _frame;
+
+    public override void _Ready()
+    {
+        string Value(string name) => OS.GetCmdlineUserArgs().First(a => a.StartsWith(name)).Split('=')[1];
+        _path = Value("--bild");
+        _views = Value("--blick").Split(';').Select(v => v.Split(',').Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
+        _district = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
+        AddChild(_district);
+        foreach (CanvasLayer layer in _district.GetChildren().OfType<CanvasLayer>())
+            layer.Visible = false;
+    }
+
+    public override void _Process(double delta)
+    {
+        int view = _frame / FramesPerView;
+        double[] place = _views[view];
+        _district.StrategyCamera.LookAt(new MapPoint(place[0], place[1]));
+        _district.StrategyCamera.Zoom(-100);
+        _district.StrategyCamera.Zoom(System.Math.Log(place[2] / 160) / System.Math.Log(0.9));
+        _district.StrategyCamera.Rotate(place[3] - _district.StrategyCamera.YawDegrees);
+        if (++_frame % FramesPerView != 0)
+            return;
+
+        ulong Count(RenderingServer.RenderingInfo info) => RenderingServer.GetRenderingInfo(info);
+        GD.Print($"Bild {view}: {Count(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} Zeichenaufrufe, "
+            + $"{Count(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} Dreiecke, {Count(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB Grafikspeicher");
+        GetViewport().GetTexture().GetImage().SavePng($"{_path}{view}.png");
+        if (view == _views.Length - 1)
+            GetTree().Quit();
+    }
+}

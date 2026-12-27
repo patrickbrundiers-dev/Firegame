@@ -1,6 +1,6 @@
 # PHASE 6 – STATUS
 
-Stand: 27.12.2026, zur Abnahme.
+Stand: 27.12.2026, abgenommen.
 
 ![Verkehrsunfall](Images/phase-6-unfall.png)
 ![Gewerbebrand](Images/phase-6-lagerhalle.png)

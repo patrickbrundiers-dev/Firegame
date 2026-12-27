@@ -67,7 +67,7 @@ public partial class CommandHud : CanvasLayer
     {
         string pause = GetTree().Paused ? "PAUSE" : "läuft";
         _header.Text =
-            $"FIRE COMMAND – Phase 6 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
+            $"FIRE COMMAND ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
             "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Einsatzort oder Hydrant\n" +
             "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
             "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";

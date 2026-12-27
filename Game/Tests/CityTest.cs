@@ -9,6 +9,7 @@ using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
+using FireCommand.Game.Units;
 using Godot;
 
 namespace FireCommand.Game.Tests;
@@ -66,6 +67,7 @@ public partial class CityTest : SceneTest
         await LeaveVehicles();
         Select(East);
         await ChooseAt(Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f, "Feuer löschen");
+        Check(await Until(() => East.Any(id => Scene.Units[id].Activity == FigureActivity.Spray)), "Eine Einsatzkraft hält beim Löschen das Strahlrohr");
         Check(await Until(() => Incident.Phase == IncidentPhase.Closed, 300), "Der Fahrzeugbrand ist gelöscht");
         Report();
         Check(Incident.Report.Points >= 60, "Ein schneller Löschangriff rettet die übrigen Autos");

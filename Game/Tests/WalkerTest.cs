@@ -34,7 +34,7 @@ public partial class WalkerTest : Node3D
     private async Task Run()
     {
         CityLayout layout = StarterDistrict.Create();
-        Node3D city = GreyboxCityBuilder.Build(layout);
+        Node3D city = CityBuilder.Build(layout);
         AddChild(city);
         var walkable = new WalkableArea();
         AddChild(walkable);

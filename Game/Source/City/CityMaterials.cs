@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace FireCommand.Game.City;
+
+/// <summary>Gemeinsame Materialien der Stadt. Jedes wird nur einmal angelegt.</summary>
+public static class CityMaterials
+{
+    private enum Pattern
+    {
+        Plaster,
+        RoofTiles,
+        Asphalt,
+        Paving,
+        Grass,
+        Sheet,
+        Gravel,
+        Brick
+    }
+
+    private static readonly Color[] HouseColors =
+    {
+        new(0.70f, 0.64f, 0.53f), new(0.72f, 0.70f, 0.66f), new(0.66f, 0.53f, 0.41f), new(0.60f, 0.62f, 0.56f), new(0.70f, 0.60f, 0.42f)
+    };
+
+    private static readonly Color[] RoofColors = { new(0.40f, 0.19f, 0.14f), new(0.25f, 0.24f, 0.24f), new(0.44f, 0.25f, 0.17f) };
+
+    private static readonly Dictionary<string, Material> Cache = new();
+
+    public static Material Grass => Surface("gras", Pattern.Grass, new Color(0.235f, 0.315f, 0.145f));
+    public static Material Asphalt => Surface("asphalt", Pattern.Asphalt, new Color(0.265f, 0.285f, 0.30f));
+    public static Material Lot => Surface("hof", Pattern.Asphalt, new Color(0.345f, 0.36f, 0.365f));
+    public static Material Paving => Surface("platten", Pattern.Paving, new Color(0.50f, 0.49f, 0.47f));
+    public static Material Curb => Surface("bordstein", Pattern.Plaster, new Color(0.72f, 0.71f, 0.68f));
+    public static Material Gravel => Surface("kies", Pattern.Gravel, new Color(0.52f, 0.51f, 0.49f));
+    public static Material Plinth => Surface("sockel", Pattern.Plaster, new Color(0.40f, 0.39f, 0.38f));
+    public static Material Brick => Surface("klinker", Pattern.Brick, new Color(0.52f, 0.25f, 0.17f));
+    public static Material StationWall => Surface("wache", Pattern.Plaster, new Color(0.70f, 0.69f, 0.67f));
+    public static Material BlockWall => Surface("wohnblock", Pattern.Plaster, new Color(0.68f, 0.62f, 0.51f));
+    public static Material BlockAccent => Surface("wohnblock-akzent", Pattern.Plaster, new Color(0.50f, 0.35f, 0.26f));
+    public static Material OfficeWall => Surface("buero", Pattern.Plaster, new Color(0.66f, 0.68f, 0.69f));
+    public static Material HallSheet => Surface("halle", Pattern.Sheet, new Color(0.60f, 0.65f, 0.69f));
+    public static Material MarketSheet => Surface("markt", Pattern.Sheet, new Color(0.68f, 0.67f, 0.65f));
+    public static Material Gate => Surface("tor", Pattern.Sheet, new Color(0.30f, 0.36f, 0.42f));
+
+    public static Material Marking => Plain("markierung", new Color(0.86f, 0.86f, 0.83f), 0.8f);
+    public static Material White => Plain("weiss", new Color(0.88f, 0.88f, 0.86f), 0.5f);
+    public static Material Anthracite => Plain("anthrazit", new Color(0.20f, 0.21f, 0.23f), 0.5f);
+    public static Material Red => Plain("rot", new Color(0.58f, 0.07f, 0.055f), 0.45f);
+    public static Material Metal => Plain("metall", new Color(0.66f, 0.68f, 0.70f), 0.4f, 0.6f);
+    public static Material Door => Plain("tuer", new Color(0.36f, 0.20f, 0.12f), 0.55f);
+    public static Material Dark => Plain("dunkel", new Color(0.09f, 0.09f, 0.10f), 0.8f);
+
+    public static Material Glass => Cached("glas", () => new ShaderMaterial { Shader = ShaderOf("fenster") });
+
+    public static Material Foliage => Cached("laub", () =>
+    {
+        var material = new ShaderMaterial { Shader = ShaderOf("laub") };
+        material.SetShaderParameter("laub", GD.Load<Texture2D>("res://Assets/Stadt/laub.png"));
+        return material;
+    });
+
+    public static Material HouseWall(int variant) =>
+        Surface($"haus{variant % HouseColors.Length}", Pattern.Plaster, HouseColors[variant % HouseColors.Length]);
+
+    public static Material Roof(int variant) =>
+        Surface($"dach{variant % RoofColors.Length}", Pattern.RoofTiles, RoofColors[variant % RoofColors.Length]);
+
+    private static Shader ShaderOf(string name) => GD.Load<Shader>($"res://Assets/Shader/{name}.gdshader");
+
+    private static Material Surface(string name, Pattern pattern, Color color) => Cached(name, () =>
+    {
+        var material = new ShaderMaterial { Shader = ShaderOf("flaeche") };
+        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
+        material.SetShaderParameter("farbe", color);
+        material.SetShaderParameter("muster", (int)pattern);
+        material.SetShaderParameter("rauheit", pattern == Pattern.Sheet ? 0.55f : 0.92f);
+        return material;
+    });
+
+    private static Material Plain(string name, Color color, float roughness, float metallic = 0) =>
+        Cached(name, () => new StandardMaterial3D { AlbedoColor = color, Roughness = roughness, Metallic = metallic });
+
+    private static Material Cached(string name, System.Func<Material> create)
+    {
+        if (!Cache.TryGetValue(name, out Material material))
+            Cache.Add(name, material = create());
+        return material;
+    }
+}

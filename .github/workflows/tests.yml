@@ -43,9 +43,11 @@ jobs:
       - run: dotnet build Game/FireCommand.sln
       - run: '"$GODOT" --path Game --headless --import'
       - name: Integrationstests
+        shell: bash
         run: |
           for test in WalkerTest ControlTest VehicleTest IncidentTest StationTest CityTest; do
-            timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn"
+            timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn" 2>&1 | tee test.log
+            if grep -q 'ERROR: System\.' test.log; then echo "Ausnahme in $test"; exit 1; fi
           done
       - name: Windows-Build
         run: |

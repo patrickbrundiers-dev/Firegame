@@ -1,0 +1,126 @@
+using Godot;
+
+namespace FireCommand.Game.Units;
+
+public enum FigureActivity
+{
+    Idle,
+    /// <summary>Löscht mit dem Strahlrohr.</summary>
+    Spray,
+    /// <summary>Hält den Schlauch hinter dem Strahlrohrführer.</summary>
+    BraceHose,
+    /// <summary>Arbeitet kniend am Boden, etwa am Hydranten.</summary>
+    Kneel,
+    /// <summary>Arbeitet gebückt mit schwerem Gerät.</summary>
+    UseTool
+}
+
+/// <summary>
+/// Gelenkwinkel einer Figur in Radiant, bezogen auf ihre Ruhehaltung. Die Figur blickt nach +Z, ihre linke Seite
+/// liegt bei +X. Negative Drehung um X führt Arme und Beine nach vorn.
+/// </summary>
+public struct FigurePose
+{
+    public Vector3 Hips, Belly, Chest, Head;
+    public Vector3 UpperArmLeft, LowerArmLeft, HandLeft, UpperArmRight, LowerArmRight, HandRight;
+    public Vector3 ThighLeft, ShinLeft, FootLeft, ThighRight, ShinRight, FootRight;
+
+    public static FigurePose Of(FigureActivity activity, double seconds)
+    {
+        var time = (float)seconds;
+        float breath = Mathf.Sin(time * 1.7f) * 0.012f;
+        float sway = Mathf.Sin(time * 0.6f) * 0.03f;
+        switch (activity)
+        {
+            case FigureActivity.Spray:
+                float push = Mathf.Sin(time * 9) * 0.008f;
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.10f, 0.15f, 0), Chest = new Vector3(0.10f + breath + push, 0.12f, 0), Head = new Vector3(-0.12f, -0.2f, 0),
+                    UpperArmRight = new Vector3(0.15f, 0, 0), LowerArmRight = new Vector3(-0.75f + push, 0, 0), HandRight = new Vector3(0.45f, 0.1f, 0),
+                    UpperArmLeft = new Vector3(-0.75f, 0, 0.12f), LowerArmLeft = new Vector3(-0.55f, -0.55f, 0), HandLeft = new Vector3(0, 0, 0.3f),
+                    ThighLeft = new Vector3(-0.55f, 0, 0.05f), ShinLeft = new Vector3(0.60f, 0, 0), FootLeft = new Vector3(-0.05f, 0, 0),
+                    ThighRight = new Vector3(0.32f, 0, -0.08f), ShinRight = new Vector3(0.25f, 0, 0), FootRight = new Vector3(-0.35f, 0, 0)
+                };
+            case FigureActivity.BraceHose:
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.22f, 0, 0), Chest = new Vector3(0.18f + breath, sway, 0), Head = new Vector3(-0.3f, 0, 0),
+                    UpperArmRight = new Vector3(-0.35f, 0, 0), LowerArmRight = new Vector3(-0.6f, 0.15f, 0),
+                    UpperArmLeft = new Vector3(-0.55f, 0, 0), LowerArmLeft = new Vector3(-0.65f, -0.35f, 0),
+                    ThighLeft = new Vector3(-0.75f, 0, 0.08f), ShinLeft = new Vector3(0.95f, 0, 0), FootLeft = new Vector3(-0.2f, 0, 0),
+                    ThighRight = new Vector3(0.15f, 0, -0.08f), ShinRight = new Vector3(0.55f, 0, 0), FootRight = new Vector3(-0.35f, 0, 0)
+                };
+            case FigureActivity.Kneel:
+                float turn = Mathf.Sin(time * 3.2f) * 0.16f;
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.28f, 0, 0), Chest = new Vector3(0.25f + breath, turn * 0.4f, 0), Head = new Vector3(0.1f, 0, 0),
+                    UpperArmRight = new Vector3(-0.55f + turn, 0, 0), LowerArmRight = new Vector3(-0.35f, 0.15f, 0),
+                    UpperArmLeft = new Vector3(-0.60f - turn, 0, 0), LowerArmLeft = new Vector3(-0.40f, -0.25f, 0),
+                    ThighLeft = new Vector3(-1.45f, 0.1f, 0.12f), ShinLeft = new Vector3(1.55f, 0, 0), FootLeft = new Vector3(-0.1f, 0, 0),
+                    ThighRight = new Vector3(0.05f, 0, -0.08f), ShinRight = new Vector3(1.55f, 0, 0), FootRight = new Vector3(0.5f, 0, 0)
+                };
+            case FigureActivity.UseTool:
+                float strain = Mathf.Sin(time * 5) * 0.03f;
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.35f, 0, 0), Chest = new Vector3(0.28f + strain, 0, 0), Head = new Vector3(-0.15f, 0, 0),
+                    UpperArmRight = new Vector3(-0.45f, 0, 0), LowerArmRight = new Vector3(-0.70f + strain, 0.1f, 0), HandRight = new Vector3(0.2f, 0, 0),
+                    UpperArmLeft = new Vector3(-0.75f, 0, 0), LowerArmLeft = new Vector3(-0.40f + strain, -0.45f, 0),
+                    ThighLeft = new Vector3(-0.75f, 0, 0.12f), ShinLeft = new Vector3(0.85f, 0, 0), FootLeft = new Vector3(-0.1f, 0, 0),
+                    ThighRight = new Vector3(-0.10f, 0, -0.12f), ShinRight = new Vector3(0.65f, 0, 0), FootRight = new Vector3(-0.25f, 0, 0)
+                };
+            default:
+                return new FigurePose
+                {
+                    Chest = new Vector3(breath, sway * 0.5f, 0), Head = new Vector3(0, sway * 3, 0),
+                    UpperArmLeft = new Vector3(breath, 0, 0), UpperArmRight = new Vector3(-breath, 0, 0)
+                };
+        }
+    }
+
+    /// <param name="cycle">Schrittzyklus in Radiant, 2π entspricht zwei Schritten.</param>
+    /// <param name="effort">0 langsames Gehen, 1 zügiges Laufen in Schutzkleidung.</param>
+    public static FigurePose Stride(float cycle, float effort)
+    {
+        float swing = Mathf.Lerp(0.42f, 0.72f, effort);
+        float left = Mathf.Sin(cycle);
+        float arm = Mathf.Lerp(0.30f, 0.62f, effort);
+        float elbow = Mathf.Lerp(0.15f, 1.0f, effort);
+        var pose = new FigurePose
+        {
+            Hips = new Vector3(0, -left * 0.10f, 0),
+            Belly = new Vector3(Mathf.Lerp(0.02f, 0.10f, effort), left * 0.08f, 0),
+            Chest = new Vector3(Mathf.Lerp(0.02f, 0.10f, effort), left * 0.12f, 0),
+            Head = new Vector3(Mathf.Lerp(0, -0.14f, effort), -left * 0.08f, 0),
+            UpperArmLeft = new Vector3(left * arm + 0.12f * effort, 0, 0),
+            UpperArmRight = new Vector3(-left * arm + 0.12f * effort, 0, 0),
+            LowerArmLeft = new Vector3(-elbow + left * 0.2f, 0, 0),
+            LowerArmRight = new Vector3(-elbow * 0.9f - left * 0.2f, 0, 0)
+        };
+        (pose.ThighLeft, pose.ShinLeft, pose.FootLeft) = Leg(cycle, swing, effort);
+        (pose.ThighRight, pose.ShinRight, pose.FootRight) = Leg(cycle + Mathf.Pi, swing, effort);
+        return pose;
+    }
+
+    public readonly FigurePose Lerp(in FigurePose to, float weight) => new()
+    {
+        Hips = Hips.Lerp(to.Hips, weight), Belly = Belly.Lerp(to.Belly, weight), Chest = Chest.Lerp(to.Chest, weight), Head = Head.Lerp(to.Head, weight),
+        UpperArmLeft = UpperArmLeft.Lerp(to.UpperArmLeft, weight), LowerArmLeft = LowerArmLeft.Lerp(to.LowerArmLeft, weight),
+        HandLeft = HandLeft.Lerp(to.HandLeft, weight), UpperArmRight = UpperArmRight.Lerp(to.UpperArmRight, weight),
+        LowerArmRight = LowerArmRight.Lerp(to.LowerArmRight, weight), HandRight = HandRight.Lerp(to.HandRight, weight),
+        ThighLeft = ThighLeft.Lerp(to.ThighLeft, weight), ShinLeft = ShinLeft.Lerp(to.ShinLeft, weight), FootLeft = FootLeft.Lerp(to.FootLeft, weight),
+        ThighRight = ThighRight.Lerp(to.ThighRight, weight), ShinRight = ShinRight.Lerp(to.ShinRight, weight), FootRight = FootRight.Lerp(to.FootRight, weight)
+    };
+
+    private static (Vector3 Thigh, Vector3 Shin, Vector3 Foot) Leg(float cycle, float swing, float effort)
+    {
+        float thigh = -Mathf.Sin(cycle) * swing - 0.12f * effort;
+        float lift = Mathf.Max(0, Mathf.Cos(cycle + 0.45f));
+        float knee = 0.10f + 0.15f * effort + lift * Mathf.Lerp(0.85f, 1.45f, effort);
+        // Der Fuß bleibt am Boden flach und hängt nur beim Vorschwingen etwas nach.
+        float foot = Mathf.Clamp(-(thigh + knee), -0.35f, 0.25f) * (1 - lift) + lift * 0.25f;
+        return (new Vector3(thigh, 0, 0), new Vector3(knee, 0, 0), new Vector3(foot, 0, 0));
+    }
+}

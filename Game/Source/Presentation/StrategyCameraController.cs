@@ -17,6 +17,7 @@ public partial class StrategyCameraController : Camera3D
     {
         _camera = camera;
         Fov = 60;
+        Near = 1;
         Far = 600;
         ProcessMode = ProcessModeEnum.Always;
         ApplyTransform();

@@ -54,11 +54,11 @@ public partial class DistrictScene : Node3D
     {
         ProcessMode = ProcessModeEnum.Always;
         Layout = Domain.World.City.Create();
-        City = GreyboxCityBuilder.Build(Layout);
+        City = CityBuilder.Build(Layout);
         AddChild(City);
-        AddLight();
+        AddChild(new Daylight());
 
-        StrategyCamera = new StrategyCamera(Layout.Area, 15, 160);
+        StrategyCamera = new StrategyCamera(Layout.Area, 9, 160);
         StrategyCamera.LookAt(Layout.Stations[0].CrewStart);
         StrategyCamera.Zoom(14);
         var view = new StrategyCameraController { Name = "Kamera" };
@@ -221,26 +221,4 @@ public partial class DistrictScene : Node3D
         };
     }
 
-    private void AddLight()
-    {
-        AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-48, -50, 0),
-            ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 350,
-            LightColor = new Color(1, 0.95f, 0.87f),
-            LightEnergy = 1.3f
-        });
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.45f, 0.58f, 0.70f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.70f, 0.80f, 1),
-                AmbientLightEnergy = 0.35f
-            }
-        });
-    }
 }
