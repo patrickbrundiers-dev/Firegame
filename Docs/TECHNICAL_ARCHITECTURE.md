@@ -50,7 +50,16 @@ Visual Effects dürfen den Simulationszustand nicht bestimmen. Ein Feuer-Partike
 Zentrale, kontrollierte Simulationsuhr. Kritische Simulationen laufen in definierten Intervallen und nicht abhängig von Framerate. Zufallsquellen seedbar für reproduzierbare Tests.
 
 ## Navigation
-Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung. Umgesetzt in `Logic/Application/Vehicles/RoadTraffic.cs`; stehende Fahrzeuge sind Hindernisse im NavMesh der Personen.
+Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung. Umgesetzt in `Logic/Application/Vehicles/RoadTraffic.cs`; stehende Fahrzeuge sind Hindernisse im NavMesh der Personen. Das NavMesh ist in Kacheln von 60 m geteilt (`WalkableArea`), damit nur betroffene Ausschnitte neu berechnet werden.
+
+## Erweiterung der Welt
+| Neu | Wo ergänzen |
+|---|---|
+| Stadtteil | `DistrictModule` nach dem Muster von `EastDistrict.cs`, Eintrag in `City` |
+| Einsatzlage | Einsatzort im Stadtteil, Eintrag in `IncidentCatalog` |
+| Wache | `StationSite` im Stadtteil, Eintrag in `StationCatalog` |
+
+Straßen zu Nachbarstadtteilen stehen in `Links` und entfallen, wenn der Nachbar fehlt. Eine neue Einsatz*art* mit eigenen Aufträgen braucht zusätzlich Regeln in `IncidentOperations` und einen Menüeintrag. IDs dürfen sich nie ändern, weil Spielstände sie enthalten.
 
 ## Persistenz
 Spielstände lokal und versioniert. Save DTOs getrennt von Godot-Knoten und Ressourcen. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern. Umgesetzt als versioniertes JSON in `Logic/Infrastructure`.

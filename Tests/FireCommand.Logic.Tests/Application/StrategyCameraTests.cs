@@ -1,12 +1,13 @@
 using System;
 using FireCommand.Application.CameraControl;
+using FireCommand.Domain.World;
 using NUnit.Framework;
 
 namespace FireCommand.Application.Tests
 {
     public sealed class StrategyCameraTests
     {
-        private static StrategyCamera Create() => new StrategyCamera(200, 100, 10, 80);
+        private static StrategyCamera Create() => new StrategyCamera(new MapArea(new MapPoint(0, 0), 200, 100), 10, 80);
 
         [TestCase(0, 0, 5)]
         [TestCase(90, 5, 0)]
@@ -65,8 +66,8 @@ namespace FireCommand.Application.Tests
         [Test]
         public void InvalidLimits_AreRejected()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new StrategyCamera(0, 100, 10, 80));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new StrategyCamera(200, 100, 80, 10));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new StrategyCamera(new MapArea(new MapPoint(0, 0), 0, 100), 10, 80));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new StrategyCamera(new MapArea(new MapPoint(0, 0), 200, 100), 80, 10));
         }
     }
 }

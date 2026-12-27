@@ -23,21 +23,18 @@ using Godot;
 namespace FireCommand.Game;
 
 /// <summary>
-/// Ein Einsatz im Stadtgebiet: setzt Kamera, Einsatzkräfte, Fahrzeuge und Anzeige zusammen.
+/// Ein Einsatz in der Stadt: setzt Kamera, Einsatzkräfte, Fahrzeuge und Anzeige zusammen.
 /// Ohne Wache gestartet, etwa in Tests, rückt die volle Startbesetzung aus.
 /// </summary>
 public partial class DistrictScene : Node3D
 {
     private const double SimulationStep = 0.1;
     private const int MaxStepsPerFrame = 10;
-    private const double BayHeading = 90;
-
-    /// <summary>Aufstellplatz der Mannschaft zwischen den beiden Fahrzeugen vor der Wache.</summary>
-    private static readonly MapPoint CrewStart = new(-70, -17);
 
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
     private readonly CommandFeedback _feedback = new();
     private List<string> _parkedVehicles = new();
+    private List<CarBody> _cars;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Einsatz.</summary>
     public event Action<IncidentReport> Left;
@@ -56,13 +53,13 @@ public partial class DistrictScene : Node3D
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        Layout = StarterDistrict.Create();
+        Layout = Domain.World.City.Create();
         City = GreyboxCityBuilder.Build(Layout);
         AddChild(City);
         AddLight();
 
-        StrategyCamera = new StrategyCamera(Layout.Width, Layout.Depth, 15, 160);
-        StrategyCamera.LookAt(CrewStart);
+        StrategyCamera = new StrategyCamera(Layout.Area, 15, 160);
+        StrategyCamera.LookAt(Layout.Stations[0].CrewStart);
         StrategyCamera.Zoom(14);
         var view = new StrategyCameraController { Name = "Kamera" };
         AddChild(view);
@@ -74,7 +71,7 @@ public partial class DistrictScene : Node3D
 
         Walkable = new WalkableArea { Name = "BegehbareFlaeche" };
         AddChild(Walkable);
-        Walkable.Build(City);
+        Walkable.Build(City, Layout.Area);
         UpdateObstacles();
         GD.Print("Testszene bereit");
     }
@@ -107,14 +104,17 @@ public partial class DistrictScene : Node3D
 
     private void CreateUnits()
     {
-        IReadOnlyList<Firefighter> members = Deployment.Crew;
-        IReadOnlyList<MapPoint> places = Formation.Around(CrewStart, members.Count);
         var units = new Dictionary<string, FirefighterNode>();
-        for (int i = 0; i < members.Count; i++)
+        foreach (var crew in Deployment.Crew.GroupBy(member => StationCatalog.OfSquad(member.SquadId).Id))
         {
-            FirefighterNode node = FirefighterNode.Create(members[i], places[i].ToWorld());
-            units.Add(members[i].Id, node);
-            AddChild(node);
+            List<Firefighter> members = crew.ToList();
+            IReadOnlyList<MapPoint> places = Formation.Around(SiteOf(crew.Key).CrewStart, members.Count);
+            for (int i = 0; i < members.Count; i++)
+            {
+                FirefighterNode node = FirefighterNode.Create(members[i], places[i].ToWorld());
+                units.Add(members[i].Id, node);
+                AddChild(node);
+            }
         }
 
         Units = units;
@@ -124,7 +124,11 @@ public partial class DistrictScene : Node3D
     {
         var traffic = new RoadTraffic(Layout.Roads);
         foreach (Vehicle vehicle in Deployment.Vehicles)
-            traffic.Add(vehicle, vehicle.Type.HasLadder ? StarterDistrict.Bay2 : StarterDistrict.Bay1, BayHeading);
+        {
+            StationProfile station = StationCatalog.OfVehicle(vehicle.Id);
+            StationSite home = SiteOf(station.Id);
+            traffic.Add(vehicle, home.Bays[station.Vehicles.ToList().IndexOf(vehicle)], home.BayHeading);
+        }
 
         Vehicles = traffic.Vehicles.ToDictionary(vehicle => vehicle.Id, VehicleNode.Create);
         foreach (VehicleNode node in Vehicles.Values)
@@ -135,9 +139,11 @@ public partial class DistrictScene : Node3D
         var crew = new CrewService(crewOrders, traffic, world, _feedback);
         var ladders = new LadderService(Layout, traffic, crew, _feedback);
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
-        MapLocation site = Layout.IncidentSites[0];
-        var incident = new Incident(
-            "incident.apartments", Layout.Buildings.Single(b => b.Id == site.BuildingId), new SeededRandom(Deployment.Seed));
+        MapLocation site = Layout.IncidentSites.Single(s => s.Id == Deployment.Scenario.SiteId);
+        var incident = new Incident(Deployment.Scenario, site, new SeededRandom(Deployment.Seed));
+        // Autos gehören zur Stadt, damit Personen um sie herumgehen.
+        _cars = CarBody.CreateFor(incident);
+        _cars.ForEach(car => City.AddChild(car));
         var operations = new IncidentOperations(
             incident, Deployment.Crew, crewOrders, world, traffic, crew, ladders, _feedback);
         Commands = new TacticalCommands(
@@ -160,7 +166,7 @@ public partial class DistrictScene : Node3D
 
         var incidentView = new IncidentView { Name = "Einsatz" };
         AddChild(incidentView);
-        incidentView.Initialize(Commands, Units, Vehicles);
+        incidentView.Initialize(Commands, Units, Vehicles, Layout, _cars);
 
         var inputLayer = new CanvasLayer { Layer = 0 };
         AddChild(inputLayer);
@@ -172,12 +178,14 @@ public partial class DistrictScene : Node3D
 
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StarterCrew.Squads, Deployment.Crew, Commands, _feedback);
+        hud.Initialize(StationCatalog.All.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback);
 
         var panel = new IncidentPanel { Name = "Lage" };
         AddChild(panel);
         panel.Initialize(Commands, StrategyCamera, () => Left?.Invoke(Commands.Operations.Incident.Report));
     }
+
+    private StationSite SiteOf(string stationId) => Layout.Stations.Single(site => site.Id == stationId);
 
     private IEnumerable<List<Vector3>> SelectedPaths()
     {

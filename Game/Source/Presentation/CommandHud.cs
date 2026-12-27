@@ -5,9 +5,11 @@ using FireCommand.Application;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Game.Incidents;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
@@ -17,6 +19,7 @@ public partial class CommandHud : CanvasLayer
 {
     private const int MaxMessages = 5;
     private const int PanelWidth = 360;
+    private const int Margin = 16;
 
     private readonly Dictionary<string, Button> _buttons = new();
     private readonly Dictionary<string, List<string>> _newMessages = new();
@@ -26,6 +29,8 @@ public partial class CommandHud : CanvasLayer
     private IReadOnlyList<Squad> _squads;
     private List<Vehicle> _vehicles;
     private TacticalCommands _commands;
+    private ScrollContainer _scroll;
+    private Control _list;
     private CommandFeedback _feedback;
     private Label _header;
     private Label _messageLog;
@@ -62,8 +67,8 @@ public partial class CommandHud : CanvasLayer
     {
         string pause = GetTree().Paused ? "PAUSE" : "läuft";
         _header.Text =
-            $"FIRE COMMAND – Phase 5 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
-            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Haus oder Hydrant\n" +
+            $"FIRE COMMAND – Phase 6 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
+            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Einsatzort oder Hydrant\n" +
             "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
             "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";
 
@@ -82,8 +87,13 @@ public partial class CommandHud : CanvasLayer
             ShowEntry(unit.Id, $"{unit.Name} – {state}");
         }
 
+        // Mit zwei Wachen kann die Liste höher werden als das Fenster, dann lässt sie sich scrollen.
+        float available = GetViewport().GetVisibleRect().Size.Y - 2 * Margin;
+        _scroll.CustomMinimumSize = new Vector2(PanelWidth, Math.Min(_list.GetCombinedMinimumSize().Y, available));
         ShowNewMessages();
     }
+
+    private Incident Incident => _commands.Operations.Incident;
 
     private void ShowEntry(string id, string text)
     {
@@ -95,11 +105,15 @@ public partial class CommandHud : CanvasLayer
     private Control CreatePanel(IReadOnlyList<Squad> squads)
     {
         var panel = new PanelContainer { Name = "Einsatzleitung", CustomMinimumSize = new Vector2(PanelWidth, 0) };
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, 16);
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, Margin);
         panel.GrowHorizontal = Control.GrowDirection.Begin;
 
         var list = new VBoxContainer();
-        panel.AddChild(list);
+        _list = list;
+        _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        panel.AddChild(_scroll);
+        _scroll.AddChild(list);
+        list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         list.AddChild(new Label { Text = "EINSATZLEITUNG", HorizontalAlignment = HorizontalAlignment.Center });
 
         foreach (Vehicle vehicle in _vehicles)
@@ -144,7 +158,7 @@ public partial class CommandHud : CanvasLayer
         label.AddThemeConstantOverride("outline_size", 6);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
         AddChild(label);
-        label.SetAnchorsAndOffsetsPreset(corner, Control.LayoutPresetMode.Minsize, 16);
+        label.SetAnchorsAndOffsetsPreset(corner, Control.LayoutPresetMode.Minsize, Margin);
         return label;
     }
 
@@ -186,7 +200,12 @@ public partial class CommandHud : CanvasLayer
 
     private void ReportNotice(IncidentNotice notice, string id)
     {
-        string text = Describe(notice);
+        string text = notice switch
+        {
+            IncidentNotice.Alarm => IncidentTexts.AlarmOf(Incident.Scenario),
+            IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(Incident.Casualty.Cell, Incident)}",
+            _ => Describe(notice)
+        };
         _messages.Add(id == null ? text : $"{text} ({NameOf(id)})");
     }
 
@@ -202,6 +221,8 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.ConnectHydrant => "Hydrant",
             CrewTaskKind.AttackOutside => "Außenangriff",
             CrewTaskKind.AttackInside => "Innenangriff",
+            CrewTaskKind.Secure => "Brandschutz",
+            CrewTaskKind.FreeTrapped => "befreit Person",
             _ => "Rettung"
         };
         if (task.IsInside)
@@ -230,12 +251,13 @@ public partial class CommandHud : CanvasLayer
 
     private static string Describe(IncidentNotice notice) => notice switch
     {
-        IncidentNotice.Alarm => "! ALARM: Wohnungsbrand, eine Person wird vermisst",
-        IncidentNotice.PersonLocated => "Person gefunden: 2. Obergeschoss, Westgiebel",
+        IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",
+        IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
+        IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
         IncidentNotice.HydrantConnected => "Wasserversorgung vom Hydranten steht",
         IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
         IncidentNotice.RetreatLowAir => "! Rückzug: Atemluft knapp",
-        IncidentNotice.RetreatHeat => "! Rückzug: zu heiß ohne Wasser",
+        IncidentNotice.RetreatHeat => "! Rückzug: zu heiß",
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
         IncidentNotice.FireOut => "Feuer aus",
@@ -260,11 +282,15 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",
         RefusalReason.NothingBurning => "Hier brennt nichts",
         RefusalReason.NoBreathingApparatus => "Trupp ohne Atemschutz darf nicht hinein",
-        RefusalReason.SquadIncomplete => "Ins Gebäude geht nur der ganze Trupp",
+        RefusalReason.SquadIncomplete => "Dafür braucht es mindestens zwei Kräfte eines Trupps",
         RefusalReason.AirLow => "Zu wenig Atemluft, Flaschenwechsel läuft",
-        RefusalReason.NoPumpNearby => "Kein stehendes HLF in Schlauchreichweite",
+        RefusalReason.NoPumpNearby => "Kein stehendes Löschfahrzeug in Schlauchreichweite",
         RefusalReason.LadderNotReady => "Erst die Drehleiter aufbauen",
         RefusalReason.LadderBusy => "Auf der Leiter läuft gerade die Rettung",
+        RefusalReason.NothingLeaking => "Der Brandschutz ist nicht mehr nötig",
+        RefusalReason.NobodyTrapped => "Es ist niemand mehr eingeklemmt",
+        RefusalReason.NoRescueToolsNearby => "Das HLF mit dem Rettungsgerät steht nicht in der Nähe",
+        RefusalReason.BurningAtPerson => "Erst das Feuer an der Person löschen",
         RefusalReason.PersonOutOfReach => "Die Leiter reicht nicht bis zur Person",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };

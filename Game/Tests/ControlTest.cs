@@ -123,7 +123,7 @@ public partial class ControlTest : Node
 
     private async Task ReportUnreachableTarget()
     {
-        Building station = _scene.Layout.Buildings.Single(b => b.Id == _scene.Layout.Station.BuildingId);
+        Building station = _scene.Layout.Buildings.Single(b => b.Id == _scene.Layout.Stations[0].BuildingId);
         _scene.Commands.CrewOrders.Move(new[] { "unit.02" }, station.Center);
         Check(Status("unit.02") == OrderStatus.Blocked, "Unerreichbares Ziel wird sofort gemeldet");
         Check(await Until(() => Status("unit.02") == OrderStatus.Failed), "Nach begrenzten Versuchen endet der Auftrag");
@@ -152,7 +152,7 @@ public partial class ControlTest : Node
     {
         // Der Test läuft schneller als Echtzeit. Ohne Pause wäre die Figur vor dem Ende der Berechnung am Ziel.
         GetTree().Paused = true;
-        _scene.Walkable.Build(_scene.City);
+        _scene.Walkable.Build(_scene.City, _scene.Layout.Area);
         await _scene.Walkable.WaitUntilReady();
         GetTree().Paused = false;
     }

@@ -1,6 +1,6 @@
 # PHASE 5 – STATUS
 
-Stand: 27.12.2026, zur Abnahme.
+Stand: 27.12.2026, abgenommen.
 
 ![Wache am ersten Tag](Images/phase-5-wache.png)
 ![Wache im Betrieb](Images/phase-5-betrieb.png)

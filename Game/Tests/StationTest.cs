@@ -6,6 +6,8 @@ using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Domain.World;
+using FireCommand.Game.Presentation;
 using Godot;
 
 namespace FireCommand.Game.Tests;
@@ -35,6 +37,7 @@ public partial class StationTest : SceneTest
             await SaveAndLoad();
             await RespondWithReadyCrew();
             await ReturnToStation();
+            await OpenSecondStation();
         }
         finally
         {
@@ -110,6 +113,28 @@ public partial class StationTest : SceneTest
         Check(start.Disabled, "Ohne HLF kann die Wache nicht ausrücken");
         await ClickButton("Tag ohne Einsatz beenden");
         Check(!FindButton("Zum nächsten Einsatz").Disabled, "Nach der Werkstatt ist die Wache wieder bereit");
+    }
+
+    private async Task OpenSecondStation()
+    {
+        // Geld aus weiteren Einsätzen, ohne sie einzeln zu spielen.
+        while (Department.Budget < StationCatalog.East.Price)
+            Department.CompleteIncident(new IncidentReport(true, 0, 0, 200, 500), Deployment.Starter());
+        await ClickButton("Feuerwache Ost eröffnen");
+        Check(Department.Stations.Contains(StationCatalog.East) && Department.Vehicles.Count == 3, "Die zweite Wache bringt ein Löschfahrzeug");
+        while (Department.Members.Any(m => m.IsExhausted))
+            Department.EndDay();
+
+        var choice = (OptionButton)_main.FindChild("Trupp_unit_03", true, false);
+        choice.EmitSignal(OptionButton.SignalName.ItemSelected, 3);
+        await Frames(2);
+        CrewMember member = Department.Members.Single(m => m.Id == "unit.03");
+        Check(member.SquadId == "squad.east-attack", "Kräfte lassen sich der zweiten Wache zuteilen");
+
+        await ClickButton("Zum nächsten Einsatz");
+        Check(_main.District.Deployment.Scenario != IncidentCatalog.First, "Es folgt eine andere Einsatzlage");
+        StationSite east = _main.District.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
+        Check(_main.District.Units["unit.03"].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 5, "Zugeteilte Kräfte starten an der Ostwache");
     }
 
     private Button SlotButton(string name) => _main.FindChild("Platz_1", true, false).GetNode<Button>(name);

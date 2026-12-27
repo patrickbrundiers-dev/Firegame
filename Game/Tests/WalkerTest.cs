@@ -38,16 +38,16 @@ public partial class WalkerTest : Node3D
         AddChild(city);
         var walkable = new WalkableArea();
         AddChild(walkable);
-        walkable.Build(city);
+        walkable.Build(city, layout.Area);
         var walker = new PersonWalker
         {
-            Position = layout.Roads.PositionOf(layout.Station.RoadNodeId).ToWorld(),
+            Position = layout.Roads.PositionOf(layout.Stations[0].RoadNodeId).ToWorld(),
             MetersPerSecond = 40
         };
         AddChild(walker);
         await walkable.WaitUntilReady();
 
-        Building station = layout.Buildings.Single(b => b.Id == layout.Station.BuildingId);
+        Building station = layout.Buildings.Single(b => b.Id == layout.Stations[0].BuildingId);
         Vector3 behindStation = station.Center.ToWorld() + Vector3.Left * ((float)station.Width / 2 + 3);
         Check(walker.MoveTo(behindStation), "Ziel hinter der Wache ist erreichbar");
 

@@ -4,7 +4,6 @@ using System.Linq;
 using FireCommand.Core;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Units;
-using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Domain.Management
 {
@@ -19,7 +18,8 @@ namespace FireCommand.Domain.Management
         NothingToRepair,
         InWorkshop,
         EngineMissing,
-        TooFewCrew
+        TooFewCrew,
+        StationAlreadyOpen
     }
 
     /// <summary>Buchung im Kassenbuch. Ausgaben sind negativ.</summary>
@@ -51,20 +51,17 @@ namespace FireCommand.Domain.Management
     }
 
     /// <summary>
-    /// Die Wache zwischen den Einsätzen: Personal, Fahrzeuge und Kasse. Jeder Einsatz und jeder
+    /// Die Feuerwehr zwischen den Einsätzen: Wachen, Personal, Fahrzeuge und Kasse. Jeder Einsatz und jeder
     /// Bereitschaftstag kostet einen Tag. Beträge sind Spielwerte in Euro.
     /// </summary>
     public sealed class FireDepartment
     {
         public const int StartBudget = 12000;
-        public const int MaxMembers = 9;
         public const int HiringCost = 800;
         public const int BreathingCourseCost = 1500;
         public const int AdvancedCourseCost = 1000;
         public const int RepairCostPerPercent = 40;
 
-        /// <summary>Zuschuss der Stadt. Er deckt die Kosten der Startbesetzung.</summary>
-        public const int DailyGrant = 1000;
         public const int DailyWage = 120;
         public const int DailyVehicleCost = 80;
         public const int IncidentBasePay = 1500;
@@ -85,6 +82,7 @@ namespace FireCommand.Domain.Management
         private static readonly string[] LastNames =
             { "Albers", "Böhm", "Celik", "Dietrich", "Ernst", "Fuchs", "Graf", "Huber", "Jansen", "Kowalski", "Lorenz", "Maurer", "Nowak", "Otto", "Peters", "Richter" };
 
+        private readonly List<StationProfile> _stations;
         private readonly List<CrewMember> _members;
         private readonly List<VehicleRecord> _vehicles;
         private readonly List<Applicant> _applicants;
@@ -93,7 +91,7 @@ namespace FireCommand.Domain.Management
 
         internal FireDepartment(
             int day, int budget, int incidentCount, int nextMemberNumber, ulong randomState,
-            IEnumerable<CrewMember> members, IEnumerable<VehicleRecord> vehicles,
+            string lastScenarioId, IEnumerable<StationProfile> stations, IEnumerable<CrewMember> members, IEnumerable<VehicleRecord> vehicles,
             IEnumerable<Applicant> applicants, IEnumerable<LedgerEntry> ledger)
         {
             Day = day;
@@ -101,6 +99,8 @@ namespace FireCommand.Domain.Management
             IncidentCount = incidentCount;
             NextMemberNumber = nextMemberNumber;
             _random = new SeededRandom(randomState);
+            LastScenarioId = lastScenarioId;
+            _stations = stations.ToList();
             _members = members.ToList();
             _vehicles = vehicles.ToList();
             _applicants = applicants.ToList();
@@ -110,6 +110,16 @@ namespace FireCommand.Domain.Management
         public int Day { get; private set; }
         public int Budget { get; private set; }
         public int IncidentCount { get; private set; }
+
+        /// <summary>Geöffnete Wachen.</summary>
+        public IReadOnlyList<StationProfile> Stations => _stations;
+
+        /// <summary>Trupps aller geöffneten Wachen.</summary>
+        public IReadOnlyList<Squad> Squads => _stations.SelectMany(station => station.Squads).ToList();
+
+        /// <summary>Plätze für Einsatzkräfte in allen geöffneten Wachen.</summary>
+        public int Capacity => _stations.Sum(station => station.Capacity);
+
         public IReadOnlyList<CrewMember> Members => _members;
         public IReadOnlyList<VehicleRecord> Vehicles => _vehicles;
         public IReadOnlyList<Applicant> Applicants => _applicants;
@@ -117,26 +127,44 @@ namespace FireCommand.Domain.Management
         /// <summary>Buchungen, die neueste zuletzt.</summary>
         public IReadOnlyList<LedgerEntry> Ledger => _ledger;
 
+        /// <summary>null vor dem ersten Einsatz.</summary>
+        public string LastScenarioId { get; private set; }
+
         internal int NextMemberNumber { get; private set; }
         internal ulong RandomState => _random.State;
 
         /// <summary>Saldo eines Tages ohne Einsatz.</summary>
-        public int DailyBalance => DailyGrant - _members.Count * DailyWage - _vehicles.Count * DailyVehicleCost;
+        public int DailyBalance =>
+            _stations.Sum(station => station.DailyGrant) - _members.Count * DailyWage - _vehicles.Count * DailyVehicleCost;
 
         public static FireDepartment CreateNew(ulong seed)
         {
             var department = new FireDepartment(
-                1, StartBudget, 0, StarterCrew.Members.Count + 1, seed,
+                1, StartBudget, 0, StarterCrew.Members.Count + 1, seed, null, new[] { StationCatalog.Main },
                 StarterCrew.Members.Select(m => new CrewMember(m.Id, m.Name, m.SquadId, m.HasBreathingApparatus)),
-                new[] { new VehicleRecord(StarterFleet.Engine), new VehicleRecord(StarterFleet.Ladder) },
+                StationCatalog.Main.Vehicles.Select(vehicle => new VehicleRecord(vehicle)),
                 new Applicant[0], new LedgerEntry[0]);
             department.FillApplicants();
             return department;
         }
 
+        /// <summary>Eröffnet eine weitere Wache mit ihren Fahrzeugen, Trupps und Plätzen.</summary>
+        public ManagementProblem OpenStation(StationProfile station)
+        {
+            if (_stations.Contains(station))
+                return ManagementProblem.StationAlreadyOpen;
+            if (Budget < station.Price)
+                return ManagementProblem.NotEnoughMoney;
+
+            _stations.Add(station);
+            _vehicles.AddRange(station.Vehicles.Select(vehicle => new VehicleRecord(vehicle)));
+            Book($"Eröffnung {station.Name}", -station.Price);
+            return ManagementProblem.None;
+        }
+
         public ManagementProblem Hire(Applicant applicant)
         {
-            if (_members.Count >= MaxMembers)
+            if (_members.Count >= Capacity)
                 return ManagementProblem.StationFull;
             if (Budget < HiringCost)
                 return ManagementProblem.NotEnoughMoney;
@@ -151,7 +179,7 @@ namespace FireCommand.Domain.Management
         /// <param name="squadId">null für Reserve.</param>
         public void Assign(CrewMember member, string squadId)
         {
-            if (squadId != null && StarterCrew.Squads.All(squad => squad.Id != squadId))
+            if (squadId != null && Squads.All(squad => squad.Id != squadId))
                 throw new ArgumentException($"Unbekannter Trupp: {squadId}", nameof(squadId));
             member.SquadId = squadId;
         }
@@ -190,7 +218,7 @@ namespace FireCommand.Domain.Management
         public static int RepairCostOf(VehicleRecord vehicle) =>
             (int)Math.Round((1 - vehicle.Condition) * 100) * RepairCostPerPercent;
 
-        /// <summary>Darf das Konto überziehen, sonst käme eine Wache ohne Geld und HLF nie wieder in den Dienst.</summary>
+        /// <summary>Darf das Konto überziehen, sonst käme eine Wache ohne Geld und Löschfahrzeug nie wieder in den Dienst.</summary>
         public ManagementProblem Repair(VehicleRecord vehicle)
         {
             int cost = RepairCostOf(vehicle);
@@ -204,7 +232,7 @@ namespace FireCommand.Domain.Management
             return ManagementProblem.None;
         }
 
-        /// <summary>Prüft, ob die Wache ausrücken kann. Ohne HLF gibt es kein Löschwasser.</summary>
+        /// <summary>Prüft, ob die Wache ausrücken kann. Ohne Löschfahrzeug gibt es kein Wasser.</summary>
         public ManagementProblem CheckReadiness()
         {
             if (!_vehicles.Any(v => v.IsDeployable && v.Vehicle.Type.TankLiters > 0))
@@ -221,10 +249,11 @@ namespace FireCommand.Domain.Management
             if (problem != ManagementProblem.None)
                 throw new InvalidOperationException($"Die Wache kann nicht ausrücken: {problem}");
 
+            ulong seed = _random.NextUInt64();
             return new Deployment(
                 _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).ToList(),
                 _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).ToList(),
-                _random.NextUInt64());
+                seed, IncidentCatalog.Next(LastScenarioId, seed));
         }
 
         /// <summary>Verbucht einen beendeten Einsatz und beendet den Tag.</summary>
@@ -232,6 +261,7 @@ namespace FireCommand.Domain.Management
         public IReadOnlyList<string> CompleteIncident(IncidentReport report, Deployment deployment)
         {
             IncidentCount++;
+            LastScenarioId = deployment.Scenario.Id;
             Book($"Einsatz mit {report.Points} Punkten", IncidentBasePay + report.Points * IncidentPayPerPoint);
             foreach (CrewMember member in _members.Where(m => deployment.Crew.Any(unit => unit.Id == m.Id)))
             {

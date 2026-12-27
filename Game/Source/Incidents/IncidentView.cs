@@ -15,8 +15,8 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Stellt Feuer, Rauch, Person, Schläuche und Wasserstrahlen dar. Verändert die Simulation nie.</summary>
 public partial class IncidentView : Node3D
 {
-    private const float FloorHeight = 4f;
-    private const float WindowHeight = 2.2f;
+    private const float WindowShare = 0.55f;
+    private const float CarFireHeight = 1.2f;
     private const float NozzleHeight = 1.3f;
 
     private readonly Dictionary<FireCell, CellEffects> _cells = new();
@@ -25,29 +25,42 @@ public partial class IncidentView : Node3D
     private readonly Node3D _casualty = new() { Visible = false };
     private readonly Label3D _casualtyLabel = ParticleFactory.CreateLabel("Person", new Color(1f, 0.9f, 0.3f));
 
+    private readonly Node3D _figure = new() { Visible = false };
+
     private TacticalCommands _commands;
     private IReadOnlyDictionary<string, FirefighterNode> _units;
     private IReadOnlyDictionary<string, VehicleNode> _vehicles;
+    private IReadOnlyList<CarBody> _cars;
+    private float _floorHeight;
 
     private Incident Incident => _commands.Operations.Incident;
 
     public void Initialize(
         TacticalCommands commands, IReadOnlyDictionary<string, FirefighterNode> units,
-        IReadOnlyDictionary<string, VehicleNode> vehicles)
+        IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, IReadOnlyList<CarBody> cars)
     {
         _commands = commands;
         _units = units;
         _vehicles = vehicles;
+        _cars = cars;
+        if (Incident.Scenario.HasInterior)
+        {
+            Building building = layout.Buildings.Single(b => b.Id == Incident.Site.BuildingId);
+            _floorHeight = GreyboxCityBuilder.WallHeightOf(building) / Incident.Fire.Floors;
+            AddDoor();
+        }
+
         ProcessMode = ProcessModeEnum.Pausable;
 
         foreach (FireCell cell in Incident.Fire.Cells)
         {
-            CellEffects effects = CellEffects.Create(FacadesOf(cell));
+            CellEffects effects = Incident.Scenario.HasInterior
+                ? CellEffects.Create(FacadesOf(cell))
+                : CellEffects.CreateOpen(_cars[cell.Column].ToGlobal(new Vector3(0, CarFireHeight, -1.4f)), _cars[cell.Column].ToGlobal(new Vector3(0, CarFireHeight + 0.4f, 0.4f)));
             _cells.Add(cell, effects);
             AddChild(effects);
         }
 
-        AddDoor();
         AddCasualty();
 
         var hoses = new GroundPathView { Name = "Schlaeuche" };
@@ -62,11 +75,13 @@ public partial class IncidentView : Node3D
     {
         foreach ((FireCell cell, CellEffects effects) in _cells)
             effects.Show(cell);
+        for (int i = 0; i < _cars.Count; i++)
+            _cars[i].ShowDamage(Incident.Fire.CellAt(0, i));
 
         Casualty person = Incident.Casualty;
-        if (person.State is CasualtyState.BeingRescued or CasualtyState.Lost)
+        if (person?.State is CasualtyState.BeingRescued or CasualtyState.Lost)
             _casualty.Visible = false;
-        _casualtyLabel.Visible = person.State == CasualtyState.Located;
+        _casualtyLabel.Visible = person?.State == CasualtyState.Located;
 
         ShowJets();
         ShowSquadsInside();
@@ -76,7 +91,12 @@ public partial class IncidentView : Node3D
     {
         if (notice == IncidentNotice.PersonLocated)
         {
-            _casualty.Position = WindowOf(Incident.Casualty.Cell) + Vector3.Left * 0.25f + Vector3.Down;
+            // Im Auto ist die Person nicht zu sehen, dort zeigt nur die Beschriftung den Ort.
+            FireCell cell = Incident.Casualty.Cell;
+            _figure.Visible = Incident.Scenario.HasInterior;
+            _casualty.Position = Incident.Scenario.HasInterior
+                ? OutermostWindowOf(cell) + Vector3.Down
+                : _cars[cell.Column].GlobalPosition;
             _casualty.Visible = true;
         }
         else if (notice == IncidentNotice.PersonRescued)
@@ -84,6 +104,7 @@ public partial class IncidentView : Node3D
             _casualty.Position = _vehicles.TryGetValue(id, out VehicleNode ladder)
                 ? ladder.GlobalPosition + ladder.GlobalBasis.X * 3
                 : Incident.Entrance.ToWorld() + new Vector3(-3, 0, 1);
+            _figure.Visible = true;
             _casualty.Visible = true;
         }
     }
@@ -105,7 +126,7 @@ public partial class IncidentView : Node3D
             }
 
             Vector3 from = _units[task.UnitIds[0]].GlobalPosition + Vector3.Up * NozzleHeight;
-            ParticleFactory.Aim(jet, from, SouthWindowOf(task.Cell));
+            ParticleFactory.Aim(jet, from, SouthSideOf(task.Cell));
         }
 
         foreach ((string squadId, CpuParticles3D jet) in _jets)
@@ -130,7 +151,7 @@ public partial class IncidentView : Node3D
             double air = task.UnitIds.Min(_commands.Operations.AirOf);
             label.Text = $"{names}\nLuft {air * 100:0} %";
             label.Position = task.Phase == CrewTaskPhase.Working
-                ? SouthWindowOf(task.Cell) + new Vector3(0, 0, 1.5f)
+                ? SouthSideOf(task.Cell) + new Vector3(0, 0, 1.5f)
                 : Incident.Entrance.ToWorld(3.5f);
             label.Visible = true;
         }
@@ -141,10 +162,11 @@ public partial class IncidentView : Node3D
         foreach ((string vehicleId, Hydrant hydrant) in _commands.Operations.Water.Hydrants)
             yield return LayHose(hydrant.Position.ToWorld(), PumpOutletOf(vehicleId));
 
-        foreach (CrewTask task in _commands.Operations.Tasks.Where(task => task.UsesNozzle))
+        // Auch der Brandschutz am Unfallort und das Rettungsgerät hängen an einer Leitung zum Fahrzeug.
+        foreach (CrewTask task in _commands.Operations.Tasks.Where(task => task.SupplierId != null && task.Kind != CrewTaskKind.ConnectHydrant))
         {
             Vector3 end = task.IsInside ? Incident.Entrance.ToWorld() : _units[task.UnitIds[0]].GlobalPosition;
-            yield return LayHose(PumpOutletOf(task.PumpId), end);
+            yield return LayHose(PumpOutletOf(task.SupplierId), end);
         }
     }
 
@@ -161,24 +183,32 @@ public partial class IncidentView : Node3D
         return node.GlobalPosition + node.GlobalBasis.Z * ((float)node.Vehicle.Type.Length / 2);
     }
 
-    private Vector3 SouthWindowOf(FireCell cell) => Incident.SouthWindowOf(cell).ToWorld(cell.Floor * FloorHeight + WindowHeight);
+    private Vector3 SouthSideOf(FireCell cell)
+    {
+        float height = Incident.Scenario.HasInterior ? (cell.Floor + WindowShare) * _floorHeight : CarFireHeight;
+        return Incident.SouthSideOf(cell).ToWorld(height);
+    }
 
-    /// <summary>Fenster am Giebel, falls die Wohnung dort liegt, sonst auf der Südseite.</summary>
-    private Vector3 WindowOf(FireCell cell) => FacadesOf(cell).Last().Origin;
+    /// <summary>Fenster am Giebel, falls die Einheit dort liegt, sonst auf der Südseite. Etwas vor der Wand.</summary>
+    private Vector3 OutermostWindowOf(FireCell cell)
+    {
+        List<Transform3D> facades = FacadesOf(cell);
+        Transform3D facade = facades.Count > 2 ? facades[2] : facades[0];
+        return facade.Origin - facade.Basis.Z * 0.25f;
+    }
 
-    /// <summary>Mitte und Blickrichtung (-Z) jeder Außenwand einer Wohnung. Die Südseite kommt zuerst.</summary>
+    /// <summary>Mitte und Blickrichtung (-Z) jeder Außenwand einer Einheit: Süden, Norden und gegebenenfalls Giebel.</summary>
     private List<Transform3D> FacadesOf(FireCell cell)
     {
-        Building building = Incident.Building;
-        float height = cell.Floor * FloorHeight + WindowHeight;
-        Vector3 south = SouthWindowOf(cell);
+        MapArea area = Incident.Area;
+        Vector3 south = SouthSideOf(cell);
         var facades = new List<Transform3D>
         {
             new(new Basis(Vector3.Up, Mathf.Pi), south),
-            new(Basis.Identity, south + Vector3.Forward * (float)building.Depth)
+            new(Basis.Identity, south + Vector3.Forward * (float)area.Depth)
         };
-        Vector3 center = building.Center.ToWorld(height);
-        float halfWidth = (float)building.Width / 2;
+        Vector3 center = area.Center.ToWorld(south.Y);
+        float halfWidth = (float)area.Width / 2;
         if (cell.Column == 0)
             facades.Add(new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2), center + Vector3.Left * halfWidth));
         else if (cell.Column == Incident.Fire.Columns - 1)
@@ -188,7 +218,7 @@ public partial class IncidentView : Node3D
 
     private void AddDoor()
     {
-        Vector3 wall = new MapPoint(Incident.Entrance.X, Incident.Building.Center.Z - Incident.Building.Depth / 2).ToWorld(1.2f);
+        Vector3 wall = new MapPoint(Incident.Entrance.X, Incident.Area.South).ToWorld(1.2f);
         AddChild(new MeshInstance3D
         {
             Name = "Eingang",
@@ -201,13 +231,14 @@ public partial class IncidentView : Node3D
     private void AddCasualty()
     {
         AddChild(_casualty);
-        _casualty.AddChild(new MeshInstance3D
+        _casualty.AddChild(_figure);
+        _figure.AddChild(new MeshInstance3D
         {
             Mesh = new CapsuleMesh { Radius = 0.3f, Height = 1.6f },
             Position = Vector3.Up * 0.8f,
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.45f, 0.65f) }
         });
-        _casualty.AddChild(new MeshInstance3D
+        _figure.AddChild(new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.24f, Height = 0.44f },
             Position = Vector3.Up * 1.7f,

@@ -73,10 +73,13 @@ namespace FireCommand.Infrastructure.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => _store.Load(4));
         }
 
-        [TestCase("\"Version\": 1", "\"Version\": 2")]
-        [TestCase("\"Version\": 1", "\"Version\": 0")]
+        [TestCase("\"Version\": 2", "\"Version\": 3")]
+        [TestCase("\"Version\": 2", "\"Version\": 0")]
         [TestCase("\"Day\": 2", "\"Day\": 0")]
         [TestCase("squad.attack", "squad.unknown")]
+        [TestCase("squad.attack", "squad.east-attack")]
+        [TestCase("location.station-01", "location.station-02")]
+        [TestCase("incident.apartments-01", "incident.unknown")]
         [TestCase("unit.02", "unit.01")]
         [TestCase("vehicle.dlk-01", "vehicle.ufo")]
         [TestCase("\"Condition\": 0.", "\"Condition\": 7.")]
@@ -91,9 +94,33 @@ namespace FireCommand.Infrastructure.Tests
         [TestCase("null")]
         [TestCase("[]")]
         [TestCase("{\"Version\": 1}")]
+        [TestCase("{\"Version\": 2}")]
         public void ForeignContent_IsRejected(string json)
         {
             Assert.Throws<InvalidSaveGameException>(() => SaveGameSerializer.Deserialize(json));
+        }
+
+        [Test]
+        public void SecondStation_IsRestored()
+        {
+            while (_department.Budget < StationCatalog.East.Price)
+                _department.CompleteIncident(new IncidentReport(true, 0, 0, 100, 0), Deployment.Starter());
+            _department.OpenStation(StationCatalog.East);
+            _department.Assign(_department.Members[0], "squad.east-attack");
+            AssertSame(SaveGameSerializer.Deserialize(SaveGameSerializer.Serialize(_department)), _department);
+        }
+
+        /// <summary>Spielstand, den Phase 5 geschrieben hat.</summary>
+        [Test]
+        public void SaveGameOfVersionOne_IsMigrated()
+        {
+            string json = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "Infrastructure", "spielstand-version-1.json"));
+            FireDepartment department = SaveGameSerializer.Deserialize(json);
+            Assert.That(department.Stations, Is.EqualTo(new[] { StationCatalog.Main }));
+            Assert.That(department.Members, Has.Count.EqualTo(7));
+            Assert.That(department.IncidentCount, Is.EqualTo(1));
+            Assert.That(department.LastScenarioId, Is.EqualTo(IncidentCatalog.First.Id));
+            Assert.That(SaveGameSerializer.Serialize(department), Does.Contain("\"Version\": 2"));
         }
 
         private static void AssertSame(FireDepartment actual, FireDepartment expected)

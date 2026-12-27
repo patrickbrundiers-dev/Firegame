@@ -4,7 +4,7 @@ using Godot;
 
 namespace FireCommand.Game.Incidents;
 
-/// <summary>Fenster, Flammen und Rauch einer Wohnung.</summary>
+/// <summary>Fenster, Flammen und Rauch einer Einheit des Einsatzes.</summary>
 public partial class CellEffects : Node3D
 {
     private const double VisibleSmoke = 0.25;
@@ -31,6 +31,15 @@ public partial class CellEffects : Node3D
                 effects.AddWindow(facade.TranslatedLocal(new Vector3(side * WindowSpacing, 0, 0)));
         }
 
+        return effects;
+    }
+
+    /// <summary>Flammen und Rauch ohne Fenster, etwa für ein Auto.</summary>
+    public static CellEffects CreateOpen(params Vector3[] places)
+    {
+        var effects = new CellEffects();
+        foreach (Vector3 place in places)
+            effects.AddFire(place);
         return effects;
     }
 
@@ -65,14 +74,18 @@ public partial class CellEffects : Node3D
             MaterialOverride = _window
         });
 
-        Vector3 outside = place.Origin - place.Basis.Z * EffectDistance;
+        AddFire(place.Origin - place.Basis.Z * EffectDistance);
+    }
+
+    private void AddFire(Vector3 place)
+    {
         CpuParticles3D flames = ParticleFactory.CreateFlames();
-        flames.Position = outside + Vector3.Down * 0.3f;
+        flames.Position = place + Vector3.Down * 0.3f;
         _flames.Add(flames);
         AddChild(flames);
 
         CpuParticles3D smoke = ParticleFactory.CreateSmoke();
-        smoke.Position = outside + Vector3.Up * 0.7f;
+        smoke.Position = place + Vector3.Up * 0.7f;
         _smoke.Add(smoke);
         AddChild(smoke);
     }

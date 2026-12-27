@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using NUnit.Framework;
 
@@ -117,7 +119,7 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void Hiring_StopsAtCapacity_AndWithoutMoney()
         {
-            for (int i = _department.Members.Count; i < FireDepartment.MaxMembers; i++)
+            for (int i = _department.Members.Count; i < _department.Capacity; i++)
             {
                 Assert.That(_department.Hire(_department.Applicants[0]), Is.EqualTo(ManagementProblem.None));
                 _department.EndDay();
@@ -145,6 +147,62 @@ namespace FireCommand.Domain.Tests
 
             Assert.That(_department.Hire(_department.Applicants[0]), Is.EqualTo(ManagementProblem.NotEnoughMoney));
             Assert.That(_department.Repair(_department.Vehicles[0]), Is.EqualTo(ManagementProblem.None));
+        }
+
+        [Test]
+        public void SecondStation_CostsMoney_AndBringsVehicleSquadsAndPlaces()
+        {
+            Assert.That(_department.OpenStation(StationCatalog.East), Is.EqualTo(ManagementProblem.NotEnoughMoney));
+            Assert.Throws<ArgumentException>(() => _department.Assign(Member("unit.01"), "squad.east-attack"));
+            while (_department.Budget < StationCatalog.East.Price)
+                RespondOrRest();
+
+            int budget = _department.Budget;
+            int capacity = _department.Capacity;
+            Assert.That(_department.OpenStation(StationCatalog.East), Is.EqualTo(ManagementProblem.None));
+            Assert.That(_department.Budget, Is.EqualTo(budget - StationCatalog.East.Price));
+            Assert.That(_department.OpenStation(StationCatalog.East), Is.EqualTo(ManagementProblem.StationAlreadyOpen));
+            Assert.That(_department.Capacity, Is.GreaterThan(capacity));
+
+            _department.Assign(Member("unit.01"), "squad.east-attack");
+            Deployment deployment = _department.CreateDeployment();
+            Assert.That(deployment.Vehicles, Does.Contain(StarterFleet.EastEngine));
+        }
+
+        [Test]
+        public void Incidents_StartWithApartmentFire_ThenNeverRepeatDirectly_AndCoverAllKinds()
+        {
+            IncidentScenario last = _department.CreateDeployment().Scenario;
+            Assert.That(last, Is.SameAs(IncidentCatalog.First));
+            var kinds = new HashSet<IncidentKind>();
+            for (int i = 0; i < 200; i++)
+            {
+                _department.CompleteIncident(GoodReport, new Deployment(new Firefighter[0], new Vehicle[0], 1, last));
+                Deployment deployment = _department.CreateDeployment();
+                Assert.That(deployment.Scenario.Id, Is.Not.EqualTo(last.Id));
+                last = deployment.Scenario;
+                kinds.Add(deployment.Scenario.Kind);
+            }
+
+            Assert.That(kinds, Is.EquivalentTo(Enum.GetValues<IncidentKind>()));
+        }
+
+        [Test]
+        public void Report_WithoutCasualty_CountsDamageMore()
+        {
+            var clean = new IncidentReport(false, 0, 0, 200, 500, hadCasualty: false);
+            Assert.That(clean.Points, Is.EqualTo(100));
+            Assert.That(new IncidentReport(false, 0.5, 0, 200, 500, hadCasualty: false).Points, Is.EqualTo(25));
+        }
+
+        private void RespondOrRest()
+        {
+            if (_department.CheckReadiness() == ManagementProblem.None)
+                _department.CompleteIncident(GoodReport, _department.CreateDeployment());
+            else
+                _department.EndDay();
+            foreach (VehicleRecord vehicle in _department.Vehicles.Where(v => v.Condition < 0.5))
+                _department.Repair(vehicle);
         }
 
         private CrewMember Member(string id) => _department.Members.Single(m => m.Id == id);

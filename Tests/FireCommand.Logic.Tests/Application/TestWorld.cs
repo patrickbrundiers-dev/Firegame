@@ -7,7 +7,7 @@ using FireCommand.Domain.World;
 namespace FireCommand.Application.Tests
 {
     /// <summary>Ersetzt die Spielwelt: Kräfte kommen erst auf Zuruf an.</summary>
-    internal sealed class TestWorld : IUnitNavigator, ICrewPlacement
+    public sealed class TestWorld : IUnitNavigator, ICrewPlacement
     {
         private readonly Dictionary<string, MovementState> _states = new Dictionary<string, MovementState>();
 

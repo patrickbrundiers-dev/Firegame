@@ -11,7 +11,7 @@ using Godot;
 namespace FireCommand.Game.Management;
 
 /// <summary>
-/// Bildschirm der Wache: Personal, Fahrzeuge, Bewerbungen, Kasse und Spielstände.
+/// Bildschirm der Feuerwehr zwischen den Einsätzen: Wachen, Personal, Fahrzeuge, Bewerbungen, Kasse und Spielstände.
 /// Wird nach jeder Entscheidung aus dem Zustand der Wache neu aufgebaut.
 /// </summary>
 public partial class StationScreen : CanvasLayer
@@ -64,14 +64,26 @@ public partial class StationScreen : CanvasLayer
         _root.AddChild(page);
         AddHeader(page);
 
-        var columns = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        // Mit einer zweiten Wache passt nicht mehr alles auf kleine Bildschirme.
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        page.AddChild(scroll);
+        var columns = new HBoxContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill
+        };
         columns.AddThemeConstantOverride("separation", 14);
-        page.AddChild(columns);
+        scroll.AddChild(columns);
         VBoxContainer left = AddColumn(columns, 1.9f);
         VBoxContainer right = AddColumn(columns, 1f);
 
-        AddCrew(AddSection(left, $"Personal ({Department.Members.Count} von {FireDepartment.MaxMembers})"));
+        AddCrew(AddSection(left, $"Personal ({Department.Members.Count} von {Department.Capacity})"));
         AddVehicles(AddSection(left, "Fahrzeuge"));
+        AddStations(AddSection(left, "Wachen"));
         AddNews(AddSection(left, "Meldungen"));
         AddApplicants(AddSection(right, "Bewerbungen"));
         AddLedger(AddSection(right, "Kasse"));
@@ -85,7 +97,7 @@ public partial class StationScreen : CanvasLayer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 28);
         panel.AddChild(row);
-        UiStyle.AddLabel(row, "FEUERWACHE 1", 26);
+        UiStyle.AddLabel(row, "FEUERWEHR", 26);
         UiStyle.AddLabel(row, $"Tag {Department.Day}", 22);
         UiStyle.AddLabel(row, UiStyle.Euro(Department.Budget), 22, Department.Budget < 0 ? UiStyle.Bad : UiStyle.Good);
         UiStyle.AddLabel(row, $"Einsätze: {Department.IncidentCount}", 22);
@@ -119,15 +131,16 @@ public partial class StationScreen : CanvasLayer
 
     private void AddSquadChoice(Container table, CrewMember member)
     {
+        IReadOnlyList<Squad> squads = Department.Squads;
         var choice = new OptionButton { FocusMode = Control.FocusModeEnum.None, Name = "Trupp_" + member.Id.Replace('.', '_') };
-        foreach (Squad squad in StarterCrew.Squads)
+        foreach (Squad squad in squads)
             choice.AddItem(squad.Name);
         choice.AddItem("Reserve");
-        int current = StarterCrew.Squads.ToList().FindIndex(squad => squad.Id == member.SquadId);
-        choice.Selected = current < 0 ? StarterCrew.Squads.Count : current;
+        int current = squads.ToList().FindIndex(squad => squad.Id == member.SquadId);
+        choice.Selected = current < 0 ? squads.Count : current;
         choice.ItemSelected += index =>
         {
-            Department.Assign(member, index < StarterCrew.Squads.Count ? StarterCrew.Squads[(int)index].Id : null);
+            Department.Assign(member, index < squads.Count ? squads[(int)index].Id : null);
             Refresh();
         };
         UiStyle.Style(choice);
@@ -166,6 +179,25 @@ public partial class StationScreen : CanvasLayer
             else
                 UiStyle.AddButton(table, $"{name} warten ({UiStyle.Euro(cost)})",
                     () => Report(Department.Repair(vehicle), $"{name} ist in der Werkstatt"));
+        }
+    }
+
+    private void AddStations(Container section)
+    {
+        foreach (StationProfile station in StationCatalog.All)
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 18);
+            section.AddChild(row);
+            bool open = Department.Stations.Contains(station);
+            UiStyle.AddLabel(row, station.Name, color: open ? null : UiStyle.Muted);
+            string vehicles = string.Join(" und ", station.Vehicles.Select(vehicle => vehicle.Type.Name));
+            UiStyle.AddLabel(row, $"{vehicles}, {station.Squads.Count} Trupps, {station.Capacity} Plätze", color: UiStyle.Muted);
+            if (open)
+                UiStyle.AddLabel(row, "in Betrieb", color: UiStyle.Good);
+            else
+                UiStyle.AddButton(row, $"{station.Name} eröffnen ({UiStyle.Euro(station.Price)})",
+                    () => Report(Department.OpenStation(station), $"{station.Name} ist eröffnet, teile ihr jetzt Kräfte zu"));
         }
     }
 
@@ -304,12 +336,13 @@ public partial class StationScreen : CanvasLayer
     private static string Describe(ManagementProblem problem) => problem switch
     {
         ManagementProblem.NotEnoughMoney => "Dafür reicht das Geld nicht",
-        ManagementProblem.StationFull => "Auf der Wache ist kein Platz mehr frei",
+        ManagementProblem.StationFull => "Auf den Wachen ist kein Platz mehr frei",
         ManagementProblem.InCourse => "Ist schon im Lehrgang",
         ManagementProblem.AlreadyQualified => "Alle Lehrgänge sind abgeschlossen",
         ManagementProblem.NothingToRepair => "Keine Wartung nötig",
         ManagementProblem.InWorkshop => "Ist schon in der Werkstatt",
-        ManagementProblem.EngineMissing => "Ohne HLF kann die Wache nicht ausrücken",
+        ManagementProblem.EngineMissing => "Ohne Löschfahrzeug kann niemand ausrücken",
+        ManagementProblem.StationAlreadyOpen => "Diese Wache ist schon in Betrieb",
         ManagementProblem.TooFewCrew => $"Es fehlen einsatzbereite Kräfte (mindestens {Deployment.MinCrew})",
         _ => throw new ArgumentOutOfRangeException(nameof(problem))
     };

@@ -13,16 +13,21 @@ namespace FireCommand.Domain.Incidents
         Lost
     }
 
-    /// <summary>Person in Gefahr. Rauch und Feuer in ihrer Wohnung schwächen sie.</summary>
+    /// <summary>Person in Gefahr. Rauch, Feuer und eine schwere Verletzung schwächen sie.</summary>
     public sealed class Casualty
     {
         private const double SecondsInDenseSmoke = 200;
         private const double SecondsInFire = 30;
+        private const double SecondsWithInjury = 480;
 
-        public Casualty(FireCell cell)
+        /// <param name="isTrapped">Eingeklemmt und verletzt, die Zeit drängt auch ohne Feuer.</param>
+        public Casualty(FireCell cell, bool isTrapped = false)
         {
             Cell = cell;
+            IsTrapped = isTrapped;
         }
+
+        public bool IsTrapped { get; }
 
         public FireCell Cell { get; }
         public CasualtyState State { get; private set; }
@@ -59,7 +64,7 @@ namespace FireCommand.Domain.Incidents
             if (!IsWaiting)
                 return;
 
-            Health -= (Cell.Smoke / SecondsInDenseSmoke + Cell.Intensity / SecondsInFire) * seconds;
+            Health -= (Cell.Smoke / SecondsInDenseSmoke + Cell.Intensity / SecondsInFire + (IsTrapped ? 1 / SecondsWithInjury : 0)) * seconds;
             if (Health > 0)
                 return;
 

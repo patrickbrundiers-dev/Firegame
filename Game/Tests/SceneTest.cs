@@ -1,5 +1,11 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
+using FireCommand.Application;
+using FireCommand.Domain.Fire;
+using FireCommand.Domain.Management;
+using FireCommand.Game.Presentation;
+using FireCommand.Game.Units;
 using Godot;
 
 namespace FireCommand.Game.Tests;
@@ -13,6 +19,16 @@ public abstract partial class SceneTest : Node
     private int _failures;
 
     protected DistrictScene Scene { get; private set; }
+
+    /// <summary>Lädt einen Einsatz und ersetzt den vorherigen.</summary>
+    protected async Task Load(Deployment deployment)
+    {
+        Scene?.QueueFree();
+        Scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
+        Scene.Deployment = deployment;
+        AddChild(Scene);
+        await Scene.Walkable.WaitUntilReady();
+    }
 
     public override async void _Ready()
     {
@@ -32,12 +48,7 @@ public abstract partial class SceneTest : Node
     }
 
     /// <summary>Startet den Einsatz mit voller Besetzung ohne Umweg über die Wache.</summary>
-    protected virtual async Task Prepare()
-    {
-        Scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
-        AddChild(Scene);
-        await Scene.Walkable.WaitUntilReady();
-    }
+    protected virtual Task Prepare() => Load(Deployment.Starter());
 
     protected abstract Task Run();
 
@@ -50,6 +61,19 @@ public abstract partial class SceneTest : Node
         foreach (bool pressed in new[] { true, false })
             GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = pressed }, true);
         await Frames(2);
+    }
+
+    /// <summary>Öffnet mit einem Rechtsklick das Einsatzmenü und wählt einen Eintrag.</summary>
+    protected async Task ChooseAt(Vector3 place, string entry)
+    {
+        Scene.StrategyCamera.LookAt(place.ToMap());
+        await Frames(2);
+        await Click(ScreenOf(place), MouseButton.Right);
+        var menu = (ContextMenu)Scene.FindChild("Menue", true, false);
+        Button button = menu.FindChildren("*", nameof(Button), true, false).Cast<Button>().SingleOrDefault(b => b.Text == entry);
+        if (menu.Visible && button != null)
+            await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);
+        Check(button != null && !menu.Visible, $"Menüpunkt „{entry}“ lässt sich wählen");
     }
 
     protected async Task Press(Key key)
@@ -68,7 +92,22 @@ public abstract partial class SceneTest : Node
             await Frames(1);
         }
 
+        PrintSituation();
         return false;
+    }
+
+    /// <summary>Hilft bei der Fehlersuche, wenn eine Bedingung nicht eintritt.</summary>
+    private void PrintSituation()
+    {
+        if (!IsInstanceValid(Scene))
+            return;
+
+        TacticalCommands commands = Scene.Commands;
+        foreach ((string id, FirefighterNode unit) in Scene.Units)
+            GD.Print($"       {id} {unit.State} {unit.GlobalPosition} {commands.CrewOrders.LatestOrderOf(id)?.Status}"
+                + $" {commands.Operations.TaskOf(id)?.Kind} {commands.Operations.TaskOf(id)?.Phase}");
+        foreach (FireCell cell in commands.Operations.Incident.Fire.Cells.Where(c => c.State != FireCellState.Intact))
+            GD.Print($"       {cell.Floor}/{cell.Column} {cell.State} {cell.Intensity:0.00}");
     }
 
     protected async Task Frames(int count)

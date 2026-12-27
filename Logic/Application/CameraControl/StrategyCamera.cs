@@ -9,20 +9,18 @@ namespace FireCommand.Application.CameraControl
     /// </summary>
     public sealed class StrategyCamera
     {
-        private readonly double _halfWidth;
-        private readonly double _halfDepth;
+        private readonly MapArea _map;
         private readonly double _minDistance;
         private readonly double _maxDistance;
 
-        public StrategyCamera(double mapWidth, double mapDepth, double minDistance, double maxDistance)
+        public StrategyCamera(MapArea map, double minDistance, double maxDistance)
         {
-            if (!(mapWidth > 0)) throw new ArgumentOutOfRangeException(nameof(mapWidth));
-            if (!(mapDepth > 0)) throw new ArgumentOutOfRangeException(nameof(mapDepth));
+            if (!(map.Width > 0 && map.Depth > 0)) throw new ArgumentOutOfRangeException(nameof(map));
             if (!(minDistance > 0)) throw new ArgumentOutOfRangeException(nameof(minDistance));
             if (!(maxDistance >= minDistance)) throw new ArgumentOutOfRangeException(nameof(maxDistance));
 
-            _halfWidth = mapWidth / 2;
-            _halfDepth = mapDepth / 2;
+            _map = map;
+            Focus = map.Center;
             _minDistance = minDistance;
             _maxDistance = maxDistance;
             Distance = maxDistance;
@@ -39,8 +37,8 @@ namespace FireCommand.Application.CameraControl
         public void LookAt(MapPoint point)
         {
             Focus = new MapPoint(
-                Math.Clamp(point.X, -_halfWidth, _halfWidth),
-                Math.Clamp(point.Z, -_halfDepth, _halfDepth));
+                Math.Clamp(point.X, _map.West, _map.East),
+                Math.Clamp(point.Z, _map.South, _map.North));
         }
 
         /// <summary>Verschiebt den Blickpunkt in Metern, bezogen auf die aktuelle Blickrichtung.</summary>

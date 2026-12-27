@@ -1,6 +1,15 @@
 # Changelog
 
-## Phase 5 – Management (zur Abnahme)
+## Phase 6 – Weltwachstum (zur Abnahme)
+- Oststadt mit Wohnhäusern, Einkaufsmarkt, Bürohaus und Gewerbegebiet, die Karte ist fast doppelt so groß.
+- Neun Einsatzlagen in fünf Arten: Wohnungsbrand, Hausbrand, Gewerbebrand, Fahrzeugbrand und Verkehrsunfall.
+- Verkehrsunfall mit eingeklemmter Person, Rettungsgerät und auslaufendem Kraftstoff.
+- Feuerwache Ost für 15.000 €, mit LF 10, zwei Trupps und sechs Plätzen.
+- Stadtteile, Einsatzlagen und Wachen sind eigenständige Datenmodule.
+- Spielstandformat Version 2, Spielstände aus Phase 5 werden beim Laden umgewandelt.
+- Begehbare Fläche in Kacheln: Ein parkendes Fahrzeug lässt nur noch seine Umgebung neu berechnen.
+
+## Phase 5 – Management
 - Wachenbildschirm als neuer Startpunkt des Spiels.
 - Personal einstellen, auf Trupps verteilen und ausbilden, mit Müdigkeit und Reserve.
 - Fahrzeuge nutzen sich ab und müssen in die Werkstatt.

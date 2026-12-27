@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
+using FireCommand.Domain.Orders;
+using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
+using FireCommand.Domain.World;
+using FireCommand.Game.Incidents;
+using FireCommand.Game.Presentation;
+using Godot;
+
+namespace FireCommand.Game.Tests;
+
+/// <summary>
+/// Prüft die erweiterte Stadt: Einsätze mit zwei Wachen, Verkehrsunfall und Fahrzeugbrand mit simulierten
+/// Mausklicks, dazu den Start jeder Einsatzlage.
+/// </summary>
+public partial class CityTest : SceneTest
+{
+    private static readonly string Engine = StarterFleet.Engine.Id;
+    private static readonly string EastEngine = StarterFleet.EastEngine.Id;
+    private static readonly string[] Attack = { "unit.01", "unit.02" };
+    private static readonly string[] East = { "unit.11", "unit.12" };
+
+    private Incident Incident => Scene.Commands.Operations.Incident;
+
+    protected override Task Prepare() => Load(TwoStations("incident.accident-01"));
+
+    protected override async Task Run()
+    {
+        await RescueFromAccident();
+        await ExtinguishCars();
+        await StartEveryScenario();
+    }
+
+    private async Task RescueFromAccident()
+    {
+        StationSite east = Scene.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
+        Check(Scene.Vehicles[EastEngine].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 10, "Das zweite Löschfahrzeug steht an der Ostwache");
+        await DriveToIncident(Engine, Attack);
+        await DriveToIncident(EastEngine, East);
+        Check(await Until(() => HasArrived(Engine) && HasArrived(EastEngine), 120), "Fahrzeuge beider Wachen treffen sich am Unfall");
+        await LeaveVehicles();
+
+        Vector3 car = Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f;
+        Select(Attack);
+        await ChooseAt(car, "Lage erkunden");
+        Select(East);
+        await ChooseAt(car, "Brandschutz sicherstellen");
+        Check(await Until(() => Incident.IsExplored && !Incident.HasFuelLeak), "Unfallstelle ist erkundet und gesichert");
+        Select(Attack);
+        await ChooseAt(car, "Person befreien (Rettungsgerät)");
+        Check(await Until(() => Incident.Phase == IncidentPhase.Closed, 120), "Die eingeklemmte Person ist frei, der Einsatz endet");
+        Report();
+        Check(Incident.Report.PersonRescued && Incident.Report.Points >= 80, "Die Bewertung belohnt den gelungenen Einsatz");
+    }
+
+    private async Task ExtinguishCars()
+    {
+        await Load(TwoStations("incident.parking-02"));
+        Check(await Until(() => Incident.Phase == IncidentPhase.Active), "Alarm zum Fahrzeugbrand");
+        await DriveToIncident(EastEngine, East);
+        Check(await Until(() => HasArrived(EastEngine)), "Das Löschfahrzeug der Ostwache ist vor Ort");
+        await LeaveVehicles();
+        Select(East);
+        await ChooseAt(Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f, "Feuer löschen");
+        Check(await Until(() => Incident.Phase == IncidentPhase.Closed, 300), "Der Fahrzeugbrand ist gelöscht");
+        Report();
+        Check(Incident.Report.Points >= 60, "Ein schneller Löschangriff rettet die übrigen Autos");
+    }
+
+    private async Task StartEveryScenario()
+    {
+        foreach (IncidentScenario scenario in IncidentCatalog.All)
+        {
+            await Load(TwoStations(scenario.Id));
+            Incident.RaiseAlarm();
+            Select(Attack);
+            Building building = Scene.Layout.Buildings.SingleOrDefault(b => b.Id == Incident.Site.BuildingId);
+            Vector3 target = building?.Center.ToWorld((float)building.Height - 0.5f)
+                ?? Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f;
+            await ChooseAt(target, "Lage erkunden");
+            await Frames(5);
+            bool walking = Scene.Commands.Operations.TaskOf("unit.01") != null
+                && Scene.Commands.CrewOrders.LatestOrderOf("unit.01").Status is not (OrderStatus.Blocked or OrderStatus.Failed);
+            Check(walking, $"{scenario.Id}: Zu Fuß erreichbar und bedienbar");
+        }
+    }
+
+    private async Task DriveToIncident(string vehicle, string[] crew)
+    {
+        Select(crew);
+        Scene.StrategyCamera.LookAt(Scene.Vehicles[vehicle].GlobalPosition.ToMap());
+        await Frames(2);
+        await Click(ScreenOf(vehicle), MouseButton.Right);
+        Check(await Until(() => crew.All(id => !Scene.Units[id].Visible)), $"Besatzung sitzt im {Scene.Vehicles[vehicle].Vehicle.Type.Name}");
+
+        MapPoint target = Scene.Layout.Roads.PositionOf(Incident.Site.RoadNodeId);
+        Select(vehicle);
+        Scene.StrategyCamera.LookAt(target);
+        await Frames(2);
+        await Click(ScreenOf(target.ToWorld()), MouseButton.Right);
+    }
+
+    private async Task LeaveVehicles()
+    {
+        Select(Scene.Vehicles.Keys.ToArray());
+        await Press(Key.V);
+        await Scene.Walkable.WaitUntilReady();
+    }
+
+    private bool HasArrived(string vehicle) =>
+        Scene.Commands.VehicleOrders.LatestOrderOf(vehicle)?.Status == OrderStatus.Completed;
+
+    private void Select(params string[] ids) => Scene.Commands.Selection.Set(ids);
+
+    private void Report()
+    {
+        IncidentReport report = Incident.Report;
+        GD.Print($"       {report.Points} Punkte, {report.Seconds:0} s, Schaden {report.Damage:P0}, {report.Liters:0} l");
+    }
+
+    private static Deployment TwoStations(string scenarioId)
+    {
+        List<Firefighter> crew = StarterCrew.Members.ToList();
+        crew.Add(new Firefighter("unit.11", "Ida Lorenz", "squad.east-attack", true));
+        crew.Add(new Firefighter("unit.12", "Paul Graf", "squad.east-attack", true));
+        return new Deployment(
+            crew, StationCatalog.All.SelectMany(s => s.Vehicles).ToList(), 1, IncidentCatalog.All.Single(s => s.Id == scenarioId));
+    }
+}

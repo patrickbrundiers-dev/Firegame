@@ -96,16 +96,10 @@ public partial class IncidentTest : SceneTest
         Check(!Operations.Water.HasHoses(Engine), "Die Schläuche sind abgebaut");
     }
 
-    private async Task ChooseAtBuilding(string entry)
+    private Task ChooseAtBuilding(string entry)
     {
-        Building building = Incident.Building;
-        Scene.StrategyCamera.LookAt(building.Center);
-        await Frames(2);
-        await Click(ScreenOf(building.Center.ToWorld((float)building.Height - 1)), MouseButton.Right);
-        var menu = Scene.FindChild("Menue", true, false) as ContextMenu;
-        Button button = menu.FindChildren("*", nameof(Button), true, false).Cast<Button>().Single(b => b.Text == entry);
-        await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);
-        Check(!menu.Visible, $"Menüpunkt „{entry}“ lässt sich wählen");
+        Building building = Scene.Layout.Buildings.Single(b => b.Id == Incident.Site.BuildingId);
+        return ChooseAt(building.Center.ToWorld((float)building.Height - 1), entry);
     }
 
     private void Select(params string[] ids) => Scene.Commands.Selection.Set(ids);

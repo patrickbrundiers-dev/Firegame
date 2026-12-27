@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
-using FireCommand.Domain.Units;
-using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Infrastructure
 {
@@ -23,7 +22,10 @@ namespace FireCommand.Infrastructure
     /// </summary>
     public static class SaveGameSerializer
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
+
+        /// <summary>Version 1 kannte nur eine Wache und eine Einsatzlage.</summary>
+        private const int SingleStationVersion = 1;
 
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions { WriteIndented = true };
 
@@ -37,6 +39,8 @@ namespace FireCommand.Infrastructure
                 IncidentCount = department.IncidentCount,
                 NextMemberNumber = department.NextMemberNumber,
                 RandomState = department.RandomState,
+                LastScenarioId = department.LastScenarioId,
+                Stations = department.Stations.Select(station => station.Id).ToList(),
                 Members = department.Members.Select(m => new MemberData
                 {
                     Id = m.Id,
@@ -80,36 +84,53 @@ namespace FireCommand.Infrastructure
 
             Require(data != null, "Der Spielstand ist leer.");
             Require(data.Version <= CurrentVersion, "Der Spielstand stammt aus einer neueren Version des Spiels.");
-            Require(data.Version == CurrentVersion, "Die Version des Spielstands ist unbekannt.");
+            Require(data.Version >= SingleStationVersion, "Die Version des Spielstands ist unbekannt.");
+            if (data.Version == SingleStationVersion)
+                MigrateFromSingleStation(data);
             Validate(data);
 
             return new FireDepartment(
                 data.Day, data.Budget, data.IncidentCount, data.NextMemberNumber, data.RandomState,
-                data.Members.Select(ToMember), data.Vehicles.Select(ToVehicle),
+                data.LastScenarioId, StationsOf(data), data.Members.Select(ToMember), data.Vehicles.Select(ToVehicle),
                 data.Applicants.Select(a => new Applicant(a.Name, a.HasBreathingApparatus)),
                 data.Ledger.Select(e => new LedgerEntry(e.Day, e.Text, e.Amount)));
         }
 
+        private static void MigrateFromSingleStation(SaveData data)
+        {
+            data.Stations = new List<string> { StationCatalog.Main.Id };
+            data.LastScenarioId = data.IncidentCount > 0 ? IncidentCatalog.First.Id : null;
+        }
+
+        private static List<StationProfile> StationsOf(SaveData data) =>
+            data.Stations.Select(id => StationCatalog.All.Single(station => station.Id == id)).ToList();
+
         private static void Validate(SaveData data)
         {
             const string message = "Der Spielstand enthält ungültige Werte.";
-            Require(data.Members != null && data.Vehicles != null && data.Applicants != null && data.Ledger != null, message);
+            Require(data.Stations != null && data.Members != null && data.Vehicles != null && data.Applicants != null && data.Ledger != null, message);
             Require(data.Members.All(m => m != null) && data.Vehicles.All(v => v != null)
                 && data.Applicants.All(a => a != null) && data.Ledger.All(e => e != null), message);
             Require(data.Day >= 1 && data.IncidentCount >= 0 && data.NextMemberNumber >= 1, message);
-            Require(data.Members.Count <= FireDepartment.MaxMembers, message);
+            Require(data.LastScenarioId == null || IncidentCatalog.Contains(data.LastScenarioId), message);
+            Require(data.Stations.Contains(StationCatalog.Main.Id) && data.Stations.Distinct().Count() == data.Stations.Count
+                && data.Stations.All(id => StationCatalog.All.Any(station => station.Id == id)), message);
+
+            List<StationProfile> stations = StationsOf(data);
+            Require(data.Members.Count <= stations.Sum(station => station.Capacity), message);
             Require(data.Members.Select(m => m.Id).Distinct().Count() == data.Members.Count, message);
-            Require(data.Members.All(IsValid), message);
+            Require(data.Members.All(m => IsValid(m, stations)), message);
             Require(data.Applicants.All(a => !string.IsNullOrWhiteSpace(a.Name)), message);
 
-            string[] known = KnownVehicles().Select(v => v.Id).OrderBy(id => id).ToArray();
+            string[] known = stations.SelectMany(station => station.Vehicles).Select(v => v.Id).OrderBy(id => id).ToArray();
             Require(data.Vehicles.Select(v => v.Id).OrderBy(id => id).SequenceEqual(known), message);
             Require(data.Vehicles.All(v => v.Condition >= 0 && v.Condition <= 1 && v.WorkshopDaysLeft >= 0), message);
         }
 
-        private static bool IsValid(MemberData member)
+        private static bool IsValid(MemberData member, List<StationProfile> stations)
         {
-            bool squadKnown = member.SquadId == null || StarterCrew.Squads.Any(squad => squad.Id == member.SquadId);
+            bool squadKnown = member.SquadId == null
+                || stations.SelectMany(station => station.Squads).Any(squad => squad.Id == member.SquadId);
             bool courseValid = Enum.IsDefined(member.Course) && (member.Course == Course.None) == (member.CourseDaysLeft == 0);
             return !string.IsNullOrWhiteSpace(member.Id) && !string.IsNullOrWhiteSpace(member.Name)
                 && squadKnown && courseValid && member.CourseDaysLeft >= 0 && member.IncidentCount >= 0
@@ -128,13 +149,11 @@ namespace FireCommand.Infrastructure
             };
 
         private static VehicleRecord ToVehicle(VehicleData data) =>
-            new VehicleRecord(KnownVehicles().Single(v => v.Id == data.Id))
+            new VehicleRecord(StationCatalog.OfVehicle(data.Id).Vehicles.Single(v => v.Id == data.Id))
             {
                 Condition = data.Condition,
                 WorkshopDaysLeft = data.WorkshopDaysLeft
             };
-
-        private static Vehicle[] KnownVehicles() => new[] { StarterFleet.Engine, StarterFleet.Ladder };
 
         private static void Require(bool condition, string message)
         {
@@ -150,6 +169,8 @@ namespace FireCommand.Infrastructure
             public int IncidentCount { get; set; }
             public int NextMemberNumber { get; set; }
             public ulong RandomState { get; set; }
+            public string LastScenarioId { get; set; }
+            public List<string> Stations { get; set; }
             public List<MemberData> Members { get; set; }
             public List<VehicleData> Vehicles { get; set; }
             public List<ApplicantData> Applicants { get; set; }

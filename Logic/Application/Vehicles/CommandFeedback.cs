@@ -25,7 +25,11 @@ namespace FireCommand.Application.Vehicles
         NoPumpNearby,
         LadderNotReady,
         LadderBusy,
-        PersonOutOfReach
+        PersonOutOfReach,
+        NothingLeaking,
+        NobodyTrapped,
+        NoRescueToolsNearby,
+        BurningAtPerson
     }
 
     /// <summary>Meldet dem Spieler, warum ein Befehl nicht ausgeführt wird.</summary>

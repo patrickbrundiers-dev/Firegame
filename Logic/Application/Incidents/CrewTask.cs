@@ -10,7 +10,11 @@ namespace FireCommand.Application.Incidents
         ConnectHydrant,
         AttackOutside,
         AttackInside,
-        RescueInside
+        RescueInside,
+        /// <summary>Brandschutz an einer Unfallstelle sicherstellen.</summary>
+        Secure,
+        /// <summary>Eingeklemmte Person mit Rettungsgerät befreien.</summary>
+        FreeTrapped
     }
 
     public enum CrewTaskPhase
@@ -28,12 +32,12 @@ namespace FireCommand.Application.Incidents
     /// <summary>Gemeinsamer Auftrag eines Trupps am Einsatzort.</summary>
     public sealed class CrewTask
     {
-        public CrewTask(CrewTaskKind kind, string squadId, IReadOnlyList<string> unitIds, string pumpId, Hydrant hydrant)
+        public CrewTask(CrewTaskKind kind, string squadId, IReadOnlyList<string> unitIds, string supplierId, Hydrant hydrant)
         {
             Kind = kind;
             SquadId = squadId;
             UnitIds = unitIds;
-            PumpId = pumpId;
+            SupplierId = supplierId;
             Hydrant = hydrant;
         }
 
@@ -41,8 +45,8 @@ namespace FireCommand.Application.Incidents
         public string SquadId { get; }
         public IReadOnlyList<string> UnitIds { get; }
 
-        /// <summary>Löschfahrzeug, das Wasser liefert, sonst null.</summary>
-        public string PumpId { get; }
+        /// <summary>Fahrzeug, das Wasser oder Rettungsgerät liefert, sonst null.</summary>
+        public string SupplierId { get; }
 
         public Hydrant Hydrant { get; }
 

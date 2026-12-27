@@ -1,45 +1,49 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using FireCommand.Domain.World;
+using FireCommand.Game.Presentation;
 using Godot;
 
 namespace FireCommand.Game.Navigation;
 
 /// <summary>
 /// Begehbare Fläche für Personen, berechnet aus der Kollisionsgeometrie der Stadt und den stehenden Fahrzeugen.
+/// Die Stadt ist in Kacheln geteilt, damit ein parkendes Fahrzeug nur seine Umgebung neu berechnen lässt.
 /// Die Berechnung läuft im Hintergrund. Bis sie fertig ist, gilt die vorherige Fläche.
 /// </summary>
-public partial class WalkableArea : NavigationRegion3D
+public partial class WalkableArea : Node3D
 {
+    private const double TileSize = 60;
     private const int FramesUntilMapUpdated = 3;
     private const ulong TimeoutMilliseconds = 20_000;
-    private const float ObstacleHeight = 3f;
 
-    private Node3D _source;
-    private List<Vector3[]> _obstacles = new();
-    private bool _isBaking;
-    private bool _isOutdated;
+    private readonly List<WalkableTile> _tiles = new();
 
     /// <summary>Berechnet die Fläche neu. <paramref name="source"/> muss bereits im Szenenbaum sein.</summary>
-    public void Build(Node3D source)
+    public void Build(Node3D source, MapArea area)
     {
-        _source = source;
-        _isOutdated = true;
+        var geometry = new NavigationMeshSourceGeometryData3D();
+        NavigationServer3D.ParseSourceGeometryData(WalkableTile.CreateMesh(), geometry, source);
+        if (_tiles.Count == 0)
+            CreateTiles(area);
+        _tiles.ForEach(tile => tile.SetCity(geometry));
     }
 
     /// <summary>Ersetzt die Hindernisse.</summary>
     /// <param name="outlines">Grundflächen als Eckpunkte in Weltkoordinaten.</param>
     public void SetObstacles(IEnumerable<Vector3[]> outlines)
     {
-        _obstacles = new List<Vector3[]>(outlines);
-        _isOutdated = true;
+        List<Vector3[]> all = outlines.ToList();
+        _tiles.ForEach(tile => tile.SetObstacles(all));
     }
 
     /// <summary>Wartet, bis alle Änderungen berechnet und von der Wegsuche übernommen sind.</summary>
     public async Task WaitUntilReady()
     {
         ulong start = Time.GetTicksMsec();
-        while (_isBaking || _isOutdated)
+        while (_tiles.Any(tile => !tile.IsReady))
         {
             if (Time.GetTicksMsec() - start > TimeoutMilliseconds)
                 throw new TimeoutException("Die begehbare Fläche wurde nicht rechtzeitig bereit.");
@@ -50,9 +54,81 @@ public partial class WalkableArea : NavigationRegion3D
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
+    private void CreateTiles(MapArea area)
+    {
+        for (double west = area.West; west < area.East; west += TileSize)
+        {
+            for (double south = area.South; south < area.North; south += TileSize)
+            {
+                double width = Math.Min(TileSize, area.East - west);
+                double depth = Math.Min(TileSize, area.North - south);
+                var tile = new WalkableTile(new MapArea(new MapPoint(west + width / 2, south + depth / 2), width, depth));
+                _tiles.Add(tile);
+                AddChild(tile);
+            }
+        }
+    }
+}
+
+/// <summary>Rechteckiger Ausschnitt der begehbaren Fläche. Nachbarkacheln verbindet die Wegsuche an den Kanten.</summary>
+public partial class WalkableTile : NavigationRegion3D
+{
+    private const float ObstacleHeight = 3f;
+    private const float Cell = 0.25f;
+
+    /// <summary>Überlappung beim Berechnen, damit die Kachelgrenze selbst nicht als Hindernis gilt.</summary>
+    private const float Border = 1.5f;
+
+    private NavigationMeshSourceGeometryData3D _city;
+    private readonly Aabb _bounds;
+    private List<Vector3[]> _obstacles = new();
+    private bool _isBaking;
+    private bool _isOutdated;
+
+    // Godot verlangt einen Konstruktor ohne Parameter.
+    public WalkableTile()
+    {
+    }
+
+    public WalkableTile(MapArea area)
+    {
+        Vector3 corner = new MapPoint(area.West, area.North).ToWorld(-1);
+        _bounds = new Aabb(corner, new Vector3((float)area.Width, 30, (float)area.Depth)).Grow(Border);
+    }
+
+    public bool IsReady => !_isBaking && !_isOutdated;
+
+    public static NavigationMesh CreateMesh() => new()
+    {
+        GeometryParsedGeometryType = NavigationMesh.ParsedGeometryType.StaticColliders,
+        CellSize = Cell,
+        CellHeight = 0.05f,
+        AgentRadius = 0.5f,
+        AgentHeight = 2f,
+        AgentMaxClimb = 0.25f
+    };
+
+    public void SetCity(NavigationMeshSourceGeometryData3D city)
+    {
+        _city = city;
+        _isOutdated = true;
+    }
+
+    public void SetObstacles(IReadOnlyList<Vector3[]> all)
+    {
+        List<Vector3[]> inside = all.Where(outline => outline.Aggregate(new Aabb(outline[0], Vector3.Zero), (box, corner) => box.Expand(corner))
+            .Grow(Border).Intersects(_bounds)).ToList();
+        bool unchanged = inside.Count == _obstacles.Count && inside.Zip(_obstacles).All(pair => pair.First.SequenceEqual(pair.Second));
+        if (unchanged)
+            return;
+
+        _obstacles = inside;
+        _isOutdated = true;
+    }
+
     public override void _Process(double delta)
     {
-        if (_isOutdated && !_isBaking && _source != null)
+        if (_isOutdated && !_isBaking)
             Bake();
     }
 
@@ -60,18 +136,12 @@ public partial class WalkableArea : NavigationRegion3D
     {
         _isBaking = true;
         _isOutdated = false;
-        var mesh = new NavigationMesh
-        {
-            GeometryParsedGeometryType = NavigationMesh.ParsedGeometryType.StaticColliders,
-            CellSize = 0.25f,
-            CellHeight = 0.05f,
-            AgentRadius = 0.5f,
-            AgentHeight = 2f,
-            AgentMaxClimb = 0.25f
-        };
+        NavigationMesh mesh = CreateMesh();
+        mesh.FilterBakingAabb = _bounds;
+        mesh.BorderSize = Border;
 
         var geometry = new NavigationMeshSourceGeometryData3D();
-        NavigationServer3D.ParseSourceGeometryData(mesh, geometry, _source);
+        geometry.Merge(_city);
         foreach (Vector3[] outline in _obstacles)
             geometry.AddProjectedObstruction(outline, 0, ObstacleHeight, false);
         NavigationServer3D.BakeFromSourceGeometryDataAsync(mesh, geometry, Callable.From(() => OnBaked(mesh)));

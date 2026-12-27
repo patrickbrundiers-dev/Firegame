@@ -22,8 +22,8 @@ public static class GreyboxCityBuilder
     {
         var root = new Node3D { Name = "Stadtgebiet" };
 
-        AddSolid(root, "Boden", new Vector3(0, -0.5f, 0),
-            new Vector3((float)layout.Width, 1, (float)layout.Depth), Ground);
+        AddSolid(root, "Boden", layout.Area.Center.ToWorld(-0.5f),
+            new Vector3((float)layout.Area.Width, 1, (float)layout.Area.Depth), Ground);
 
         foreach (RoadSegment segment in layout.Roads.Segments)
             AddRoad(root, layout, segment);
@@ -35,6 +35,14 @@ public static class GreyboxCityBuilder
             AddSolid(root, hydrant.Id, hydrant.Position.ToWorld(0.5f), new Vector3(0.4f, 1, 0.4f), HydrantRed);
 
         return root;
+    }
+
+    /// <summary>Höhe der Außenwände ohne Dach.</summary>
+    public static float WallHeightOf(Building building)
+    {
+        var height = (float)building.Height;
+        bool pitched = building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock;
+        return pitched ? height - Math.Min(3f, height * 0.35f) : height;
     }
 
     private static void AddRoad(Node3D root, CityLayout layout, RoadSegment segment)
@@ -66,13 +74,12 @@ public static class GreyboxCityBuilder
         var width = (float)building.Width;
         var depth = (float)building.Depth;
         var height = (float)building.Height;
-        bool pitched = building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock;
-        float roof = pitched ? Math.Min(3f, height * 0.35f) : 0;
-        float walls = height - roof;
+        float walls = WallHeightOf(building);
+        float roof = height - walls;
 
         StaticBody3D body = AddSolid(root, building.Id, building.Center.ToWorld(walls / 2),
             new Vector3(width, walls, depth), ColorOf(building.Kind));
-        if (!pitched)
+        if (roof <= 0)
             return;
 
         var prism = new PrismMesh { Size = new Vector3(depth + 0.8f, roof, width + 0.8f) };
@@ -107,6 +114,7 @@ public static class GreyboxCityBuilder
     {
         BuildingKind.FireStation => new Color(0.60f, 0.09f, 0.07f),
         BuildingKind.ApartmentBlock => new Color(0.62f, 0.52f, 0.36f),
+        BuildingKind.Industrial => new Color(0.48f, 0.50f, 0.52f),
         BuildingKind.Commercial => new Color(0.30f, 0.37f, 0.45f),
         _ => new Color(0.60f, 0.57f, 0.50f)
     };

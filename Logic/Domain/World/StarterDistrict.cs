@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace FireCommand.Domain.World
 {
     /// <summary>
@@ -11,11 +13,16 @@ namespace FireCommand.Domain.World
         private const double NorthRoad = 22;
         private const double SouthRoad = -56;
 
+        public const string StationId = "location.station-01";
+
         /// <summary>Stellplätze vor der Wache.</summary>
         public const string Bay1 = "road.station-bay-1";
         public const string Bay2 = "road.station-bay-2";
 
-        public static CityLayout Create()
+        /// <summary>Nur dieser Stadtteil, ohne die übrige Stadt.</summary>
+        public static CityLayout Create() => new CityLayout(new[] { CreateModule() });
+
+        public static DistrictModule CreateModule()
         {
             var buildings = new[]
             {
@@ -41,19 +48,30 @@ namespace FireCommand.Domain.World
                 new Hydrant("hydrant.04", new MapPoint(58, -48))
             };
 
-            return new CityLayout(
-                350, 226, 12, CreateRoads(), buildings, hydrants,
-                new MapLocation("location.station-01", "building.station-01", "road.station-01"),
-                new[]
+            Building BuildingOf(string id) => buildings.Single(b => b.Id == id);
+            return new DistrictModule
+            {
+                Id = "district.west",
+                Area = new MapArea(new MapPoint(0, 0), 350, 226),
+                Buildings = buildings,
+                Hydrants = hydrants,
+                AddRoads = AddRoads,
+                Stations = new[]
                 {
-                    new MapLocation("location.apartments-01", "building.apartments-01", "road.apartments-01"),
-                    new MapLocation("location.commercial-01", "building.commercial-01", "road.commercial-01")
-                });
+                    new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17))
+                },
+                IncidentSites = new[]
+                {
+                    new MapLocation("location.apartments-01", BuildingOf("building.apartments-01"), "road.apartments-01"),
+                    new MapLocation("location.commercial-01", BuildingOf("building.commercial-01"), "road.crossing-se"),
+                    new MapLocation("location.house-01", BuildingOf("building.house-n-01"), "road.crossing-nw"),
+                    new MapLocation("location.parking-01", new MapArea(new MapPoint(5, -40), 10.5, 4.5), "road.crossing-se")
+                }
+            };
         }
 
-        private static RoadGraph CreateRoads()
+        private static void AddRoads(RoadGraph roads)
         {
-            var roads = new RoadGraph();
             roads.AddNode("road.crossing-nw", new MapPoint(WestRoad, NorthRoad));
             roads.AddNode("road.crossing-ne", new MapPoint(EastRoad, NorthRoad));
             roads.AddNode("road.crossing-sw", new MapPoint(WestRoad, SouthRoad));
@@ -97,7 +115,6 @@ namespace FireCommand.Domain.World
             roads.Connect("road.edge-west-s", "road.crossing-sw");
             roads.Connect("road.crossing-sw", "road.crossing-se");
             roads.Connect("road.crossing-se", "road.edge-east-s");
-            return roads;
         }
     }
 }

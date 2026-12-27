@@ -171,7 +171,7 @@ public partial class UnitCommandInput : Control
             _commands.Board(hit.Vehicle.Vehicle.Id);
         else if (HydrantAt(screenPosition) is { } hydrant && SelectedUnits.Any())
             _commands.ToggleHydrant(hydrant);
-        else if (hit.BuildingId == incident.Building.Id && incident.Phase == IncidentPhase.Active)
+        else if (hit.PlaceId == (incident.Site.BuildingId ?? incident.Site.Id) && incident.Phase == IncidentPhase.Active)
             OpenIncidentMenu(screenPosition);
         else
             _commands.Move(hit.Position.ToMap());
@@ -181,7 +181,22 @@ public partial class UnitCommandInput : Control
 
     private void OpenIncidentMenu(Vector2 position)
     {
-        if (SelectedUnits.Any())
+        IncidentScenario scenario = _commands.Operations.Incident.Scenario;
+        if (SelectedUnits.Any() && scenario.Kind == IncidentKind.TrafficAccident)
+        {
+            _menu.Open(position,
+                ("Lage erkunden", _commands.Explore),
+                ("Brandschutz sicherstellen", _commands.Secure),
+                ("Person befreien (Rettungsgerät)", _commands.FreeTrapped),
+                ("Feuer löschen", _commands.AttackOutside));
+        }
+        else if (SelectedUnits.Any() && !scenario.HasInterior)
+        {
+            _menu.Open(position,
+                ("Lage erkunden", _commands.Explore),
+                ("Feuer löschen", _commands.AttackOutside));
+        }
+        else if (SelectedUnits.Any())
         {
             _menu.Open(position,
                 ("Lage erkunden", _commands.Explore),
@@ -189,11 +204,15 @@ public partial class UnitCommandInput : Control
                 ("Innenangriff (Atemschutz)", _commands.AttackInside),
                 ("Außenangriff", _commands.AttackOutside));
         }
-        else
+        else if (scenario.HasInterior)
         {
             _menu.Open(position,
                 ("Drehleiter auf- oder abbauen", _commands.ToggleLadder),
                 ("Person über Drehleiter retten", _commands.RescueWithLadder));
+        }
+        else
+        {
+            _commands.Move(_commands.Operations.Incident.Entrance);
         }
     }
 
@@ -235,7 +254,7 @@ public partial class UnitCommandInput : Control
         return camera.IsPositionBehind(center) ? null : camera.UnprojectPosition(center);
     }
 
-    private (Vector3 Position, VehicleNode Vehicle, string BuildingId)? HitAt(Vector2 screenPosition)
+    private (Vector3 Position, VehicleNode Vehicle, string PlaceId)? HitAt(Vector2 screenPosition)
     {
         Camera3D camera = GetViewport().GetCamera3D();
         Vector3 from = camera.ProjectRayOrigin(screenPosition);

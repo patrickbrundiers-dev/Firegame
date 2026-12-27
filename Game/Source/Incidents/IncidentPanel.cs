@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
@@ -57,7 +59,7 @@ public partial class IncidentPanel : CanvasLayer
     {
         _status.Text = Incident.Phase switch
         {
-            IncidentPhase.Waiting => "Kein Einsatz. Die Wache ist bereit.",
+            IncidentPhase.Waiting => "Kein Einsatz. Die Feuerwehr ist bereit.",
             IncidentPhase.Active => DescribeSituation(),
             _ => $"Einsatz beendet: {Incident.Report.Points} von 100 Punkten"
         };
@@ -72,24 +74,36 @@ public partial class IncidentPanel : CanvasLayer
     private string DescribeSituation()
     {
         int burning = Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning);
-        string fire = burning switch
+        IncidentScenario scenario = Incident.Scenario;
+        var lines = new List<string>
         {
-            0 => "✓ Feuer gelöscht",
-            1 => "○ Feuer löschen: 1 Wohnung brennt",
-            _ => $"○ Feuer löschen: {burning} Wohnungen brennen"
+            $"{IncidentTexts.NameOf(scenario.Kind).ToUpperInvariant()}   {Clock(Incident.Seconds)}",
+            scenario.Place,
+            Incident.IsExplored ? "✓ Lage erkundet" : "○ Lage erkunden",
+            DescribeCasualty()
         };
-        string explored = Incident.IsExplored ? "✓ Lage erkundet" : "○ Lage erkunden";
-        return $"WOHNUNGSBRAND, Mehrfamilienhaus   {Clock(Incident.Seconds)}\n{explored}\n{DescribeCasualty()}\n{fire}\n{DescribeWater()}";
+        if (burning > 0)
+            lines.Add($"○ Feuer löschen: {IncidentTexts.BurningUnits(scenario.Kind, burning)}");
+        else if (Incident.HasFuelLeak)
+            lines.Add("○ Brandschutz sicherstellen: Kraftstoff läuft aus");
+        else
+            lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : "✓ Feuer gelöscht");
+        lines.AddRange(DescribeWater());
+        return string.Join('\n', lines);
     }
 
     private string DescribeCasualty()
     {
         Casualty person = Incident.Casualty;
+        if (person == null)
+            return Incident.IsExplored ? "✓ Niemand in Gefahr" : "– Keine Person gemeldet";
+
+        string task = person.IsTrapped ? "Person befreien" : "Person retten";
         return person.State switch
         {
-            CasualtyState.Missing => "○ Person retten: noch vermisst",
-            CasualtyState.Located => $"○ Person retten: 2. OG, Westgiebel, {DescribeHealth(person.Health)}",
-            CasualtyState.BeingRescued => "○ Person retten: Rettung läuft",
+            CasualtyState.Missing => $"○ {task}: {(person.IsTrapped ? "eingeklemmt" : "noch vermisst")}",
+            CasualtyState.Located => $"○ {task}: {IncidentTexts.PlaceOf(person.Cell, Incident)}, {DescribeHealth(person.Health)}",
+            CasualtyState.BeingRescued => $"○ {task}: Rettung läuft",
             CasualtyState.Rescued => "✓ Person gerettet",
             _ => "✖ Person verstorben"
         };
@@ -102,19 +116,22 @@ public partial class IncidentPanel : CanvasLayer
         _ => "in Lebensgefahr"
     };
 
-    private string DescribeWater()
+    private IEnumerable<string> DescribeWater()
     {
-        string id = StarterFleet.Engine.Id;
-        string supply = _commands.Operations.Water.Hydrants.ContainsKey(id) ? "am Hydranten" : "ohne Hydrant";
-        return $"Wasser im HLF: {_commands.Operations.Water.LitersIn(id):0} l, {supply}";
+        WaterSupply water = _commands.Operations.Water;
+        foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0))
+        {
+            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
+            yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
+        }
     }
 
     private static string Describe(IncidentReport report)
     {
         string person = report.PersonRescued ? "Person gerettet" : "Person nicht gerettet";
         return "EINSATZ BEENDET\n\n"
-            + $"{person}: {report.RescuePoints} von {IncidentReport.MaxRescuePoints}\n"
-            + $"Brandschaden {report.Damage * 100:0} %: {report.DamagePoints} von {IncidentReport.MaxDamagePoints}\n"
+            + (report.HadCasualty ? $"{person}: {report.RescuePoints} von {report.MaxRescuePoints}\n" : string.Empty)
+            + $"Brandschaden {report.Damage * 100:0} %: {report.DamagePoints} von {report.MaxDamagePoints}\n"
             + $"Notrückzüge {report.EmergencyRetreats}: {report.SafetyPoints} von {IncidentReport.MaxSafetyPoints}\n"
             + $"Dauer {Clock(report.Seconds)}: {report.TimePoints} von {IncidentReport.MaxTimePoints}\n"
             + $"Wasserverbrauch: {report.Liters:0} l\n\n"

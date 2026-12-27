@@ -75,6 +75,10 @@ namespace FireCommand.Application
 
         public void RescueInside() => Operations.RescueInside(SelectedUnits);
 
+        public void Secure() => Operations.Secure(SelectedUnits);
+
+        public void FreeTrapped() => Operations.FreeTrapped(SelectedUnits);
+
         public void ToggleHydrant(Hydrant hydrant) => Operations.ToggleHydrant(SelectedUnits, hydrant);
 
         public void RescueWithLadder()

@@ -46,7 +46,7 @@ namespace FireCommand.Application.Tests
             var crew = new CrewService(crewOrders, _traffic, _world, feedback);
             var ladders = new LadderService(_layout, _traffic, crew, feedback);
             var operations = new IncidentOperations(
-                new Incident("test", _layout.Buildings[1], new SeededRandom(1)), new Firefighter[0],
+                new Incident(IncidentCatalog.First, _layout.IncidentSites[0], new SeededRandom(1)), new Firefighter[0],
                 crewOrders, _world, _traffic, crew, ladders, feedback);
             _commands = new TacticalCommands(
                 new UnitSelection(units.Append(Engine).Append(Ladder)), crewOrders, new OrderService(_traffic),
