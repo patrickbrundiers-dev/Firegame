@@ -45,7 +45,16 @@ namespace FireCommand.Application.Tests
             Commands.AttackInside();
             Select(HoseSquad);
             Commands.ToggleHydrant(Hydrant(hydrantId));
-            RunUntil(() => Incident.Phase == IncidentPhase.Closed, 600);
+            RunUntil(() => !Incident.Fire.IsBurning && !Commands.Operations.Tasks.Any(task => task.IsInside), 600);
+            if (Incident.Phase != IncidentPhase.Closed)
+            {
+                // War die Luft für die Glut zu knapp, geht ein Trupp mit frischen Flaschen hinein.
+                Run(40);
+                Select(Attack);
+                Commands.MopUp();
+                RunUntil(() => Incident.Phase == IncidentPhase.Closed, 200);
+            }
+
             Report();
             Assert.That(Incident.Report.PersonRescued, Is.EqualTo(hasCasualty));
             Assert.That(Incident.Report.Points, Is.GreaterThan(65));

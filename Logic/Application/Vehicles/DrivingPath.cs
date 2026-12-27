@@ -7,8 +7,9 @@ namespace FireCommand.Application.Vehicles
     /// <summary>Wegpunkt einer Fahrt mit der höchsten Geschwindigkeit an dieser Stelle.</summary>
     public readonly struct DrivingPoint
     {
-        public DrivingPoint(MapPoint position, double speedLimit, bool reverse)
+        public DrivingPoint(MapPoint position, double speedLimit, bool reverse, bool onGround = false)
         {
+            OnGround = onGround;
             Position = position;
             SpeedLimit = speedLimit;
             Reverse = reverse;
@@ -20,6 +21,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Das Stück bis zu diesem Punkt wird rückwärts gefahren.</summary>
         public bool Reverse { get; }
+
+        /// <summary>Das Stück bis zu diesem Punkt führt über Gelände neben der Straße.</summary>
+        public bool OnGround { get; }
     }
 
     /// <summary>
@@ -47,8 +51,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <param name="headingDegrees">Blickrichtung des Fahrzeugs am Start.</param>
         /// <param name="metersBeforeTurn">Muss es wenden, fährt es vorher so weit geradeaus weiter.</param>
+        /// <param name="leaveAt">Hier verlässt das Fahrzeug die Fahrspur, statt am Rand zu halten.</param>
         public static List<DrivingPoint> Build(
-            MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0)
+            MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0, MapPoint? leaveAt = null)
         {
             List<RoadLeg> legs = JoinStraight(route);
             var result = new List<DrivingPoint> { new DrivingPoint(start, double.MaxValue, false) };
@@ -72,7 +77,13 @@ namespace FireCommand.Application.Vehicles
             for (int i = 1; i < legs.Count; i++)
             {
                 bool isLast = i == legs.Count - 1;
-                AddCorner(result, legs[i - 1], legs[i], isLast && !last.IsDriveway && !hasRoom ? ParkingOffset : LaneOf(legs[i]), backIn && isLast);
+                AddCorner(result, legs[i - 1], legs[i], isLast && !last.IsDriveway && !hasRoom && leaveAt == null ? ParkingOffset : LaneOf(legs[i]), backIn && isLast);
+            }
+
+            if (leaveAt is MapPoint place)
+            {
+                result.Add(new DrivingPoint(place, CornerSpeed, false));
+                return result;
             }
 
             if (!last.IsDriveway && hasRoom)

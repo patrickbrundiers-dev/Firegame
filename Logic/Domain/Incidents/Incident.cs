@@ -106,7 +106,7 @@ namespace FireCommand.Domain.Incidents
 
             Scenario = scenario;
             Site = site;
-            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random);
+            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, leavesEmbers: scenario.HasInterior);
             if (scenario.CasualtyAt is { } place)
                 Casualty = new Casualty(Fire.CellAt(place.Floor, place.Column), scenario.IsCasualtyTrapped);
             HasFuelLeak = scenario.HasFuelLeak;
@@ -227,10 +227,10 @@ namespace FireCommand.Domain.Incidents
                 Patient = new Patient(Casualty.IsTrapped || Casualty.Health < HealthWithoutSevereInjury, Casualty.Health);
         }
 
-        /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt oder ausläuft und niemand mehr in Gefahr ist.</summary>
+        /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt, glimmt oder ausläuft und niemand mehr in Gefahr ist.</summary>
         public bool TryClose(double litersUsed)
         {
-            if (Phase != IncidentPhase.Active || Fire.IsBurning || HasFuelLeak || Casualty?.IsResolved == false || IsPatientWaiting)
+            if (Phase != IncidentPhase.Active || Fire.IsBurning || Fire.HasEmbers || HasFuelLeak || Casualty?.IsResolved == false || IsPatientWaiting)
                 return false;
 
             Phase = IncidentPhase.Closed;

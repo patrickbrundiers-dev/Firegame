@@ -5,6 +5,7 @@ using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using Godot;
 
@@ -68,6 +69,9 @@ public partial class IncidentTest : SceneTest
         await ChooseAtBuilding("Löschangriff aufbauen");
 
         Check(await Until(() => Operations.IsInside("unit.01") && !Scene.Units["unit.01"].Visible), "Der Angriffstrupp geht ins Gebäude");
+        await Frames(2);
+        InteriorView interior = Scene.FindChildren("Innenansicht", "", true, false).OfType<InteriorView>().First(view => view.OpenFloor != null);
+        Check(interior.Shows("unit.01") && interior.Shows("unit.02"), "Das Haus öffnet sich, der Trupp ist darin zu sehen");
         Check(await Until(() => Operations.Distributor != null), "Der Verteiler steht");
         await Frames(2);
         var manifold = (Node3D)Scene.FindChild("Verteiler", true, false);
@@ -78,6 +82,9 @@ public partial class IncidentTest : SceneTest
         Check(Scene.Units["unit.01"].Visible, "Der Trupp steht wieder vor dem Haus");
 
         Check(await Until(() => Operations.Tasks.Any(task => task.IsSpraying) || !Incident.Fire.IsBurning), "Der Löschangriff gibt Wasser ab");
+        Check(await Until(() => Operations.Fan != null), "Danach steht der Lüfter vor dem Eingang");
+        await Frames(2);
+        Check(Scene.FindChildren("Luefter", "", true, false).OfType<Node3D>().Any(fan => fan.Visible), "Der Lüfter ist zu sehen");
     }
 
     private async Task Finish()
@@ -88,6 +95,7 @@ public partial class IncidentTest : SceneTest
             + $"{report.EmergencyRetreats} Notrückzüge, Person bei {Incident.Casualty.Health:P0}");
         Check(report.PersonRescued && report.Points >= 80, "Die Bewertung belohnt den gelungenen Einsatz");
         await Frames(5);
+        Check(Scene.FindChildren("Innenansicht", "", true, false).OfType<InteriorView>().All(view => view.OpenFloor == null), "Das Haus ist wieder geschlossen");
         Check(Scene.Units.Values.All(unit => unit.Visible), "Alle sind aus dem Gebäude zurück");
         Check(!Operations.Water.HasHoses(Engine), "Die Schläuche sind abgebaut");
     }

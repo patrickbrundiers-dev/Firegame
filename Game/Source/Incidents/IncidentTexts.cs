@@ -64,11 +64,13 @@ public static class IncidentTexts
         GuideStep.FreeTrapped => "Einen Trupp aus zwei Kräften die Person befreien lassen.",
         GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen, oder die Drehleiter dafür nehmen.",
         GuideStep.ConnectHydrant => "Das Wasser im Tank geht zur Neige. Einen Trupp mit Rechtsklick auf einen Hydranten schicken.",
-        GuideStep.StartFireAttack => "Fahrzeuge am Einsatzort auswählen und unten „Löschangriff aufbauen“ wählen. Die Trupps sitzen ab und erledigen den Rest.",
+        GuideStep.StartFireAttack => "Fahrzeuge am Einsatzort auswählen und unten „Löschangriff aufbauen“ wählen. Die Trupps sitzen ab und erledigen den Rest. Schneller am Feuer ist ein einzelner Trupp mit „Schnellangriff“.",
         GuideStep.ExtinguishFire => scenario.HasInterior
             ? "Einen Trupp löschen lassen. Er setzt bei Bedarf selbst den Verteiler. Der Innenangriff wirkt stärker, braucht aber Atemschutz."
             : "Einen Trupp das Feuer löschen lassen.",
         GuideStep.ReinforceAttack => "Das Feuer breitet sich aus. Setze einen weiteren Trupp zum Löschen ein.",
+        GuideStep.Ventilate => "Das Feuer ist aus, der Rauch steht noch im Haus. Einen Trupp den Lüfter aufstellen lassen.",
+        GuideStep.MopUp => "Glutnester können wieder aufflammen. Einen Trupp „Glutnester ablöschen“ lassen.",
         GuideStep.WaitForCrews when scenario.IsMedical => "Der Rettungsdienst versorgt den Patienten. Danach entscheidest du über den Transport.",
         GuideStep.WaitForCrews => "Die Trupps arbeiten. Behalte Feuer und Atemluft im Blick.",
         _ => throw new ArgumentOutOfRangeException(nameof(step))

@@ -91,9 +91,12 @@ public static class ParticleFactory
     }
 
     /// <summary>Stellt den Strahl so ein, dass er in einem Bogen genau das Ziel trifft.</summary>
-    public static void Aim(CpuParticles3D jet, Vector3 from, Vector3 target)
+    /// <param name="seconds">Flugzeit, kürzer für einen flachen Strahl im Raum.</param>
+    public static void Aim(CpuParticles3D jet, Vector3 from, Vector3 target, float seconds = JetSeconds)
     {
-        Vector3 velocity = (target - from) / JetSeconds + Vector3.Up * (Gravity * JetSeconds / 2);
+        Vector3 velocity = (target - from) / seconds + Vector3.Up * (Gravity * seconds / 2);
+        if (!Mathf.IsEqualApprox((float)jet.Lifetime, seconds))
+            jet.Lifetime = seconds;
         jet.GlobalPosition = from;
         jet.Direction = velocity.Normalized();
         jet.InitialVelocityMin = velocity.Length() * 0.99f;

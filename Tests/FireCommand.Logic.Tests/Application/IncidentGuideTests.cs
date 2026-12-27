@@ -120,12 +120,25 @@ namespace FireCommand.Application.Tests
                     else
                         Commands.AttackOutside();
                     break;
+                case GuideStep.Ventilate:
+                    SelectFreeSquad();
+                    Commands.Ventilate();
+                    break;
+                case GuideStep.MopUp:
+                    SelectFreeSquad();
+                    Commands.MopUp();
+                    break;
                 case GuideStep.ReinforceAttack:
-                    string squad = IncidentGuide.FreeSquads(Commands).First();
-                    Select(StarterCrew.Members.Where(unit => unit.SquadId == squad).Select(unit => unit.Id).ToArray());
+                    SelectFreeSquad();
                     Commands.AttackOutside();
                     break;
             }
+        }
+
+        private void SelectFreeSquad()
+        {
+            string squad = IncidentGuide.FreeSquads(Commands).First();
+            Select(StarterCrew.Members.Where(unit => unit.SquadId == squad).Select(unit => unit.Id).ToArray());
         }
 
         private Hydrant NearestHydrant() =>

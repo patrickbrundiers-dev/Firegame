@@ -33,6 +33,9 @@ public sealed class GameSettings
     /// <summary>Zeigt im Einsatz einen Vorschlag für den nächsten Schritt.</summary>
     public bool ShowHints { get; set; } = true;
 
+    /// <summary>Häuser im Schnitt zeigen, solange ein Trupp darin arbeitet.</summary>
+    public bool ShowInterior { get; set; } = true;
+
     public event Action Changed;
 
     /// <summary>Meldet geänderte Werte an alle, die sie verwenden.</summary>
@@ -58,6 +61,7 @@ public sealed class GameSettings
         settings.ShowFrameRate = Read(file, "bildrate", settings.ShowFrameRate);
         settings.EdgeScrolling = Read(file, "randscrollen", settings.EdgeScrolling);
         settings.ShowHints = Read(file, "hinweise", settings.ShowHints);
+        settings.ShowInterior = Read(file, "innenansicht", settings.ShowInterior);
         return settings;
     }
 
@@ -76,6 +80,7 @@ public sealed class GameSettings
         file.SetValue(Section, "bildrate", ShowFrameRate);
         file.SetValue(Section, "randscrollen", EdgeScrolling);
         file.SetValue(Section, "hinweise", ShowHints);
+        file.SetValue(Section, "innenansicht", ShowInterior);
         return file.Save(path) == Error.Ok;
     }
 

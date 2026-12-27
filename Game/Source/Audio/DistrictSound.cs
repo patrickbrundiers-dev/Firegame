@@ -126,9 +126,10 @@ public partial class DistrictSound : Node3D
     {
         // Notrufe klingeln erst in der Leitstelle, der Gong folgt mit der Alarmierung.
         IncidentNotice.Alarm => _commands.Center.HasCalls ? "notruf" : "alarm",
-        IncidentNotice.PersonRescued or IncidentNotice.FireOut or IncidentNotice.PatientLoaded => "erfolg",
+        IncidentNotice.PersonRescued or IncidentNotice.FireOut or IncidentNotice.EmbersOut or IncidentNotice.PatientLoaded => "erfolg",
         IncidentNotice.PersonLost or IncidentNotice.PatientDied => "verlust",
-        IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir => "warnung",
+        IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.Rekindled or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir
+            or IncidentNotice.AirCheckLate or IncidentNotice.SafetySquadMissing or IncidentNotice.RescueWithoutLine => "warnung",
         _ => "funk"
     });
 

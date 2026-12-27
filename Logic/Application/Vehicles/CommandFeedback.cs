@@ -12,6 +12,8 @@ namespace FireCommand.Application.Vehicles
         VehicleLeft,
         NoLadder,
         NoBuildingInReach,
+        /// <summary>Kein Löschfahrzeug mit freiem Schnellangriff nah genug.</summary>
+        TooFarForQuickAttack,
         UnitAboard,
         UnitInside,
         HosesConnected,
@@ -41,7 +43,10 @@ namespace FireCommand.Application.Vehicles
         VehicleWrecked,
         NobodyTrapped,
         NoRescueToolsNearby,
-        BurningAtPerson
+        BurningAtPerson,
+        NoSmoke,
+        StillBurning,
+        NoEmbers
     }
 
     /// <summary>Meldet dem Spieler, warum ein Befehl nicht ausgeführt wird.</summary>

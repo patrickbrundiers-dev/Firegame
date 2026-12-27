@@ -125,6 +125,11 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add("○ Brandschutz sicherstellen: Kraftstoff läuft aus");
         else
             lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : "✓ Feuer gelöscht");
+        int glowing = Incident.Fire.Cells.Count(cell => cell.Embers > 0);
+        if (burning == 0 && glowing > 0)
+            lines.Add(glowing == 1 ? "○ Nachlöschen: noch 1 Glutnest" : $"○ Nachlöschen: noch {glowing} Glutnester");
+        if (scenario.HasInterior && Incident.Fire.MaxSmoke > 0.3)
+            lines.Add(_commands.Operations.Fan != null ? "Rauch zieht ab, der Lüfter läuft" : "Dichter Rauch im Gebäude");
         if (Incident.Patient != null)
             lines.Add(DescribePatient());
         if (Incident.Fire.HasCollapsed)

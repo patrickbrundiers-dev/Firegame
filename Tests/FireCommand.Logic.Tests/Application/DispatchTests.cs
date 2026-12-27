@@ -464,6 +464,12 @@ namespace FireCommand.Application.Tests
                 case GuideStep.ReinforceAttack:
                     _commands.AttackOutside();
                     return true;
+                case GuideStep.Ventilate:
+                    _commands.Ventilate();
+                    return true;
+                case GuideStep.MopUp:
+                    _commands.MopUp();
+                    return true;
                 default:
                     return false;
             }

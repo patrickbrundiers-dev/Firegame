@@ -72,7 +72,8 @@ namespace FireCommand.Application.Incidents
             foreach (string unitId in _units.Keys)
             {
                 CrewTask task = TaskOf(unitId);
-                double change = task?.IsInside == true
+                // Ohne Gerät geht ein Trupp nur in rauchfreie Räume und verbraucht keine Flasche.
+                double change = task?.IsInside == true && _units[unitId].HasBreathingApparatus
                     ? -1 / ((task.Cell.Smoke > 0.3 ? SecondsOfAirInSmoke : SecondsOfAirAtRest) * (1 + AirBonusPerLevel * _units[unitId].Level))
                     : _air[unitId] >= 1 ? 0 : 1 / (hasAirSupply(unitId) ? SecondsWithAirSupply : SecondsToChangeBottle);
                 _air[unitId] = Math.Clamp(_air[unitId] + change * seconds, 0, 1);

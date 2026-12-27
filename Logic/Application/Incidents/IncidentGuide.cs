@@ -32,6 +32,10 @@ namespace FireCommand.Application.Incidents
         ExtinguishFire,
         /// <summary>Ein Strahlrohr reicht nicht, ein weiterer Trupp ist frei.</summary>
         ReinforceAttack,
+        /// <summary>Das Feuer ist aus, der Rauch steht noch im Gebäude.</summary>
+        Ventilate,
+        /// <summary>Glutnester können wieder aufflammen.</summary>
+        MopUp,
         WaitForCrews
     }
 
@@ -135,7 +139,7 @@ namespace FireCommand.Application.Incidents
             }
 
             if (!incident.Fire.IsBurning)
-                return GuideStep.WaitForCrews;
+                return incident.Fire.HasEmbers ? StepAfterFire(commands) : GuideStep.WaitForCrews;
             if (!attacking)
                 return GuideStep.ExtinguishFire;
 
@@ -148,6 +152,18 @@ namespace FireCommand.Application.Incidents
             bool spreading = incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning) > 1;
             bool alone = operations.Tasks.Count(task => task.UsesNozzle) == 1;
             return spreading && alone && FreeSquads(commands).Any() ? GuideStep.ReinforceAttack : GuideStep.WaitForCrews;
+        }
+
+        private static GuideStep StepAfterFire(TacticalCommands commands)
+        {
+            IncidentOperations operations = commands.Operations;
+            if (!FreeSquads(commands).Any())
+                return GuideStep.WaitForCrews;
+            if (operations.NeedsFan && !operations.Incident.IsUnsafe && !IsRunning(operations, CrewTaskKind.Ventilate))
+                return GuideStep.Ventilate;
+            return IsRunning(operations, CrewTaskKind.MopUp, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside)
+                ? GuideStep.WaitForCrews
+                : GuideStep.MopUp;
         }
 
         /// <summary>Trupps am Boden, die gerade keinen Auftrag haben.</summary>

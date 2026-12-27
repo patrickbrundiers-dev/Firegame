@@ -28,6 +28,11 @@ namespace FireCommand.Application.Incidents
         PersonRescued,
         PersonLost,
         FireOut,
+        FanRunning,
+        /// <summary>Ein Glutnest ist wieder aufgeflammt.</summary>
+        Rekindled,
+        /// <summary>Alle Glutnester sind abgelöscht.</summary>
+        EmbersOut,
         /// <summary>Tragende Teile sind ausgebrannt, alle müssen heraus.</summary>
         CollapseImminent,
         RoofCollapsed,
@@ -39,7 +44,17 @@ namespace FireCommand.Application.Incidents
         VehicleTooClose,
         /// <summary>Schaulustige behindern die Arbeit.</summary>
         OnlookersInWay,
-        SceneCordoned
+        SceneCordoned,
+        /// <summary>Druckabfrage der Atemschutzüberwachung bei zwei Dritteln und bei einem Drittel der Luft.</summary>
+        AirCheckEarly,
+        AirCheckLate,
+        SafetySquadReady,
+        /// <summary>Ein Trupp ist im Gebäude, ohne dass draußen einer zu seiner Rettung bereitsteht.</summary>
+        SafetySquadMissing,
+        /// <summary>Kein Wasser von außen in den Raum, in dem ein eigener Trupp arbeitet.</summary>
+        OutsideWaterHeld,
+        /// <summary>Ein Trupp weicht vom üblichen Ablauf ab und geht wegen Lebensgefahr sofort ohne Rohr vor.</summary>
+        RescueWithoutLine
     }
 
     /// <summary>
@@ -88,8 +103,35 @@ namespace FireCommand.Application.Incidents
         private const double SecondsPerColumn = 3;
         private const double MinAirToEnter = 0.5;
         private const double RetreatAir = 0.25;
+        private const double AirToMopUp = 0.35;
         private const double HeatLimit = 0.85;
+
+        /// <summary>Dichter Rauch bremst Trupps im Gebäude um so viel.</summary>
+        private const double SlowdownInSmoke = 0.3;
+
+        /// <summary>Darunter ist ein Gebäude ohne Atemschutz zu betreten.</summary>
+        private const double ClearAir = 0.15;
+        private const double SecondsToStartFan = 4;
+        private const double SecondsToMopUp = 14;
+        private const double DistanceToFan = 3;
+        private const double FanBesideEntrance = 1.4;
         private const double SecondsForLadderRescue = 15;
+        private const double EarlyAirCheck = 0.67;
+        private const double LateAirCheck = 0.34;
+
+        /// <summary>So viel schneller kommt ein Trupp heraus, dem der Sicherheitstrupp entgegengeht.</summary>
+        private const double PaceWithSafetySquad = 1.6;
+        private const double SafetyBesideEntrance = 3.5;
+        private const double SafetyBeforeEntrance = 2.5;
+        public const double QuickLineLength = 50;
+        private const double QuickLitersPerSecond = 5;
+        private const double HealthInDanger = 0.6;
+        private const double HealthPerLevel = 0.1;
+        private const double SmokeInDanger = 0.6;
+        private const double SmokePerLevel = 0.12;
+
+        /// <summary>Erfahrene Trupps finden sich auch im Rauch zurecht.</summary>
+        private const double SlowdownPerLevel = 0.07;
 
         private readonly CrewRoster _roster;
         private readonly OrderService _orders;
@@ -100,7 +142,9 @@ namespace FireCommand.Application.Incidents
         private readonly CommandFeedback _feedback;
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
         private HoseDistributor _distributor;
+        private (string VehicleId, MapPoint Position)? _fan;
         private string _rescueLadder;
+        private bool _warnedOfMissingSafety;
         private double _ladderSecondsLeft;
 
         public IncidentOperations(
@@ -135,6 +179,18 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Verteiler vor diesem Gebäude, null solange keiner steht.</summary>
         public HoseDistributor Distributor => _distributor != null && Water.IsInPlace(_distributor) ? _distributor : null;
+
+        /// <summary>Platz des laufenden Lüfters, null solange keiner läuft. Fährt sein Fahrzeug weg, ist er mit abgebaut.</summary>
+        public MapPoint? Fan => _fan is { } fan && Water.Reaches(fan.VehicleId, fan.Position) ? fan.Position : null;
+
+        /// <summary>Lohnt sich ein Lüfter?</summary>
+        public bool NeedsFan => NeedsDistributor && Fan == null && !Incident.Fire.HasCollapsed && !IsAirClear;
+
+        /// <summary>Glut in einem einsturzgefährdeten Gebäude lässt sich nur von außen ablöschen.</summary>
+        internal bool MustCoolFromOutside => Incident.IsUnsafe && Incident.Fire.HasEmbers;
+
+        /// <summary>Gibt es für ein Strahlrohr noch etwas zu tun?</summary>
+        internal bool NeedsWater => Incident.Fire.IsBurning || MustCoolFromOutside;
 
         /// <summary>Bei brennenden Autos genügt eine Leitung direkt vom Fahrzeug.</summary>
         public bool NeedsDistributor => Incident.Scenario.HasInterior;
@@ -208,6 +264,81 @@ namespace FireCommand.Application.Incidents
                 && !RefuseAll(unitIds, Incident.Casualty?.State != CasualtyState.Located, RefusalReason.NobodyMissing)
                 && !RefuseAll(unitIds, Incident.IsUnsafe, RefusalReason.CollapseDanger))
                 StartPerSquad(CrewTaskKind.RescueInside, unitIds, Incident.Entrance);
+        }
+
+        /// <summary>Stellt einen Trupp mit Atemschutz vor dem Eingang bereit, der Trupps in Not heraushilft.</summary>
+        public void StandBy(IEnumerable<string> unitIds)
+        {
+            if (IsActive(unitIds) && !RefuseAll(unitIds, !NeedsDistributor, RefusalReason.NothingBurning))
+                StartPerSquad(CrewTaskKind.StandBy, unitIds, PlaceForSafetySquad);
+        }
+
+        /// <summary>
+        /// Schnellangriff: Ein Trupp geht mit der fest angeschlossenen Leitung des Löschfahrzeugs vor, ohne Verteiler und
+        /// nur mit dem Wasser aus dem Tank. Das Fahrzeug muss dafür nah genug stehen.
+        /// </summary>
+        public void QuickAttack(IEnumerable<string> unitIds)
+        {
+            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.Fire.IsBurning, RefusalReason.NothingBurning)
+                || RefuseAll(unitIds, PumpForQuickAttack == null, RefusalReason.TooFarForQuickAttack))
+                return;
+
+            List<string> ids = unitIds.ToList();
+            Join(AttackGoal.Quick, ids.Where(id => _roster[id].SquadId == _roster[ids[0]].SquadId));
+        }
+
+        /// <summary>Stehendes Löschfahrzeug mit freiem Schnellangriff in Reichweite, sonst null.</summary>
+        public string PumpForQuickAttack
+        {
+            get
+            {
+                string pump = Water.NearestPump(Incident.Entrance);
+                return pump != null && DistanceTo(pump, Incident.Entrance) <= QuickLineLength
+                    && !_tasks.Any(task => task.IsQuick && task.SupplierId == pump) ? pump : null;
+            }
+        }
+
+        /// <summary>
+        /// Ist die vermisste Person so gefährdet, dass der Trupp nicht auf Wasser und Sicherheitstrupp wartet?
+        /// Erfahrene Trupps erkennen das früher.
+        /// </summary>
+        internal bool MustRescueAtOnce(IReadOnlyList<string> unitIds)
+        {
+            if (!(Incident.Casualty is { State: CasualtyState.Located } person))
+                return false;
+            double experience = ExperienceOf(unitIds);
+            return person.Cell.State == FireCellState.Burning
+                || person.Health < HealthInDanger + experience * HealthPerLevel
+                || person.Cell.Smoke > SmokeInDanger - experience * SmokePerLevel;
+        }
+
+        private double ExperienceOf(IReadOnlyList<string> unitIds) => unitIds.Average(id => _roster[id].Level);
+
+        /// <summary>Steht ein Sicherheitstrupp vor dem Eingang?</summary>
+        public bool HasSafetySquad => _tasks.Any(task => task.Kind == CrewTaskKind.StandBy && task.Phase == CrewTaskPhase.Working);
+
+        /// <summary>Lässt einen Trupp den Lüfter vor den Eingang stellen. Er drückt den Rauch hinaus, facht offenes Feuer aber an.</summary>
+        public void Ventilate(IEnumerable<string> unitIds)
+        {
+            if (!IsActive(unitIds) || RefuseAll(unitIds, !NeedsFan, RefusalReason.NoSmoke))
+                return;
+
+            List<string> ids = unitIds.ToList();
+            StartPerSquad(CrewTaskKind.Ventilate, ids.Where(id => _roster[id].SquadId == _roster[ids[0]].SquadId), PlaceForFan);
+        }
+
+        /// <summary>Lässt Glutnester ablöschen. Droht der Einsturz, geschieht das von außen.</summary>
+        public void MopUp(IEnumerable<string> unitIds)
+        {
+            if (!IsActive(unitIds)
+                || RefuseAll(unitIds, Incident.Fire.IsBurning, RefusalReason.StillBurning)
+                || RefuseAll(unitIds, !Incident.Fire.HasEmbers, RefusalReason.NoEmbers))
+                return;
+
+            if (Incident.IsUnsafe)
+                Join(AttackGoal.Outside, unitIds);
+            else
+                StartPerSquad(CrewTaskKind.MopUp, unitIds, Incident.Entrance);
         }
 
         /// <summary>Stellt an einer Unfallstelle den Brandschutz sicher, bevor sich Kraftstoff entzündet.</summary>
@@ -326,17 +457,22 @@ namespace FireCommand.Application.Incidents
         {
             bool wasActive = Incident.Phase != IncidentPhase.Waiting;
             bool wasBurning = Incident.Fire.IsBurning;
+            bool hadEmbers = Incident.Fire.HasEmbers;
+            int rekindled = Incident.Fire.Rekindled;
             bool wasLeaking = Incident.HasFuelLeak;
             bool wasUnsafe = Incident.IsCollapseImminent;
             bool hadCollapsed = Incident.Fire.HasCollapsed;
             bool wasDead = Incident.Patient?.State == PatientState.Dead;
             bool hadOnlookers = Incident.HasOnlookers;
             bool wasLost = Incident.Casualty?.State == CasualtyState.Lost;
+            Incident.Fire.IsVentilated = Fan != null;
             Incident.Tick(seconds);
             if (!wasActive && Incident.Phase == IncidentPhase.Active)
                 Notify(IncidentNotice.Alarm);
             if (wasLeaking && !Incident.HasFuelLeak)
                 Notify(IncidentNotice.FuelIgnited);
+            if (Incident.Fire.Rekindled > rekindled)
+                Notify(IncidentNotice.Rekindled);
             if (!hadOnlookers && Incident.HasOnlookers)
                 Notify(IncidentNotice.OnlookersInWay);
             if (!wasLost && Incident.Casualty?.State == CasualtyState.Lost)
@@ -350,16 +486,37 @@ namespace FireCommand.Application.Incidents
 
             foreach (CrewTask task in _tasks.ToList())
                 Advance(task, seconds);
+            WatchCrewsInside();
             AdvanceAttacks();
             AdvanceLadderRescue(seconds);
 
             if (wasBurning && !Incident.Fire.IsBurning)
                 Notify(IncidentNotice.FireOut);
+            if (hadEmbers && !Incident.Fire.HasEmbers && !Incident.Fire.IsBurning)
+                Notify(IncidentNotice.EmbersOut);
             if (!_tasks.Any(task => task.IsInside) && Incident.TryClose(LitersUsed))
             {
                 AdvanceAttacks();
                 Closed?.Invoke();
             }
+        }
+
+        /// <summary>Atemschutzüberwachung: fragt den Druck ab und achtet auf den Sicherheitstrupp.</summary>
+        private void WatchCrewsInside()
+        {
+            foreach (CrewTask task in _tasks.Where(task => task.IsInside && HaveApparatus(task.UnitIds)))
+            {
+                double air = task.UnitIds.Min(_roster.AirOf);
+                int checks = air < LateAirCheck ? 2 : air < EarlyAirCheck ? 1 : 0;
+                if (checks > task.AirChecks)
+                    Notify(checks == 2 ? IncidentNotice.AirCheckLate : IncidentNotice.AirCheckEarly, task.SquadId);
+                task.AirChecks = Math.Max(checks, task.AirChecks);
+            }
+
+            bool isMissing = _tasks.Any(task => task.IsInside && task.UsesNozzle) && !HasSafetySquad && CompleteAttack == null;
+            if (isMissing && !_warnedOfMissingSafety)
+                Notify(IncidentNotice.SafetySquadMissing);
+            _warnedOfMissingSafety |= isMissing;
         }
 
         internal bool HaveApparatus(IEnumerable<string> unitIds) => unitIds.All(id => _roster[id].HasBreathingApparatus);
@@ -370,6 +527,23 @@ namespace FireCommand.Application.Incidents
 
         internal bool CanEnter(IReadOnlyList<string> unitIds) =>
             CouldEnter(unitIds) && Incident.IsExplored && unitIds.All(id => _roster.AirOf(id) >= MinAirToEnter);
+
+        /// <summary>Im Rauch nur mit Atemschutz, sonst genügt ein vollzähliger Trupp.</summary>
+        internal bool CanMopUp(IReadOnlyList<string> unitIds) =>
+            !Incident.IsUnsafe && unitIds.Count >= MinSquadSize
+            && (IsAirClear || (HaveApparatus(unitIds) && unitIds.All(id => _roster.AirOf(id) >= MinAirToEnter)));
+
+        /// <summary>
+        /// Hinein geht ein Trupp nur, wenn draußen ein anderer mit Atemschutz als Sicherheitstrupp bleibt. Gibt es im
+        /// Löschangriff nur einen solchen Trupp, geht er zur Not allein vor.
+        /// </summary>
+        internal bool LeavesSafetySquad(IReadOnlyList<string> unitIds, IEnumerable<IReadOnlyList<string>> squads)
+        {
+            List<IReadOnlyList<string>> others = squads.Where(squad => squad != unitIds && CouldEnter(squad)).ToList();
+            return others.Count == 0 || others.Any(squad => !squad.Any(IsInside) && squad.All(id => _roster.AirOf(id) >= MinAirToEnter));
+        }
+
+        private bool IsAirClear => Incident.Fire.MaxSmoke <= ClearAir;
 
         internal string PumpForAttack => Distributor?.VehicleId ?? Water.NearestPump(Incident.Entrance);
 
@@ -387,6 +561,8 @@ namespace FireCommand.Application.Incidents
             }
         }
 
+        internal bool IsQuickWaterReady => PumpForQuickAttack is { } pump && Water.LitersIn(pump) >= MinLitersToAttack;
+
         /// <summary>Kann ein weiterer Trupp sofort ein Strahlrohr übernehmen?</summary>
         internal bool IsWaterReady
         {
@@ -394,13 +570,13 @@ namespace FireCommand.Application.Incidents
             {
                 string pump = PumpForAttack;
                 return pump != null && Water.LitersIn(pump) >= MinLitersToAttack
-                    && (!NeedsDistributor || (Distributor?.IsConnected == true && Distributor.Lines > _tasks.Count(task => task.UsesNozzle)));
+                    && (!NeedsDistributor || (Distributor?.IsConnected == true && Distributor.Lines > _tasks.Count(task => task.UsesNozzle && !task.IsQuick)));
             }
         }
 
         /// <summary>Beginnt die nächste Aufgabe eines Trupps im Löschangriff.</summary>
         /// <returns>null, wenn sie sich gerade nicht beginnen lässt.</returns>
-        internal CrewTask Begin(CrewTaskKind kind, IReadOnlyList<string> unitIds)
+        internal CrewTask Begin(CrewTaskKind kind, IReadOnlyList<string> unitIds, bool isQuick = false)
         {
             Hydrant hydrant = kind == CrewTaskKind.ConnectHydrant ? HydrantForAttack : null;
             MapPoint start = kind switch
@@ -409,9 +585,11 @@ namespace FireCommand.Application.Incidents
                 CrewTaskKind.PlaceDistributor => PlaceForDistributor(PumpForAttack),
                 CrewTaskKind.LayMainLine or CrewTaskKind.LayAttackLines => Distributor.Position,
                 CrewTaskKind.AttackOutside => PlaceForAttackOutside(),
+                CrewTaskKind.Ventilate => PlaceForFan,
+                CrewTaskKind.StandBy => PlaceForSafetySquad,
                 _ => Incident.Entrance
             };
-            StartPerSquad(kind, unitIds, start, hydrant, isPartOfAttack: true);
+            StartPerSquad(kind, unitIds, start, hydrant, isPartOfAttack: true, isQuick);
             return TaskOf(unitIds[0]);
         }
 
@@ -421,8 +599,8 @@ namespace FireCommand.Application.Incidents
         {
             List<string> free = Available(unitIds);
             var joining = new List<(string, IReadOnlyList<string>)>();
-            int attackers = _tasks.Count(task => task.UsesNozzle)
-                + _roster.Attacks.Where(attack => attack.Owner == this && attack.Goal != AttackGoal.Complete).Sum(attack => attack.SquadIds.Count());
+            int attackers = _tasks.Count(task => task.UsesNozzle && !task.IsQuick)
+                + _roster.Attacks.Where(attack => attack.Owner == this && attack.Goal is AttackGoal.Inside or AttackGoal.Outside).Sum(attack => attack.SquadIds.Count());
             foreach (var squad in free.GroupBy(id => _roster[id].SquadId))
             {
                 List<string> members = squad.ToList();
@@ -432,7 +610,7 @@ namespace FireCommand.Application.Incidents
                     || (inside && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
                     || (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
                     || RefuseIf(PumpForAttack == null, members[0], RefusalReason.NoPumpNearby)
-                    || (goal != AttackGoal.Complete && RefuseIf(attackers >= HoseDistributor.Outlets, members[0], RefusalReason.AllOutletsUsed)))
+                    || (goal is AttackGoal.Inside or AttackGoal.Outside && RefuseIf(attackers >= HoseDistributor.Outlets, members[0], RefusalReason.AllOutletsUsed)))
                     continue;
 
                 attackers++;
@@ -470,9 +648,15 @@ namespace FireCommand.Application.Incidents
             return new MapPoint(entrance.X + (from.X - entrance.X) * share, entrance.Z + (from.Z - entrance.Z) * share);
         }
 
+        /// <summary>Schräg vor der Tür, damit die Trupps daneben vorbeikommen.</summary>
+        private MapPoint PlaceForFan => new MapPoint(Incident.Entrance.X + FanBesideEntrance, Incident.Entrance.Z - DistanceToFan);
+
+        private MapPoint PlaceForSafetySquad =>
+            new MapPoint(Incident.Entrance.X - SafetyBesideEntrance, Incident.Entrance.Z - SafetyBeforeEntrance);
+
         private MapPoint PlaceForAttackOutside()
         {
-            MapPoint side = Incident.SouthSideOf(HottestCell());
+            MapPoint side = Incident.SouthSideOf(CellFromOutside() ?? HottestCell());
             return new MapPoint(side.X, side.Z - (NeedsDistributor ? DistanceToBuilding : DistanceToVehicles));
         }
 
@@ -481,15 +665,21 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Teilt die Auswahl nach Trupps auf und prüft jeden Trupp für sich.</summary>
         private void StartPerSquad(
-            CrewTaskKind kind, IEnumerable<string> unitIds, MapPoint start, Hydrant hydrant = null, bool isPartOfAttack = false)
+            CrewTaskKind kind, IEnumerable<string> unitIds, MapPoint start, Hydrant hydrant = null, bool isPartOfAttack = false,
+            bool isQuick = false)
         {
-            bool inside = kind == CrewTaskKind.AttackInside || kind == CrewTaskKind.RescueInside;
+            // Zur Rettung nimmt der Trupp ein Rohr mit, wenn schon Wasser da ist.
+            bool takesLine = isPartOfAttack && (kind != CrewTaskKind.RescueInside || (Incident.Fire.IsBurning && IsWaterReady));
+            bool mopping = kind == CrewTaskKind.MopUp;
+            bool standingBy = kind == CrewTaskKind.StandBy;
+            bool inside = kind == CrewTaskKind.AttackInside || kind == CrewTaskKind.RescueInside || standingBy || (mopping && !IsAirClear);
             bool freeing = kind == CrewTaskKind.FreeTrapped;
             bool medical = kind == CrewTaskKind.Treat || kind == CrewTaskKind.LoadPatient;
             bool policing = kind == CrewTaskKind.CordonOff;
             bool loading = kind == CrewTaskKind.LoadPatient;
-            bool needsPump = kind != CrewTaskKind.Explore && kind != CrewTaskKind.RescueInside && !freeing && !medical && !policing;
-            string supplier = isPartOfAttack && needsPump ? PumpForAttack
+            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing;
+            string supplier = isQuick && needsPump ? PumpForQuickAttack
+                : isPartOfAttack && needsPump ? PumpForAttack
                 : needsPump ? Water.NearestPump(start)
                 : freeing ? Water.NearestRescueTools(start)
                 : loading ? NearestAmbulance(start) : null;
@@ -509,7 +699,7 @@ namespace FireCommand.Application.Incidents
                     continue;
                 if (inside && RefuseIf(members.Any(id => !_roster[id].HasBreathingApparatus), members[0], RefusalReason.NoBreathingApparatus))
                     continue;
-                if ((inside || freeing) && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
+                if ((inside || mopping || freeing) && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
                     continue;
                 if (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
                     continue;
@@ -518,7 +708,7 @@ namespace FireCommand.Application.Incidents
                 if (freeing && RefuseIf(supplier == null, members[0], RefusalReason.NoRescueToolsNearby))
                     continue;
 
-                var task = new CrewTask(this, kind, squad.Key, members, supplier, hydrant) { Destination = start };
+                var task = new CrewTask(this, kind, squad.Key, members, supplier, hydrant) { Destination = start, TakesLine = takesLine, IsQuick = isQuick };
                 AddStops(task);
                 starting.Add(task);
             }
@@ -530,6 +720,8 @@ namespace FireCommand.Application.Incidents
             _orders.Move(starting.SelectMany(task => task.UnitIds).ToList(), first);
             foreach (CrewTask task in starting)
             {
+                if (task.Kind == CrewTaskKind.RescueInside && isPartOfAttack && !takesLine && Incident.Fire.IsBurning)
+                    Notify(IncidentNotice.RescueWithoutLine, task.SquadId);
                 _tasks.Add(task);
                 _roster.Add(task);
                 if (task.UsesNozzle)
@@ -539,8 +731,10 @@ namespace FireCommand.Application.Incidents
 
         private void AddStops(CrewTask task)
         {
-            if (task.Kind == CrewTaskKind.ConnectHydrant || task.Kind == CrewTaskKind.PlaceDistributor || task.Kind == CrewTaskKind.LayMainLine)
+            if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Ventilate)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToEquip));
+            else if (task.IsQuick && task.UsesNozzle)
+                task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToTakeLine));
             else if (task.UsesNozzle && Distributor != null)
                 task.Stops.Enqueue((Distributor.Position, SecondsToTakeLine));
         }
@@ -559,14 +753,14 @@ namespace FireCommand.Application.Incidents
                         GoOn(task);
                     break;
                 case CrewTaskPhase.Entering:
-                    if (Countdown(task, seconds))
+                    if (Countdown(task, seconds * PaceInSmoke(task)))
                         StartWorking(task);
                     break;
                 case CrewTaskPhase.Working:
                     Work(task, seconds);
                     break;
                 case CrewTaskPhase.Leaving:
-                    if (Countdown(task, seconds))
+                    if (Countdown(task, seconds * PaceInSmoke(task) * (task.IsInDanger && HasSafetySquad ? PaceWithSafetySquad : 1)))
                         StepOutside(task);
                     break;
             }
@@ -592,7 +786,7 @@ namespace FireCommand.Application.Incidents
             }
             else if (failed || orders.All(order => order.Status == OrderStatus.Completed))
             {
-                if (task.Kind == CrewTaskKind.AttackInside || task.Kind == CrewTaskKind.RescueInside)
+                if (task.WorksInside)
                     StepInside(task);
                 else
                     StartWorking(task);
@@ -625,13 +819,16 @@ namespace FireCommand.Application.Incidents
             foreach (string unitId in task.UnitIds)
                 _placement.Hide(unitId);
             task.Phase = CrewTaskPhase.Entering;
-            task.SecondsLeft = SecondsToReach(cell);
+            task.SecondsLeft = task.SecondsOnWay = SecondsToReach(cell);
+            task.CameFrom = null;
             task.Cell = cell;
         }
 
         private void StartWorking(CrewTask task)
         {
             task.Phase = CrewTaskPhase.Working;
+            if (task.UsesNozzle && task.IsInside && Incident.Fire.Floors > 1)
+                Incident.Fire.HangSmokeCurtain(task.Cell);
             switch (task.Kind)
             {
                 case CrewTaskKind.Explore:
@@ -652,6 +849,9 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.RescueInside:
                     task.SecondsLeft = SecondsToPickUp;
                     break;
+                case CrewTaskKind.Ventilate:
+                    task.SecondsLeft = SecondsToStartFan;
+                    break;
                 case CrewTaskKind.Secure:
                     task.SecondsLeft = SecondsToSecure;
                     break;
@@ -663,6 +863,9 @@ namespace FireCommand.Application.Incidents
                     break;
                 case CrewTaskKind.CordonOff:
                     task.SecondsLeft = SecondsToCordonOff;
+                    break;
+                case CrewTaskKind.StandBy:
+                    Notify(IncidentNotice.SafetySquadReady, task.SquadId);
                     break;
             }
         }
@@ -689,13 +892,18 @@ namespace FireCommand.Application.Incidents
                         CompleteLine(task);
                     break;
                 case CrewTaskKind.AttackOutside:
-                    task.Cell = HottestCell();
-                    if (task.Cell == null)
+                    AttackFromOutside(task, seconds);
+                    break;
+                case CrewTaskKind.StandBy:
+                    if (!IsSafetySquadNeeded)
                         Finish(task);
-                    else
-                        Spray(task, seconds, Incident.Scenario.HasInterior ? OutsideEffect : OutsideEffectOnVehicles);
+                    break;
+                case CrewTaskKind.Ventilate:
+                    if (Countdown(task, seconds))
+                        CompleteFan(task);
                     break;
                 case CrewTaskKind.AttackInside:
+                case CrewTaskKind.MopUp:
                     AttackFromInside(task, seconds);
                     break;
                 case CrewTaskKind.RescueInside:
@@ -848,6 +1056,14 @@ namespace FireCommand.Application.Incidents
             Notify(IncidentNotice.HydrantConnected, pump);
         }
 
+        private void CompleteFan(CrewTask task)
+        {
+            Finish(task);
+            _fan = (task.SupplierId, task.Destination);
+            if (Fan != null)
+                Notify(IncidentNotice.FanRunning, task.SquadId);
+        }
+
         private void CompleteDistributor(CrewTask task)
         {
             Finish(task);
@@ -881,11 +1097,50 @@ namespace FireCommand.Application.Incidents
             }
         }
 
+        /// <summary>
+        /// Nie von außen in einen Raum spritzen, in dem ein eigener Trupp steht: Dampf und Hitze würden ihm
+        /// entgegenschlagen. Das Rohr schützt dann andere brennende Räume oder bleibt zu.
+        /// </summary>
+        private void AttackFromOutside(CrewTask task, double seconds)
+        {
+            FireCell cell = CellFromOutside();
+            if (cell != null)
+            {
+                task.Cell = cell;
+                task.HoldsWater = false;
+                Spray(task, seconds, Incident.Scenario.HasInterior ? OutsideEffect : OutsideEffectOnVehicles);
+                return;
+            }
+
+            if (HottestCell() == null || _roster.AttackOf(task.SquadId)?.Goal == AttackGoal.Complete)
+            {
+                Finish(task);
+                return;
+            }
+
+            if (!task.HoldsWater)
+                Notify(IncidentNotice.OutsideWaterHeld, task.SquadId);
+            task.HoldsWater = true;
+        }
+
         private void AttackFromInside(CrewTask task, double seconds)
         {
-            if (task.Cell.State == FireCellState.Burning)
+            if (task.Cell.State == FireCellState.Burning && task.UsesNozzle)
             {
                 Spray(task, seconds, 1);
+                return;
+            }
+
+            // Nach den Flammen bleibt der Trupp drin und löscht die Glut ab, solange die Luft gut reicht.
+            if (task.Cell.Embers > 0 && !Incident.Fire.IsBurning)
+            {
+                if (task.UnitIds.Any(id => _roster.AirOf(id) < AirToMopUp))
+                {
+                    StartLeaving(task);
+                    return;
+                }
+
+                Incident.Fire.Cool(task.Cell, seconds * PaceInSmoke(task) / SecondsToMopUp);
                 return;
             }
 
@@ -896,8 +1151,9 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
-            task.SecondsLeft = Math.Abs(next.Floor - task.Cell.Floor) * SecondsPerFloor
+            task.SecondsLeft = task.SecondsOnWay = Math.Abs(next.Floor - task.Cell.Floor) * SecondsPerFloor
                 + Math.Abs(next.Column - task.Cell.Column) * SecondsPerColumn;
+            task.CameFrom = task.Cell;
             task.Cell = next;
             task.Phase = CrewTaskPhase.Entering;
         }
@@ -910,6 +1166,8 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
+            if (task.UsesNozzle && task.Cell.State == FireCellState.Burning)
+                Spray(task, seconds, 1);
             if (!Countdown(task, seconds))
                 return;
 
@@ -920,7 +1178,7 @@ namespace FireCommand.Application.Incidents
 
         private void Spray(CrewTask task, double seconds, double effect)
         {
-            double liters = Water.Draw(task.SupplierId, NozzleLitersPerSecond * seconds);
+            double liters = Water.Draw(task.SupplierId, (task.IsQuick ? QuickLitersPerSecond : NozzleLitersPerSecond) * seconds);
             LitersUsed += liters;
             task.IsSpraying = liters > 0;
             Incident.Fire.ApplyWater(task.Cell, liters * effect);
@@ -945,6 +1203,7 @@ namespace FireCommand.Application.Incidents
                 return;
 
             Incident.EmergencyRetreats++;
+            task.IsInDanger = true;
             StartLeaving(task);
             // Der Einsturzalarm wird für das ganze Gebäude gemeldet.
             if (collapse)
@@ -957,8 +1216,11 @@ namespace FireCommand.Application.Incidents
             if (task.Phase == CrewTaskPhase.Leaving)
                 return;
 
+            // Wer umkehrt, bevor er oben ist, hat nur den bisherigen Weg vor sich.
+            double done = task.Phase == CrewTaskPhase.Entering && task.CameFrom == null ? task.SecondsOnWay - task.SecondsLeft : double.MaxValue;
             task.Phase = CrewTaskPhase.Leaving;
-            task.SecondsLeft = SecondsToReach(task.Cell);
+            task.SecondsOnWay = SecondsToReach(task.Cell);
+            task.SecondsLeft = Math.Min(task.SecondsOnWay, done);
         }
 
         private void StepOutside(CrewTask task)
@@ -1006,6 +1268,14 @@ namespace FireCommand.Application.Incidents
             if (task.Kind == CrewTaskKind.RescueInside)
                 return Incident.Casualty?.State == CasualtyState.Located ? Incident.Casualty.Cell : null;
 
+            if (!Incident.Fire.IsBurning)
+                return Incident.Fire.Cells.Where(cell => cell.Embers > 0)
+                    .OrderBy(cell => _tasks.Any(other => other != task && other.IsInside && other.Cell == cell))
+                    .ThenBy(cell => cell.Floor).ThenByDescending(cell => cell.SecondsSmouldering).FirstOrDefault();
+            // Ohne Strahlrohr geht es nicht ins Feuer.
+            if (!task.UsesNozzle)
+                return null;
+
             // Von unten nach oben, damit dem Trupp der Rückweg nicht abgeschnitten wird.
             return BurningCells().OrderBy(cell => cell.Floor).ThenByDescending(cell => cell.Intensity).FirstOrDefault();
         }
@@ -1014,7 +1284,23 @@ namespace FireCommand.Application.Incidents
 
         private bool IsBurningAtCasualty => Incident.Casualty?.Cell.State == FireCellState.Burning;
 
-        private FireCell HottestCell() => BurningCells().OrderByDescending(cell => cell.Intensity).FirstOrDefault();
+        /// <summary>Heißester Raum ohne eigenen Trupp darin, null wenn es keinen gibt.</summary>
+        internal FireCell CellFromOutside()
+        {
+            FireCell hottest = BurningCells().Where(cell => !_tasks.Any(task => task.IsInside && task.Phase != CrewTaskPhase.Leaving && task.Cell == cell))
+                .OrderByDescending(cell => cell.Intensity).FirstOrDefault();
+            return hottest ?? (Incident.Fire.IsBurning ? null : HottestCell());
+        }
+
+        /// <summary>Solange jemand hineingehen könnte oder drinnen ist, steht der Sicherheitstrupp bereit.</summary>
+        internal bool IsSafetySquadNeeded => !Incident.Fire.HasCollapsed
+            && (_tasks.Any(task => task.IsInside || task.WorksInside) || (Incident.Fire.IsBurning && !Incident.IsUnsafe));
+
+        private FireCell HottestCell() => BurningCells().OrderByDescending(cell => cell.Intensity).FirstOrDefault()
+            ?? (MustCoolFromOutside ? Incident.Fire.Cells.OrderByDescending(cell => cell.Embers).First() : null);
+
+        private double PaceInSmoke(CrewTask task) =>
+            1 - Math.Max(0, SlowdownInSmoke - ExperienceOf(task.UnitIds) * SlowdownPerLevel) * task.Cell.Smoke;
 
         private IEnumerable<FireCell> BurningCells() => Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning);
 

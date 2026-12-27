@@ -64,7 +64,7 @@ public partial class CellEffects : Node3D
         bool burning = cell.State == FireCellState.Burning;
         // Geplatzte Scheiben und Ruß bleiben auch nach dem Löschen.
         bool sooty = !burning && cell.Damage != DamageLevel.None;
-        _window.SetShaderParameter("brand", burning ? 0.2f + intensity * 0.8f : 0);
+        _window.SetShaderParameter("brand", burning ? 0.2f + intensity * 0.8f : (float)cell.Embers * 0.10f);
         _window.SetShaderParameter("russ", sooty ? 0.95f : 0);
         float burnt = (float)(1 - cell.Fuel);
         float marks = Mathf.Min(0.92f, burnt * 4);
@@ -86,7 +86,8 @@ public partial class CellEffects : Node3D
 
         foreach (CpuParticles3D smoke in _smoke)
         {
-            smoke.Emitting = cell.Smoke > VisibleSmoke;
+            // Über Glutnestern steigt auch ohne Flammen noch dünner Rauch auf.
+            smoke.Emitting = cell.Smoke > VisibleSmoke || cell.Embers > 0;
             smoke.ScaleAmountMax = 1.3f + (float)cell.Smoke * 1.9f;
         }
 

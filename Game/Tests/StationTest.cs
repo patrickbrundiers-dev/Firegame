@@ -118,7 +118,10 @@ public partial class StationTest : SceneTest
                 incident.Casualty.PickUp();
                 incident.Casualty.BringToSafety();
                 foreach (FireCell cell in incident.Fire.Cells)
+                {
                     incident.Fire.ApplyWater(cell, 1000);
+                    incident.Fire.Cool(cell, 1);
+                }
             }
 
             await Until(() => incident.Patient != null);

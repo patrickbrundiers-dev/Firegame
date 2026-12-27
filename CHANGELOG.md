@@ -1,5 +1,14 @@
 # Changelog
 
+## Innenangriff und Ablauf nach Vorschrift 1.5.0-rc1 (zur Abnahme)
+- Arbeiten Trupps in einem Gebäude, öffnet sich das Haus im Schnitt: Räume, Treppe, Rauch, Feuer, Schlauch und Trupp sind zu sehen. In den Einstellungen abschaltbar.
+- Der Löschangriff folgt FwDV 3 und FwDV 7: Sicherheitstrupp vor dem Eingang, Druckabfragen nach einem und zwei Dritteln der Luft, Rauchvorhang an der Tür, kein Wasser von außen in einen Raum mit eigenem Trupp.
+- Bei unmittelbarer Lebensgefahr geht der Trupp zur Rettung ohne Rohr und Sicherheitstrupp vor. Erfahrene Kräfte wagen das eher und kommen im Rauch schneller voran.
+- Neue Befehle „Schnellangriff“, „Sicherheitstrupp stellen“, „Lüfter aufstellen“ und „Glutnester ablöschen“.
+- Nach dem Löschen bleiben Glutnester. Werden sie nicht abgelöscht, brennt es wieder. Der Lüfter treibt den Rauch hinaus.
+- Einsatzfahrzeuge fahren über Höfe und Wiesen und weichen Häusern, Bäumen und anderen Hindernissen aus. „Nah heranfahren“ stellt sie passend vor das Gebäude.
+- Lange Meldungen laufen nicht mehr aus der Tafel heraus.
+
 ## Reservefahrzeuge und Polizei 1.4.0-rc1 (zur Abnahme)
 - Tanklöschfahrzeug, Rüstwagen und Gerätewagen Atemschutz stehen in einer eigenen Halle neben der Wache. Rücken sie aus, wechselt ein Trupp der Wache herüber und danach wieder zurück.
 - Das TLF bringt 4000 Liter mit, der Rüstwagen befreit Eingeklemmte schneller, am GW-Atemschutz dauert der Flaschenwechsel nur noch 12 statt 40 Sekunden.

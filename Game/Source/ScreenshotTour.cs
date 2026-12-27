@@ -81,6 +81,10 @@ public partial class ScreenshotTour : Node
             await ShowApartments();
         if (IsWanted("rettung"))
             await ShowRescue();
+        if (IsWanted("innen"))
+            await ShowInterior();
+        if (IsWanted("gelaende"))
+            await ShowGround();
         if (IsWanted("unfall"))
             await ShowAccident(ready);
         if (IsWanted("lagerhalle"))
@@ -205,6 +209,78 @@ public partial class ScreenshotTour : Node
         await Save("rettung");
         await Play(6);
         await Save("in-sicherheit");
+    }
+
+    /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>
+    private async Task ShowInterior()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(StarterFleet.Ladder.Id));
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.StartFireAttack();
+        IncidentOperations operations = commands.Operations;
+        MapPoint entrance = operations.Incident.Entrance;
+        LookAtSetup(new MapPoint(entrance.X - 5, entrance.Z + 6), 24);
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.RescueInside && task.Phase == CrewTaskPhase.Entering && task.WayShare > 0.35), step: 0.25);
+        await Save("innen-treppe");
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.RescueInside && task.Phase == CrewTaskPhase.Working), step: 0.25);
+        await Play(1.5);
+        await Save("innen-person");
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying), step: 0.25);
+        await Play(1);
+        await Save("innenangriff");
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 12);
+        await Save("innenangriff-nah");
+        await PlayUntil(() => operations.HasSafetySquad || !operations.Incident.Fire.IsBurning, step: 0.25);
+        LookAtSetup(entrance, 13);
+        await Save("sicherheitstrupp");
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 12);
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsMoppingUp), step: 0.25);
+        await Play(1);
+        await Save("glutnester");
+        await PlayUntil(() => operations.Fan != null || operations.Incident.Phase == IncidentPhase.Closed, step: 0.25);
+        await Play(1);
+        LookAtSetup(entrance, 11);
+        await Save("luefter");
+    }
+
+    /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>
+    private async Task ShowGround()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.DriveCloser();
+        MapPoint entrance = commands.Operations.Incident.Entrance;
+        await PlayUntil(() => commands.Traffic.IsOnGround(StarterFleet.Engine.Id), step: 0.25);
+        LookAtSetup(new MapPoint(entrance.X - 15, entrance.Z - 18), 34);
+        await Save("wiese-anfahrt");
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(StarterFleet.Ladder.Id));
+        LookAtSetup(new MapPoint(entrance.X, entrance.Z - 12), 32);
+        await Save("wiese-am-ziel");
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(1);
+        commands.Selection.Set(_district.Units.Values.Where(unit => unit.Unit.SquadId == "squad.attack").Select(unit => unit.Unit.Id));
+        commands.QuickAttack();
+        await PlayUntil(() => commands.Operations.Tasks.Any(task => task.IsQuick && task.IsSpraying), step: 0.25);
+        await Play(1);
+        LookAtSetup(new MapPoint(entrance.X - 1, entrance.Z - 6), 26);
+        await Save("schnellangriff");
     }
 
     private void BoardStarters(Deployment starter)

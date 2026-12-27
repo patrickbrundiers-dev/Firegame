@@ -1,5 +1,5 @@
 ; Installationsprogramm für Windows. Aufruf aus dem Hauptordner:
-;   makensis -NOCD -DVERSION=1.4.0-rc1 -DAUSGABE=Builds/FireCommand-Setup.exe Tools/Installer/FireCommand.nsi
+;   makensis -NOCD -DVERSION=1.5.0-rc1 -DAUSGABE=Builds/FireCommand-Setup.exe Tools/Installer/FireCommand.nsi
 ; Installiert nur für den angemeldeten Benutzer und braucht keine Administratorrechte.
 Unicode true
 !include "MUI2.nsh"

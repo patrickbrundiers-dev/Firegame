@@ -62,6 +62,12 @@ public sealed class CityDecoration
         return root;
     }
 
+    /// <summary>Stämme, Pfosten und Bänke, denen auch Fahrzeuge ausweichen.</summary>
+    public static IEnumerable<MapArea> ObstaclesIn(Node3D city) =>
+        city.FindChild("Hindernisse", true, false).GetChildren().OfType<CollisionShape3D>()
+            .Select(shape => (shape.Position, ((BoxShape3D)shape.Shape).Size))
+            .Select(box => new MapArea(box.Position.ToMap(), box.Size.X, box.Size.Z));
+
     private void LineRoads()
     {
         float half = (float)_layout.RoadWidth / 2;

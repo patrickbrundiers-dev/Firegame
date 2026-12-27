@@ -249,7 +249,9 @@ public partial class CommandHud : CanvasLayer
             Label line = UiStyle.AddLabel(_messageLog, text, 16, ColorOf(text));
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
             line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            line.CustomMinimumSize = new Vector2(MessageWidth, 0);
+            // Umbrochene Zeilen kennen ihre Höhe erst nach dem Aufbau, die Tafel braucht sie schon jetzt.
+            float height = line.GetThemeFont("font").GetMultilineStringSize(text, HorizontalAlignment.Left, MessageWidth, line.GetThemeFontSize("font_size")).Y;
+            line.CustomMinimumSize = new Vector2(MessageWidth, height);
         }
 
         // Nach langen Meldungen soll die Tafel wieder kleiner werden.
@@ -306,8 +308,14 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
             CrewTaskKind.LayMainLine => "legt Leitung zum Verteiler",
             CrewTaskKind.LayAttackLines => "legt Schläuche für die Rohre",
+            CrewTaskKind.AttackOutside when task.HoldsWater => "wartet, eigener Trupp im Raum",
+            CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside when task.IsQuick && !task.IsMoppingUp => "Schnellangriff",
             CrewTaskKind.AttackOutside => "Außenangriff",
+            CrewTaskKind.AttackInside when task.IsMoppingUp => "löscht Glutnester ab",
             CrewTaskKind.AttackInside => "Innenangriff",
+            CrewTaskKind.Ventilate => "stellt den Lüfter auf",
+            CrewTaskKind.MopUp => "löscht Glutnester ab",
+            CrewTaskKind.StandBy => "Sicherheitstrupp",
             CrewTaskKind.Secure => "Brandschutz",
             CrewTaskKind.FreeTrapped => "befreit Person",
             CrewTaskKind.Treat => "versorgt Patient",
@@ -364,6 +372,9 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
         IncidentNotice.FireOut => "Feuer aus",
+        IncidentNotice.FanRunning => "Lüfter läuft, der Rauch zieht ab",
+        IncidentNotice.Rekindled => "! Ein Glutnest ist wieder aufgeflammt",
+        IncidentNotice.EmbersOut => "Alle Glutnester sind abgelöscht",
         IncidentNotice.CollapseImminent => "! Einsturzgefahr, alle Trupps kommen heraus",
         IncidentNotice.RoofCollapsed => "✖ Das Dach ist eingestürzt",
         IncidentNotice.PatientTreated => "Patient ist versorgt und transportbereit",
@@ -372,6 +383,12 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
         IncidentNotice.OnlookersInWay => "! Schaulustige behindern die Arbeit, eine Streife kann absperren",
         IncidentNotice.SceneCordoned => "Einsatzstelle ist abgesperrt",
+        IncidentNotice.AirCheckEarly => "Druckabfrage: ein Drittel der Luft ist verbraucht",
+        IncidentNotice.AirCheckLate => "! Druckabfrage: nur noch ein Drittel Luft, Rückweg antreten",
+        IncidentNotice.SafetySquadReady => "Sicherheitstrupp steht bereit",
+        IncidentNotice.SafetySquadMissing => "! Trupp im Gebäude ohne Sicherheitstrupp",
+        IncidentNotice.OutsideWaterHeld => "Wasser halt von außen, eigener Trupp im Raum",
+        IncidentNotice.RescueWithoutLine => "! Lebensgefahr: Trupp geht sofort ohne Rohr zur Rettung vor",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
@@ -386,6 +403,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.VehicleLeft => "Das Fahrzeug ist schon abgefahren",
         RefusalReason.NoLadder => "Dieses Fahrzeug hat keine Drehleiter",
         RefusalReason.NoBuildingInReach => "Kein Gebäude in Reichweite der Leiter",
+        RefusalReason.TooFarForQuickAttack => "Kein Löschfahrzeug mit freiem Schnellangriff im Umkreis von 50 Metern, erst näher heranfahren",
         RefusalReason.UnitAboard => "Sitzt im Fahrzeug, erst absitzen",
         RefusalReason.UnitInside => "Ist im Gebäude und kommt jetzt heraus",
         RefusalReason.HosesConnected => "Schläuche liegen noch, erst „Alle abbauen und aufsitzen“",
@@ -404,6 +422,9 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NobodyTrapped => "Es ist niemand mehr eingeklemmt",
         RefusalReason.NoRescueToolsNearby => "Weder HLF noch Rüstwagen stehen mit Rettungsgerät in der Nähe",
         RefusalReason.BurningAtPerson => "Erst das Feuer an der Person löschen",
+        RefusalReason.NoSmoke => "Hier braucht es keinen Lüfter",
+        RefusalReason.StillBurning => "Erst das Feuer löschen",
+        RefusalReason.NoEmbers => "Hier glimmt nichts mehr",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
         RefusalReason.NotFireCrew => "Das ist eine Aufgabe für die Feuerwehr",
         RefusalReason.NotMedicalCrew => "Das kann nur der Rettungsdienst",

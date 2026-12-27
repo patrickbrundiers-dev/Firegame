@@ -37,18 +37,30 @@ public static class IncidentActions
                     ("Lage erkunden", commands.Explore),
                     ("Feuer löschen", commands.AttackOutside)
                 },
+                _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
+                {
+                    ("Glutnester ablöschen", commands.MopUp),
+                    ("Lüfter aufstellen", commands.Ventilate),
+                    ("Lage erkunden", commands.Explore),
+                    ("Person retten (Atemschutz)", commands.RescueInside)
+                },
                 _ => new (string, Action)[]
                 {
                     ("Löschangriff aufbauen", commands.StartFireAttack),
+                    ("Schnellangriff", commands.QuickAttack),
                     ("Lage erkunden", commands.Explore),
                     ("Person retten (Atemschutz)", commands.RescueInside),
                     ("Innenangriff (Atemschutz)", commands.AttackInside),
-                    ("Außenangriff", commands.AttackOutside)
+                    ("Außenangriff", commands.AttackOutside),
+                    ("Sicherheitstrupp stellen", commands.StandBy),
+                    ("Lüfter aufstellen", commands.Ventilate)
                 }
             };
         }
 
         var actions = new List<(string, Action)> { ("Zum Einsatzort fahren", commands.DriveToIncident) };
+        if (scenario.HasInterior && commands.Operations.Incident.Phase == IncidentPhase.Active)
+            actions.Add(("Nah heranfahren", commands.DriveCloser));
         if (commands.Operations.Incident.Fire.IsBurning && scenario.Kind != IncidentKind.TrafficAccident && commands.Operations.CanReachFire)
             actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
         if (scenario.HasInterior && HasLadder(commands))

@@ -178,7 +178,11 @@ public partial class DistrictScene : Node3D
 
     private void CreateCommands()
     {
-        var traffic = new RoadTraffic(Layout.Roads) { IsGateOpen = IsGateOpen };
+        var traffic = new RoadTraffic(Layout.Roads)
+        {
+            IsGateOpen = IsGateOpen,
+            Ground = new OpenGround(Layout, CityDecoration.ObstaclesIn(City))
+        };
         foreach (Vehicle vehicle in Deployment.Vehicles)
         {
             (StationSite home, string bay) = StationCatalog.OfVehicle(vehicle.Id).PlaceOf(vehicle, Layout);
@@ -285,7 +289,7 @@ public partial class DistrictScene : Node3D
         {
             var incidentView = new IncidentView { Name = "Einsatz" };
             AddChild(incidentView);
-            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars);
+            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars, Settings);
         }
 
         var inputLayer = new CanvasLayer { Layer = 0 };

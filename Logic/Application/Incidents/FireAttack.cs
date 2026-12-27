@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 
 namespace FireCommand.Application.Incidents
@@ -12,13 +13,16 @@ namespace FireCommand.Application.Incidents
         /// <summary>Nur der Innenangriff mit allem, was dafür noch fehlt.</summary>
         Inside,
         /// <summary>Nur der Außenangriff mit allem, was dafür noch fehlt.</summary>
-        Outside
+        Outside,
+        /// <summary>Ein Trupp mit dem Schnellangriff des Fahrzeugs, ohne Verteiler.</summary>
+        Quick
     }
 
     /// <summary>
     /// Löschangriff mehrerer Trupps auf einen einzigen Befehl. Die Aufteilung folgt der Feuerwehr-Dienstvorschrift 3:
-    /// Der Angriffstrupp setzt den Verteiler und geht vor, der Wassertrupp stellt die Wasserversorgung her,
-    /// der Schlauchtrupp verlegt die Schläuche ab dem Verteiler. Ist ein Trupp verhindert, springt ein anderer ein.
+    /// Der Angriffstrupp erkundet, rettet und nimmt das erste Rohr vor. Der Wassertrupp stellt die Wasserversorgung her
+    /// und wird danach Sicherheitstrupp. Der Schlauchtrupp verlegt die Schläuche ab dem Verteiler, bringt den Lüfter und
+    /// nimmt das zweite Rohr vor. Ist ein Trupp verhindert, springt ein anderer ein.
     /// </summary>
     public sealed class FireAttack
     {
@@ -42,8 +46,10 @@ namespace FireCommand.Application.Incidents
         public IEnumerable<string> SquadIds => _squads.Select(squad => squad.Id);
 
         internal bool IsOver => _squads.Count == 0
-            || (!Owner.Incident.Fire.IsBurning && (Goal != AttackGoal.Complete || !IsPersonMissing))
+            || (!Owner.NeedsWater && (Goal != AttackGoal.Complete || !(IsPersonMissing || Owner.Incident.Fire.HasEmbers)))
             || (Goal == AttackGoal.Inside && Owner.Incident.IsUnsafe);
+
+        private bool IsWaterReady => Goal == AttackGoal.Quick ? Owner.IsQuickWaterReady : Owner.IsWaterReady;
 
         private bool IsPersonMissing => Owner.Incident.Casualty?.State is CasualtyState.Missing or CasualtyState.Located;
 
@@ -54,7 +60,7 @@ namespace FireCommand.Application.Incidents
         {
             foreach (AttackSquad squad in _squads.ToList())
             {
-                if (squad.UnitIds.Any(id => Owner.TaskOf(id) != null))
+                if (squad.UnitIds.Any(id => Owner.TaskOf(id) != null && Owner.TaskOf(id).Kind != CrewTaskKind.StandBy))
                     continue;
                 // Kommt ein Trupp nicht zum Ziel, wartet er auf einen neuen Befehl, statt es endlos zu versuchen.
                 if (squad.Current?.HasFailed == true)
@@ -65,10 +71,13 @@ namespace FireCommand.Application.Incidents
 
                 foreach (CrewTaskKind duty in squad.Duties)
                 {
+                    // Der Sicherheitstrupp bleibt stehen, solange nichts Dringenderes zu tun ist.
+                    if (duty == CrewTaskKind.StandBy && Owner.TaskOf(squad.UnitIds[0]) != null)
+                        break;
                     if (!IsOpen(duty, squad))
                         continue;
 
-                    squad.Current = Owner.Begin(duty, squad.UnitIds);
+                    squad.Current = Owner.Begin(duty, squad.UnitIds, Goal == AttackGoal.Quick);
                     if (Goal != AttackGoal.Complete && squad.Current?.UsesNozzle == true)
                         Owner.Dismiss(squad.Id);
                     break;
@@ -78,20 +87,27 @@ namespace FireCommand.Application.Incidents
 
         private CrewTaskKind[] DutiesOf(int index, int count)
         {
+            if (Goal == AttackGoal.Quick)
+                return new[] { CrewTaskKind.Explore }.Concat(Attack).ToArray();
             if (Goal != AttackGoal.Complete)
                 return Setup.Append(Goal == AttackGoal.Inside ? CrewTaskKind.AttackInside : CrewTaskKind.AttackOutside).ToArray();
             if (count == 1)
-                return Reconnaissance.Concat(Setup).Concat(Attack).ToArray();
+                return Reconnaissance.Concat(Setup).Concat(Attack).Concat(Aftercare).ToArray();
             if (index == 0)
-                return Reconnaissance.Append(CrewTaskKind.PlaceDistributor).Concat(Attack).ToArray();
+                return Reconnaissance.Append(CrewTaskKind.PlaceDistributor).Concat(Attack).Concat(Aftercare).ToArray();
             if (count == 2)
-                return Setup.Append(CrewTaskKind.ConnectHydrant).Concat(Attack).ToArray();
+                return Setup.Append(CrewTaskKind.ConnectHydrant).Append(CrewTaskKind.Ventilate).Append(CrewTaskKind.AttackInside)
+                    .Append(CrewTaskKind.StandBy).Append(CrewTaskKind.MopUp).Append(CrewTaskKind.AttackOutside).ToArray();
             return index switch
             {
-                // Der Wassertrupp steht nach der Wasserversorgung bereit und löst den Angriffstrupp ab.
-                1 => new[] { CrewTaskKind.PlaceDistributor, CrewTaskKind.LayMainLine, CrewTaskKind.ConnectHydrant, CrewTaskKind.AttackInside },
-                2 => new[] { CrewTaskKind.LayAttackLines, CrewTaskKind.AttackOutside },
-                _ => Attack
+                // Der Wassertrupp steht danach als Sicherheitstrupp bereit und löst den Angriffstrupp ab.
+                1 => new[]
+                {
+                    CrewTaskKind.PlaceDistributor, CrewTaskKind.LayMainLine, CrewTaskKind.ConnectHydrant,
+                    CrewTaskKind.AttackInside, CrewTaskKind.StandBy, CrewTaskKind.MopUp
+                },
+                2 => new[] { CrewTaskKind.LayAttackLines, CrewTaskKind.Ventilate, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.MopUp },
+                _ => Attack.Concat(Aftercare).ToArray()
             };
         }
 
@@ -99,18 +115,21 @@ namespace FireCommand.Application.Incidents
         private static readonly CrewTaskKind[] Setup = { CrewTaskKind.PlaceDistributor, CrewTaskKind.LayMainLine, CrewTaskKind.LayAttackLines };
         private static readonly CrewTaskKind[] Attack = { CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside };
 
+        private static readonly CrewTaskKind[] Aftercare = { CrewTaskKind.Ventilate, CrewTaskKind.MopUp };
+
         private bool IsOpen(CrewTaskKind duty, AttackSquad squad)
         {
             Incident incident = Owner.Incident;
             HoseDistributor distributor = Owner.Distributor;
-            bool burning = incident.Fire.IsBurning;
+            bool burning = Owner.NeedsWater;
             switch (duty)
             {
                 case CrewTaskKind.Explore:
                     return !incident.IsExplored && !IsRunning(duty);
                 case CrewTaskKind.RescueInside:
                     return incident.Casualty?.State == CasualtyState.Located && !incident.Casualty.IsTrapped
-                        && !IsRunning(duty) && Owner.CanEnter(squad.UnitIds);
+                        && !IsRunning(duty) && Owner.CanEnter(squad.UnitIds)
+                        && (Owner.MustRescueAtOnce(squad.UnitIds) || ((Owner.IsWaterReady || !burning) && LeavesSafetySquad(squad)));
                 case CrewTaskKind.PlaceDistributor:
                     return burning && Owner.NeedsDistributor && distributor == null && !IsRunning(duty) && Owner.PumpForAttack != null;
                 case CrewTaskKind.LayMainLine:
@@ -120,12 +139,21 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.ConnectHydrant:
                     return burning && !IsRunning(duty) && (distributor != null || !Owner.NeedsDistributor) && Owner.HydrantForAttack != null;
                 case CrewTaskKind.AttackInside:
-                    return burning && Owner.IsWaterReady && Owner.CanEnter(squad.UnitIds)
-                        && (Goal == AttackGoal.Inside || !IsRunning(duty));
+                    return burning && IsWaterReady && Owner.CanEnter(squad.UnitIds)
+                        && (Goal != AttackGoal.Complete || (WantsAnotherSquadInside && LeavesSafetySquad(squad)));
+                case CrewTaskKind.StandBy:
+                    return Owner.IsSafetySquadNeeded && Owner.CouldEnter(squad.UnitIds) && !IsRunning(duty);
+                case CrewTaskKind.Ventilate:
+                    // Erst Wasser am letzten Brandherd, dann Luft, sonst facht der Lüfter die anderen an.
+                    return incident.IsExplored && Owner.NeedsFan && !IsRunning(duty) && Owner.PumpForAttack != null
+                        && (!incident.Fire.IsBurning || (incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning) == 1
+                            && Owner.Tasks.Any(task => task.Kind == CrewTaskKind.AttackInside && task.IsSpraying)));
+                case CrewTaskKind.MopUp:
+                    return !incident.Fire.IsBurning && incident.Fire.HasEmbers && Owner.CanMopUp(squad.UnitIds);
                 case CrewTaskKind.AttackOutside:
                     // Wer hineingehen kann, wartet als Erster lieber auf Atemluft, statt nach draußen auszuweichen.
-                    bool waitsForAir = Goal == AttackGoal.Complete && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
-                    return burning && Owner.IsWaterReady && !waitsForAir;
+                    bool waitsForAir = Goal is AttackGoal.Complete or AttackGoal.Quick && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
+                    return burning && IsWaterReady && !waitsForAir && Owner.CellFromOutside() != null;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(duty));
             }
@@ -134,6 +162,12 @@ namespace FireCommand.Application.Incidents
         private int WantedLines => Goal == AttackGoal.Complete
             ? LinesForCompleteAttack
             : Math.Min(HoseDistributor.Outlets, Owner.Tasks.Count(task => task.UsesNozzle) + 1);
+
+        /// <summary>Ein Trupp geht zuerst vor. Brennt es an mehreren Stellen, folgt ein zweiter.</summary>
+        private bool WantsAnotherSquadInside => Owner.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside)
+            < Math.Min(LinesForCompleteAttack, Owner.Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning));
+
+        private bool LeavesSafetySquad(AttackSquad squad) => Owner.LeavesSafetySquad(squad.UnitIds, _squads.Select(other => other.UnitIds));
 
         private bool IsRunning(CrewTaskKind kind) => Owner.Tasks.Any(task => task.Kind == kind);
 

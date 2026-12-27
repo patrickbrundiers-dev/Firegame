@@ -6,6 +6,8 @@ using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Fire;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
@@ -17,6 +19,11 @@ namespace FireCommand.Application
     /// </summary>
     public sealed class TacticalCommands
     {
+        /// <summary>Weit genug vom Feuer, dass das Fahrzeug keinen Schaden nimmt.</summary>
+        private const double DistanceOfLadder = 13.5;
+        private const double DistanceOfEngine = 17;
+        private const double EngineBesideEntrance = 6;
+
         private readonly HashSet<string> _vehicleIds;
         private readonly CommandFeedback _feedback;
 
@@ -71,6 +78,27 @@ namespace FireCommand.Application
             Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
         }
 
+        /// <summary>
+        /// Schickt die ausgewählten Fahrzeuge über Höfe und Wiesen bis vor das Gebäude: Löschfahrzeuge in die Nähe des
+        /// Eingangs, Drehleitern vor den gefährdeten Gebäudeteil.
+        /// </summary>
+        public void DriveCloser()
+        {
+            Incident incident = Operations.Incident;
+            foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
+            {
+                Center.Assign(id, Operations);
+                bool hasLadder = Traffic.VehicleOf(id).Type.HasLadder;
+                FireCell cell = incident.Casualty?.State == CasualtyState.Located
+                    ? incident.Casualty.Cell
+                    : incident.Fire.Cells.OrderByDescending(other => other.Intensity).First();
+                MapPoint target = hasLadder && incident.Scenario.HasInterior
+                    ? new MapPoint(incident.SouthSideOf(cell).X, incident.Area.South - DistanceOfLadder)
+                    : new MapPoint(incident.Entrance.X + EngineBesideEntrance, incident.Entrance.Z - DistanceOfEngine);
+                Drive(target, new[] { id });
+            }
+        }
+
         /// <summary>Schickt die ausgewählten Fahrzeuge samt Besatzung zurück zur Wache.</summary>
         public void ReturnToStation() => Center.SendHome(SelectedVehicles);
 
@@ -80,10 +108,12 @@ namespace FireCommand.Application
 
         public void CordonOff() => Operations.CordonOff(TakeOverCrewsOf(type => type.IsPolice));
 
-        private void Drive(MapPoint target)
+        private void Drive(MapPoint target) => Drive(target, SelectedVehicles);
+
+        private void Drive(MapPoint target, IEnumerable<string> vehicles)
         {
             // Drehleitern zuerst, damit sie den Platz direkt am Objekt bekommen.
-            foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder))
+            foreach (string id in vehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
             {
                 bool refused = RefuseIf(Crew.CrewOf(id).Count == 0, id, RefusalReason.NoCrew)
                     || RefuseIf(Center.PatientIn(id) != null, id, RefusalReason.PatientAboard)
@@ -152,6 +182,15 @@ namespace FireCommand.Application
         public void AttackInside() => Operations.AttackInside(TakeOverUnits());
 
         public void RescueInside() => Operations.RescueInside(TakeOverUnits());
+
+        public void Ventilate() => Operations.Ventilate(TakeOverUnits());
+
+        /// <summary>Stellt die Auswahl als Sicherheitstrupp vor den Eingang.</summary>
+        public void StandBy() => Operations.StandBy(TakeOverUnits());
+
+        public void QuickAttack() => Operations.QuickAttack(TakeOverUnits());
+
+        public void MopUp() => Operations.MopUp(TakeOverUnits());
 
         public void Secure() => Operations.Secure(TakeOverUnits());
 

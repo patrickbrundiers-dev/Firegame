@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
@@ -28,6 +29,7 @@ public partial class VehicleTest : SceneTest
         await DriveToIncident();
         await LeaveAndWalkAroundVehicle();
         await RaiseLadder();
+        await DriveOverMeadow();
     }
 
     private async Task SelectVehicle()
@@ -119,6 +121,23 @@ public partial class VehicleTest : SceneTest
         Scene.Commands.Move(new MapPoint(-60, 80));
         await Frames(30);
         Check(!Scene.Commands.Traffic.IsMoving(Ladder), "Mit aufgebauter Leiter fährt die DLK nicht los");
+    }
+
+    private async Task DriveOverMeadow()
+    {
+        string[] crew = { "unit.01", "unit.02", "unit.03", "unit.04" };
+        Scene.Commands.Selection.Set(crew);
+        await Click(ScreenOf(Engine), MouseButton.Right);
+        Check(await Until(() => Scene.Commands.Crew.CrewOf(Engine).Count == crew.Length), "Die Besatzung sitzt wieder auf");
+        await Until(() => Scene.Commands.Operations.Incident.Phase == IncidentPhase.Active);
+
+        Scene.Commands.Selection.Set(new[] { Engine });
+        MapPoint entrance = Scene.Commands.Operations.Incident.Entrance;
+        double before = Scene.Commands.Traffic.PoseOf(Engine).Position.DistanceTo(entrance);
+        Scene.Commands.DriveCloser();
+        Check(await Until(() => Status(Engine) == OrderStatus.Completed && !Scene.Commands.Traffic.IsMoving(Engine)), "„Nah heranfahren“ bringt das HLF ans Ziel");
+        double after = Scene.Commands.Traffic.PoseOf(Engine).Position.DistanceTo(entrance);
+        Check(Scene.Commands.Traffic.IsOnGround(Engine) && after < before - 5 && after < 25, $"Das HLF steht auf der Wiese vor dem Haus ({before:0} m, jetzt {after:0} m)");
     }
 
     private OrderStatus? Status(string vehicleId) => Scene.Commands.VehicleOrders.LatestOrderOf(vehicleId)?.Status;

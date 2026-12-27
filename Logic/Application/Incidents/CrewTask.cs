@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.World;
@@ -18,6 +19,12 @@ namespace FireCommand.Application.Incidents
         AttackOutside,
         AttackInside,
         RescueInside,
+        /// <summary>Als Sicherheitstrupp mit Atemschutz vor dem Eingang bereitstehen.</summary>
+        StandBy,
+        /// <summary>Lüfter vor den Eingang stellen.</summary>
+        Ventilate,
+        /// <summary>Glutnester im Gebäude suchen und ablöschen.</summary>
+        MopUp,
         /// <summary>Brandschutz an einer Unfallstelle sicherstellen.</summary>
         Secure,
         /// <summary>Eingeklemmte Person mit Rettungsgerät befreien.</summary>
@@ -85,24 +92,54 @@ namespace FireCommand.Application.Incidents
 
         public CrewTaskPhase Phase { get; internal set; }
 
-        /// <summary>Zielwohnung bei Angriff und Rettung.</summary>
+        /// <summary>Zielwohnung bei Angriff, Rettung und Nachlöschen.</summary>
         public FireCell Cell { get; internal set; }
 
-        public bool IsInside => (Kind == CrewTaskKind.AttackInside || Kind == CrewTaskKind.RescueInside)
+        public bool IsInside => WorksInside
             && Phase != CrewTaskPhase.Approaching && Phase != CrewTaskPhase.Equipping && Phase != CrewTaskPhase.Finished;
 
-        public bool UsesNozzle => Kind == CrewTaskKind.AttackInside || Kind == CrewTaskKind.AttackOutside;
+        /// <summary>Führt der Auftrag ins Gebäude?</summary>
+        internal bool WorksInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
+
+        /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
+        public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
+
+        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside || (Kind == CrewTaskKind.RescueInside && TakesLine);
+
+        /// <summary>Im Löschangriff geht der Trupp auch zur Rettung mit Strahlrohr vor.</summary>
+        internal bool TakesLine { get; set; }
 
         /// <summary>Gibt der Trupp gerade Wasser ab?</summary>
         public bool IsSpraying { get; internal set; }
 
         /// <summary>Person, die der Trupp gerade mitführt.</summary>
-        internal bool CarriesCasualty { get; set; }
+        public bool CarriesCasualty { get; internal set; }
 
         /// <summary>Der Trupp ist mit der Trage auf dem Weg zum Rettungswagen.</summary>
         public bool CarriesStretcher { get; internal set; }
 
         internal double SecondsLeft { get; set; }
+
+        /// <summary>Dauer des laufenden Wegs im Gebäude.</summary>
+        internal double SecondsOnWay { get; set; }
+
+        /// <summary>Zurückgelegter Anteil des laufenden Wegs im Gebäude, 0 bis 1.</summary>
+        public double WayShare => SecondsOnWay <= 0 ? 1 : Math.Clamp(1 - SecondsLeft / SecondsOnWay, 0, 1);
+
+        /// <summary>Einheit, aus der der Trupp gerade kommt. null, wenn er von draußen kommt.</summary>
+        public FireCell CameFrom { get; internal set; }
+
+        /// <summary>Schnellangriff direkt vom Fahrzeug, ohne Verteiler.</summary>
+        public bool IsQuick { get; internal set; }
+
+        /// <summary>Der Trupp zieht sich wegen Lebensgefahr zurück.</summary>
+        public bool IsInDanger { get; internal set; }
+
+        /// <summary>Das Rohr draußen bleibt zu, weil im brennenden Raum ein eigener Trupp steht.</summary>
+        public bool HoldsWater { get; internal set; }
+
+        /// <summary>Bisherige Druckabfragen der Atemschutzüberwachung.</summary>
+        internal int AirChecks { get; set; }
 
         internal bool ReportedEmptyTank { get; set; }
     }

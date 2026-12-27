@@ -72,6 +72,15 @@ namespace FireCommand.Application.Vehicles
         private const double TurnPenalty = 70;
         private const double TurnClearance = 13;
         private const double LaneWidth = 3.5;
+
+        /// <summary>So weit um das Ziel kommt eine Straße zum Abbiegen infrage.</summary>
+        private const double RoadAccessRadius = 70;
+        private const double RoadAccessSpacing = 4;
+        private const double ShortestApproach = 8;
+
+        /// <summary>Bis dahin fährt ein Fahrzeug über das Gelände, ohne erst zur Straße zurückzukehren.</summary>
+        private const double LongestWayOverGround = 60;
+        private const double HomeRadius = 12;
         private const double LongestCurvePart = 4;
         private const double MinMetersBeforeTurn = 12;
         private const double MaxMetersBeforeTurn = 40;
@@ -90,6 +99,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Ist das Tor vor dem Stellplatz so weit offen, dass das Fahrzeug hindurchpasst?</summary>
         public Func<string, bool> IsGateOpen { get; set; } = _ => true;
+
+        /// <summary>Befahrbares Gelände neben den Straßen. null, wenn Fahrzeuge auf der Straße bleiben sollen.</summary>
+        public OpenGround Ground { get; set; }
 
         /// <summary>Fährt das Fahrzeug mit Sondersignal und hat deshalb Vorfahrt?</summary>
         public Func<string, bool> HasPriority { get; set; } = _ => false;
@@ -141,12 +153,22 @@ namespace FireCommand.Application.Vehicles
         public MovementState StateOf(string vehicleId) => _drivers[vehicleId].State;
 
         /// <summary>Gibt es nahe dem Ziel einen freien Halteplatz?</summary>
-        public bool CanReach(string vehicleId, MapPoint target) => FindSpot(_drivers[vehicleId], target, _ => true) != null;
+        public bool CanReach(string vehicleId, MapPoint target) =>
+            FindSpot(_drivers[vehicleId], target, _ => true) != null || FindPlaceOnGround(_drivers[vehicleId], target).Count > 0;
+
+        /// <summary>Steht oder fährt das Fahrzeug gerade neben der Straße im Gelände?</summary>
+        public bool IsOnGround(string vehicleId) => _drivers[vehicleId].IsOnGround;
 
         /// <summary>Fährt zum freien Halteplatz, der dem Ziel am nächsten liegt.</summary>
         public bool TryMove(string vehicleId, MapPoint target)
         {
             Driver driver = _drivers[vehicleId];
+            if (TryDriveOverGround(driver, target))
+            {
+                driver.State = MovementState.Moving;
+                return true;
+            }
+
             if (!(FindSpot(driver, target, _ => true) is RoadPosition spot))
             {
                 driver.State = MovementState.Blocked;
@@ -165,6 +187,17 @@ namespace FireCommand.Application.Vehicles
             driver.State = MovementState.Idle;
             if (!driver.IsMoving)
                 return;
+            // Im Gelände fährt es langsam genug, um sofort zu stehen.
+            if (driver.IsOnGround)
+            {
+                driver.Goal = driver.Pose.Position;
+                driver.GoalOnDriveway = false;
+                driver.GoalOnGround = true;
+                driver.Path = new List<DrivingPoint>();
+                driver.NextPoint = 0;
+                driver.Speed = 0;
+                return;
+            }
 
             double brakingDistance = driver.Speed * driver.Speed / (2 * Acceleration) + driver.Vehicle.Type.Length;
             VehiclePose start = PoseAfter(BegunManoeuvre(driver), driver.Pose);
@@ -192,11 +225,16 @@ namespace FireCommand.Application.Vehicles
 
         private void Drive(Driver driver, RoadPosition spot)
         {
+            bool leavesGround = driver.IsOnGround;
+            driver.Goal = _roads.PointAt(spot);
+            driver.GoalOnDriveway = spot.Segment.IsDriveway;
+            driver.GoalOnGround = false;
+            if (leavesGround && DriveBackToRoad(driver, spot))
+                return;
+
             List<DrivingPoint> begun = BegunManoeuvre(driver);
             VehiclePose start = PoseAfter(begun, driver.Pose);
             IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start), spot, start.HeadingDegrees, TurnPenalty);
-            driver.Goal = _roads.PointAt(spot);
-            driver.GoalOnDriveway = spot.Segment.IsDriveway;
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
             driver.Path = new List<DrivingPoint>();
             if (!alreadyThere)
@@ -209,6 +247,123 @@ namespace FireCommand.Application.Vehicles
 
             driver.NextPoint = Math.Min(1, driver.Path.Count);
         }
+
+        /// <summary>Fährt neben die Straße, wenn das Ziel dort liegt und das Fahrzeug hinkommt.</summary>
+        private bool TryDriveOverGround(Driver driver, MapPoint target)
+        {
+            IReadOnlyList<VehiclePose> places = FindPlaceOnGround(driver, target);
+            if (places.Count == 0)
+                return false;
+
+            MapPoint place = places[0].Position;
+            List<GroundObstacle> parked = ParkedBeside(driver);
+            VehicleType type = driver.Vehicle.Type;
+            List<DrivingPoint> way = null;
+            if ((driver.IsOnGround || driver.Speed < 1) && !IsAtHome(driver) && driver.Pose.Position.DistanceTo(place) < LongestWayOverGround)
+                way = Ground.FindWay(type, driver.Pose, place, parked);
+            if (way == null && !driver.IsOnGround)
+                way = WayFromRoad(driver, places, parked);
+            if (way == null || way.Count == 0)
+                return false;
+
+            driver.Goal = way[way.Count - 1].Position;
+            MapPoint before = way.Count > 1 ? way[way.Count - 2].Position : driver.Pose.Position;
+            driver.GoalHeading = Course(before, driver.Goal);
+            driver.GoalOnDriveway = false;
+            driver.GoalOnGround = true;
+            Follow(driver, way);
+            return true;
+        }
+
+        private List<DrivingPoint> WayFromRoad(Driver driver, IReadOnlyList<VehiclePose> places, List<GroundObstacle> parked)
+        {
+            List<DrivingPoint> begun = BegunManoeuvre(driver);
+            VehiclePose start = PoseAfter(begun, driver.Pose);
+            RoadPosition here = PositionOnRoad(start);
+            var accesses = new List<RoadAccess>();
+            foreach (RoadPosition road in RoadsNear(places[0].Position))
+            {
+                IReadOnlyList<RoadLeg> route = _roads.FindPath(here, road, start.HeadingDegrees, TurnPenalty);
+                if (route.Count == 0 || route[route.Count - 1].Length < ShortestApproach)
+                    continue;
+                double cost = route.Sum(leg => leg.Length) + (route[0].IsAgainst(start.HeadingDegrees) ? TurnPenalty : 0);
+                accesses.Add(new RoadAccess(road, OnLane(road, route[route.Count - 1].HeadingDegrees), cost));
+            }
+
+            if (!(Ground.FindWayFromRoad(driver.Vehicle.Type, places, accesses, parked) is var (way, access)))
+                return null;
+
+            var points = new List<DrivingPoint>();
+            if (begun.Count > 0)
+                points.Add(new DrivingPoint(driver.Pose.Position, double.MaxValue, false));
+            points.AddRange(begun);
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(here, access.Road, start.HeadingDegrees, TurnPenalty);
+            points.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start), access.Pose.Position));
+            points.AddRange(way);
+            return points;
+        }
+
+        private bool DriveBackToRoad(Driver driver, RoadPosition spot)
+        {
+            var accesses = new List<RoadAccess>();
+            foreach (RoadPosition road in RoadsNear(driver.Pose.Position))
+            {
+                foreach (double heading in HeadingsOf(road))
+                {
+                    IReadOnlyList<RoadLeg> route = _roads.FindPath(road, spot, heading, TurnPenalty);
+                    if (route.Count > 0 && route[0].Length > ShortestApproach && !route[0].IsAgainst(heading))
+                        accesses.Add(new RoadAccess(road, OnLane(road, heading), route.Sum(leg => leg.Length)));
+                }
+            }
+
+            if (!(Ground.FindWayToRoad(driver.Vehicle.Type, driver.Pose, accesses, ParkedBeside(driver)) is var (way, access)))
+                return false;
+
+            double course = access.Pose.HeadingDegrees;
+            way.AddRange(DrivingPath.Build(access.Pose.Position, _roads.FindPath(_roads.NearestTo(access.Pose.Position, skipDriveways: true), spot, course, TurnPenalty), course));
+            Follow(driver, way);
+            return true;
+        }
+
+        private static void Follow(Driver driver, List<DrivingPoint> way)
+        {
+            driver.Path = way;
+            driver.NextPoint = 0;
+        }
+
+        private IReadOnlyList<VehiclePose> FindPlaceOnGround(Driver driver, MapPoint target) =>
+            Ground == null || target.DistanceTo(driver.Home) < HomeRadius
+                ? Array.Empty<VehiclePose>()
+                : Ground.FindPlace(driver.Vehicle.Type, target, ParkedBeside(driver));
+
+        private static bool IsAtHome(Driver driver) => driver.HomeOnDriveway && driver.Pose.Position.DistanceTo(driver.Home) < 1;
+
+        private List<GroundObstacle> ParkedBeside(Driver driver) => _drivers.Values.Where(other => other != driver)
+            .Where(other => !other.IsMoving || other.GoalOnGround)
+            .Select(other => new GroundObstacle(
+                other.IsMoving ? new VehiclePose(other.Goal, other.GoalHeading) : other.Pose, other.Vehicle.Type.Length, other.Vehicle.Type.Width)).ToList();
+
+        private IEnumerable<RoadPosition> RoadsNear(MapPoint place)
+        {
+            foreach (RoadSegment segment in _roads.Segments.Where(segment => !segment.IsDriveway))
+            {
+                for (double at = RoadAccessSpacing / 2; at < _roads.LengthOf(segment); at += RoadAccessSpacing)
+                {
+                    var road = new RoadPosition(segment, at);
+                    if (_roads.PointAt(road).DistanceTo(place) < RoadAccessRadius)
+                        yield return road;
+                }
+            }
+        }
+
+        private double[] HeadingsOf(RoadPosition road)
+        {
+            double course = Course(_roads.PositionOf(road.Segment.FromId), _roads.PositionOf(road.Segment.ToId));
+            return new[] { course, course + 180 };
+        }
+
+        private VehiclePose OnLane(RoadPosition road, double heading) =>
+            new VehiclePose(new VehiclePose(_roads.PointAt(road), heading).Local(0, DrivingPath.LaneOffset), heading);
 
         /// <summary>
         /// Wer auf der Fahrbahn oder am Straßenrand an einer Zufahrt vorbeikommt, ist noch auf der Straße und nicht in
@@ -410,7 +565,7 @@ namespace FireCommand.Application.Vehicles
             foreach (Driver other in _drivers.Values)
             {
                 // Stellplätze in Zufahrten liegen nebeneinander, am Straßenrand stehen Fahrzeuge hintereinander.
-                double needed = spot.Segment.IsDriveway || other.GoalOnDriveway
+                double needed = spot.Segment.IsDriveway || other.GoalOnDriveway || other.GoalOnGround
                     ? SideBySideDistance
                     : (driver.Vehicle.Type.Length + other.Vehicle.Type.Length) / 2 + ParkingGap;
                 if (other != driver && other.Goal.DistanceTo(point) < needed)
@@ -509,6 +664,9 @@ namespace FireCommand.Application.Vehicles
             public VehiclePose PreviousPose { get; set; }
             public MapPoint Goal { get; set; }
             public bool GoalOnDriveway { get; set; }
+            public bool GoalOnGround { get; set; }
+            public double GoalHeading { get; set; }
+            public bool IsOnGround => IsMoving ? Path[NextPoint].OnGround : GoalOnGround;
             public bool HomeOnDriveway { get; }
             public bool HomeInHall { get; }
             public bool HasLongExit { get; }

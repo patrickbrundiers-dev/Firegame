@@ -1,7 +1,10 @@
 # TRUPPFÜHRUNG, FAHRZEUGHALLE, RESERVE UND POLIZEI – STATUS
 
-Stand: 27.12.2026, Fassung 1.4.0-rc1, zur Abnahme. Anlass war die Rückmeldung nach dem ersten Spielen: Die Führung der Trupps war zu umständlich, Wasserversorgung und Verteiler fehlten.
+Stand: 27.12.2026, Fassung 1.5.0-rc1, zur Abnahme. Anlass war die Rückmeldung nach dem ersten Spielen: Die Führung der Trupps war zu umständlich, Wasserversorgung und Verteiler fehlten.
 
+![Schnellangriff im geöffneten Haus](Images/phase-9-schnellangriff.png)
+![Nachlöschen](Images/phase-9-nachloeschen.png)
+![Fahrzeuge auf der Wiese](Images/phase-9-wiese.png)
 ![Löschangriff](Images/phase-9-loeschangriff.png)
 ![Verteiler](Images/phase-9-verteiler.png)
 ![Halle](Images/phase-9-halle.png)
@@ -17,6 +20,12 @@ Stand: 27.12.2026, Fassung 1.4.0-rc1, zur Abnahme. Anlass war die Rückmeldung n
 | Bereich | Stand |
 |---|---|
 | Löschangriff | Ein Befehl genügt. Der Angriffstrupp erkundet, rettet und löscht innen, der Wassertrupp stellt die Wasserversorgung her, der Schlauchtrupp verlegt die Leitungen und löscht außen. Bei weniger Trupps übernimmt einer mehrere Aufgaben |
+| Innenansicht | Das Haus öffnet sich, solange Trupps darin arbeiten. Gezeigt wird das Geschoss des ausgewählten Trupps |
+| Sicherheitstrupp | Der Wassertrupp steht nach der Wasserversorgung mit Atemschutz bereit und beschleunigt einen Notrückzug |
+| Abweichen vom Ablauf | Bei Lebensgefahr geht der Trupp sofort vor. Die Schwelle hängt von der Erfahrung ab. Fehlt der Sicherheitstrupp, meldet das Spiel es |
+| Schnellangriff | Ein Trupp mit höchstens 50 m Leitung direkt vom Fahrzeug, mit weniger Wasser und nur aus dem Tank |
+| Nachlöschen | Glutnester werden gesucht und abgelöscht, der Lüfter treibt den Rauch hinaus |
+| Gelände | Fahrzeuge planen ihren Weg neben der Straße mit Wendekreis und Rückwärtsfahrt um Hindernisse herum |
 | Verteiler | Er steht vor dem Gebäude, versorgt vom Löschfahrzeug und mit höchstens drei Rohren. Gebaut nach dem Vorbild B-CBC, zur Lesbarkeit um ein Fünftel vergrößert, ebenso die Schläuche |
 | Leitungen | Sie laufen vom Pumpenabgang über den Verteiler bis in die Hände des Trupps, liegen in Bögen und sind ohne Wasser flach |
 | Laufwege | Einsatzkräfte weichen Stehenden und Entgegenkommenden aus |
@@ -30,15 +39,25 @@ Stand: 27.12.2026, Fassung 1.4.0-rc1, zur Abnahme. Anlass war die Rückmeldung n
 
 Die Grundregel bleibt: Der Spieler entscheidet, ob und wo ein Löschangriff beginnt. Die Trupps führen ihn aus.
 
+## Quellen zum Ablauf
+- [FwDV 3, Einheiten im Lösch- und Hilfeleistungseinsatz](https://hmdis.hessen.de/sites/innen.hessen.de/files/2021-09/fwdv_3_-einheiten_im_loesch-_und_hilfeleistungseinsatz-_0.pdf)
+- [FwDV 7, Atemschutz](https://lfbk.rlp.de/fileadmin/lfbk/Inhaltsdateien/fwdv-7-2011.pdf)
+- [IdF NRW, Brandbekämpfung zur Menschenrettung](https://www.idf.nrw.de/service/downloads/pdf/2019/fachempfehlung_brandbekaempfung_zur_menschenrettung.pdf)
+- [Landesfeuerwehrschule Baden-Württemberg, Einsatztaktik Brandeinsatz](https://www.lfs-bw.de/fileadmin/LFS-BW/themen/lernunterlagen/f3/dokumente/F3_Einsatztaktik_Brandeinsatz.pdf)
+
+Vereinfacht: Gruppenführer, Maschinist und Melder gibt es nicht als Figuren. Der Angriffstrupp erkundet selbst, die zweite Leitung liegt draußen, weil der Schlauchtrupp keinen Atemschutz trägt.
+
 ## Testbericht
 | Prüfung | Ergebnis |
 |---|---|
-| Logik, `dotnet test Tests/FireCommand.Logic.Tests` | 187 bestanden. Darin 16 ganze Dienste, in denen Fahrzeuge je Dienst unter 0,5 s ineinander oder quer fahren dürfen |
-| Navigation, Bedienung, Fahrzeuge (`Game/Tests`) | 10, 20 und 20 bestanden |
-| Einsatz, Leitstelle, Wache, Stadt | 21, 34, 21 und 35 bestanden |
+| Logik, `dotnet test Tests/FireCommand.Logic.Tests` | 208 bestanden. Darin 16 ganze Dienste, in denen Fahrzeuge je Dienst unter 0,5 s ineinander oder quer fahren dürfen |
+| Navigation, Bedienung, Fahrzeuge (`Game/Tests`) | 10, 20 und 23 bestanden |
+| Einsatz, Leitstelle, Wache, Stadt | 25, 34, 21 und 35 bestanden |
 | Menüs, Einstellungen, Speichern, Beenden | 35 bestanden |
 
 ## Bekannte Einschränkungen
+- Wer 40 Sekunden mit dem Löschangriff wartet, schneidet beim Wohnungsbrand deutlich schlechter ab als in 1.4.0, weil der vorgeschriebene Ablauf Zeit kostet.
+- Räume und Möbel in der Innenansicht sind angenommen und in allen Häusern ähnlich.
 - Beim gleichzeitigen Wenden am Nordende können sich HLF und DLK kurz an den Ecken berühren (unter 0,5 s je Dienst).
 - Das Absperrband steht nur auf der Seite der Schaulustigen und ist kein Hindernis für Laufwege.
 - Die Polizei hat außer dem Absperren noch keine Aufgabe.
