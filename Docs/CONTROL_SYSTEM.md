@@ -1,0 +1,32 @@
+# CONTROL SYSTEM
+
+## Grundsatz
+Direkte Steuerung ist verbindlich. Der Spieler kann Einzelpersonen oder Gruppen auswählen und Aufträge erteilen. Die KI führt Aufträge aus, ohne die strategische Kontrolle zu übernehmen.
+
+## Eingabe-Mapping (Vorschlag, später remappable)
+- Linksklick: Auswahl
+- Strg+Linksklick: Auswahl hinzufügen/entfernen
+- Ziehrahmen: Mehrfachauswahl
+- Rechtsklick: Bewegen / Kontextaktion
+- Doppelklick: Kamera fokussieren
+- Mausrad: Zoom
+- Mittlere Maustaste: Kamera drehen/verschieben
+- Leertaste: Pause/Weiter
+- Escape: Kontextmenü schließen/Abbrechen
+
+## Auswahlregeln
+- Nur auswählbare, aktive Einheiten erhalten Selection State.
+- Gruppen können mehrere Einheitstypen enthalten, sofern Befehle kompatibel sind.
+- Nicht kompatible Befehle werden klar erklärt und nicht stillschweigend ausgeführt.
+- Auswahl bleibt bei Kamerabewegung erhalten.
+
+## Befehlslebenszyklus
+Created → Validated → Accepted → Executing → Completed / Blocked / Failed / Cancelled.
+
+## UX-Anforderungen
+- Auswahlmarker gut sichtbar, aber nicht überladen.
+- Befehlsziel und Pfadvorschau.
+- Status-/Fehlerhinweise pro Einheit.
+- Schneller Wechsel zwischen Einzel- und Gruppenansicht.
+- Alle Aktionen per Maus ausführbar; Tastatur-Shortcuts ergänzen.
+- Eingaben konfigurierbar halten.

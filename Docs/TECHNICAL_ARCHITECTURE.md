@@ -1,0 +1,60 @@
+# TECHNICAL ARCHITECTURE
+
+## Ziel
+Modulare, testbare Singleplayer-Architektur. Keine Netzwerk- oder Multiplayer-Abhängigkeit.
+
+## Technologie
+- Unity 6 LTS (konkrete Patchversion bei Projektanlage fixieren)
+- C#
+- URP
+- Unity Input System
+- Unity AI Navigation/NavMesh, sofern für den gewählten Unity-Stand passend
+- Unity Test Framework
+- SQLite nur falls die Spielstand-/Managementanforderungen es rechtfertigen; für erste Prototypen kann versioniertes JSON ausreichend sein.
+
+## Schichten
+1. Presentation: Kamera, Animation, VFX, Audio, UI.
+2. Application: Spielerbefehle, Einsatzabläufe, Use Cases.
+3. Domain/Simulation: Einheitenzustände, Feuer, Wasser, Missionen, Managementregeln.
+4. Infrastructure: Speichern/Laden, Konfiguration, Unity-Adapter.
+
+## Modulgrenzen
+- Core: Spielzeit, Spielzustand, Event-/Service-Komposition.
+- InputSystem: Eingabegeräte und Input Actions.
+- UnitSelection: Auswahl, Auswahlrahmen, Auswahlzustand.
+- CommandSystem: Befehlsdefinition, Validierung, Queue und Status.
+- PersonnelAI: Zustandsautomaten/Verhaltenslogik für Auftragserfüllung.
+- Navigation: Weganfragen, Pfadstatus, Hindernis-/Blockade-Rückmeldung.
+- VehicleSystem: Fahrzeugzustände, Besatzung, Bewegung, Interaktion.
+- Dispatch: Alarmierung, Verfügbarkeit, Dispositionsregeln.
+- MissionSystem: Ziele, Ereignisse, Erfolg/Niederlage, Bewertung.
+- FireSimulation: Brandzellen, Intensität, Ausbreitung, Löschwirkung.
+- SmokeSimulation: abstrahierte Rauchzonen und Sicht-/Gefahrenwerte.
+- WaterSystem: Wasserquellen, Leitungen, Pumpen, Verbrauch.
+- BuildingSystem: Gebäudestruktur, Räume/Zonen, Schäden, Zugänge.
+- WorldSystem: Weltabschnitte, Spawn-/Ladegrenzen, Straßen- und POI-Daten.
+- ManagementSystem: Wachen, Personal, Fahrzeuge, Ausbildung.
+- EconomySystem: Budgets, Kosten, Belohnungen.
+- SaveSystem: versionierte lokale Spielstände.
+- UISystem: HUD und Managementoberflächen.
+- AudioSystem: Funk, Warnsignale, Umgebungs- und Einsatzaudio.
+
+## Datenfluss
+Input → Command Request → Validierung → Domain Command → Simulation Tick/Events → UI/Audio/Visualisierung.
+
+Visual Effects dürfen den Simulationszustand nicht bestimmen. Ein Feuer-Partikeleffekt ist Darstellung; Brandintensität ist Domain-Zustand.
+
+## Simulationstakt
+Zentrale, kontrollierte Simulationsuhr. Kritische Simulationen laufen in definierten Intervallen und nicht abhängig von Framerate. Zufallsquellen seedbar für reproduzierbare Tests.
+
+## Navigation
+Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung.
+
+## Persistenz
+Spielstände lokal und versioniert. Save DTOs getrennt von Unity-MonoBehaviours und ScriptableObjects. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern.
+
+## Performance
+Früh Profiling auf repräsentativer Testszene. Keine vorschnelle ECS-Einführung. Objekt-Pooling für häufige VFX/temporäre Objekte, wenn Messungen es rechtfertigen. Sichtbarkeit und Simulationstakt für größere Weltbereiche später optimieren.
+
+## Tests
+Domain-Logik bevorzugt ohne Unity-Szene testbar. EditMode für Regeln; PlayMode für Integration, Navigation, UI und Szenen.
