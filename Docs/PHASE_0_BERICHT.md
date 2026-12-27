@@ -27,7 +27,7 @@ Das Unity-Projekt liegt in `Game/`, weil Unity selbst einen Ordner `Assets/` ben
 | `Gantt_Plan.png` | fehlt |
 | `Assets/Vehicles`, `Characters`, `Environment`, `Textures` | fehlen |
 | Fahrzeug- und Einheitenskizzen, Mindmaps | fehlen |
-| `LICENSE.md` | fehlt; das Repository enthält bereits eine MIT-Lizenz |
+| `LICENSE.md` | fehlt; nicht nötig, da alle Rechte vorbehalten sind |
 | `Assets/UI_Design` | heißt `UI_Concepts` und enthält einen Entwurf |
 
 Nichts davon blockiert Phase 1, die mit Greybox-Geometrie arbeitet.
@@ -96,7 +96,7 @@ Builds werden nicht eingecheckt.
 - Phase 1 verwendet nur selbst erzeugte Greybox-Geometrie.
 - Jedes externe Asset wird vor dem Einbinden in `ASSET_LICENSES.md` eingetragen.
 - Keine echten Herstellerlogos, Wappen oder Fahrzeugdesigns ohne Erlaubnis.
-- Das Übersichtsbild des Projektpakets wurde **nicht** eingecheckt. Es zeigt Logos von Unity, Windows und Claude sowie ein Fahrzeug, das einem realen Modell ähnelt, und das Repository ist öffentlich.
+- Das Übersichtsbild des Projektpakets wurde **nicht** eingecheckt. Es zeigt Logos von Unity, Windows und Claude sowie ein Fahrzeug, das einem realen Modell ähnelt, und das Repository war bei der Übernahme öffentlich.
 - Git LFS wird eingerichtet, bevor die ersten großen Binärdateien (Modelle, Texturen, Audio) hinzukommen.
 
 ## 10. Risiken
@@ -111,7 +111,7 @@ Builds werden nicht eingecheckt.
 
 ## 11. Offene Entscheidungen
 1. **Unity-Version:** 6.7 LTS (empfohlen) oder 6.3 LTS.
-2. **Lizenz und Sichtbarkeit:** Das Repository ist öffentlich und steht unter MIT. Damit darf jeder Code und Dokumente auch kommerziell nutzen. Soll das Spiel verkauft werden, empfiehlt sich ein privates Repository ohne MIT-Lizenz.
+2. **Lizenz und Sichtbarkeit (entschieden am 27.12.2026):** privates Repository ohne MIT-Lizenz. Die Lizenzdatei ist entfernt; die Sichtbarkeit stellt der Projektinhaber auf GitHub um. Bereits unter MIT kopierte Stände bleiben unter MIT nutzbar.
 3. **Vorschläge aus Abschnitt 3** (Auftragsstatus, mittlere Maustaste, früheres Speichern).
 4. **Freigabe von Phase 1.**
 
@@ -135,6 +135,7 @@ Nicht Teil von Phase 1: Auswahl und Befehle, Fahrzeuge, Feuer, Management.
 - **Vorgeschlagener Commit:** `Phase 0: Projektfundament`; Tag nach Freigabe: `m0-projektfundament`.
 
 ### Angelegte und geänderte Dateien
+- Entfernt: `LICENSE` (MIT)
 - Neu: dieser Bericht, `.gitignore`, `.gitattributes`, `.github/workflows/core-tests.yml`, `Game/Assets/FireCommand/`, `Tests/FireCommand.Core.Tests/`
 - Aus dem Projektpaket übernommen: `Docs/`, `Tasks/`, `Plans/`, `Assets/` (ohne Übersichtsbild), `AGENTS.md`, `ASSET_LICENSES.md`
 - Aus dem Projektpaket übernommen und angepasst: `README.md`, `CHANGELOG.md`, `Assets/ASSET_MANIFEST.md`, `Plans/Meilensteinplan.csv` (M0 auf „Zur Abnahme“)

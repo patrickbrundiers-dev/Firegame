@@ -39,3 +39,6 @@ Kern-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/Fire
 
 ## Hinweis zu Assets
 Die enthaltenen Grafiken sind Konzept- und Platzhalterreferenzen, keine fertigen, produktionsreifen 3D-Modelle oder lizenzierten Fahrzeugdaten. Vor Veröffentlichung müssen alle externen Assets und Marken-/Fahrzeugdarstellungen auf Nutzungsrechte geprüft werden.
+
+## Rechte
+Alle Rechte vorbehalten. Keine Nutzung, Vervielfältigung oder Weitergabe ohne Erlaubnis des Projektinhabers.

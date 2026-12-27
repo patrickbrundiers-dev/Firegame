@@ -4,6 +4,7 @@
 - Projektpaket V2.0 ins Repository übernommen, ohne das Übersichtsbild.
 - Simulationsuhr und reproduzierbarer Zufallsgenerator mit Tests angelegt.
 - Testlauf ohne Unity und Prüfung bei Pull Requests eingerichtet.
+- MIT-Lizenz entfernt; alle Rechte vorbehalten.
 - Phase-0-Bericht mit Vorschlag für Phase 1 ergänzt.
 
 ## V2.0 – Projektentscheidungen konsolidiert
