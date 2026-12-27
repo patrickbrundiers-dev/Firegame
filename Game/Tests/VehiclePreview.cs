@@ -9,7 +9,7 @@ using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ.</summary>
+/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ und --hlf für das HLF allein.</summary>
 public partial class VehiclePreview : Node3D
 {
     private int _frame;
@@ -26,6 +26,12 @@ public partial class VehiclePreview : Node3D
         {
             float[] v = view.Split('=')[1].Split(',').Select(number => number.ToFloat()).ToArray();
             camera.LookAtFromPosition(new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]));
+        }
+
+        if (OS.GetCmdlineUserArgs().Contains("--hlf"))
+        {
+            AddChild(VehicleNode.Create(StarterFleet.Engine));
+            return;
         }
 
         Vehicle[] vehicles = { StarterFleet.Ladder, StarterFleet.Engine, StarterFleet.EastEngine, StarterFleet.Engine, StarterFleet.Ladder };

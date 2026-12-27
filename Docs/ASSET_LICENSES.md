@@ -6,7 +6,8 @@
 | `Figuren/person_a*`, `person_b*` | MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 1.0 | Körper, Kleidung, Haare und Texturen, zusammengestellt und vereinfacht |
 | `Figuren/rettungskraft*` | Projekt Fire Command | Eigene Arbeit | Umgefärbte Texturen der Zivilpersonen |
 | `Figuren/polizei*` | Projekt Fire Command | Eigene Arbeit | Umgefärbte Texturen der Zivilpersonen, ohne Hoheitszeichen |
-| `Fahrzeuge/*` | Projekt Fire Command | Eigene Arbeit | Freie Entwürfe ohne Vorbild eines Herstellers |
+| `Fahrzeuge/*` (ohne HLF 20) | Projekt Fire Command | Eigene Arbeit | Freie Entwürfe ohne Vorbild eines Herstellers |
+| `Fahrzeuge/hlf20*` | Projekt Fire Command | Eigene Arbeit | Nach Fotos eines echten Fahrzeugs selbst modelliert, ohne Herstellerzeichen; Wappen und Ortsbild erfunden |
 | `Ton/*` | Projekt Fire Command | Eigene Arbeit | Mit `Tools/Ton/klang.py` berechnet, keine Aufnahmen |
 | `Oberflaeche/*` | Projekt Fire Command | Eigene Arbeit | Startbild aus dem Spiel, Symbol selbst gezeichnet |
 | `Stadt/*`, `Effekte/*`, `Shader/*` | Projekt Fire Command | Eigene Arbeit | Aus Skripten erzeugt |

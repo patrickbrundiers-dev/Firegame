@@ -6,7 +6,8 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 
 | Skript | Ergebnis |
 | --- | --- |
-| `fahrzeuge.py <Ausgabe> [hlf20\|lf10\|dlk\|tlf\|rw\|gw]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
+| `hlf.py <Ausgabe>` | `Fahrzeuge/hlf20.glb` mit Verschattungskarte, nach Fotos eines echten Fahrzeugs |
+| `fahrzeuge.py <Ausgabe> [lf10\|dlk\|tlf\|rw\|gw]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
 | `rettungskraft.py <Figuren-Ordner>` | `Figuren/rettungskraft_*.png` und `polizei_*.png` aus den Zivilpersonen |
 | `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen]` | dasselbe für Rettungswagen, Notarztfahrzeug und Streifenwagen |
 | `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |

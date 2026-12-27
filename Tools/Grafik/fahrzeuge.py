@@ -1,7 +1,7 @@
-"""Eigene Entwürfe für HLF 20, LF 10, Drehleiter und die Reserve (TLF 4000, RW, GW-Atemschutz), ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe> [Name ...]"""
+"""Eigene Entwürfe für LF 10, Drehleiter und die Reserve (TLF 4000, RW, GW-Atemschutz), ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe> [Name ...]"""
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lkw import *
-OUT=sys.argv[1]
+OUT=sys.argv[1] if __name__=='__main__' else ''
 
 def chassis(M,W,L,ax,rx,front_end):
     for s in(-1,1):
@@ -195,10 +195,10 @@ def ladder(name,L,W,call):
             X=s*(W/2+.68); S.box((X,y,.50),(.20,.24,.24),'Lack',.02); S.tube((X,y,.10),(X,y,.60),.055,'Chrom',14); S.tube((X,y,.38),(X,y,.86),.082,'Dunkelgrau',14); S.box((X,y,.05),(.50,.50,.06),'Schwarz',.02); S.lathe((X,y,.08),'z',[(.17,0),(.15,.05),(.07,.08),(.0005,.08)],'Stahl',18)
             for k in range(4): S.box((s*(W/2+.16+k*.12),y,.50),(.06,.176,.166),'Leuchtrot' if k%2 else 'Leuchtgelb')
     S.join(); finish(name,f'{OUT}/{name}.glb',OUT,('RadVorn','RadHinten','Drehkranz','Leiter','Leiterteil1','Leiterteil2','Leiterteil3','Korb','Stuetzen'))
-JOBS={'hlf20':lambda:engine('hlf20',8.5,2.5,2.55,2.95,3.10,[(.12,1.42),(1.55,2.72),(2.85,None)],2.78,'46-1',True),
-      'lf10':lambda:engine('lf10',7.5,2.5,2.05,2.95,2.98,[(.12,1.62),(1.75,None)],2.72,'43-1',False),
+JOBS={'lf10':lambda:engine('lf10',7.5,2.5,2.05,2.95,2.98,[(.12,1.62),(1.75,None)],2.72,'43-1',False),
       'tlf':lambda:engine('tlf',8.0,2.5,2.35,1.95,2.95,[(.12,1.35),(4.55,None)],2.70,'24-1',False,False,('4000 LITER',2.35,1.75,1.9),False),
       'rw':lambda:engine('rw',8.2,2.5,2.45,1.95,3.15,[(.12,1.50),(1.63,2.85),(2.98,4.45),(4.58,None)],2.72,'52-1',False,False,monitor=False),
       'gw':lambda:engine('gw',7.4,2.5,2.20,1.95,3.10,[(.12,1.15),(4.05,None)],2.70,'56-1',False,False,('ATEMSCHUTZ',2.55,1.95,2.3),False,False),
       'dlk':lambda:ladder('dlk',10.0,2.5,'33-1')}
-for n in sys.argv[2:] or JOBS: JOBS[n]()
+if __name__=='__main__':
+    for n in sys.argv[2:] or JOBS: JOBS[n]()

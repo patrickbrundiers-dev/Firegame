@@ -319,6 +319,8 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(StarterFleet.Ladder.Id));
         LookAtSetup(new MapPoint(entrance.X, entrance.Z - 12), 32);
         await Save("wiese-am-ziel");
+        LookAtSetup(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Position, 13);
+        await Save("hlf-nah");
         await _district.Walkable.WaitUntilReady();
         commands.Selection.Set(new[] { StarterFleet.Engine.Id });
         commands.Leave();
