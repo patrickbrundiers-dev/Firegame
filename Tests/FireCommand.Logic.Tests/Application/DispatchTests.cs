@@ -27,6 +27,7 @@ namespace FireCommand.Application.Tests
         private CityLayout _layout;
         private TestWorld _world;
         private RoadTraffic _traffic;
+        private TrafficWatch _watch;
         private TacticalCommands _commands;
         private List<RefusalReason> _refusals;
         private double _seconds;
@@ -209,6 +210,8 @@ namespace FireCommand.Application.Tests
                     o => $"{o.Incident.Scenario.Id.Substring(9)} {o.Incident.Report.Points} ({Center.All.ToList().IndexOf(o)}: {_closed[o]:0} s)")));
                 Assert.That(reports.Average(r => r.Points), Is.GreaterThan(60));
                 Assert.That(reports.Count(r => r.HadCasualty && !r.PersonRescued), Is.LessThanOrEqualTo(1));
+                Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), "Fahrzeuge fahren nicht ineinander");
+                Assert.That(_watch.SecondsSliding, Is.LessThan(0.5), "Fahrzeuge fahren nicht quer");
             }
         }
 
@@ -218,6 +221,7 @@ namespace FireCommand.Application.Tests
             _layout = City.Create();
             _world = new TestWorld();
             _traffic = new RoadTraffic(_layout.Roads);
+            _watch = new TrafficWatch(_traffic);
             var vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder }.Concat(RescueService.Station.Vehicles).ToList();
             List<Firefighter> units = StarterCrew.Members.Concat(RescueService.Crew).ToList();
             foreach (Vehicle vehicle in vehicles)
@@ -249,6 +253,7 @@ namespace FireCommand.Application.Tests
             if (_seconds % SecondsPerWalk < Step)
                 _world.ArriveAll();
             _commands.Tick(Step);
+            _watch.Tick(Step);
             _seconds += Step;
         }
 

@@ -62,6 +62,7 @@ namespace FireCommand.Application.Dispatch
             _crewOrders = crewOrders;
             _vehicleOrders = vehicleOrders;
             _traffic = traffic;
+            _traffic.HasPriority = IsOnEmergencyRun;
             _crew = crew;
             _ladders = ladders;
             _feedback = feedback;

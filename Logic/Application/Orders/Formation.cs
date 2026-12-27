@@ -8,6 +8,7 @@ namespace FireCommand.Application.Orders
     public static class Formation
     {
         private const double Spacing = 1.5;
+        private const double LineSpacing = 1.15;
 
         public static IReadOnlyList<MapPoint> Around(MapPoint target, int count)
         {
@@ -23,6 +24,18 @@ namespace FireCommand.Application.Orders
                     target.Z - (row - (rows - 1) / 2.0) * Spacing));
             }
 
+            return points;
+        }
+
+        /// <summary>Hintereinander: Die erste Einheit steht am Ziel, die übrigen dahinter auf der vom Blickpunkt abgewandten Seite.</summary>
+        public static IReadOnlyList<MapPoint> InLine(MapPoint target, MapPoint focus, int count)
+        {
+            double distance = Math.Max(0.01, target.DistanceTo(focus));
+            double x = (target.X - focus.X) / distance;
+            double z = (target.Z - focus.Z) / distance;
+            var points = new List<MapPoint>(count);
+            for (int i = 0; i < count; i++)
+                points.Add(new MapPoint(target.X + x * i * LineSpacing, target.Z + z * i * LineSpacing));
             return points;
         }
     }

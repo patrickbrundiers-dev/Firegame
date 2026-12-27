@@ -50,7 +50,8 @@ namespace FireCommand.Domain.World
         /// <summary>
         /// Kürzeste Strecke einschließlich Start und Ziel. Leer, wenn keine Verbindung besteht.
         /// </summary>
-        public IReadOnlyList<string> FindRoute(string fromId, string toId)
+        /// <param name="closed">Abschnitt, der nicht befahren werden darf.</param>
+        public IReadOnlyList<string> FindRoute(string fromId, string toId, RoadSegment? closed = null)
         {
             RequireNode(fromId, nameof(fromId));
             RequireNode(toId, nameof(toId));
@@ -74,6 +75,9 @@ namespace FireCommand.Domain.World
                 open.Remove(current);
                 foreach (string next in _neighbours[current])
                 {
+                    if (closed?.Joins(current, next) == true)
+                        continue;
+
                     double total = distance[current] + _nodes[current].DistanceTo(_nodes[next]);
                     if (distance.TryGetValue(next, out double known) && known <= total)
                         continue;
@@ -124,21 +128,26 @@ namespace FireCommand.Domain.World
             return nearest;
         }
 
-        /// <summary>Kürzeste Fahrstrecke zwischen zwei Stellen. Leer, wenn keine Verbindung besteht.</summary>
-        public IReadOnlyList<RoadLeg> FindPath(RoadPosition from, RoadPosition to)
+        /// <summary>
+        /// Kürzeste Fahrstrecke zwischen zwei Stellen, ohne unterwegs umzukehren. Zeigt das erste Teilstück gegen
+        /// die Blickrichtung, muss das Fahrzeug am Start wenden. Leer, wenn keine Verbindung besteht.
+        /// </summary>
+        /// <param name="headingDegrees">Blickrichtung des Fahrzeugs, 0 ist Norden, 90 ist Osten.</param>
+        /// <param name="turnPenalty">So viele Meter Umweg sind besser als ein Wendemanöver.</param>
+        public IReadOnlyList<RoadLeg> FindPath(RoadPosition from, RoadPosition to, double headingDegrees, double turnPenalty)
         {
             MapPoint start = PointAt(from);
             MapPoint end = PointAt(to);
+            List<RoadLeg> best = null;
+            double bestCost = double.MaxValue;
             if (from.Segment.Equals(to.Segment))
-                return new[] { new RoadLeg(start, end, from.Segment.IsDriveway) };
+                Consider(new List<RoadLeg> { new RoadLeg(start, end, from.Segment.IsDriveway) });
 
-            List<RoadLeg> shortest = null;
-            double shortestLength = double.MaxValue;
             foreach (string first in new[] { from.Segment.FromId, from.Segment.ToId })
             {
                 foreach (string last in new[] { to.Segment.FromId, to.Segment.ToId })
                 {
-                    IReadOnlyList<string> route = FindRoute(first, last);
+                    IReadOnlyList<string> route = FindRoute(first, last, from.Segment);
                     if (route.Count == 0)
                         continue;
 
@@ -146,27 +155,34 @@ namespace FireCommand.Domain.World
                     for (int i = 1; i < route.Count; i++)
                         legs.Add(new RoadLeg(_nodes[route[i - 1]], _nodes[route[i]], SegmentBetween(route[i - 1], route[i]).IsDriveway));
                     legs.Add(new RoadLeg(_nodes[last], end, to.Segment.IsDriveway));
-
-                    double length = 0;
-                    foreach (RoadLeg leg in legs)
-                        length += leg.Length;
-                    if (length < shortestLength)
-                    {
-                        shortest = legs;
-                        shortestLength = length;
-                    }
+                    Consider(legs);
                 }
             }
 
-            if (shortest == null)
-                return Array.Empty<RoadLeg>();
-            shortest.RemoveAll(leg => leg.Length < 0.01);
-            return shortest;
+            return best ?? (IReadOnlyList<RoadLeg>)Array.Empty<RoadLeg>();
+
+            void Consider(List<RoadLeg> legs)
+            {
+                legs.RemoveAll(leg => leg.Length < 0.01);
+                double cost = legs.Count > 0 && legs[0].IsAgainst(headingDegrees) ? turnPenalty : 0;
+                for (int i = 0; i < legs.Count; i++)
+                {
+                    if (i > 0 && legs[i].IsAgainst(legs[i - 1].HeadingDegrees))
+                        return;
+                    cost += legs[i].Length;
+                }
+
+                if (cost < bestCost)
+                {
+                    best = legs;
+                    bestCost = cost;
+                }
+            }
         }
 
         private RoadSegment SegmentBetween(string a, string b)
         {
-            return _segments.Find(s => (s.FromId == a && s.ToId == b) || (s.FromId == b && s.ToId == a));
+            return _segments.Find(segment => segment.Joins(a, b));
         }
 
         private static IReadOnlyList<string> BuildRoute(
@@ -201,6 +217,8 @@ namespace FireCommand.Domain.World
         public string ToId { get; }
 
         public bool IsDriveway { get; }
+
+        public bool Joins(string a, string b) => (FromId == a && ToId == b) || (FromId == b && ToId == a);
     }
 
     /// <summary>Stelle auf der Mittellinie eines Abschnitts, gemessen in Metern ab dessen Anfang.</summary>
@@ -234,5 +252,10 @@ namespace FireCommand.Domain.World
         public bool IsDriveway { get; }
 
         public double Length => From.DistanceTo(To);
+
+        public double HeadingDegrees => Math.Atan2(To.X - From.X, To.Z - From.Z) * 180 / Math.PI;
+
+        /// <summary>Führt das Teilstück entgegen der Blickrichtung?</summary>
+        public bool IsAgainst(double headingDegrees) => Math.Cos((HeadingDegrees - headingDegrees) * Math.PI / 180) < -0.5;
     }
 }

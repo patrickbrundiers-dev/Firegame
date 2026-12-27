@@ -585,7 +585,12 @@ namespace FireCommand.Application.Incidents
             task.Stops.Dequeue();
             task.HasEquipment = true;
             task.Phase = CrewTaskPhase.Approaching;
-            _orders.Move(task.UnitIds, task.Stops.Count > 0 ? task.Stops.Peek().Place : task.Destination);
+            if (task.Stops.Count > 0)
+                _orders.Move(task.UnitIds, task.Stops.Peek().Place);
+            else if (task.Kind == CrewTaskKind.AttackOutside)
+                _orders.Move(task.UnitIds, task.Destination, task.Cell == null ? Incident.Area.Center : Incident.SouthSideOf(task.Cell));
+            else
+                _orders.Move(task.UnitIds, task.Destination);
         }
 
         private void StepInside(CrewTask task)

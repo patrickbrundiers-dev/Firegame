@@ -2,6 +2,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Domain.Units;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Vehicles;
+using FireCommand.Game.Incidents;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -88,8 +89,29 @@ public partial class FirefighterNode : PersonWalker
         ShowTransfer(0);
     }
 
-    /// <summary>Ungefähre Mündung des Strahlrohrs in der Welt.</summary>
-    public Vector3 NozzleTip => _figure.ToGlobal(new Vector3(-0.2f, 1.15f, 0.75f));
+    /// <summary>Mündung des Strahlrohrs in der Welt.</summary>
+    public Vector3 NozzleTip => _figure.NozzleEnds.Tip;
+
+    public HosePort HoseEnd
+    {
+        get
+        {
+            if (!_figure.HoldsNozzle)
+                return HoseGrip.In(_figure.GlobalTransform);
+            (Vector3 tip, Vector3 rear) = _figure.NozzleEnds;
+            return new HosePort(rear, (rear - tip).Normalized());
+        }
+    }
+
+    /// <summary>So hält der zweite im Trupp die Leitung hinter dem Strahlrohr.</summary>
+    public HosePort HelpingGrip => new HosePort(new Vector3(-0.16f, 0.95f, 0.30f), new Vector3(0, -0.2f, -1)).In(_figure.GlobalTransform);
+
+    /// <summary>Griff an der Leitung ohne Strahlrohr: beim Kuppeln am Boden, sonst in der Hand.</summary>
+    private HosePort HoseGrip => Activity switch
+    {
+        FigureActivity.Kneel => new HosePort(new Vector3(0, 0.28f, 0.45f), new Vector3(0, -0.4f, -1)),
+        _ => new HosePort(new Vector3(-0.27f, 0.82f, 0.05f), new Vector3(0, -0.6f, -1))
+    };
 
     public override void _Process(double delta)
     {

@@ -33,11 +33,14 @@ namespace FireCommand.Application.Orders
         }
 
         /// <summary>Schickt Einheiten zu einem Ziel. Laufende Aufträge dieser Einheiten werden abgebrochen.</summary>
-        public void Move(IReadOnlyCollection<string> unitIds, MapPoint target)
+        /// <param name="focus">Blickpunkt, falls sich die Einheiten hintereinander aufstellen, etwa an einem Strahlrohr.</param>
+        public void Move(IReadOnlyCollection<string> unitIds, MapPoint target, MapPoint? focus = null)
         {
             Cancel(unitIds);
 
-            IReadOnlyList<MapPoint> places = Formation.Around(target, unitIds.Count);
+            IReadOnlyList<MapPoint> places = focus is MapPoint point
+                ? Formation.InLine(target, point, unitIds.Count)
+                : Formation.Around(target, unitIds.Count);
             int index = 0;
             foreach (string unitId in unitIds)
             {

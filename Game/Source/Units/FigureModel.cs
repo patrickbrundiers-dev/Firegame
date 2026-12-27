@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -26,6 +27,8 @@ public partial class FigureModel : Node3D
     private Bone _thighLeft, _shinLeft, _footLeft, _thighRight, _shinRight, _footRight;
     private Node3D _nozzle;
     private Node3D _mask;
+    private Vector3 _nozzleTip;
+    private Vector3 _nozzleRear;
     private FigurePose _pose;
     private float _cycle;
     private double _seconds;
@@ -36,6 +39,16 @@ public partial class FigureModel : Node3D
     {
         get => _nozzle?.Visible ?? false;
         set => SetVisible(_nozzle, value);
+    }
+
+    /// <summary>Mündung und Schlauchanschluss des Strahlrohrs in der Welt. Sie folgen der Hand.</summary>
+    public (Vector3 Tip, Vector3 Rear) NozzleEnds
+    {
+        get
+        {
+            Transform3D hand = _skeleton.GlobalTransform * _handRight.FromRest;
+            return (hand * _nozzleTip, hand * _nozzleRear);
+        }
     }
 
     public bool WearsMask
@@ -56,6 +69,7 @@ public partial class FigureModel : Node3D
         }
 
         figure._nozzle = figure._skeleton.GetNode<Node3D>("Strahlrohr");
+        figure.MeasureNozzle();
         figure._mask = figure._skeleton.GetNode<Node3D>("Maske");
         figure._skeleton.GetNode<Node3D>("Atemschutz").Visible = withApparatus;
         figure.HoldsNozzle = false;
@@ -134,6 +148,15 @@ public partial class FigureModel : Node3D
             node.Visible = visible;
     }
 
+    /// <summary>Das Strahlrohr zeigt im Modell nach vorn (+Z), der Schlauch kommt hinten an.</summary>
+    private void MeasureNozzle()
+    {
+        var mesh = (MeshInstance3D)_nozzle;
+        Vector3[] points = mesh.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        _nozzleTip = points.MaxBy(point => point.Z);
+        _nozzleRear = points.MaxBy(point => point.DistanceSquaredTo(_nozzleTip));
+    }
+
     private void FindBones()
     {
         Bone Find(string name) => new(_skeleton, name);
@@ -198,6 +221,9 @@ public partial class FigureModel : Node3D
         }
 
         public float Height { get; }
+
+        /// <summary>Bringt einen Punkt aus der Grundhaltung an seinen jetzigen Platz.</summary>
+        public Transform3D FromRest => _skeleton.GetBoneGlobalPose(_index) * _skeleton.GetBoneGlobalRest(_index).AffineInverse();
 
         public void Turn(Vector3 angles) =>
             _skeleton.SetBonePoseRotation(_index, _toParent * Quaternion.FromEuler(angles) * _own);

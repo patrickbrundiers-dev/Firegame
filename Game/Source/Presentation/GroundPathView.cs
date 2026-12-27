@@ -5,25 +5,21 @@ using Godot;
 
 namespace FireCommand.Game.Presentation;
 
-/// <summary>Zeichnet Linien auf den Boden, zum Beispiel Wege oder Schläuche.</summary>
+/// <summary>Zeichnet Linien auf den Boden, zum Beispiel Wege.</summary>
 public partial class GroundPathView : MeshInstance3D
 {
     private const float MarkerRadius = 0.45f;
     private const float HeightAboveGround = 0.12f;
-    private const int HoseSides = 5;
 
     private readonly ImmediateMesh _lines = new();
     private Func<IEnumerable<List<Vector3>>> _paths;
     private float _width;
     private bool _markEnd;
-    private bool _rounded;
 
     /// <param name="paths">Liefert in jedem Bild die Punkte aller Linien.</param>
     /// <param name="markEnd">Zeichnet am letzten Punkt eine Raute.</param>
-    /// <param name="rounded">Zeichnet statt einer flachen Linie einen plastischen Schlauch, der Licht und Schatten zeigt.</param>
-    public void Initialize(Func<IEnumerable<List<Vector3>>> paths, Color color, float width, bool markEnd, bool rounded = false)
+    public void Initialize(Func<IEnumerable<List<Vector3>>> paths, Color color, float width, bool markEnd)
     {
-        _rounded = rounded;
         _paths = paths;
         _width = width;
         _markEnd = markEnd;
@@ -33,8 +29,7 @@ public partial class GroundPathView : MeshInstance3D
         MaterialOverride = new StandardMaterial3D
         {
             AlbedoColor = color,
-            ShadingMode = rounded ? BaseMaterial3D.ShadingModeEnum.PerPixel : BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Roughness = 0.8f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         };
     }
@@ -61,29 +56,7 @@ public partial class GroundPathView : MeshInstance3D
     private void AddLine(Vector3 from, Vector3 to)
     {
         Vector3 side = (to - from).Cross(Vector3.Up).Normalized() * (_width / 2);
-        if (!_rounded)
-        {
-            AddQuad(from - side, from + side, to + side, to - side);
-            return;
-        }
-
-        // Halber Schlauchquerschnitt, die Unterseite liegt auf dem Boden.
-        for (int i = 0; i < HoseSides; i++)
-        {
-            Vector3 a = Around(side, i);
-            Vector3 b = Around(side, i + 1);
-            foreach ((Vector3 end, Vector3 offset) in new[] { (from, a), (from, b), (to, b), (from, a), (to, b), (to, a) })
-            {
-                _lines.SurfaceSetNormal(offset.Normalized());
-                _lines.SurfaceAddVertex(end + offset);
-            }
-        }
-    }
-
-    private static Vector3 Around(Vector3 side, int step)
-    {
-        float angle = Mathf.Pi * step / HoseSides;
-        return side * Mathf.Cos(angle) + Vector3.Up * (side.Length() * 1.6f * Mathf.Sin(angle));
+        AddQuad(from - side, from + side, to + side, to - side);
     }
 
     private void AddMarker(Vector3 center)

@@ -33,7 +33,8 @@ namespace FireCommand.Application.Vehicles
     }
 
     /// <summary>
-    /// Fährt Fahrzeuge über das Straßennetz zu freien Halteplätzen und hält Abstand zu Vorausfahrenden.
+    /// Fährt Fahrzeuge über das Straßennetz zu freien Halteplätzen, hält Abstand zu Vorausfahrenden und
+    /// lässt an Engstellen einen nach dem anderen fahren.
     /// Unabhängig vom NavMesh der Personen.
     /// </summary>
     public sealed class RoadTraffic : IUnitNavigator
@@ -45,7 +46,7 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Stellplätze anderer Wachen bleiben frei.</summary>
         private const double StationSize = 30;
 
-        private const double Acceleration = 3;
+        internal const double Acceleration = 3;
         private const double TurnDegreesPerSecond = 80;
         private const double SpotSpacing = 2;
         private const double CrossingClearance = 14;
@@ -64,6 +65,13 @@ namespace FireCommand.Application.Vehicles
         private const double LookAheadMeters = 45;
         private const double PullOverMeters = 45;
 
+        /// <summary>Umweg um den Block, der sich gegenüber dem Wenden in drei Zügen noch lohnt.</summary>
+        private const double TurnPenalty = 70;
+        private const double TurnClearance = 13;
+        private const double LongestCurvePart = 4;
+        private const double MinMetersBeforeTurn = 12;
+        private const double MaxMetersBeforeTurn = 40;
+
         private readonly RoadGraph _roads;
         private readonly List<RoadPosition> _spots;
         private readonly Dictionary<string, Driver> _drivers = new Dictionary<string, Driver>();
@@ -78,6 +86,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Ist das Tor vor dem Stellplatz so weit offen, dass das Fahrzeug hindurchpasst?</summary>
         public Func<string, bool> IsGateOpen { get; set; } = _ => true;
+
+        /// <summary>Fährt das Fahrzeug mit Sondersignal und hat deshalb Vorfahrt?</summary>
+        public Func<string, bool> HasPriority { get; set; } = _ => false;
 
         /// <param name="inHall">Der Stellplatz liegt in einer Fahrzeughalle hinter einem Tor.</param>
         public void Add(Vehicle vehicle, string roadNodeId, double headingDegrees, bool inHall = false)
@@ -152,10 +163,11 @@ namespace FireCommand.Application.Vehicles
                 return;
 
             double brakingDistance = driver.Speed * driver.Speed / (2 * Acceleration) + driver.Vehicle.Type.Length;
-            MapPoint ahead = driver.Pose.Local(brakingDistance + PullOverMeters / 2, 0);
+            VehiclePose start = PoseAfter(BegunManoeuvre(driver), driver.Pose);
+            MapPoint ahead = start.Local(brakingDistance + PullOverMeters / 2, 0);
             RoadPosition? spot = FindSpot(driver, ahead, p =>
             {
-                double forward = ForwardDistance(driver.Pose, p);
+                double forward = ForwardDistance(start, p);
                 return forward > brakingDistance && forward < PullOverMeters + brakingDistance;
             });
 
@@ -167,21 +179,79 @@ namespace FireCommand.Application.Vehicles
         public void Advance(double seconds)
         {
             foreach (Driver driver in _drivers.Values)
-            {
                 driver.PreviousPose = driver.Pose;
-                if (driver.IsMoving && !MustWaitInYard(driver))
-                    Advance(driver, seconds);
-            }
+            List<Driver> driving = _drivers.Values.Where(driver => driver.IsMoving && !MustWaitInYard(driver)).ToList();
+            RightOfWay.Settle(driving, HasPriority, seconds);
+            foreach (Driver driver in driving)
+                Advance(driver, seconds);
         }
 
         private void Drive(Driver driver, RoadPosition spot)
         {
-            IReadOnlyList<RoadLeg> legs = _roads.FindPath(_roads.NearestTo(driver.Pose.Position), spot);
+            List<DrivingPoint> begun = BegunManoeuvre(driver);
+            VehiclePose start = PoseAfter(begun, driver.Pose);
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(_roads.NearestTo(start.Position), spot, start.HeadingDegrees, TurnPenalty);
             driver.Goal = _roads.PointAt(spot);
             driver.GoalOnDriveway = spot.Segment.IsDriveway;
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
-            driver.Path = alreadyThere ? new List<DrivingPoint>() : DrivingPath.Build(driver.Pose.Position, legs);
+            driver.Path = new List<DrivingPoint>();
+            if (!alreadyThere)
+            {
+                if (begun.Count > 0)
+                    driver.Path.Add(new DrivingPoint(driver.Pose.Position, double.MaxValue, false));
+                driver.Path.AddRange(begun);
+                driver.Path.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start)));
+            }
+
             driver.NextPoint = Math.Min(1, driver.Path.Count);
+        }
+
+        private static VehiclePose PoseAfter(List<DrivingPoint> manoeuvre, VehiclePose pose)
+        {
+            if (manoeuvre.Count == 0)
+                return pose;
+            DrivingPoint last = manoeuvre[manoeuvre.Count - 1];
+            MapPoint before = manoeuvre.Count > 1 ? manoeuvre[manoeuvre.Count - 2].Position : pose.Position;
+            return before.DistanceTo(last.Position) > 0.01
+                ? new VehiclePose(last.Position, Course(before, last.Position) + (last.Reverse ? 180 : 0))
+                : pose;
+        }
+
+        /// <summary>Eine angefangene Kurve oder Wende fährt das Fahrzeug auch bei neuem Ziel erst zu Ende.</summary>
+        private static List<DrivingPoint> BegunManoeuvre(Driver driver)
+        {
+            // Rückwärts in die Halle ist keine Wende, da geht es bei einem neuen Auftrag gleich wieder hinaus.
+            int end = driver.Path.FindLastIndex(point => !point.Reverse);
+            var begun = new List<DrivingPoint>();
+            MapPoint position = driver.Pose.Position;
+            foreach (DrivingPoint point in driver.Path.Take(end).Skip(driver.NextPoint))
+            {
+                // Die Punkte einer Kurve liegen dicht beieinander, davor und danach folgt ein längeres gerades Stück.
+                if (point.SpeedLimit > DrivingPath.CornerSpeed || point.Position.DistanceTo(position) > LongestCurvePart)
+                    break;
+                begun.Add(point);
+                position = point.Position;
+            }
+
+            return begun;
+        }
+
+        /// <summary>Sucht eine Stelle zum Wenden, an der kein anderes Fahrzeug steht. Wer schon rollt, braucht erst Platz zum Bremsen.</summary>
+        private double MetersBeforeTurn(Driver driver, VehiclePose start)
+        {
+            RoadPosition here = _roads.NearestTo(start.Position);
+            string aheadId = new[] { here.Segment.FromId, here.Segment.ToId }
+                .OrderByDescending(id => ForwardDistance(start, _roads.PositionOf(id))).First();
+            double room = Math.Min(MaxMetersBeforeTurn, ForwardDistance(start, _roads.PositionOf(aheadId)));
+            double needed = driver.Speed < 1 ? 0 : MinMetersBeforeTurn + driver.Speed * driver.Speed / (2 * Acceleration);
+            for (double meters = needed; meters <= room; meters = Math.Max(MinMetersBeforeTurn, meters + SpotSpacing))
+            {
+                MapPoint place = start.Local(meters, 0);
+                if (_drivers.Values.All(other => other == driver || other.IsMoving || other.Pose.Position.DistanceTo(place) > TurnClearance))
+                    return meters;
+            }
+
+            return needed;
         }
 
         /// <summary>Aus nebeneinander liegenden Toren fährt nur einer zugleich, auch wenn die Wege auseinandergehen.</summary>
@@ -196,7 +266,7 @@ namespace FireCommand.Application.Vehicles
 
         private void Advance(Driver driver, double seconds)
         {
-            double allowed = Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver));
+            double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), driver.YieldSpeed);
             driver.Speed = driver.Speed < allowed
                 ? Math.Min(allowed, driver.Speed + Acceleration * seconds)
                 : allowed;
@@ -272,22 +342,28 @@ namespace FireCommand.Application.Vehicles
             {
                 if (other == driver || !other.IsMoving)
                     continue;
-                if (Math.Abs(AngleBetween(driver.Pose.HeadingDegrees, other.Pose.HeadingDegrees)) > 60)
+                if (!IsBehind(driver, other))
                     continue;
 
-                double forward = ForwardDistance(driver.Pose, other.Pose.Position);
-                double sideways = Math.Sqrt(Math.Max(0,
-                    Math.Pow(driver.Pose.Position.DistanceTo(other.Pose.Position), 2) - forward * forward));
-                if (forward <= 0 || sideways > 2)
-                    continue;
-
-                double gap = forward - MinDistance(driver, other);
+                double gap = ForwardDistance(driver.Pose, other.Pose.Position) - MinDistance(driver, other);
                 allowed = Math.Min(allowed, Math.Sqrt(other.Speed * other.Speed + 2 * Acceleration * Math.Max(0, gap)));
                 if (gap <= 0)
                     allowed = Math.Min(allowed, other.Speed * 0.8);
             }
 
             return allowed;
+        }
+
+        /// <summary>Folgt der Fahrer dem anderen in derselben Spur?</summary>
+        internal static bool IsBehind(Driver driver, Driver other)
+        {
+            if (Math.Abs(AngleBetween(driver.Pose.HeadingDegrees, other.Pose.HeadingDegrees)) > 60)
+                return false;
+
+            double forward = ForwardDistance(driver.Pose, other.Pose.Position);
+            double sideways = Math.Sqrt(Math.Max(0,
+                Math.Pow(driver.Pose.Position.DistanceTo(other.Pose.Position), 2) - forward * forward));
+            return forward > 0 && sideways <= 2;
         }
 
         private RoadPosition? FindSpot(Driver driver, MapPoint target, Func<MapPoint, bool> isSuitable)
@@ -373,7 +449,7 @@ namespace FireCommand.Application.Vehicles
             return (point.X - pose.Position.X) * Math.Sin(radians) + (point.Z - pose.Position.Z) * Math.Cos(radians);
         }
 
-        private static double Course(MapPoint from, MapPoint to)
+        internal static double Course(MapPoint from, MapPoint to)
         {
             return Math.Atan2(to.X - from.X, to.Z - from.Z) * 180 / Math.PI;
         }
@@ -392,7 +468,7 @@ namespace FireCommand.Application.Vehicles
             return (heading % 360 + 360) % 360;
         }
 
-        private sealed class Driver
+        internal sealed class Driver
         {
             public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway, bool inHall, bool longExit)
             {
@@ -417,6 +493,13 @@ namespace FireCommand.Application.Vehicles
             public bool HomeInHall { get; }
             public bool HasLongExit { get; }
             public double Speed { get; set; }
+
+            /// <summary>Höchstens so schnell, um einem anderen Fahrzeug rechtzeitig Platz zu lassen.</summary>
+            public double YieldSpeed { get; set; } = double.MaxValue;
+
+            /// <summary>Fahrzeug, dem gerade Vorfahrt gewährt wird.</summary>
+            public Driver YieldsTo { get; set; }
+            public double SecondsYielding { get; set; }
             public MovementState State { get; set; }
             public List<DrivingPoint> Path { get; set; } = new List<DrivingPoint>();
             public int NextPoint { get; set; }

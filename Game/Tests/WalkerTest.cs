@@ -64,9 +64,34 @@ public partial class WalkerTest : Node3D
         Check(Math.Abs(walker.GlobalPosition.Y) < 0.15f, "Figur steht auf dem Boden");
         Check(!enteredBuilding, "Figur läuft nicht durch die Wache");
 
+        await PeoplePassEachOther(behindStation);
+
         Vector3 roof = station.Center.ToWorld((float)station.Height);
         Check(!walker.MoveTo(roof) && walker.State == MovementState.Blocked, "Dach wird als unerreichbar gemeldet");
         Check(!walker.MoveTo(new Vector3(1000, 0, 0)), "Ziel außerhalb der Karte wird als unerreichbar gemeldet");
+    }
+
+    /// <summary>Zwei gehen aufeinander zu, eine dritte Person steht dazwischen im Weg.</summary>
+    private async Task PeoplePassEachOther(Vector3 place)
+    {
+        Vector3 west = place + Vector3.Left * 3;
+        Vector3 south = west + Vector3.Back * 10;
+        PersonWalker[] people = new[] { west, south, (west + south) / 2 }.Select(start => new PersonWalker { Position = start, MetersPerSecond = 3 }).ToArray();
+        foreach (PersonWalker person in people)
+            AddChild(person);
+        Check(people[0].MoveTo(south) & people[1].MoveTo(west), "Beide finden einen Weg");
+        float nearest = float.MaxValue;
+        for (int i = 0; i < 2000 && people.Any(person => person.State == MovementState.Moving); i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            nearest = Math.Min(nearest, Math.Min(people[0].GlobalPosition.DistanceTo(people[1].GlobalPosition),
+                Math.Min(people[0].GlobalPosition.DistanceTo(people[2].GlobalPosition), people[1].GlobalPosition.DistanceTo(people[2].GlobalPosition))));
+        }
+
+        Check(nearest > 0.45f, $"Entgegenkommende und Stehende werden umgangen, Abstand {nearest:0.00} m");
+        Check(people[0].GlobalPosition.DistanceTo(south) < 0.1f && people[1].GlobalPosition.DistanceTo(west) < 0.1f, "Beide kommen trotzdem genau an");
+        foreach (PersonWalker person in people)
+            person.QueueFree();
     }
 
     private void Check(bool condition, string description)

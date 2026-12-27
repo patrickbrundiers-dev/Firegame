@@ -69,6 +69,16 @@ public static class CityMaterials
         return material;
     });
 
+    /// <summary>Gewebe der Schläuche: naturweiß für die dicken Leitungen, gelb für die zu den Strahlrohren.</summary>
+    public static Material HoseFabric(bool isMain) => Cached(isMain ? "schlauch-b" : "schlauch-c", () =>
+    {
+        var material = new ShaderMaterial { Shader = ShaderOf("schlauch") };
+        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
+        material.SetShaderParameter("farbe", isMain ? new Color(0.80f, 0.77f, 0.69f) : new Color(0.79f, 0.66f, 0.22f));
+        material.SetShaderParameter("streifen", isMain ? new Color(0.62f, 0.12f, 0.10f) : new Color(0.16f, 0.15f, 0.14f));
+        return material;
+    });
+
     public static Material HouseWall(int variant) =>
         Surface($"haus{variant % HouseColors.Length}", Pattern.Plaster, HouseColors[variant % HouseColors.Length]);
 

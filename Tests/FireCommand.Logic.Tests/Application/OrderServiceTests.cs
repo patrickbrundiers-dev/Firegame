@@ -40,6 +40,15 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void SquadWithNozzle_LinesUp_WithItsBackToTheHose()
+        {
+            _orders.Move(new[] { "a", "b" }, Target, new MapPoint(10, 30));
+            Assert.That(_orders.LatestOrderOf("a").Target, Is.EqualTo(Target));
+            Assert.That(_orders.LatestOrderOf("b").Target.X, Is.EqualTo(10).Within(0.01));
+            Assert.That(_orders.LatestOrderOf("b").Target.Z, Is.InRange(18.5, 19.2));
+        }
+
+        [Test]
         public void UnreachableTarget_IsReportedBlocked_ThenFailsAfterLimitedRetries()
         {
             _navigator.IsReachable = _ => false;

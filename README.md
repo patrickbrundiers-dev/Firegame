@@ -13,7 +13,7 @@ Eigenständiges 3D-Feuerwehr-Echtzeitstrategiespiel für Windows-PC.
 - Godot 4.8 (.NET), C#, Windows x64 (ersetzt Unity seit dem 27.12.2026)
 
 ## Aktueller Stand
-Fassung 1.2.0-rc1 mit selbstständigem Löschangriff und Fahrzeughalle liegt zur Abnahme vor: [Docs/PHASE_9_STATUS.md](Docs/PHASE_9_STATUS.md). Phase 8 mit Leitstelle, Rettungsdienst und Schadensmodell ist abgenommen. Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
+Fassung 1.3.0-rc1 mit selbstständigem Löschangriff und Fahrzeughalle liegt zur Abnahme vor: [Docs/PHASE_9_STATUS.md](Docs/PHASE_9_STATUS.md). Phase 8 mit Leitstelle, Rettungsdienst und Schadensmodell ist abgenommen. Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
 
 Voraussetzungen: .NET 10 SDK und [Godot 4.8, Ausgabe „.NET“](https://godotengine.org/download/archive/4.8-stable/).
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Verkehr, Schläuche und Laufwege 1.3.0-rc1 (zur Abnahme)
+- Verteiler nach dem Vorbild B-CBC neu gebaut: gegossenes Gehäuse, drei Abgänge mit Handrad, Kupplungen und Standfüße.
+- Schläuche sind runde Gewebeschläuche in den Durchmessern B und C, liegen in leichten Bögen, sind ohne Wasser flach und haben alle 20 m eine Kupplung.
+- Leitungen beginnen am Pumpenabgang des Fahrzeugs und enden am Strahlrohr. Der Wasserstrahl kommt genau aus der Mündung.
+- Am Strahlrohr steht der zweite im Trupp hinter dem ersten und hält die Leitung.
+- Einsatzkräfte gehen umeinander herum statt durcheinander hindurch.
+- Fahrzeuge drehen nicht mehr auf der Stelle, sondern wenden in drei Zügen oder fahren um den Block. Rückwärts einparken geht im Bogen.
+- An Kreuzungen und Ausfahrten wartet, wer keine Einsatzfahrt hat. Fahrzeuge halten auch um Ecken herum Abstand.
+
 ## Truppführung und Fahrzeughalle 1.2.0-rc1 (zur Abnahme)
 - Neuer Befehl „Löschangriff aufbauen“: Die Trupps teilen sich die Arbeit nach FwDV 3 selbst auf. Sie erkunden, retten, setzen den Verteiler, legen die Leitungen, schließen den Hydranten an und löschen innen und außen.
 - Verteiler, Leitung vom Fahrzeug, Leitung zum Hydranten und Leitungen zu den Strahlrohren sind im Spiel zu sehen. Am Verteiler hängen höchstens drei Rohre.

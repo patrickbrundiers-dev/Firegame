@@ -24,7 +24,7 @@ namespace FireCommand.Application.Vehicles
 
     /// <summary>
     /// Macht aus einer Strecke im Straßennetz eine Fahrlinie: Rechtsverkehr, runde Kurven,
-    /// Halten am rechten Rand und rückwärts Einparken in Zufahrten.
+    /// Halten am rechten Rand, Wenden in drei Zügen und rückwärts Einparken in Zufahrten.
     /// </summary>
     public static class DrivingPath
     {
@@ -35,16 +35,28 @@ namespace FireCommand.Application.Vehicles
         private const double PullOverLength = 14;
         private const double StraightenLength = 4;
         private const double CornerCut = 6;
-        private const double CornerSpeed = 5;
+        internal const double CornerSpeed = 5;
         private const double ReverseSpeed = 2.5;
+        private const double BackInRadius = 6;
+        private const double TurnRadius = 7;
+        private const double TurnSpeed = 3;
+
+        /// <summary>Fast Stillstand beim Wechsel zwischen vorwärts und rückwärts.</summary>
+        private const double ShiftSpeed = 0.5;
         private const int CornerSteps = 6;
 
-        public static List<DrivingPoint> Build(MapPoint start, IReadOnlyList<RoadLeg> route)
+        /// <param name="headingDegrees">Blickrichtung des Fahrzeugs am Start.</param>
+        /// <param name="metersBeforeTurn">Muss es wenden, fährt es vorher so weit geradeaus weiter.</param>
+        public static List<DrivingPoint> Build(
+            MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0)
         {
             List<RoadLeg> legs = JoinStraight(route);
             var result = new List<DrivingPoint> { new DrivingPoint(start, double.MaxValue, false) };
             if (legs.Count == 0)
                 return result;
+
+            if (!legs[0].IsDriveway && legs[0].IsAgainst(headingDegrees))
+                legs[0] = AddTurn(result, start, legs[0], metersBeforeTurn);
 
             RoadLeg first = legs[0];
             RoadLeg last = legs[legs.Count - 1];
@@ -57,9 +69,10 @@ namespace FireCommand.Application.Vehicles
                 AddCorner(result, legs[i - 1], legs[i], backIn && i == legs.Count - 1);
 
             // Zum Rand ziehen und die letzten Meter gerade ausrollen, damit das Heck nicht in die Spur ragt.
-            if (!last.IsDriveway && last.Length > PullOverLength)
+            double pullOver = Math.Min(PullOverLength, legs.Count > 1 ? last.Length - CornerCut - 2 * LaneOffset : last.Length);
+            if (!last.IsDriveway && pullOver > 2 * StraightenLength)
             {
-                result.Add(Free(Offset(last, last.To, -PullOverLength, LaneOffset)));
+                result.Add(Free(Offset(last, last.To, -pullOver, LaneOffset)));
                 result.Add(Free(Offset(last, last.To, -StraightenLength, ParkingOffset)));
             }
 
@@ -108,8 +121,17 @@ namespace FireCommand.Application.Vehicles
 
             if (backIn)
             {
-                // An der Zufahrt anhalten und dann rückwärts hinein.
-                result.Add(new DrivingPoint(corner, ReverseSpeed, false));
+                // An der Zufahrt vorbeifahren, anhalten und im Bogen rückwärts hinein.
+                for (int step = 0; step <= CornerSteps; step++)
+                {
+                    double angle = Math.PI / 2 * step / CornerSteps;
+                    double onRoad = BackInRadius * (1 - Math.Sin(angle));
+                    double inside = BackInRadius * (1 - Math.Cos(angle));
+                    result.Add(new DrivingPoint(
+                        new MapPoint(corner.X + x1 * onRoad + x2 * inside, corner.Z + z1 * onRoad + z2 * inside),
+                        step == 0 ? ShiftSpeed : ReverseSpeed, step > 0));
+                }
+
                 return;
             }
 
@@ -125,6 +147,45 @@ namespace FireCommand.Application.Vehicles
                         u * u * entry.X + 2 * u * t * corner.X + t * t * exit.X,
                         u * u * entry.Z + 2 * u * t * corner.Z + t * t * exit.Z),
                     CornerSpeed, false));
+            }
+        }
+
+        /// <summary>Wendet in drei Zügen: links über die Straße, rückwärts im Bogen, vorwärts in die Gegenspur.</summary>
+        /// <returns>Das erste Teilstück ab der Stelle, an der gewendet wurde.</returns>
+        private static RoadLeg AddTurn(List<DrivingPoint> result, MapPoint start, RoadLeg leg, double metersBefore)
+        {
+            // Aus Sicht der neuen Fahrtrichtung steht das Fahrzeug auf der linken Seite und weiter vorn.
+            (double x, double z) = Direction(leg);
+            var from = new MapPoint(leg.From.X - x * metersBefore, leg.From.Z - z * metersBefore);
+            var shortened = new RoadLeg(from, leg.To, leg.IsDriveway);
+            double side = (start.X - leg.From.X) * z - (start.Z - leg.From.Z) * x;
+            if (metersBefore > 0)
+            {
+                side = -LaneOffset;
+                result.Add(new DrivingPoint(Offset(shortened, from, 0, side), TurnSpeed, false));
+            }
+
+            double across = Math.Clamp((LaneOffset - side) / TurnRadius, 0.1, 1.9);
+            double first = Math.Acos((2 - across) / 4);
+            double ahead = 0;
+            AddArc(0, first, false);
+            AddArc(first, Math.PI - first, true);
+            AddArc(Math.PI - first, Math.PI, false);
+            return shortened;
+
+            void AddArc(double begin, double end, bool reverse)
+            {
+                double aheadBefore = ahead;
+                double sideBefore = side;
+                for (int step = 1; step <= CornerSteps; step++)
+                {
+                    double angle = begin + (end - begin) * step / CornerSteps;
+                    double sign = reverse ? -1 : 1;
+                    ahead = aheadBefore + sign * TurnRadius * (Math.Sin(angle) - Math.Sin(begin));
+                    side = sideBefore + sign * TurnRadius * (Math.Cos(begin) - Math.Cos(angle));
+                    bool shifts = step == CornerSteps && end < Math.PI;
+                    result.Add(new DrivingPoint(Offset(shortened, from, -ahead, side), shifts ? ShiftSpeed : TurnSpeed, reverse));
+                }
             }
         }
 
