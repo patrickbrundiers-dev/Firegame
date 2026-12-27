@@ -50,6 +50,15 @@ public sealed class FacadePlan
         return new FacadePlan(floors, columns, WallHeightOf(building) / floors, spacing, size);
     }
 
+    /// <summary>Breite, Höhe und Abstand der Haustür in der Mitte der Südseite von der Wand.</summary>
+    public static (float Width, float Height, float Offset) EntranceOf(Building building) => building.Kind switch
+    {
+        BuildingKind.House => (1.1f, 2.15f, 0),
+        BuildingKind.ApartmentBlock => (1.9f, 2.4f, 0.12f),
+        BuildingKind.Industrial => (1.2f, 2.2f, 0),
+        _ => (2.2f, 2.4f, 0)
+    };
+
     /// <summary>Höhe der Außenwände ohne Dach.</summary>
     public static float WallHeightOf(Building building)
     {

@@ -283,6 +283,8 @@ public partial class ScreenshotTour : Node
         await Save("innenangriff-nah");
         LookAtSetup(new MapPoint(entrance.X - 5, entrance.Z + 6), 24);
         await Save("innenangriff");
+        LookAtSetup(new MapPoint(entrance.X - 1, entrance.Z + 2.5), 12);
+        await Save("innen-schlauch");
         LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
         await Play(9);
         await Save("innen-dampf");

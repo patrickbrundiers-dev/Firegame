@@ -91,7 +91,7 @@ public sealed class BuildingBuilder
         AddWindowGrid(South, _width, frame: CityMaterials.White, shutters: _variant % 3 == 0);
         AddWindowGrid(North, _width, frame: CityMaterials.White, shutters: false);
         AddGableWindows(CityMaterials.White);
-        AddDoor(South, 0, 1.1f, 2.15f, CityMaterials.Door, canopy: true);
+        AddEntrance(CityMaterials.Door, canopy: true);
         AddDoor(North, 0, 1.0f, 2.10f, CityMaterials.Door, canopy: true);
         AddPitchedRoof(wall, CityMaterials.Roof(_variant));
         AddChimney(_width * 0.24f, 0.7f);
@@ -119,7 +119,7 @@ public sealed class BuildingBuilder
             AddWindowGrid(side, _width, CityMaterials.White, false);
         }
 
-        AddDoor(South, 0, 1.9f, 2.4f, CityMaterials.Anthracite, canopy: true, offset: 0.12f);
+        AddEntrance(CityMaterials.Anthracite, canopy: true);
         AddGableWindows(CityMaterials.White);
         AddBalconies();
         AddPitchedRoof(CityMaterials.BlockWall, CityMaterials.Roof(_variant + 1));
@@ -337,7 +337,7 @@ public sealed class BuildingBuilder
         AddWindowGrid(South, _width, CityMaterials.White, false);
         AddWindowGrid(North, _width, CityMaterials.White, false);
         AddGableWindows(CityMaterials.White);
-        AddDoor(South, 0, 1.2f, 2.2f, CityMaterials.Anthracite, canopy: true);
+        AddEntrance(CityMaterials.Anthracite, canopy: true);
         foreach (Facade side in new[] { South, North })
         {
             for (int column = 0; column < _plan.Columns; column += 2)
@@ -384,7 +384,7 @@ public sealed class BuildingBuilder
         }
 
         AddGableWindows(CityMaterials.Anthracite);
-        AddDoor(South, 0, 2.2f, 2.4f, CityMaterials.Anthracite, canopy: false);
+        AddEntrance(CityMaterials.Anthracite, canopy: false);
         string name = _building.Width > 45 ? "MÖBELHAUS" : "MARKT";
         AddSign(South, name, 0, _walls + 0.7f, 1.8f, new Color(0.80f, 0.10f, 0.07f), 0.05f);
         AddSign(East, name, 0, _walls - 0.9f, 1.1f, new Color(0.80f, 0.10f, 0.07f), 0.05f);
@@ -508,6 +508,12 @@ public sealed class BuildingBuilder
         Vector3 up = Vector3.Up * size.Y / 2;
         _surfaces.Quad(CityMaterials.Glass, center - right - up, center + right - up, center + right + up, center - right + up,
             unitUv: true, new Color(seed, shop ? 1 : 0, 0));
+    }
+
+    private void AddEntrance(Material material, bool canopy)
+    {
+        (float width, float height, float offset) = FacadePlan.EntranceOf(_building);
+        AddDoor(South, 0, width, height, material, canopy, offset);
     }
 
     private void AddDoor(Facade side, float x, float width, float height, Material material, bool canopy, float offset = 0)

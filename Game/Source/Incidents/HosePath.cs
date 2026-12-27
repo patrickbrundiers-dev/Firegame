@@ -15,9 +15,10 @@ public static class HosePath
     /// <param name="way">Weg am Boden vom Anfang zum Ende.</param>
     /// <param name="end">Anschluss am Ende. Ohne ihn läuft der Schlauch am Boden aus.</param>
     /// <param name="ground">Höhe der Schlauchmitte über dem Boden.</param>
-    public static List<Vector3> Create(HosePort start, IReadOnlyList<Vector3> way, HosePort? end, float ground, float phase)
+    /// <param name="climbs">Der Weg führt über Treppen. Seine Höhen gelten dann, sonst liegt alles auf einer Ebene.</param>
+    public static List<Vector3> Create(HosePort start, IReadOnlyList<Vector3> way, HosePort? end, float ground, float phase, bool climbs = false)
     {
-        List<Vector3> flat = Resample(Rounded(way.Select(point => new Vector3(point.X, ground, point.Z)).ToList()));
+        List<Vector3> flat = Resample(Rounded(way.Select(point => point with { Y = climbs ? point.Y + ground : ground }).ToList()));
         float length = (flat.Count - 1) * Step;
         float bow = Mathf.Min(Bow, length * 0.45f);
         int first = Mathf.RoundToInt(bow / Step);
@@ -38,8 +39,9 @@ public static class HosePath
         List<Vector3> hose = Curve(start.Position, start.Direction, lying[0], lying[1] - lying[0]);
         hose.AddRange(lying.Skip(1));
         if (end is { } port)
-            hose.AddRange(Curve(lying[^1], lying[^1] - lying[^2], port.Position, -port.Direction).Skip(1));
-        for (int i = 0; i < hose.Count; i++)
+            hose.AddRange(Curve(lying[^1], lying[^1] - lying[^2], port.Position, -port.Direction).Skip(1)
+                .Select(point => point with { Y = Mathf.Max(point.Y, lying[^1].Y) }));
+        for (int i = 0; !climbs && i < hose.Count; i++)
             hose[i] = hose[i] with { Y = Mathf.Max(hose[i].Y, ground) };
         return hose;
     }
@@ -47,6 +49,9 @@ public static class HosePath
     /// <summary>Führt einen Schlauch, der in einer Hand endet, weiter bis zum nächsten Anschluss.</summary>
     public static void Extend(List<Vector3> hose, HosePort grip, HosePort end) =>
         hose.AddRange(Curve(grip.Position, end.Position - grip.Position, end.Position, -end.Direction).Skip(1));
+
+    /// <summary>Führt einen Schlauch gerade weiter, zum Beispiel über eine Stufe durch die Haustür.</summary>
+    public static void Extend(List<Vector3> hose, params Vector3[] way) => hose.AddRange(Resample(way.Prepend(hose[^1]).ToList()).Skip(1).Append(way[^1]));
 
     private static List<Vector3> Curve(Vector3 from, Vector3 fromDirection, Vector3 to, Vector3 toDirection)
     {

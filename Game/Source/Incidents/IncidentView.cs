@@ -56,6 +56,7 @@ public partial class IncidentView : Node3D
     private double _carrySeconds;
     private readonly Node3D _stretcher = Stretcher.Create();
     private readonly Node3D _distributor = Manifold.Create();
+    private EntranceDoor _door;
     private readonly HoseView _hoses = new() { Name = "Schlaeuche" };
     private readonly HashSet<string> _busy = new();
     private readonly Blower _blower = Blower.Create();
@@ -94,6 +95,8 @@ public partial class IncidentView : Node3D
             _shell = (MeshInstance3D)body.FindChild("Huelle", true, false);
             _interior = InteriorView.Create(commands, operations, _building, _plan, _shell);
             AddChild(_interior);
+            _door = EntranceDoor.Create(_building);
+            AddChild(_door);
         }
 
         ProcessMode = ProcessModeEnum.Pausable;
@@ -142,6 +145,10 @@ public partial class IncidentView : Node3D
             _casualty.Visible = false;
         _casualtyLabel.Visible = person?.State == CasualtyState.Located;
         ShowAtWindow(person);
+
+        // Die Haustür bleibt offen, solange ein Trupp oder eine Leitung hindurch muss.
+        if (_door != null)
+            _door.Visible = _interior.OpenFloor != 0 && !Incident.Fire.HasCollapsed && _operations.Tasks.Any(task => task.IsInside);
 
         _distributor.Visible = _operations.Distributor != null;
         if (_operations.Distributor is { } distributor)
@@ -467,7 +474,7 @@ public partial class IncidentView : Node3D
                 _outlets[task.SquadId] = outlet;
                 HosePort start = Manifold.Outlet(outlet).In(place);
                 yield return task.IsInside
-                    ? Lay($"rohr/{outlet}", start, null, isMain: false, distributor.IsConnected, Incident.Entrance.ToWorld())
+                    ? LayThroughDoor($"rohr/{outlet}", start, distributor.IsConnected)
                     : LayToNozzle($"rohr/{outlet}", start, task, distributor.IsConnected);
             }
 
@@ -487,13 +494,23 @@ public partial class IncidentView : Node3D
             if (task.IsInside)
             {
                 Vector3 entrance = Incident.Entrance.ToWorld();
-                yield return Lay($"direkt/{task.SquadId}", PumpOf(task.SupplierId, entrance, HydrantPump), null, isMain: false, hasWater: true, entrance);
+                yield return LayThroughDoor($"direkt/{task.SquadId}", PumpOf(task.SupplierId, entrance, HydrantPump), hasWater: true);
                 continue;
             }
 
             yield return LayToNozzle($"direkt/{task.SquadId}", PumpOf(task.SupplierId, carrier.GlobalPosition, task.Kind == CrewTaskKind.FreeTrapped ? DistributorPump : HydrantPump),
                 task, task.Phase == CrewTaskPhase.Working);
         }
+    }
+
+    /// <summary>Leitung bis hinter die Haustür. Von dort führt <see cref="InteriorView"/> sie weiter.</summary>
+    private HoseLine LayThroughDoor(string key, HosePort start, bool hasWater)
+    {
+        Vector3 inside = _interior.Threshold + Vector3.Up * InteriorView.HoseGround;
+        Vector3 entrance = Incident.Entrance.ToWorld(GroundOf(isMain: false, hasWater));
+        HoseLine line = Lay(key, start, new HosePort(entrance, Vector3.Back), isMain: false, hasWater);
+        HosePath.Extend(line.Points, inside with { Z = entrance.Z - 0.35f }, inside);
+        return line;
     }
 
     /// <summary>Leitung bis zum Trupp. Steht der zweite dahinter, läuft sie durch dessen Hände.</summary>

@@ -18,6 +18,10 @@ public sealed class InteriorPlan
     private const float StairLane = 0.85f;
     private const float DistanceToFire = 2.7f;
     private const float WallGap = 0.9f;
+    private const float StepEdge = 0.19f;
+
+    /// <summary>Stufe vor der Haustür.</summary>
+    public const float StepHeight = 0.1f;
 
     public InteriorPlan(float width, float depth, FacadePlan facade)
     {
@@ -104,9 +108,23 @@ public sealed class InteriorPlan
     public List<Vector3> HoseWay(int floor, Vector3 to, int column)
     {
         if (IsHall)
-            return new List<Vector3> { Outside, to };
+            return new List<Vector3> { Threshold, to };
         float y = HeightOf(floor);
-        var way = new List<Vector3> { new(StairLane, y, floor == 0 ? Depth / 2 : StairStart), new(StairLane * 0.5f, y, 0) };
+        var way = new List<Vector3> { Threshold };
+        if (floor > 0)
+        {
+            // Der Schlauch liegt auf den Stufenkanten, der Weg dazwischen.
+            var stairs = new List<Vector3>();
+            AddStairs(stairs, 0, floor, fromOutside: true, toOutside: false);
+            way.AddRange(stairs.Select(point => point + Vector3.Up * StepEdge));
+        }
+        else
+        {
+            way.Add(new Vector3(StairLane * 0.6f, 0, HalfLanding - 1));
+        }
+
+        int corridor = way.Count;
+        way.Add(new Vector3(StairLane * 0.5f, y, 0));
         bool isInRoom = to.Z > CorridorHalf;
         if (isInRoom && Mathf.Abs(to.X) > StairHalf)
         {
@@ -117,7 +135,7 @@ public sealed class InteriorPlan
         }
         else if (isInRoom)
         {
-            way.RemoveAt(1);
+            way.RemoveAt(corridor);
         }
 
         if (to.Z < -CorridorHalf)
@@ -144,6 +162,9 @@ public sealed class InteriorPlan
         foreach ((float x, float z) in new[] { (-1.3f, -side), (1.1f, -side), (1.1f, 0f), (-0.9f, 0f), (-0.9f, side), (1.6f, side) })
             way.Add(new Vector3(middle + away * x, height, z));
     }
+
+    /// <summary>Hier geht die Leitung von draußen in die Leitung im Haus über, knapp hinter der Haustür.</summary>
+    public Vector3 Threshold => new(0, StepHeight, Depth / 2 - 0.15f);
 
     private Vector3 Outside => new(0, 0, Depth / 2 + 0.6f);
 

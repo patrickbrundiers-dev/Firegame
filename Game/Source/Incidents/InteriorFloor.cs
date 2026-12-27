@@ -373,23 +373,30 @@ public partial class InteriorFloor : Node3D
         float run = (_plan.HalfLanding - _plan.StairStart) / steps;
         float rise = _plan.FloorHeight / 2 / steps;
         float lane = InteriorPlan.StairHalf - 0.1f;
-        void Flight(float x, bool up)
+        void Flight(float x, bool up, float level)
         {
             for (int i = 0; i < steps; i++)
             {
                 float y = up ? (i + 1) * rise : -i * rise;
                 if (y > WallHeight + 0.25f)
                     break;
-                surfaces.Box(CityMaterials.Curb, new Vector3(x, y - 0.06f, _plan.StairStart + (i + 0.5f) * run), new Vector3(lane, 0.12f, run + 0.02f));
+                surfaces.Box(CityMaterials.Curb, new Vector3(x, level + y - 0.06f, _plan.StairStart + (i + 0.5f) * run), new Vector3(lane, 0.12f, run + 0.02f));
             }
         }
 
         if (_floor + 1 < _plan.Floors)
-            Flight(-lane / 2, up: true);
+            Flight(-lane / 2, up: true, 0);
         if (_floor > 0)
         {
-            Flight(lane / 2, up: false);
-            surfaces.Box(CityMaterials.Curb, new Vector3(0, -_plan.FloorHeight / 2 - 0.06f, _plan.HalfLanding + 0.5f), new Vector3(lane * 2, 0.12f, 1.0f));
+            for (int below = 0; below < _floor; below++)
+            {
+                float level = -_plan.HeightOf(below);
+                Flight(lane / 2, up: false, level);
+                Flight(-lane / 2, up: true, level - _plan.FloorHeight);
+                surfaces.Box(CityMaterials.Curb, new Vector3(0, level - _plan.FloorHeight / 2 - 0.06f, _plan.HalfLanding + 0.5f), new Vector3(lane * 2, 0.12f, 1.0f));
+            }
+
+            AddShaft(surfaces);
             surfaces.Box(CityMaterials.Metal, new Vector3(0, 0.9f, (_plan.StairStart + _plan.HalfLanding) / 2), new Vector3(0.05f, 0.05f, _plan.HalfLanding - _plan.StairStart));
         }
         else
@@ -401,5 +408,19 @@ public partial class InteriorFloor : Node3D
         if (_floor > 0)
             surfaces.Box(CityMaterials.White, new Vector3(0, LowWall / 2, _plan.Depth / 2 - WallWidth / 2), new Vector3(InteriorPlan.StairHalf * 2, LowWall, WallWidth));
         AddChild(surfaces.Build("Treppe"));
+    }
+
+    /// <summary>Boden und Wände des Treppenhauses unter dem gezeigten Geschoss.</summary>
+    private void AddShaft(SurfaceBuilder surfaces)
+    {
+        float deep = _plan.HeightOf(_floor);
+        float north = InteriorPlan.CorridorHalf;
+        float south = _plan.Depth / 2 - WallWidth;
+        float middle = (north + south) / 2;
+        const float half = InteriorPlan.StairHalf;
+        surfaces.Floor(CityMaterials.Lot, new Vector3(0, 0.03f - deep, middle), half * 2, south - north);
+        foreach (float side in new[] { -1f, 1f })
+            surfaces.Box(CityMaterials.StationWall, new Vector3(side * (half + 0.05f), -deep / 2 - 0.02f, middle), new Vector3(0.1f, deep - 0.04f, south - north));
+        surfaces.Box(CityMaterials.StationWall, new Vector3(0, -deep / 2 - 0.02f, north - 0.05f), new Vector3(half * 2, deep - 0.04f, 0.1f));
     }
 }

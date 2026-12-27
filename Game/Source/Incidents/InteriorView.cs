@@ -41,6 +41,9 @@ public partial class InteriorView : Node3D
     private double _seconds;
     private readonly Dictionary<int, InteriorFloor> _floors = new();
     private readonly Dictionary<int, Node3D> _shells = new();
+    /// <summary>Höhe der Schlauchmitte über dem Fußboden.</summary>
+    public const float HoseGround = 0.07f;
+
     private readonly HoseView _hoses = new() { Name = "SchlaeucheInnen", TopLevel = true };
 
     private TacticalCommands _commands;
@@ -52,6 +55,9 @@ public partial class InteriorView : Node3D
 
     /// <summary>Gezeigtes Geschoss, null bei geschlossenem Haus.</summary>
     public int? OpenFloor { get; private set; }
+
+    /// <summary>Hier übernimmt der Schlauch im Haus die Leitung von draußen, in Weltkoordinaten.</summary>
+    public Vector3 Threshold => GlobalPosition + _plan.Threshold;
 
     /// <summary>Sind die Figuren eines Trupps gerade im Haus zu sehen?</summary>
     public bool Shows(string unitId) => OpenFloor != null && _people.TryGetValue(unitId, out Person person) && person.Figure.Visible;
@@ -285,9 +291,9 @@ public partial class InteriorView : Node3D
             (Vector3 tip, Vector3 rear) = first.Figure.NozzleEnds;
             // Die Punkte liegen in Weltkoordinaten, der Grundriss dagegen um die Hausmitte.
             List<Vector3> way = _plan.HoseWay(floor, first.Place, task.Cell.Column).Select(point => point + GlobalPosition).ToList();
-            var start = new HosePort(way[0] + Vector3.Up * 0.05f, (way[1] - way[0]) with { Y = 0 });
+            var start = new HosePort(way[0] + Vector3.Up * HoseGround, Vector3.Forward);
             if (InteriorPlan.LengthOf(way) > 1)
-                lines.Add(new HoseLine(task.SquadId, HosePath.Create(start, way, new HosePort(rear, (rear - tip).Normalized()), GlobalPosition.Y + _plan.HeightOf(floor) + 0.07f, 1), false, true));
+                lines.Add(new HoseLine(task.SquadId, HosePath.Create(start, way, new HosePort(rear, (rear - tip).Normalized()), HoseGround, 1, climbs: true), false, true));
 
             if (!task.IsSpraying)
                 continue;
