@@ -290,12 +290,20 @@ public partial class CommandHud : CanvasLayer
     {
         CrewTask task = _commands.Center.Roster.TaskOf(id);
         if (task == null)
-            return Describe(_commands.CrewOrders.LatestOrderOf(id));
+        {
+            Firefighter unit = _units.First(unit => unit.Id == id);
+            return _commands.Center.Roster.AttackOf(unit.SquadId) != null
+                ? "steht im Löschangriff bereit"
+                : Describe(_commands.CrewOrders.LatestOrderOf(id));
+        }
 
         string text = task.Kind switch
         {
             CrewTaskKind.Explore => "Erkundung",
-            CrewTaskKind.ConnectHydrant => "Hydrant",
+            CrewTaskKind.ConnectHydrant => "legt Leitung zum Hydranten",
+            CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
+            CrewTaskKind.LayMainLine => "legt Leitung zum Verteiler",
+            CrewTaskKind.LayAttackLines => "legt Schläuche für die Rohre",
             CrewTaskKind.AttackOutside => "Außenangriff",
             CrewTaskKind.AttackInside => "Innenangriff",
             CrewTaskKind.Secure => "Brandschutz",
@@ -344,6 +352,9 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
         IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
         IncidentNotice.HydrantConnected => "Wasserversorgung vom Hydranten steht",
+        IncidentNotice.DistributorPlaced => "Verteiler steht",
+        IncidentNotice.MainLineLaid => "Wasser am Verteiler",
+        IncidentNotice.AttackLinesLaid => "Leitung für ein Strahlrohr liegt",
         IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
         IncidentNotice.RetreatLowAir => "! Rückzug: Atemluft knapp",
         IncidentNotice.RetreatHeat => "! Rückzug: zu heiß",
@@ -372,7 +383,8 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NoBuildingInReach => "Kein Gebäude in Reichweite der Leiter",
         RefusalReason.UnitAboard => "Sitzt im Fahrzeug, erst absitzen",
         RefusalReason.UnitInside => "Ist im Gebäude und kommt jetzt heraus",
-        RefusalReason.HosesConnected => "Schläuche angeschlossen, erst abbauen",
+        RefusalReason.HosesConnected => "Schläuche liegen noch, erst „Alle abbauen und aufsitzen“",
+        RefusalReason.AllOutletsUsed => "Am Verteiler sind alle drei Rohre vergeben",
         RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
         RefusalReason.NotExplored => "Erst die Lage erkunden",
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",

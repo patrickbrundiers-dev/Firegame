@@ -21,6 +21,10 @@ namespace FireCommand.Application.Vehicles
     {
         private const double DoorDistance = 1.2;
         private const double PlaceSpacing = 1.3;
+
+        /// <summary>Von der Mitte eines Stellplatzes in der Halle bis vor das Tor.</summary>
+        private const double DistanceToGate = 8.8;
+        private const int PlacesAcrossGate = 3;
         private const double MaxVehicleShift = 1;
 
         private readonly OrderService _crewOrders;
@@ -55,6 +59,9 @@ namespace FireCommand.Application.Vehicles
             return _aboard.Where(entry => entry.Value == vehicleId).Select(entry => entry.Key).OrderBy(id => id).ToList();
         }
 
+        /// <summary>Ist noch jemand auf dem Weg zu diesem Fahrzeug?</summary>
+        public bool IsBoarding(string vehicleId) => _boarding.Values.Any(entry => entry.VehicleId == vehicleId);
+
         public void Board(IEnumerable<string> unitIds, string vehicleId)
         {
             if (_traffic.IsMoving(vehicleId))
@@ -81,7 +88,7 @@ namespace FireCommand.Application.Vehicles
                 }
 
                 VehiclePose pose = _traffic.PoseOf(vehicleId);
-                _crewOrders.Move(new[] { unitId }, PlaceBeside(vehicle, pose, reserved));
+                _crewOrders.Move(new[] { unitId }, PlaceFor(vehicleId, reserved));
                 _boarding[unitId] = new Boarding(vehicleId, pose.Position);
             }
         }
@@ -99,7 +106,7 @@ namespace FireCommand.Application.Vehicles
             foreach (string unitId in CrewOf(vehicleId))
             {
                 _aboard.Remove(unitId);
-                _placement.Show(unitId, PlaceBeside(_traffic.VehicleOf(vehicleId), _traffic.PoseOf(vehicleId), place++));
+                _placement.Show(unitId, PlaceFor(vehicleId, place++));
                 Changed?.Invoke(unitId);
             }
         }
@@ -127,8 +134,14 @@ namespace FireCommand.Application.Vehicles
             Changed?.Invoke(order.UnitId);
         }
 
-        private static MapPoint PlaceBeside(Vehicle vehicle, VehiclePose pose, int index)
+        /// <summary>Neben dem Fahrzeug. Steht es in der Halle, treffen sich alle vor dem Tor.</summary>
+        private MapPoint PlaceFor(string vehicleId, int index)
         {
+            Vehicle vehicle = _traffic.VehicleOf(vehicleId);
+            VehiclePose pose = _traffic.PoseOf(vehicleId);
+            if (_traffic.IsInHall(vehicleId))
+                return pose.Local(DistanceToGate + index / PlacesAcrossGate * PlaceSpacing, (index % PlacesAcrossGate - 1) * PlaceSpacing);
+
             double forward = vehicle.Type.Length / 2 - 1 - index * PlaceSpacing;
             return pose.Local(forward, vehicle.Type.Width / 2 + DoorDistance);
         }

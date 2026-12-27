@@ -81,7 +81,8 @@ namespace FireCommand.Application.Dispatch
                 var operations = new IncidentOperations(
                     incident, Roster, Water, crewOrders, placement, traffic, crew, ladders, feedback)
                 {
-                    CanTakePatient = id => !_aboard.ContainsKey(id)
+                    CanTakePatient = id => !_aboard.ContainsKey(id),
+                    Hydrants = layout.Hydrants
                 };
                 operations.Notified += (notice, id) => Notified?.Invoke(operations, notice, id);
                 operations.Closed += () => OnClosed(operations);
@@ -364,7 +365,7 @@ namespace FireCommand.Application.Dispatch
                 return false;
             }
 
-            Water.DisconnectHydrantOf(vehicleId);
+            Water.PackUp(vehicleId);
             LadderState ladder = _ladders.StateOf(vehicleId);
             if (ladder == LadderState.Raised || ladder == LadderState.Raising)
                 _ladders.Toggle(vehicleId);
@@ -389,7 +390,7 @@ namespace FireCommand.Application.Dispatch
             foreach (Vehicle vehicle in _traffic.Vehicles)
             {
                 if (returning.Contains(vehicle.Id) || _traffic.PoseOf(vehicle.Id).Position.DistanceTo(entrance) < SiteRadius)
-                    Water.DisconnectHydrantOf(vehicle.Id);
+                    Water.PackUp(vehicle.Id);
             }
 
             if (HasCalls)

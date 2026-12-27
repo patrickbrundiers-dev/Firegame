@@ -19,7 +19,7 @@ Stand: 27.12.2026, abgenommen. Patrick hat diese Arbeit nach Phase 6 vor den Rel
 | Einsatzkräfte | Bestätigtes Muster von 1,15 Mio. auf rund 14.000 Dreiecke vereinfacht. Haltungen: stehen, laufen, löschen, Schlauch halten, knien, Gerät einsetzen. Atemschutz nur bei Kräften mit Lehrgang, die Maske nur bei der Arbeit |
 | Fahrzeuge | HLF 20, LF 10 und DLK 23/12, je 39.000 bis 45.000 Dreiecke samt Rädern und Innenraum. Türen, Räder, Lenkung, Leiter, Korb und Stützen bewegen sich |
 | Autos | Limousine, Kombi und Kleinwagen, je rund 14.000 Dreiecke |
-| Gebäude | Eigene Hülle für jede Gebäudeart. Flammen schlagen aus den gebauten Fenstern. Die Tore der Wachen öffnen sich bei Alarm |
+| Gebäude | Eigene Hülle für jede Gebäudeart. Flammen schlagen aus den gebauten Fenstern. Jedes Tor der Wachen öffnet für sein Fahrzeug |
 | Umgebung | Gehwege, Zebrastreifen, Parkplätze, Höfe, Bäume, Laternen, Autos und Wald außerhalb der Karte |
 | Effekte | Feuerschein, Funken, Ruß, Rauch, Wasserstrahl, Sprühnebel, Blaulicht |
 

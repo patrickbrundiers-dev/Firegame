@@ -29,11 +29,13 @@ public static class IncidentActions
                 },
                 { HasInterior: false } => new (string, Action)[]
                 {
+                    ("Löschangriff aufbauen", commands.StartFireAttack),
                     ("Lage erkunden", commands.Explore),
                     ("Feuer löschen", commands.AttackOutside)
                 },
                 _ => new (string, Action)[]
                 {
+                    ("Löschangriff aufbauen", commands.StartFireAttack),
                     ("Lage erkunden", commands.Explore),
                     ("Person retten (Atemschutz)", commands.RescueInside),
                     ("Innenangriff (Atemschutz)", commands.AttackInside),
@@ -43,6 +45,8 @@ public static class IncidentActions
         }
 
         var actions = new List<(string, Action)> { ("Zum Einsatzort fahren", commands.DriveToIncident) };
+        if (commands.Operations.Incident.Fire.IsBurning && scenario.Kind != IncidentKind.TrafficAccident && commands.Operations.CanReachFire)
+            actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
         if (scenario.HasInterior && HasLadder(commands))
         {
             actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));

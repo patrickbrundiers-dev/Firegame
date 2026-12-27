@@ -111,8 +111,7 @@ namespace FireCommand.Application.Tests
             Commands.Leave();
             Run(10);
             Commands.ToggleHydrant(Hydrant("hydrant.02"));
-            Arrive();
-            Run(15);
+            WalkAndWork(15);
             Assert.That(Water.HasHoses(Engine), Is.True);
 
             Commands.RecallAll();
@@ -126,18 +125,17 @@ namespace FireCommand.Application.Tests
         public void EmptyTank_IsReported_AndHydrantRefillsIt()
         {
             Run(10);
-            Water.Draw(Engine, 1990);
             Select(Attack);
             Commands.AttackOutside();
-            Arrive();
+            RunUntil(() => Commands.Operations.TaskOf("unit.01")?.IsSpraying == true, 60);
+            Water.Draw(Engine, Water.LitersIn(Engine) - 5);
             Run(5);
             Assert.That(Notices.Count(n => n == IncidentNotice.TankEmpty), Is.EqualTo(1));
             Assert.That(Commands.Operations.TaskOf("unit.01").IsSpraying, Is.False);
 
             Select(HoseSquad);
             Commands.ToggleHydrant(Hydrant("hydrant.02"));
-            Arrive();
-            Run(15);
+            WalkAndWork(15);
             Assert.That(Commands.Operations.TaskOf("unit.01").IsSpraying, Is.True);
             Assert.That(Water.LitersIn(Engine), Is.GreaterThan(0));
         }
@@ -151,8 +149,7 @@ namespace FireCommand.Application.Tests
             Arrive();
             Select(Attack);
             Commands.ToggleHydrant(Hydrant("hydrant.02"));
-            Arrive();
-            Run(10);
+            WalkAndWork(12);
 
             Select(Engine);
             Commands.Move(new MapPoint(-60, 80));
@@ -173,8 +170,7 @@ namespace FireCommand.Application.Tests
             Explore();
             Select(Attack);
             Commands.AttackInside();
-            Arrive();
-            Run(3);
+            RunUntil(() => World.Hidden.Count == Attack.Length, 60);
             Assert.That(World.Hidden, Is.EquivalentTo(Attack));
 
             Commands.Move(new MapPoint(66, 62));
@@ -182,7 +178,7 @@ namespace FireCommand.Application.Tests
             Run(20);
             Assert.That(World.Hidden, Is.Empty);
             Assert.That(Commands.Operations.Tasks, Is.Empty);
-            Assert.That(Water.HasHoses(Engine), Is.False);
+            Assert.That(Water.HasHoses(Engine), Is.True, "Der Verteiler bleibt stehen, bis abgebaut wird");
         }
 
         [Test]
@@ -191,10 +187,10 @@ namespace FireCommand.Application.Tests
             Run(10);
             Explore();
             Run(100);
-            Water.Draw(Engine, 2000);
             Select(Attack);
             Commands.AttackInside();
-            Arrive();
+            RunUntil(() => World.Hidden.Count == Attack.Length, 60);
+            Water.Draw(Engine, 2000);
             Run(40);
 
             Assert.That(Notices, Does.Contain(IncidentNotice.RetreatHeat));

@@ -7,6 +7,28 @@ using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
 {
+    /// <summary>Verteiler vor einem Gebäude. Er teilt die Leitung vom Fahrzeug auf mehrere Strahlrohre auf.</summary>
+    public sealed class HoseDistributor
+    {
+        /// <summary>Anschlüsse für Strahlrohre.</summary>
+        public const int Outlets = 3;
+
+        internal HoseDistributor(string vehicleId, MapPoint position)
+        {
+            VehicleId = vehicleId;
+            Position = position;
+        }
+
+        public string VehicleId { get; }
+        public MapPoint Position { get; }
+
+        /// <summary>Liegt die Leitung vom Fahrzeug?</summary>
+        public bool IsConnected { get; internal set; }
+
+        /// <summary>Ab hier verlegte Leitungen, ob mit oder ohne Trupp am Strahlrohr.</summary>
+        public int Lines { get; internal set; }
+    }
+
     /// <summary>Löschwasser: Tanks der Fahrzeuge, Hydrantenanschlüsse und angeschlossene Strahlrohre.</summary>
     public sealed class WaterSupply
     {
@@ -16,6 +38,7 @@ namespace FireCommand.Application.Incidents
         private readonly RoadTraffic _traffic;
         private readonly Dictionary<string, double> _tanks = new Dictionary<string, double>();
         private readonly Dictionary<string, Hydrant> _hydrants = new Dictionary<string, Hydrant>();
+        private readonly Dictionary<string, HoseDistributor> _distributors = new Dictionary<string, HoseDistributor>();
         private readonly Dictionary<string, int> _nozzles = new Dictionary<string, int>();
 
         public WaterSupply(RoadTraffic traffic)
@@ -36,7 +59,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Mit angeschlossenen Schläuchen darf ein Fahrzeug nicht fahren.</summary>
         public bool HasHoses(string vehicleId)
         {
-            return _hydrants.ContainsKey(vehicleId) || (_nozzles.TryGetValue(vehicleId, out int count) && count > 0);
+            return _hydrants.ContainsKey(vehicleId) || _distributors.ContainsKey(vehicleId) || (_nozzles.TryGetValue(vehicleId, out int count) && count > 0);
         }
 
         /// <summary>Nächstes stehendes Löschfahrzeug in Schlauchreichweite oder null.</summary>
@@ -51,7 +74,7 @@ namespace FireCommand.Application.Incidents
         private string Nearest(IEnumerable<string> vehicleIds, MapPoint point)
         {
             return vehicleIds
-                .Where(id => !_traffic.IsMoving(id) && DistanceTo(id, point) <= MaxHoseLength)
+                .Where(id => Reaches(id, point))
                 .OrderBy(id => DistanceTo(id, point))
                 .FirstOrDefault();
         }
@@ -65,7 +88,21 @@ namespace FireCommand.Application.Incidents
             return vehicleId != null && _hydrants.Remove(vehicleId);
         }
 
-        public void DisconnectHydrantOf(string vehicleId) => _hydrants.Remove(vehicleId);
+        /// <summary>Baut Verteiler und Hydrantenleitung des Fahrzeugs ab.</summary>
+        public void PackUp(string vehicleId)
+        {
+            _hydrants.Remove(vehicleId);
+            _distributors.Remove(vehicleId);
+        }
+
+        internal HoseDistributor PlaceDistributor(string vehicleId, MapPoint position) =>
+            _distributors[vehicleId] = new HoseDistributor(vehicleId, position);
+
+        internal bool IsInPlace(HoseDistributor distributor) => _distributors.ContainsValue(distributor);
+
+        /// <summary>Steht das Fahrzeug noch so, dass die Schläuche bis zu diesem Punkt reichen?</summary>
+        internal bool Reaches(string vehicleId, MapPoint point) =>
+            !_traffic.IsMoving(vehicleId) && DistanceTo(vehicleId, point) <= MaxHoseLength;
 
         /// <summary>Füllt den Tank an der Wache wieder auf.</summary>
         public void Refill(string vehicleId)

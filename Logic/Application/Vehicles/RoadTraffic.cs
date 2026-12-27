@@ -56,6 +56,9 @@ namespace FireCommand.Application.Vehicles
         /// <summary>So lange lässt ein Fahrzeug am Stellplatz den Nachbarn erst hinaus- oder hineinfahren.</summary>
         private const double YardClearance = 16;
 
+        /// <summary>Aus der Halle ist der Weg zur Straße länger, bis dahin muss der Nachbar an der Ausfahrt vorbei sein.</summary>
+        private const double HallClearance = 28;
+
         /// <summary>Lücke zwischen parkenden Fahrzeugen, groß genug zum Vorbeifahren und Einscheren.</summary>
         private const double ParkingGap = 14;
         private const double LookAheadMeters = 45;
@@ -73,10 +76,16 @@ namespace FireCommand.Application.Vehicles
 
         public IEnumerable<Vehicle> Vehicles => _drivers.Values.Select(d => d.Vehicle);
 
-        public void Add(Vehicle vehicle, string roadNodeId, double headingDegrees)
+        /// <summary>Ist das Tor vor dem Stellplatz so weit offen, dass das Fahrzeug hindurchpasst?</summary>
+        public Func<string, bool> IsGateOpen { get; set; } = _ => true;
+
+        /// <param name="inHall">Der Stellplatz liegt in einer Fahrzeughalle hinter einem Tor.</param>
+        public void Add(Vehicle vehicle, string roadNodeId, double headingDegrees, bool inHall = false)
         {
             var pose = new VehiclePose(_roads.PositionOf(roadNodeId), headingDegrees);
-            _drivers.Add(vehicle.Id, new Driver(vehicle, pose, _roads.NearestTo(pose.Position).Segment.IsDriveway));
+            RoadSegment segment = _roads.NearestTo(pose.Position).Segment;
+            bool longExit = segment.IsDriveway && _roads.LengthOf(segment) > YardClearance;
+            _drivers.Add(vehicle.Id, new Driver(vehicle, pose, segment.IsDriveway, inHall, longExit));
         }
 
         public Vehicle VehicleOf(string vehicleId) => _drivers[vehicleId].Vehicle;
@@ -98,6 +107,13 @@ namespace FireCommand.Application.Vehicles
         {
             Driver driver = _drivers[vehicleId];
             return !driver.IsMoving && driver.Pose.Position.DistanceTo(driver.Home) < StationRadius;
+        }
+
+        /// <summary>Steht das Fahrzeug auf seinem Stellplatz in der Halle? Auch, wenn es dort noch auf das Tor wartet.</summary>
+        public bool IsInHall(string vehicleId)
+        {
+            Driver driver = _drivers[vehicleId];
+            return driver.HomeInHall && driver.Speed == 0 && driver.Pose.Position.DistanceTo(driver.Home) < 1;
         }
 
         /// <summary>Noch zu fahrende Wegpunkte.</summary>
@@ -171,9 +187,11 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Aus nebeneinander liegenden Toren fährt nur einer zugleich, auch wenn die Wege auseinandergehen.</summary>
         private bool MustWaitInYard(Driver driver)
         {
+            if (IsInHall(driver.Vehicle.Id) && !IsGateOpen(driver.Vehicle.Id))
+                return true;
             return driver.Speed == 0 && driver.HomeOnDriveway && driver.Pose.Position.DistanceTo(driver.Home) < 1
                 && _drivers.Values.Any(other => other != driver && other.IsMoving && other.Speed > 0
-                    && other.Pose.Position.DistanceTo(driver.Pose.Position) < YardClearance);
+                    && other.Pose.Position.DistanceTo(driver.Pose.Position) < (driver.HasLongExit ? HallClearance : YardClearance));
         }
 
         private void Advance(Driver driver, double seconds)
@@ -376,8 +394,10 @@ namespace FireCommand.Application.Vehicles
 
         private sealed class Driver
         {
-            public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway)
+            public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway, bool inHall, bool longExit)
             {
+                HomeInHall = inHall;
+                HasLongExit = longExit;
                 Vehicle = vehicle;
                 Home = pose.Position;
                 Pose = pose;
@@ -394,6 +414,8 @@ namespace FireCommand.Application.Vehicles
             public MapPoint Goal { get; set; }
             public bool GoalOnDriveway { get; set; }
             public bool HomeOnDriveway { get; }
+            public bool HomeInHall { get; }
+            public bool HasLongExit { get; }
             public double Speed { get; set; }
             public MovementState State { get; set; }
             public List<DrivingPoint> Path { get; set; } = new List<DrivingPoint>();

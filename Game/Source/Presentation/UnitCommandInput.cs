@@ -24,6 +24,7 @@ public partial class UnitCommandInput : Control
     private const float MinPickRadius = 18;
     private const float UnitCenterHeight = 0.9f;
     private const double PatientRadius = 3;
+    private const double GatePickRadius = 4;
 
     private static readonly Color FrameColor = new(0.15f, 1f, 0.25f);
 
@@ -247,7 +248,31 @@ public partial class UnitCommandInput : Control
 
         GodotObject collider = hit["collider"].AsGodotObject();
         string id = collider.HasMeta("id") ? collider.GetMeta("id").AsString() : null;
-        return (hit["position"].AsVector3(), collider as VehicleNode, id);
+        Vector3 position = hit["position"].AsVector3();
+        return (position, collider as VehicleNode ?? VehicleBehindGate(from, to, id), id);
+    }
+
+    /// <summary>In der Halle ist kein Fahrzeug zu treffen, dann zählt ein Klick auf die Wache für das dahinter.</summary>
+    private VehicleNode VehicleBehindGate(Vector3 from, Vector3 to, string placeId)
+    {
+        if (_layout.Stations.All(station => station.BuildingId != placeId))
+            return null;
+
+        return _vehicles.Where(node => _commands.Traffic.IsInHall(node.Vehicle.Id))
+            .Select(node => (Node: node, Distance: DistanceToBay(node, from, to)))
+            .Where(entry => entry.Distance < GatePickRadius)
+            .OrderBy(entry => entry.Distance)
+            .Select(entry => entry.Node)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Abstand des Blickstrahls zum Streifen vom Fahrzeug bis vor sein Tor.</summary>
+    private static float DistanceToBay(VehicleNode node, Vector3 from, Vector3 to)
+    {
+        Vector3 center = node.GlobalPosition + Vector3.Up * UnitCenterHeight;
+        Vector3 gate = center - node.GlobalBasis.Z * (float)node.Vehicle.Type.Length;
+        Vector3[] nearest = Geometry3D.GetClosestPointsBetweenSegments(center, gate, from, to);
+        return nearest[0].DistanceTo(nearest[1]);
     }
 
     private static Rect2 FrameBetween(Vector2 a, Vector2 b) => new Rect2(a, b - a).Abs();

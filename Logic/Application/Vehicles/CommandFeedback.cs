@@ -23,6 +23,7 @@ namespace FireCommand.Application.Vehicles
         SquadIncomplete,
         AirLow,
         NoPumpNearby,
+        AllOutletsUsed,
         LadderNotReady,
         LadderBusy,
         PersonOutOfReach,

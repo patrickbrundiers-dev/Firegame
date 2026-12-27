@@ -22,6 +22,11 @@ Direkte Steuerung ist verbindlich. Der Spieler kann Einzelpersonen oder Gruppen 
 - Laufende Einsätze stehen in der Leiste oben, ein Klick wechselt dorthin.
 - Rettungswagen: „Patient versorgen“ und „In den Rettungswagen bringen“, danach fährt er zur Klinik.
 
+## Löschangriff
+- „Löschangriff aufbauen“ gilt für die gewählten Trupps oder Fahrzeuge. Die Besatzung sitzt ab und erledigt Erkundung, Rettung, Verteiler, Leitungen, Hydrant und Löschen selbst.
+- Ein einzelner Befehl an einen Trupp geht vor.
+- Fahrzeuge in der Halle wählt ein Klick auf das Tor.
+
 ## Auswahlregeln
 - Nur auswählbare, aktive Einheiten erhalten Selection State.
 - Gruppen können mehrere Einheitstypen enthalten, sofern Befehle kompatibel sind.

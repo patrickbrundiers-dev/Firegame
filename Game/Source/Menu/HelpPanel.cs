@@ -26,10 +26,11 @@ public partial class HelpPanel : Control
     private static readonly string[] Rules =
     {
         "Notrufe nimmst du oben in der Mitte an und alarmierst dort die Fahrzeuge. Sie rücken von selbst aus und kehren nach dem Einsatz zurück.",
-        "Vor Ort läuft es meist so ab: absitzen, Lage erkunden, Menschen retten, löschen. Der Rettungsdienst versorgt Patienten selbstständig.",
+        "Vor Ort das Löschfahrzeug auswählen und „Löschangriff aufbauen“ wählen. Der Angriffstrupp erkundet, rettet und löscht, der Wassertrupp legt die Leitungen zu Verteiler und Hydrant, der Schlauchtrupp die Schläuche zu den Rohren.",
+        "Jeder andere Befehl nimmt einen Trupp aus dem Löschangriff heraus. An einen Verteiler passen drei Rohre. Der Rettungsdienst versorgt Patienten selbstständig.",
         "In die Klinik geht es erst auf deinen Befehl. Bei Lebensgefahr gehört ein Notarzt dazu.",
         "Ins Gebäude dürfen nur Trupps aus zwei Kräften mit Atemschutz. Bei wenig Luft kommen sie von selbst heraus.",
-        "Der Tank des Löschfahrzeugs reicht nicht lange. Schließe früh einen Hydranten an, blaue Punkte auf der Karte.",
+        "Der Tank des Löschfahrzeugs reicht nicht lange. Hydranten sind blaue Punkte auf der Karte.",
         "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",
         "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit, 7 Patient an Bord.",
         "Brennt es lange, stürzt das Dach ein. Fahrzeuge direkt am Feuer nehmen Schaden und müssen in die Werkstatt.",

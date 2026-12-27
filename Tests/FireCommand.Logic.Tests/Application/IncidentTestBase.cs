@@ -73,6 +73,13 @@ namespace FireCommand.Application.Tests
             Run(10);
         }
 
+        /// <summary>Lässt die Kräfte auch Wege mit Zwischenhalten zu Ende gehen.</summary>
+        protected void WalkAndWork(double seconds)
+        {
+            for (double t = 0; t < seconds; t += Step)
+                Arrive();
+        }
+
         protected void Arrive()
         {
             World.ArriveAll();

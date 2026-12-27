@@ -320,6 +320,13 @@ namespace FireCommand.Application.Tests
                     return true;
             }
 
+            if (step == GuideStep.StartFireAttack)
+            {
+                _commands.Selection.Set(Center.VehiclesAt(operations).Where(v => v.Type.TankLiters > 0).Select(v => v.Id));
+                _commands.StartFireAttack();
+                return true;
+            }
+
             string[] squad = step is GuideStep.RescuePerson ? apparatus : any;
             if (squad.Length == 0)
                 return false;

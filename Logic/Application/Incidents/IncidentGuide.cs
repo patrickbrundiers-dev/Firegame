@@ -27,6 +27,8 @@ namespace FireCommand.Application.Incidents
         FreeTrapped,
         RescuePerson,
         ConnectHydrant,
+        /// <summary>Alle Trupps den Löschangriff aufbauen lassen.</summary>
+        StartFireAttack,
         ExtinguishFire,
         /// <summary>Ein Strahlrohr reicht nicht, ein weiterer Trupp ist frei.</summary>
         ReinforceAttack,
@@ -66,6 +68,12 @@ namespace FireCommand.Application.Incidents
             string pump = operations.Water.NearestPump(incident.Entrance);
             if (pump == null)
                 return StepToIncident(commands);
+            if (operations.CompleteAttack != null)
+                return GuideStep.WaitForCrews;
+            if (operations.NeedsDistributor && incident.Fire.IsBurning
+                && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside)
+                && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
+                return GuideStep.StartFireAttack;
             if (operations.Tasks.Count == 0 && commands.Crew.CrewOf(pump).Count > 0)
                 return GuideStep.LeaveVehicle;
             if (incident.IsExplored)
@@ -148,7 +156,8 @@ namespace FireCommand.Application.Incidents
             return commands.Operations.Units.GroupBy(unit => unit.SquadId)
                 .Where(squad => squad.All(unit => !unit.IsMedical
                     && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
-                    && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null))
+                    && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null)
+                    && commands.Center.Roster.AttackOf(squad.Key) == null)
                 .Select(squad => squad.Key);
         }
 

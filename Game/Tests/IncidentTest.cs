@@ -64,24 +64,20 @@ public partial class IncidentTest : SceneTest
     {
         Select(Attack);
         await ChooseAtBuilding("Person retten (Atemschutz)");
-        Select(Water);
-        await ChooseAtBuilding("Innenangriff (Atemschutz)");
-
-        Select(Hose);
-        Hydrant hydrant = Scene.Layout.Hydrants.Single(h => h.Id == "hydrant.02");
-        Scene.StrategyCamera.LookAt(hydrant.Position);
-        await Frames(2);
-        await Click(ScreenOf(hydrant.Position.ToWorld(0.5f)), MouseButton.Right);
+        Select(Water.Concat(Hose).ToArray());
+        await ChooseAtBuilding("Löschangriff aufbauen");
 
         Check(await Until(() => Operations.IsInside("unit.01") && !Scene.Units["unit.01"].Visible), "Der Angriffstrupp geht ins Gebäude");
+        Check(await Until(() => Operations.Distributor != null), "Der Verteiler steht");
+        await Frames(2);
+        var manifold = (Node3D)Scene.FindChild("Verteiler", true, false);
+        Check(manifold.Visible && manifold.GlobalPosition.DistanceTo(Operations.Distributor.Position.ToWorld()) < 0.1f, "Der Verteiler ist zu sehen");
+        Check(await Until(() => Operations.Distributor is { IsConnected: true, Lines: > 0 }), "Die Leitungen am Verteiler liegen");
         Check(await Until(() => Operations.Water.Hydrants.ContainsKey(Engine)), "Der Hydrant versorgt das HLF");
         Check(await Until(() => Incident.Casualty.State == CasualtyState.Rescued), "Der Angriffstrupp rettet die Person");
         Check(Scene.Units["unit.01"].Visible, "Der Trupp steht wieder vor dem Haus");
 
-        Select(Attack);
-        await ChooseAtBuilding("Außenangriff");
-        bool attacking = await Until(() => Operations.TaskOf("unit.01")?.IsSpraying == true || !Incident.Fire.IsBurning);
-        Check(attacking, "Der Außenangriff gibt Wasser ab");
+        Check(await Until(() => Operations.Tasks.Any(task => task.IsSpraying) || !Incident.Fire.IsBurning), "Der Löschangriff gibt Wasser ab");
     }
 
     private async Task Finish()

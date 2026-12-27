@@ -1,6 +1,15 @@
 # Changelog
 
-## Phase 8 – Leitstelle, Rettungsdienst und Schäden 1.1.0-rc1 (zur Abnahme)
+## Truppführung und Fahrzeughalle 1.2.0-rc1 (zur Abnahme)
+- Neuer Befehl „Löschangriff aufbauen“: Die Trupps teilen sich die Arbeit nach FwDV 3 selbst auf. Sie erkunden, retten, setzen den Verteiler, legen die Leitungen, schließen den Hydranten an und löschen innen und außen.
+- Verteiler, Leitung vom Fahrzeug, Leitung zum Hydranten und Leitungen zu den Strahlrohren sind im Spiel zu sehen. Am Verteiler hängen höchstens drei Rohre.
+- Läuft bei einem Trupp die Atemluft ab, löst ihn ein anderer ab.
+- Einzelne Befehle an Trupps bleiben möglich und gehen vor.
+- Fahrzeuge der Feuerwehr stehen in der Halle. Jedes Tor öffnet, wenn sein Fahrzeug ausrückt oder heimkommt, und schließt danach wieder.
+- Fahrzeuge warten in der Halle, bis das Tor offen und die Türen geschlossen sind.
+- Ein Klick auf die Wache wählt das Fahrzeug hinter dem Tor.
+
+## Phase 8 – Leitstelle, Rettungsdienst und Schäden 1.1.0-rc1
 - Ein Dienst besteht aus mehreren Notrufen, die sich überschneiden können.
 - Leitstelle mit Notrufannahme, Alarmierung nach Vorschlag und Nachalarmierung.
 - Rettungswagen, Notarzteinsatzfahrzeug und Rettungskräfte mit Trage, dazu eine Klinik in der Stadt.

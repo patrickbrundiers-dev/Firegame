@@ -137,7 +137,7 @@ public partial class MenuTest : SceneTest
         Check(await Until(() => !district.Commands.Traffic.IsMoving(engine), 90), "Das Fahrzeug kommt an");
         await Frames(3);
         Check(district.Sound.SirenVehicle == null, "Am Ziel verstummt das Martinhorn");
-        Check(IncidentGuide.NextStep(district.Commands) == GuideStep.LeaveVehicle, "Der Hinweis rät zum Absitzen");
+        Check(IncidentGuide.NextStep(district.Commands) == GuideStep.StartFireAttack, "Der Hinweis rät zum Löschangriff");
     }
 
     private async Task HearIncident()

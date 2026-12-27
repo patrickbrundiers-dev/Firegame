@@ -64,7 +64,7 @@ namespace FireCommand.Domain.World
                 {
                     new StationSite(
                         StationId, "building.station-02", "road.station-02",
-                        new[] { "road.station-02-bay-1", "road.station-02-bay-2" }, 90, new MapPoint(390, -17))
+                        new[] { "road.station-02-bay-1", "road.station-02-bay-2" }, 90, new MapPoint(390, -17), hasHall: true)
                 },
                 IncidentSites = new[]
                 {
@@ -101,8 +101,8 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.station-02", new MapPoint(EastRoad, -17));
             roads.AddNode("road.station-02-exit-1", new MapPoint(EastRoad, -11));
             roads.AddNode("road.station-02-exit-2", new MapPoint(EastRoad, -23));
-            roads.AddNode("road.station-02-bay-1", new MapPoint(387, -11));
-            roads.AddNode("road.station-02-bay-2", new MapPoint(387, -23));
+            roads.AddNode("road.station-02-bay-1", new MapPoint(373, -11));
+            roads.AddNode("road.station-02-bay-2", new MapPoint(373, -23));
 
             Join(roads, "road.accident-01", "road.east-crossing-nw", "road.east-crossing-ne", "road.industrial-01", "road.east-edge-east-n");
             Join(roads, "road.east-crossing-sw", "road.parking-02", "road.house-02", "road.east-crossing-se", "road.east-edge-east-s");

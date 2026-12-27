@@ -40,6 +40,7 @@ public partial class IncidentView : Node3D
     private FirefighterNode _carrier;
     private double _carrySeconds;
     private readonly Node3D _stretcher = Stretcher.Create();
+    private readonly Node3D _distributor = Manifold.Create();
     private readonly HashSet<string> _busy = new();
     private MeshInstance3D _shell;
     private Building _building;
@@ -88,7 +89,11 @@ public partial class IncidentView : Node3D
 
         var hoses = new GroundPathView { Name = "Schlaeuche" };
         AddChild(hoses);
-        hoses.Initialize(HosePaths, new Color(0.78f, 0.56f, 0.07f), 0.15f, markEnd: false, rounded: true);
+        hoses.Initialize(MainLines, new Color(0.80f, 0.76f, 0.66f), 0.19f, markEnd: false, rounded: true);
+        var attackHoses = new GroundPathView { Name = "Angriffsleitungen" };
+        AddChild(attackHoses);
+        attackHoses.Initialize(AttackLines, new Color(0.78f, 0.56f, 0.07f), 0.13f, markEnd: false, rounded: true);
+        AddChild(_distributor);
         _operations.Notified += OnNotified;
     }
 
@@ -112,6 +117,10 @@ public partial class IncidentView : Node3D
         if (person?.State is CasualtyState.BeingRescued or CasualtyState.Lost)
             _casualty.Visible = false;
         _casualtyLabel.Visible = person?.State == CasualtyState.Located;
+
+        _distributor.Visible = _operations.Distributor != null;
+        if (_operations.Distributor is { } distributor)
+            Place(_distributor, distributor);
 
         ShowJets();
         ShowActivities();
@@ -272,7 +281,7 @@ public partial class IncidentView : Node3D
     {
         List<string> before = _busy.ToList();
         _busy.Clear();
-        foreach (CrewTask task in _operations.Tasks.Where(task => task.Phase == CrewTaskPhase.Working && !task.IsInside))
+        foreach (CrewTask task in _operations.Tasks.Where(task => task.Phase is CrewTaskPhase.Working or CrewTaskPhase.Equipping && !task.IsInside))
         {
             (FigureActivity first, FigureActivity second, Vector3 focus) = ActivityOf(task);
             for (int i = 0; i < task.UnitIds.Count; i++)
@@ -292,6 +301,9 @@ public partial class IncidentView : Node3D
 
     private (FigureActivity First, FigureActivity Second, Vector3 Focus) ActivityOf(CrewTask task) => task.Kind switch
     {
+        _ when task.Phase == CrewTaskPhase.Equipping => (FigureActivity.Kneel, FigureActivity.Kneel, FocusWhileEquipping(task)),
+        CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.LayAttackLines =>
+            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.Entrance.ToWorld()),
         CrewTaskKind.AttackOutside => (FigureActivity.Spray, FigureActivity.BraceHose,
             task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
         CrewTaskKind.ConnectHydrant => (FigureActivity.Kneel, FigureActivity.BraceHose, task.Hydrant.Position.ToWorld()),
@@ -326,18 +338,63 @@ public partial class IncidentView : Node3D
         }
     }
 
-    private IEnumerable<List<Vector3>> HosePaths()
+    private Vector3 FocusWhileEquipping(CrewTask task) =>
+        task.UsesNozzle ? Incident.Entrance.ToWorld() : _vehicles[task.SupplierId].GlobalPosition;
+
+    /// <summary>Der Verteiler zeigt mit seinen Abgängen zum Gebäude.</summary>
+    private void Place(Node3D manifold, HoseDistributor distributor)
+    {
+        Vector3 way = Incident.Entrance.ToWorld() - distributor.Position.ToWorld();
+        manifold.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(way.X, way.Z)), distributor.Position.ToWorld());
+    }
+
+    /// <summary>Dicke Leitungen vom Hydranten zum Fahrzeug und weiter zum Verteiler, auch während sie gerade verlegt werden.</summary>
+    private IEnumerable<List<Vector3>> MainLines()
     {
         // Hydranten gelten für alle Einsatzorte, jeder zeigt nur die Leitungen in seiner Nähe.
         foreach ((string vehicleId, Hydrant hydrant) in _operations.Water.Hydrants.Where(entry => IsNearest(entry.Value)))
             yield return LayHose(hydrant.Position.ToWorld(), PumpOutletOf(vehicleId));
+        if (_operations.Distributor is { IsConnected: true } distributor)
+            yield return LayHose(PumpOutletOf(distributor.VehicleId), distributor.Position.ToWorld());
 
-        // Auch der Brandschutz am Unfallort und das Rettungsgerät hängen an einer Leitung zum Fahrzeug.
-        foreach (CrewTask task in _operations.Tasks.Where(task => task.SupplierId != null && task.Kind != CrewTaskKind.ConnectHydrant))
+        foreach (CrewTask task in _operations.Tasks.Where(task => task.HasEquipment && task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.LayMainLine))
+            yield return LayHose(PumpOutletOf(task.SupplierId), _units[task.UnitIds[0]].GlobalPosition);
+    }
+
+    /// <summary>Dünnere Leitungen vom Verteiler zu den Strahlrohren, bei brennenden Autos direkt vom Fahrzeug.</summary>
+    private IEnumerable<List<Vector3>> AttackLines()
+    {
+        HoseDistributor distributor = _operations.Distributor;
+        List<CrewTask> nozzles = _operations.Tasks.Where(task => task.UsesNozzle).ToList();
+        foreach (CrewTask task in nozzles.Where(task => distributor != null && task.HasEquipment))
         {
             Vector3 end = task.IsInside ? Incident.Entrance.ToWorld() : _units[task.UnitIds[0]].GlobalPosition;
-            yield return LayHose(PumpOutletOf(task.SupplierId), end);
+            yield return LayHose(distributor.Position.ToWorld(), end);
         }
+
+        // Fertig ausgelegte Leitungen warten vor dem Verteiler auf einen Trupp.
+        for (int i = nozzles.Count(task => task.HasEquipment); distributor != null && i < distributor.Lines; i++)
+            yield return ReadyLine(i);
+
+        // Auch der Brandschutz am Unfallort und das Rettungsgerät hängen an einer Leitung zum Fahrzeug.
+        foreach (CrewTask task in _operations.Tasks.Where(task => task.Kind is CrewTaskKind.Secure or CrewTaskKind.FreeTrapped
+            || (task.UsesNozzle && !_operations.NeedsDistributor)))
+            yield return LayHose(PumpOutletOf(task.SupplierId), _units[task.UnitIds[0]].GlobalPosition);
+    }
+
+    /// <summary>In Buchten ausgelegt, damit sich die Leitung ohne Knick nachziehen lässt.</summary>
+    private List<Vector3> ReadyLine(int index)
+    {
+        Transform3D place = _distributor.GlobalTransform;
+        float side = (index - 1) * 1.5f;
+        var points = new List<Vector3> { place.Origin };
+        for (int step = 1; step <= 24; step++)
+        {
+            float along = step / 24f;
+            points.Add(place * new Vector3(side * Mathf.Min(1, along * 4) + Mathf.Sin(along * Mathf.Tau * 2) * 0.45f * along, 0, 0.4f + along * 4));
+        }
+
+        return points;
     }
 
     private bool IsNearest(Hydrant hydrant) => _commands.Center.All

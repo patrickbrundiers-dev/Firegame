@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FireCommand.Domain.World;
 using FireCommand.Game.Presentation;
 using Godot;
@@ -22,15 +23,17 @@ public partial class StationGates : Node3D
 
     private readonly List<(Node3D[] Panels, float Place)> _gates = new();
     private readonly OmniLight3D _light = new() { OmniRange = 17, LightColor = new Color(1f, 0.93f, 0.82f), Position = new Vector3(-5, 4.6f, 0) };
-    private float _opening;
+    private readonly bool[] _shouldOpen = new bool[2];
+    private readonly float[] _opening = new float[2];
 
-    /// <summary>Sollen die beiden Ausfahrten offen stehen?</summary>
-    public bool ShouldOpen { get; set; }
+    /// <summary>Öffnet oder schließt das Tor vor einem Stellplatz.</summary>
+    /// <param name="bay">Nummer des Stellplatzes, 0 im Norden.</param>
+    public void SetOpen(int bay, bool open) => _shouldOpen[bay] = open;
 
-    public bool IsMoving => _opening != (ShouldOpen ? 1 : 0);
+    public bool IsMoving => Enumerable.Range(0, _opening.Length).Any(bay => _opening[bay] != (_shouldOpen[bay] ? 1 : 0));
 
-    /// <summary>Anteil, zu dem die Tore offen sind.</summary>
-    public float Opening => _opening;
+    /// <summary>Anteil, zu dem das Tor offen ist.</summary>
+    public float OpeningOf(int bay) => _opening[bay];
 
     /// <summary>Die Tore zeigen wie an jeder Wache nach Osten.</summary>
     public static StationGates Create(Building station)
@@ -53,14 +56,16 @@ public partial class StationGates : Node3D
 
     public void Move(double delta)
     {
-        _opening = Mathf.MoveToward(_opening, ShouldOpen ? 1 : 0, (float)delta / SecondsToOpen);
-        float lifted = Mathf.SmoothStep(0, 1, _opening) * Height;
+        for (int bay = 0; bay < _opening.Length; bay++)
+            _opening[bay] = Mathf.MoveToward(_opening[bay], _shouldOpen[bay] ? 1 : 0, (float)delta / SecondsToOpen);
         foreach ((Node3D[] panels, float place) in _gates)
         {
+            // Das mittlere Tor hat keinen Stellplatz und bleibt zu.
+            float lifted = place == 0 ? 0 : Mathf.SmoothStep(0, 1, _opening[place < 0 ? 0 : 1]) * Height;
             for (int row = 0; row < PanelCount; row++)
             {
-                // Das mittlere Tor hat keinen Stellplatz davor und bleibt zu. Oben laufen die Sektionen unter die Decke.
-                float along = (row + 0.5f) * PanelHeight + (place == 0 ? 0 : lifted);
+                // Oben laufen die Sektionen unter die Decke.
+                float along = (row + 0.5f) * PanelHeight + lifted;
                 bool overhead = along > Height;
                 panels[row].Position = overhead
                     ? new Vector3(-BehindWall - (along - Height), Height + 0.12f, place)
@@ -69,8 +74,9 @@ public partial class StationGates : Node3D
             }
         }
 
-        _light.Visible = _opening > 0;
-        _light.LightEnergy = HallLight * _opening;
+        float widest = _opening.Max();
+        _light.Visible = widest > 0;
+        _light.LightEnergy = HallLight * widest;
     }
 
     private static Mesh BuildPanel(bool withWindows)

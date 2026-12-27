@@ -36,5 +36,9 @@ Abnahme: Release-Kandidat, Testbericht, bekannte Einschränkungen und Backup.
 Ergebnis: Dienste mit mehreren, auch gleichzeitigen Notrufen, Alarmierung über die Leitstelle, Rettungswagen und Notarzt, Schäden an Häusern und Fahrzeugen.
 Abnahme: ein ganzer Dienst ist ohne Eingriffe von außen spielbar.
 
+## M9 – Truppführung und Fahrzeughalle
+Ergebnis: Löschangriff auf einen Befehl mit Verteiler, Leitungen und Hydrant, Ausrücken aus der Halle durch bewegte Tore.
+Abnahme: ein Wohnungsbrand ist mit einem Befehl je Fahrzeug spielbar.
+
 ## Gate-Regel
 Jeder Meilenstein wird einzeln vorgelegt. Codex prüft unabhängig. Der Projektinhaber gibt den nächsten großen Meilenstein ausdrücklich frei.

@@ -88,8 +88,10 @@ namespace FireCommand.Domain.World
     public sealed class StationSite
     {
         public StationSite(
-            string id, string buildingId, string roadNodeId, IReadOnlyList<string> bays, double bayHeading, MapPoint crewStart)
+            string id, string buildingId, string roadNodeId, IReadOnlyList<string> bays, double bayHeading, MapPoint crewStart,
+            bool hasHall = false)
         {
+            HasHall = hasHall;
             Id = id;
             BuildingId = buildingId;
             RoadNodeId = roadNodeId;
@@ -111,6 +113,9 @@ namespace FireCommand.Domain.World
         public double BayHeading { get; }
 
         public MapPoint CrewStart { get; }
+
+        /// <summary>Liegen die Stellplätze in einer Halle hinter Toren?</summary>
+        public bool HasHall { get; }
     }
 
     public sealed class Hydrant

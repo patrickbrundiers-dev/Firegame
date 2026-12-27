@@ -41,6 +41,9 @@ public partial class DistrictScene : Node3D
     private readonly CommandFeedback _feedback = new();
     private List<string> _parkedVehicles = new();
     private readonly Dictionary<string, string> _aboard = new();
+    /// <summary>So nah am Stellplatz öffnet sich das Tor für Heimkehrer.</summary>
+    private const double GateRange = 40;
+
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
     private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
     private Daylight _daylight;
@@ -176,12 +179,12 @@ public partial class DistrictScene : Node3D
 
     private void CreateCommands()
     {
-        var traffic = new RoadTraffic(Layout.Roads);
+        var traffic = new RoadTraffic(Layout.Roads) { IsGateOpen = IsGateOpen };
         foreach (Vehicle vehicle in Deployment.Vehicles)
         {
             StationProfile station = StationCatalog.OfVehicle(vehicle.Id);
             StationSite home = SiteOf(station.Id);
-            traffic.Add(vehicle, home.Bays[station.Vehicles.ToList().IndexOf(vehicle)], home.BayHeading);
+            traffic.Add(vehicle, home.Bays[station.Vehicles.ToList().IndexOf(vehicle)], home.BayHeading, home.HasHall);
         }
 
         Vehicles = traffic.Vehicles.ToDictionary(vehicle => vehicle.Id, VehicleNode.Create);
@@ -230,19 +233,48 @@ public partial class DistrictScene : Node3D
         }
     }
 
-    /// <summary>Die Ausfahrten stehen von der Alarmierung bis zur Rückkehr aller Fahrzeuge offen.</summary>
+    /// <summary>Jedes Tor öffnet, sobald sein Fahrzeug ausrücken soll oder heimkommt, und schließt danach wieder.</summary>
     private void MoveGates(double delta)
     {
         ControlCenter center = Commands.Center;
         bool alarmed = !center.HasCalls && center.Focused.Incident.Phase == IncidentPhase.Active;
         foreach ((StationSite site, StationGates gates) in _gates)
         {
-            bool away = StationCatalog.WithRescueService.Single(station => station.Id == site.Id).Vehicles.Any(vehicle => Vehicles.ContainsKey(vehicle.Id)
-                && (center.MissionOf(vehicle.Id) != VehicleMission.None
-                    || site.Bays.All(bay => Layout.Roads.PositionOf(bay).DistanceTo(Commands.Traffic.PoseOf(vehicle.Id).Position) > 1)));
-            gates.ShouldOpen = alarmed || away;
+            for (int bay = 0; site.HasHall && bay < site.Bays.Count; bay++)
+            {
+                MapPoint place = Layout.Roads.PositionOf(site.Bays[bay]);
+                gates.SetOpen(bay, Vehicles.Keys.Any(id => Commands.Traffic.HomeOf(id).DistanceTo(place) < 1 && NeedsGate(id, alarmed)));
+            }
+
             gates.Move(delta);
         }
+    }
+
+    private bool NeedsGate(string vehicleId, bool alarmed)
+    {
+        RoadTraffic traffic = Commands.Traffic;
+        if (traffic.IsInHall(vehicleId))
+            return alarmed || traffic.IsMoving(vehicleId) || Commands.Center.MissionOf(vehicleId) == VehicleMission.Turnout
+                || Commands.Crew.IsBoarding(vehicleId);
+        return traffic.IsMoving(vehicleId) && traffic.PoseOf(vehicleId).Position.DistanceTo(traffic.HomeOf(vehicleId)) < GateRange;
+    }
+
+    /// <summary>Frei ist der Weg aus der Halle, wenn das Tor offen ist und alle Türen geschlossen sind.</summary>
+    private bool IsGateOpen(string vehicleId)
+    {
+        if (Vehicles[vehicleId].DoorOpening > 0)
+            return false;
+
+        foreach ((StationSite site, StationGates gates) in _gates)
+        {
+            for (int bay = 0; site.HasHall && bay < site.Bays.Count; bay++)
+            {
+                if (Layout.Roads.PositionOf(site.Bays[bay]).DistanceTo(Commands.Traffic.HomeOf(vehicleId)) < 1)
+                    return gates.OpeningOf(bay) > 0.95f;
+            }
+        }
+
+        return true;
     }
 
     private void CreateInterface()

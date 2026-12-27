@@ -183,6 +183,14 @@ public partial class IncidentPanel : CanvasLayer
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
         }
+
+        if (_commands.Operations.Distributor is { } distributor)
+        {
+            int used = _commands.Operations.Tasks.Count(task => task.UsesNozzle);
+            yield return distributor.IsConnected
+                ? $"Verteiler: {used} von {HoseDistributor.Outlets} Rohren im Einsatz"
+                : "Verteiler steht, noch ohne Wasser";
+        }
     }
 
     /// <summary>Ein Einsatz mit allen Einzelheiten, mehrere als Liste mit dem Schnitt darüber.</summary>

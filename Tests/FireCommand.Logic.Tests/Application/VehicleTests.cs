@@ -27,6 +27,7 @@ namespace FireCommand.Application.Tests
 
         private CityLayout _layout;
         private RoadTraffic _traffic;
+        private bool _gatesOpen;
         private TestWorld _world;
         private TacticalCommands _commands;
         private List<(string Id, RefusalReason Reason)> _refusals;
@@ -35,9 +36,10 @@ namespace FireCommand.Application.Tests
         public void SetUp()
         {
             _layout = StarterDistrict.Create();
-            _traffic = new RoadTraffic(_layout.Roads);
-            _traffic.Add(StarterFleet.Engine, StarterDistrict.Bay1, 90);
-            _traffic.Add(StarterFleet.Ladder, StarterDistrict.Bay2, 90);
+            _gatesOpen = true;
+            _traffic = new RoadTraffic(_layout.Roads) { IsGateOpen = _ => _gatesOpen };
+            _traffic.Add(StarterFleet.Engine, StarterDistrict.Bay1, _layout.Stations[0].BayHeading, inHall: true);
+            _traffic.Add(StarterFleet.Ladder, StarterDistrict.Bay2, _layout.Stations[0].BayHeading, inHall: true);
             _world = new TestWorld();
             _refusals = new List<(string, RefusalReason)>();
             var feedback = new CommandFeedback();
@@ -149,6 +151,35 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void Vehicle_WaitsInHall_UntilItsGateIsOpen()
+        {
+            Board(Engine, "a");
+            _gatesOpen = false;
+            Send(Engine, Incident);
+            Run(5);
+            Assert.That(_traffic.IsMoving(Engine), Is.True);
+            Assert.That(_traffic.IsInHall(Engine), Is.True);
+
+            _gatesOpen = true;
+            RunUntilArrived(Engine);
+            Assert.That(_traffic.IsInHall(Engine), Is.False);
+            Assert.That(_traffic.PoseOf(Engine).Position.DistanceTo(Incident), Is.LessThan(8));
+        }
+
+        [Test]
+        public void Crew_LeavesVehicleInHall_InFrontOfTheGate()
+        {
+            Board(Engine, "a", "b");
+            _commands.Selection.Set(new[] { Engine });
+            _commands.Leave();
+
+            MapArea hall = _layout.Buildings.Single(building => building.Id == _layout.Stations[0].BuildingId).Area;
+            Assert.That(IsInside(hall, _world.Shown["a"]), Is.False);
+            Assert.That(IsInside(hall, _world.Shown["b"]), Is.False);
+            Assert.That(_world.Shown["a"].DistanceTo(_world.Shown["b"]), Is.GreaterThan(1));
+        }
+
+        [Test]
         public void CancelledVehicle_PullsOverAhead()
         {
             Board(Engine, "a");
@@ -225,7 +256,8 @@ namespace FireCommand.Application.Tests
         public void Crew_LeavesBesideVehicle_AndIsSelected()
         {
             Board(Engine, "a", "b");
-            _commands.Selection.Set(new[] { Engine });
+            Send(Engine, Incident);
+            RunUntilArrived(Engine);
             _commands.Leave();
 
             Assert.That(_world.Hidden, Is.Empty);
@@ -261,6 +293,9 @@ namespace FireCommand.Application.Tests
             _commands.ToggleLadder();
             Assert.That(LastRefusal, Is.EqualTo(RefusalReason.NoBuildingInReach));
         }
+
+        private static bool IsInside(MapArea area, MapPoint point) =>
+            point.X > area.West && point.X < area.East && point.Z > area.South && point.Z < area.North;
 
         private RefusalReason LastRefusal => _refusals[_refusals.Count - 1].Reason;
 

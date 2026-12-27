@@ -39,7 +39,7 @@ public partial class CityTest : SceneTest
     private async Task RescueFromAccident()
     {
         StationSite east = Scene.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
-        Check(Scene.Vehicles[EastEngine].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 10, "Das zweite Löschfahrzeug steht an der Ostwache");
+        Check(Scene.Vehicles[EastEngine].GlobalPosition.ToMap().DistanceTo(Scene.Layout.Roads.PositionOf(east.Bays[0])) < 1, "Das zweite Löschfahrzeug steht in der Halle der Ostwache");
         await DriveToIncident(Engine, Attack);
         await DriveToIncident(EastEngine, East);
         Check(await Until(() => HasArrived(Engine) && HasArrived(EastEngine), 120), "Fahrzeuge beider Wachen treffen sich am Unfall");

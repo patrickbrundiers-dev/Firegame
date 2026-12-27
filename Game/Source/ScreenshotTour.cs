@@ -118,6 +118,11 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
         commands.Selection.Set(vehicles);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
+        _district.StrategyCamera.Rotate(-52);
+        await PlayUntil(() => !commands.Traffic.IsInHall(StarterFleet.Engine.Id));
+        await Play(1.2);
+        await Save("ausfahrt");
+        _district.StrategyCamera.Rotate(52);
         await Play(3);
         _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Position);
         Zoom(17);
@@ -141,9 +146,17 @@ public partial class ScreenshotTour : Node
         commands.Selection.Set(CrewOf(starter, "squad.attack"));
         commands.Explore();
         await PlayUntil(() => commands.Operations.Incident.IsExplored);
-        commands.Selection.Set(CrewOf(starter, "squad.attack").Concat(CrewOf(starter, "squad.water")));
-        commands.AttackOutside();
-        await PlayUntil(() => commands.Operations.Tasks.Count(task => task.IsSpraying) == 2);
+        commands.Selection.Set(new[] { StarterFleet.Ladder.Id });
+        commands.Leave();
+        commands.Selection.Set(starter.Crew.Where(unit => !unit.IsMedical).Select(unit => unit.Id));
+        commands.StartFireAttack();
+        await PlayUntil(() => commands.Operations.Distributor?.IsConnected == true && commands.Operations.Tasks.Any(task => task.Kind == CrewTaskKind.ConnectHydrant && task.HasEquipment));
+        await Play(2);
+        LookAtSetup(commands.Operations.Distributor.Position, 24);
+        await Save("aufbau");
+        LookAtSetup(commands.Operations.Distributor.Position, 8);
+        await Save("verteiler");
+        await PlayUntil(() => commands.Operations.Water.Hydrants.Count > 0 && commands.Operations.Tasks.Any(task => task.IsSpraying && !task.IsInside));
         await Play(2);
         MapPoint entrance = commands.Operations.Incident.Entrance;
         _district.StrategyCamera.LookAt(new MapPoint(entrance.X - 17, entrance.Z + 1));
@@ -151,11 +164,17 @@ public partial class ScreenshotTour : Node
         Zoom(42);
         await Save("wohnhaus");
 
-        FirefighterNode nozzle = _district.Units[commands.Operations.Tasks.First(task => task.IsSpraying).UnitIds[0]];
+        FirefighterNode nozzle = _district.Units[commands.Operations.Tasks.First(task => task.IsSpraying && !task.IsInside).UnitIds[0]];
         _district.StrategyCamera.LookAt(nozzle.GlobalPosition.ToMap());
         _district.StrategyCamera.Rotate(-75);
         Zoom(9);
         await Save("trupp-nah");
+    }
+
+    private void LookAtSetup(MapPoint place, double distance)
+    {
+        _district.StrategyCamera.LookAt(place);
+        Zoom(distance);
     }
 
     private async Task ShowRescue()

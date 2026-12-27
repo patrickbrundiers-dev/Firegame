@@ -14,6 +14,7 @@ namespace FireCommand.Game.City;
 public sealed class StreetBuilder
 {
     /// <summary>Straßen am Kartenrand laufen sichtbar so weit weiter.</summary>
+    private const float DistanceToForecourt = 14.5f;
     private const float Extension = 260;
 
     private const float PathTop = 0.012f;
@@ -123,11 +124,16 @@ public sealed class StreetBuilder
                 Mark(new MapPoint(x, site.Area.Center.Z).ToWorld(), 0.12f, 5.2f);
         }
 
-        foreach (string bay in _layout.Stations.SelectMany(station => station.Bays))
+        foreach (StationSite station in _layout.Stations)
         {
-            Vector3 place = _layout.Roads.PositionOf(bay).ToWorld();
-            foreach (float side in new[] { -2.1f, 2.1f })
-                Mark(place + new Vector3(0.5f, 0, side), 11, 0.14f);
+            // Vor einer Halle führen die Linien vom Tor zur Straße.
+            float ahead = station.HasHall ? DistanceToForecourt : 0.5f;
+            foreach (string bay in station.Bays)
+            {
+                Vector3 place = _layout.Roads.PositionOf(bay).ToWorld();
+                foreach (float side in new[] { -2.1f, 2.1f })
+                    Mark(place + new Vector3(ahead, 0, side), 11, 0.14f);
+            }
         }
     }
 

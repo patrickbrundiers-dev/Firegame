@@ -18,7 +18,7 @@ namespace FireCommand.Domain.World
         /// <summary>Klinik mit Rettungswache an der Oststraße.</summary>
         public const string ClinicId = "location.clinic-01";
 
-        /// <summary>Stellplätze vor der Wache.</summary>
+        /// <summary>Stellplätze in der Fahrzeughalle.</summary>
         public const string Bay1 = "road.station-bay-1";
         public const string Bay2 = "road.station-bay-2";
 
@@ -61,7 +61,7 @@ namespace FireCommand.Domain.World
                 AddRoads = AddRoads,
                 Stations = new[]
                 {
-                    new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17)),
+                    new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17), hasHall: true),
                     new StationSite(
                         ClinicId, "building.clinic-01", "road.commercial-01",
                         new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(70, -11))
@@ -98,8 +98,8 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.station-01", new MapPoint(WestRoad, -17));
             roads.AddNode("road.station-exit-1", new MapPoint(WestRoad, -11));
             roads.AddNode("road.station-exit-2", new MapPoint(WestRoad, -23));
-            roads.AddNode(Bay1, new MapPoint(-73, -11));
-            roads.AddNode(Bay2, new MapPoint(-73, -23));
+            roads.AddNode(Bay1, new MapPoint(-87, -11));
+            roads.AddNode(Bay2, new MapPoint(-87, -23));
             roads.AddNode("road.apartments-01", new MapPoint(EastRoad, 67));
             roads.AddNode("road.commercial-01", new MapPoint(EastRoad, -17));
             roads.AddNode("road.clinic-exit-1", new MapPoint(EastRoad, -5));

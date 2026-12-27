@@ -1,6 +1,6 @@
 # PHASE 8 – STATUS
 
-Stand: 27.12.2026, Fassung 1.1.0-rc1, zur Abnahme.
+Stand: 27.12.2026, Fassung 1.1.0-rc1, abgenommen.
 
 ![Notruf in der Leitstelle](Images/phase-8-notruf.png)
 ![Klinik mit Rettungswagen](Images/phase-8-klinik.png)

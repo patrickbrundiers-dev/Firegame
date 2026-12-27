@@ -107,7 +107,38 @@ namespace FireCommand.Application
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
                 Crew.Board(crew, crew.Key);
             foreach (string id in _vehicleIds.Where(id => !Center.HasCalls || Center.AssignmentOf(id) == Operations))
-                Operations.Water.DisconnectHydrantOf(id);
+                Operations.Water.PackUp(id);
+        }
+
+        /// <summary>
+        /// Ein Befehl für den ganzen Löschangriff, die Trupps teilen sich die Aufgaben selbst auf.
+        /// Bei ausgewählten Fahrzeugen sitzt deren Besatzung dafür ab.
+        /// </summary>
+        public void StartFireAttack()
+        {
+            List<string> vehicles = SelectedVehicles.Where(id => !Traffic.VehicleOf(id).Type.IsMedical).ToList();
+            if (vehicles.Count > 0)
+            {
+                if (RefuseIf(!Operations.CanReachFire, vehicles[0], RefusalReason.NoPumpNearby))
+                    return;
+
+                List<string> units = SelectedUnits;
+                units.AddRange(vehicles.SelectMany(Crew.CrewOf));
+                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id))));
+                // Liegt der Brand gleich neben der Wache, ist die Mannschaft vielleicht noch gar nicht eingestiegen.
+                if (units.Count == 0)
+                    units.AddRange(Operations.Units.Where(unit => !unit.IsMedical && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
+                        .Select(unit => unit.Id));
+                if (RefuseIf(units.Count == 0, vehicles[0], RefusalReason.NoCrew))
+                    return;
+
+                Selection.Set(vehicles);
+                Leave();
+                Selection.Set(units.Distinct().Where(id => Crew.VehicleOf(id) == null).ToList());
+            }
+
+            if (Selection.UnitIds.Count > 0)
+                Operations.StartFireAttack(TakeOverUnits());
         }
 
         public void Explore() => Operations.Explore(TakeOverUnits());

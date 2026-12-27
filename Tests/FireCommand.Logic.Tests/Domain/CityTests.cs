@@ -41,7 +41,11 @@ namespace FireCommand.Domain.Tests
                 Assert.That(building.Area.West >= _layout.Area.West && building.Area.East <= _layout.Area.East, building.Id);
                 Assert.That(building.Area.South >= _layout.Area.South && building.Area.North <= _layout.Area.North, building.Id);
 
-                foreach (RoadSegment segment in _layout.Roads.Segments)
+                // Die Zufahrten einer Wache mit Halle führen absichtlich durch die Tore hinein.
+                string[] ownBays = _layout.Stations.Where(station => station.HasHall && station.BuildingId == building.Id)
+                    .SelectMany(station => station.Bays).ToArray();
+                foreach (RoadSegment segment in _layout.Roads.Segments
+                    .Where(segment => !ownBays.Contains(segment.FromId) && !ownBays.Contains(segment.ToId)))
                 {
                     MapPoint a = _layout.Roads.PositionOf(segment.FromId);
                     MapPoint b = _layout.Roads.PositionOf(segment.ToId);

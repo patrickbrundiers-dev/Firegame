@@ -109,6 +109,10 @@ namespace FireCommand.Application.Tests
                     Select(HoseSquad);
                     Commands.ToggleHydrant(NearestHydrant());
                     break;
+                case GuideStep.StartFireAttack:
+                    Select(Engine);
+                    Commands.StartFireAttack();
+                    break;
                 case GuideStep.ExtinguishFire:
                     Select(WaterSquad);
                     if (Incident.Scenario.HasInterior)

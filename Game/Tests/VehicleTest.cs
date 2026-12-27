@@ -32,6 +32,7 @@ public partial class VehicleTest : SceneTest
 
     private async Task SelectVehicle()
     {
+        Check(Scene.GetChildren().OfType<StationGates>().First().OpeningOf(0) == 0, "Das HLF steht hinter geschlossenem Tor");
         await Click(ScreenOf(Engine), MouseButton.Left);
         Check(Scene.Commands.Selection.UnitIds.SequenceEqual(new[] { Engine }), "Linksklick wählt das HLF");
         Check(Scene.Vehicles[Engine].IsSelected, "Das HLF trägt den Auswahlrahmen");
@@ -64,8 +65,18 @@ public partial class VehicleTest : SceneTest
         await Click(GetViewport().GetCamera3D().UnprojectPosition(incident.ToWorld()), MouseButton.Right);
         Check(Status(Engine) == OrderStatus.Executing && Status(Ladder) == OrderStatus.Executing, "Rechtsklick auf die Straße startet die Anfahrt");
 
-        Check(await Until(() => Status(Engine) == OrderStatus.Completed && Status(Ladder) == OrderStatus.Completed), "Beide Fahrzeuge kommen an");
-        Check(Scene.GetChildren().OfType<StationGates>().First().Opening > 0.9f, "Das Tor der Wache steht während der Ausfahrt offen");
+        StationGates gates = Scene.GetChildren().OfType<StationGates>().First();
+        MapPoint bay = Scene.Commands.Traffic.HomeOf(Engine);
+        float openingWhilePassing = 1;
+        Check(await Until(() =>
+        {
+            double way = Scene.Commands.Traffic.PoseOf(Engine).Position.DistanceTo(bay);
+            if (way is > 1 and < 12)
+                openingWhilePassing = Math.Min(openingWhilePassing, gates.OpeningOf(0));
+            return Status(Engine) == OrderStatus.Completed && Status(Ladder) == OrderStatus.Completed;
+        }), "Beide Fahrzeuge kommen an");
+        Check(openingWhilePassing > 0.9f, "Das HLF fährt erst durch das Tor, wenn es offen ist");
+        Check(gates.OpeningOf(0) == 0 && gates.OpeningOf(1) == 0, "Nach der Ausfahrt schließen sich die Tore");
         await Frames(10);
         VehicleNode node = Scene.Vehicles[Engine];
         VehiclePose pose = Scene.Commands.Traffic.PoseOf(Engine);

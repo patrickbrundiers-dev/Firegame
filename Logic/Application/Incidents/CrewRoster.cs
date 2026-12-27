@@ -16,6 +16,7 @@ namespace FireCommand.Application.Incidents
         private readonly Dictionary<string, Firefighter> _units;
         private readonly Dictionary<string, double> _air;
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
+        private readonly Dictionary<string, FireAttack> _attacks = new Dictionary<string, FireAttack>();
 
         public CrewRoster(IEnumerable<Firefighter> units)
         {
@@ -31,6 +32,34 @@ namespace FireCommand.Application.Incidents
         public double AirOf(string unitId) => _air[unitId];
 
         public CrewTask TaskOf(string unitId) => _tasks.Find(task => task.UnitIds.Contains(unitId));
+
+        /// <summary>Löschangriff, an dem der Trupp gerade beteiligt ist, sonst null.</summary>
+        public FireAttack AttackOf(string squadId) => _attacks.TryGetValue(squadId, out FireAttack attack) ? attack : null;
+
+        /// <summary>Laufende Löschangriffe an allen Einsatzorten.</summary>
+        internal IEnumerable<FireAttack> Attacks => _attacks.Values.Distinct();
+
+        internal void Join(FireAttack attack)
+        {
+            foreach (string squadId in attack.SquadIds.ToList())
+            {
+                Dismiss(squadId);
+                _attacks[squadId] = attack;
+            }
+        }
+
+        internal void DismissSquadOf(string unitId)
+        {
+            if (_units.TryGetValue(unitId, out Firefighter unit))
+                Dismiss(unit.SquadId);
+        }
+
+        internal void Dismiss(string squadId)
+        {
+            if (!_attacks.Remove(squadId, out FireAttack attack))
+                return;
+            attack.Remove(squadId);
+        }
 
         internal void Add(CrewTask task) => _tasks.Add(task);
 
