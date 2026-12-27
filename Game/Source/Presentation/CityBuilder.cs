@@ -58,7 +58,7 @@ public static class CityBuilder
             Building house = layout.Buildings.Where(b => b.Kind == BuildingKind.House).ElementAt(i);
             var place = new MapPoint(driveway.Center.X, house.Center.Z);
             StaticBody3D body = AddCollider(root, "Auto", place.ToWorld(CarModel.Height / 2), new Vector3(CarModel.Width, CarModel.Height, CarModel.Length));
-            CarModel car = CarModel.Create(CarModel.Paint(CarColors[i % CarColors.Length]), i % 2 == 0);
+            CarModel car = CarModel.Create(CarModel.Paint(CarColors[i % CarColors.Length]), i);
             car.Position = Vector3.Down * CarModel.Height / 2;
             body.AddChild(car);
         }

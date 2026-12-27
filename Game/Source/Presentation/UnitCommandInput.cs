@@ -6,6 +6,7 @@ using FireCommand.Application.CameraControl;
 using FireCommand.Application.Selection;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
+using FireCommand.Game.City;
 using FireCommand.Game.Units;
 using FireCommand.Game.Vehicles;
 using Godot;
@@ -259,7 +260,7 @@ public partial class UnitCommandInput : Control
         Camera3D camera = GetViewport().GetCamera3D();
         Vector3 from = camera.ProjectRayOrigin(screenPosition);
         Vector3 to = from + camera.ProjectRayNormal(screenPosition) * camera.Far;
-        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to));
+        var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to, ~CityDecoration.ObstacleLayer));
         if (hit.Count == 0)
             return null;
 

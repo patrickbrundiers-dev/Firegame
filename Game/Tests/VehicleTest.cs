@@ -7,6 +7,7 @@ using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
+using FireCommand.Game.City;
 using FireCommand.Game.Vehicles;
 using Godot;
 
@@ -49,6 +50,9 @@ public partial class VehicleTest : SceneTest
             && Scene.Commands.Crew.CrewOf(Ladder).SequenceEqual(ladderCrew));
         Check(aboard, "Rechtsklick auf Fahrzeuge lässt die Trupps einsteigen");
         Check(Scene.Units.Values.All(unit => !unit.Visible), "Eingestiegene Kräfte sind nicht mehr zu sehen");
+        VehicleNode engine = Scene.Vehicles[Engine];
+        Check(await Until(() => engine.DoorOpening > 0.9f), "Zum Einsteigen gehen die Türen auf");
+        Check(await Until(() => engine.DoorOpening == 0), "Danach schließen sich die Türen");
     }
 
     private async Task DriveToIncident()
@@ -61,12 +65,14 @@ public partial class VehicleTest : SceneTest
         Check(Status(Engine) == OrderStatus.Executing && Status(Ladder) == OrderStatus.Executing, "Rechtsklick auf die Straße startet die Anfahrt");
 
         Check(await Until(() => Status(Engine) == OrderStatus.Completed && Status(Ladder) == OrderStatus.Completed), "Beide Fahrzeuge kommen an");
+        Check(Scene.GetChildren().OfType<StationGates>().First().Opening > 0.9f, "Das Tor der Wache steht während der Ausfahrt offen");
         await Frames(10);
         VehicleNode node = Scene.Vehicles[Engine];
         VehiclePose pose = Scene.Commands.Traffic.PoseOf(Engine);
         Check(node.GlobalPosition.DistanceTo(pose.Position.ToWorld()) < 0.05f, "Das Modell steht an der berechneten Stelle");
         Vector3 front = node.GlobalPosition - node.GlobalBasis.Z * 5;
         Check(front.DistanceTo(pose.Local(5, 0).ToWorld()) < 0.1f, "Das Modell zeigt in Fahrtrichtung");
+        Check(node.FindChildren("RadHinten*", owned: false).Cast<Node3D>().All(wheel => Mathf.Abs(wheel.Rotation.X) > 0.001f), "Die Räder haben sich gedreht");
     }
 
     private async Task LeaveAndWalkAroundVehicle()
@@ -76,6 +82,7 @@ public partial class VehicleTest : SceneTest
         string[] crew = { "unit.01", "unit.02", "unit.03", "unit.04" };
         Check(crew.All(id => Scene.Units[id].Visible), "Taste V lässt die Besatzung absitzen");
         Check(Scene.Commands.Selection.UnitIds.SequenceEqual(crew), "Die abgesessene Besatzung ist ausgewählt");
+        Check(await Until(() => crew.All(id => Scene.Units[id].FigureTransform.Origin.DistanceTo(Scene.Units[id].GlobalPosition) < 0.05f)), "Die Figuren steigen aus und gehen auf ihre Plätze");
         await Scene.Walkable.WaitUntilReady();
 
         // Ziel auf der anderen Fahrzeugseite: Der Weg muss um das HLF herumführen.

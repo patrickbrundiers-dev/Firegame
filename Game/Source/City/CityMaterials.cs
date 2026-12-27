@@ -51,6 +51,11 @@ public static class CityMaterials
     public static Material Door => Plain("tuer", new Color(0.36f, 0.20f, 0.12f), 0.55f);
     public static Material Dark => Plain("dunkel", new Color(0.09f, 0.09f, 0.10f), 0.8f);
 
+    public static Material Lamp => Cached("lampe", () => new StandardMaterial3D
+    {
+        AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color(1f, 0.95f, 0.85f), EmissionEnergyMultiplier = 1.5f
+    });
+
     public static Material Glass => Cached("glas", () => new ShaderMaterial { Shader = ShaderOf("fenster") });
 
     public static Material Foliage => Cached("laub", () =>

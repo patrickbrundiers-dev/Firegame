@@ -2,8 +2,13 @@
 
 ## Grafik (zur Abnahme)
 - Einsatzkräfte im bestätigten Look mit Skelett, Laufen, Löschen, Knien, Geräteeinsatz und Atemschutz.
+- HLF 20, LF 10 und DLK 23/12 nach Rückmeldung neu gebaut: gewölbtes Fahrerhaus mit Innenraum, Rollläden, Warnmarkierung, Dachausrüstung und Haspeln.
+- Räder drehen und lenken, Türen öffnen sich, Einsatzkräfte steigen sichtbar ein und aus.
+- Die Tore der Wachen fahren bei Alarm auf, dahinter liegt die Fahrzeughalle.
+- Gerettete Personen werden herausgetragen und abgesetzt oder fahren im Korb der Drehleiter mit.
+- Neue Limousine, Kombi und Kleinwagen in der Stadt.
+- Bäume, Laternen, Schilder, Bänke und Mülleimer versperren Personen den Weg.
 - Zwei Zivilpersonen statt der bisherigen Platzhalter.
-- Ausgearbeitete Modelle für HLF 20, LF 10 und DLK 23/12 mit Blaulicht, beweglicher Leiter und Korb.
 - Wohnhäuser, Mehrfamilienhäuser, Wachen, Hallen, Märkte und Bürohaus mit Fenstern, Türen, Toren und Dächern.
 - Straßen mit Gehwegen, Zebrastreifen, Haltlinien, Höfen und Parkplätzen, dazu Bäume, Büsche, Laternen, Hydranten und Autos.
 - Abendlicht, Feuerschein, Funken, Rußspuren, dichterer Rauch, Wasserstrahl mit Sprühnebel und plastische Schläuche.

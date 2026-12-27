@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
@@ -22,6 +24,11 @@ public partial class VehicleNode : AnimatableBody3D
     private const float NestingStep = 0.03f;
     private const float BeaconEnergy = 9f;
     private const float BeaconLightEnergy = 2.5f;
+    private const float WheelRadius = 0.5f;
+    private const float MaxSteering = 0.6f;
+    private const float SteeringPerSecond = 1.6f;
+    private const float DoorAngle = 1.2f;
+    private const float DoorsPerSecond = 2.2f;
 
     private static readonly Color Blue = new(0.05f, 0.20f, 1f);
     private static readonly Color SelectionGreen = new(0.15f, 1f, 0.25f);
@@ -34,7 +41,15 @@ public partial class VehicleNode : AnimatableBody3D
     private Node3D[] _extensions;
     private Node3D _basket;
     private Node3D _outriggers;
+    private readonly List<Node3D> _steeredWheels = new();
+    private readonly List<(Node3D Wheel, float Direction)> _wheels = new();
+    private readonly List<Node3D> _doors = new();
     private float _length;
+    private float _wheelbase;
+    private float _steering;
+    private float _roll;
+    private float _doorOpening;
+    private double _doorSeconds;
 
     public Vehicle Vehicle { get; private set; }
 
@@ -61,14 +76,32 @@ public partial class VehicleNode : AnimatableBody3D
         return node;
     }
 
+    /// <summary>Türen der rechten Seite, von vorn nach hinten, als Punkte neben dem Fahrzeug in Metern.</summary>
+    public IReadOnlyList<Vector3> DoorPlaces => _doors
+        .Select(door => new Vector3((float)Vehicle.Type.Width / 2, 0, door.Position.Z + 0.5f)).ToList();
+
+    /// <summary>Standfläche im Korb der Drehleiter in der Welt.</summary>
+    public Transform3D BasketPlace => _basket.GlobalTransform.TranslatedLocal(new Vector3(0, -0.41f, -0.58f));
+
+    /// <summary>Anteil, zu dem die Türen offen stehen.</summary>
+    public float DoorOpening => _doorOpening;
+
+    /// <summary>Hält die Türen der rechten Seite mindestens so lange offen.</summary>
+    public void OpenDoors(double seconds) => _doorSeconds = Math.Max(_doorSeconds, seconds);
+
     /// <param name="fraction">Anteil zwischen vorheriger und aktueller Lage.</param>
-    public void ShowPose(VehiclePose previous, VehiclePose current, double fraction)
+    /// <param name="delta">Vergangene Spielzeit in Sekunden für Räder und Türen.</param>
+    public void ShowPose(VehiclePose previous, VehiclePose current, double fraction, double delta = 0)
     {
         var share = (float)fraction;
+        Vector3 positionBefore = Position;
+        float headingBefore = -Rotation.Y;
         Position = previous.Position.ToWorld().Lerp(current.Position.ToWorld(), share);
         float heading = Mathf.LerpAngle(
             Mathf.DegToRad((float)previous.HeadingDegrees), Mathf.DegToRad((float)current.HeadingDegrees), share);
         Rotation = new Vector3(0, -heading, 0);
+        TurnWheels(Position - positionBefore, Mathf.AngleDifference(headingBefore, heading), (float)delta);
+        MoveDoors(delta);
     }
 
     public void ShowBeacons(bool on, double time)
@@ -112,6 +145,31 @@ public partial class VehicleNode : AnimatableBody3D
             _extensions[i].Position = new Vector3(0, NestingStep * (i + 1), -extension * (i + 1) / ExtensionCount);
     }
 
+    /// <summary>Rollt die Räder über die gefahrene Strecke und lenkt so weit ein, wie sich das Fahrzeug dabei dreht.</summary>
+    private void TurnWheels(Vector3 travel, float turned, float delta)
+    {
+        if (delta <= 0)
+            return;
+
+        float distance = travel.Dot(-Basis.Z);
+        float wanted = Mathf.Abs(distance) < 0.001f ? _steering : Mathf.Clamp(Mathf.Atan(_wheelbase * turned / distance), -MaxSteering, MaxSteering);
+        _steering = Mathf.MoveToward(_steering, wanted, SteeringPerSecond * delta);
+        _roll = Mathf.PosMod(_roll + distance / WheelRadius, Mathf.Tau);
+        foreach (Node3D wheel in _steeredWheels)
+            wheel.Rotation = new Vector3(0, -_steering, 0);
+        foreach ((Node3D wheel, float direction) in _wheels)
+            wheel.Rotation = new Vector3(-_roll * direction, wheel.Rotation.Y, 0);
+    }
+
+    private void MoveDoors(double delta)
+    {
+        _doorSeconds = Math.Max(0, _doorSeconds - delta);
+        _doorOpening = Mathf.MoveToward(_doorOpening, _doorSeconds > 0 ? 1 : 0, DoorsPerSecond * (float)delta);
+        float angle = Mathf.SmoothStep(0, 1, _doorOpening) * DoorAngle;
+        foreach (Node3D door in _doors)
+            door.Rotation = new Vector3(0, angle, 0);
+    }
+
     private static float Phase(double progress, double from, double to)
     {
         return Mathf.SmoothStep(0, 1, (float)Mathf.Clamp((progress - from) / (to - from), 0, 1));
@@ -121,10 +179,12 @@ public partial class VehicleNode : AnimatableBody3D
     {
         _length = (float)Vehicle.Type.Length;
         var width = (float)Vehicle.Type.Width;
-        var model = GD.Load<PackedScene>(ModelOf(Vehicle.Type)).Instantiate<Node3D>();
-        Mesh MeshOf(string name) => model.GetNode<MeshInstance3D>(name).Mesh;
+        ShadedModel model = ShadedModel.Load(ModelOf(Vehicle.Type));
+        model.Attach(this, "Aufbau");
+        AddWheels(model);
+        foreach (string door in new[] { "TuerVorn", "TuerHinten" }.Where(model.Has))
+            _doors.Add(model.Attach(this, door));
 
-        AddMesh(this, MeshOf("Aufbau"), Vector3.Zero);
         _beacons = new StandardMaterial3D[2];
         for (int i = 0; i < _beacons.Length; i++)
         {
@@ -132,7 +192,7 @@ public partial class VehicleNode : AnimatableBody3D
             {
                 AlbedoColor = new Color(0.02f, 0.10f, 0.75f), Roughness = 0.15f, EmissionEnabled = true, Emission = Blue, EmissionEnergyMultiplier = 0
             };
-            AddMesh(this, MeshOf($"Blaulicht{i}"), Vector3.Zero).MaterialOverride = _beacons[i];
+            model.Attach(this, $"Blaulicht{i}").MaterialOverride = _beacons[i];
         }
 
         _beaconLight = new OmniLight3D
@@ -142,8 +202,7 @@ public partial class VehicleNode : AnimatableBody3D
         AddChild(_beaconLight);
 
         if (Vehicle.Type.HasLadder)
-            BuildLadder(MeshOf);
-        model.Free();
+            BuildLadder(model);
         BuildSelectionFrame(width);
 
         AddChild(new CollisionShape3D
@@ -156,30 +215,54 @@ public partial class VehicleNode : AnimatableBody3D
     private static string ModelOf(VehicleType type)
     {
         string name = type.HasLadder ? "dlk" : type.HasRescueTools ? "hlf20" : "lf10";
-        return $"res://Assets/Fahrzeuge/{name}.glb";
+        return $"res://Assets/Fahrzeuge/{name}";
     }
 
-    private void BuildLadder(Func<string, Mesh> meshOf)
+    /// <summary>Das Modell enthält nur die rechten Räder, links stehen dieselben umgedreht.</summary>
+    private void AddWheels(ShadedModel model)
+    {
+        var places = new List<float>();
+        foreach (string axle in new[] { "RadVorn", "RadHinten" })
+        {
+            foreach (float side in new[] { 1f, -1f })
+            {
+                var hub = new Node3D();
+                AddChild(hub);
+                MeshInstance3D wheel = model.Attach(hub, axle);
+                hub.Position = new Vector3(wheel.Position.X * side, wheel.Position.Y, wheel.Position.Z);
+                wheel.Position = Vector3.Zero;
+                wheel.Rotation = new Vector3(0, side > 0 ? 0 : Mathf.Pi, 0);
+                _wheels.Add((wheel, side));
+                if (axle == "RadVorn")
+                    _steeredWheels.Add(hub);
+                places.Add(hub.Position.Z);
+            }
+        }
+
+        _wheelbase = places[^1] - places[0];
+    }
+
+    private void BuildLadder(ShadedModel model)
     {
         _turntable = new Node3D { Position = new Vector3(0, LadderBaseHeight, _length / 2 - 1.5f) };
         AddChild(_turntable);
-        AddMesh(_turntable, meshOf("Drehkranz"), Vector3.Zero);
+        model.Attach(_turntable, "Drehkranz", Vector3.Zero);
 
         _ladder = new Node3D();
         _turntable.AddChild(_ladder);
-        AddMesh(_ladder, meshOf("Leiter"), Vector3.Zero);
+        model.Attach(_ladder, "Leiter", Vector3.Zero);
 
         _extensions = new Node3D[ExtensionCount];
         for (int i = 0; i < ExtensionCount; i++)
         {
             _extensions[i] = new Node3D();
             _ladder.AddChild(_extensions[i]);
-            AddMesh(_extensions[i], meshOf($"Leiterteil{i + 1}"), Vector3.Zero);
+            model.Attach(_extensions[i], $"Leiterteil{i + 1}", Vector3.Zero);
         }
 
         // Der Korb bleibt an der Leiterspitze waagerecht.
-        _basket = AddMesh(_extensions[^1], meshOf("Korb"), new Vector3(0, 0.05f, -LadderLength));
-        _outriggers = AddMesh(this, meshOf("Stuetzen"), Vector3.Zero);
+        _basket = model.Attach(_extensions[^1], "Korb", new Vector3(0, 0.05f, -LadderLength));
+        _outriggers = model.Attach(this, "Stuetzen", Vector3.Zero);
         _outriggers.Visible = false;
     }
 

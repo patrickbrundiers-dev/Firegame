@@ -90,6 +90,8 @@ public partial class FigureModel : Node3D
             float effort = Mathf.Clamp((metersPerSecond - WalkSpeed) / (RunSpeed - WalkSpeed), 0, 1);
             _cycle = Mathf.PosMod(_cycle + metersPerSecond / Mathf.Lerp(WalkStride, RunStride, effort) * Mathf.Tau * delta, Mathf.Tau);
             target = FigurePose.Stride(_cycle, effort);
+            if (activity == FigureActivity.Carry)
+                target = target.WithUpperBodyOf(FigurePose.Of(activity, _seconds));
         }
         else
         {
@@ -99,7 +101,7 @@ public partial class FigureModel : Node3D
         // Im Lauf muss die Haltung den Schritten rasch folgen, sonst schleifen die Füße.
         float rate = metersPerSecond > 0.2f ? BlendPerSecond * 3 : BlendPerSecond;
         _pose = _pose.Lerp(target, 1 - Mathf.Exp(-rate * delta));
-        Apply();
+        Apply(touchesGround: activity != FigureActivity.BeCarried);
     }
 
     private static FigureModel Load(string name, double phase)
@@ -109,7 +111,7 @@ public partial class FigureModel : Node3D
         figure.AddChild(scene);
         figure._skeleton = (Skeleton3D)scene.FindChild("Skeleton3D", owned: false);
         figure.FindBones();
-        figure.Apply();
+        figure.Apply(touchesGround: true);
         return figure;
     }
 
@@ -139,7 +141,7 @@ public partial class FigureModel : Node3D
         _shinLength = _shinLeft.Height - _footLeft.Height;
     }
 
-    private void Apply()
+    private void Apply(bool touchesGround)
     {
         _hips.Turn(_pose.Hips);
         _belly.Turn(_pose.Belly);
@@ -160,7 +162,7 @@ public partial class FigureModel : Node3D
 
         // Die Hüfte sinkt so weit ab, dass das tiefere Bein den Boden berührt.
         float reach = Mathf.Max(ReachOf(_pose.ThighLeft.X, _pose.ShinLeft.X), ReachOf(_pose.ThighRight.X, _pose.ShinRight.X));
-        _hips.Lower(_thighLength + _shinLength + AnkleHeight - reach);
+        _hips.Lower(touchesGround ? _thighLength + _shinLength + AnkleHeight - reach : 0);
     }
 
     private float ReachOf(float thigh, float knee)

@@ -70,6 +70,8 @@ public partial class ScreenshotTour : Node
         Deployment ready = department.CreateDeployment();
         if (IsWanted("wohnhaus"))
             await ShowApartments();
+        if (IsWanted("rettung"))
+            await ShowRescue();
         if (IsWanted("unfall"))
             await ShowAccident(ready);
         if (IsWanted("lagerhalle"))
@@ -85,17 +87,21 @@ public partial class ScreenshotTour : Node
         Deployment starter = Deployment.Starter();
         await Load(starter, "incident.apartments-01");
         TacticalCommands commands = _district.Commands;
+        string[] vehicles = _district.Vehicles.Keys.ToArray();
         _district.StrategyCamera.LookAt(new MapPoint(-68, -17));
         _district.StrategyCamera.Rotate(-52);
         Zoom(24);
         await Save("wache-nah");
 
         await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
-        string[] vehicles = _district.Vehicles.Keys.ToArray();
-        commands.Selection.Set(CrewOf(starter, "squad.attack").Concat(CrewOf(starter, "squad.water")));
-        commands.Board(StarterFleet.Engine.Id);
-        commands.Selection.Set(CrewOf(starter, "squad.hose"));
-        commands.Board(StarterFleet.Ladder.Id);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.Any(unit => !unit.Visible));
+        await Play(1);
+        _district.StrategyCamera.LookAt(new MapPoint(-75, -17));
+        _district.StrategyCamera.Rotate(-38);
+        Zoom(17);
+        await Save("ausruecken");
+        _district.StrategyCamera.Rotate(38);
         await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
         commands.Selection.Set(vehicles);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
@@ -106,7 +112,12 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => commands.Ladders.StateOf(StarterFleet.Ladder.Id) == LadderState.Raised);
         commands.Selection.Set(new[] { StarterFleet.Engine.Id });
         commands.Leave();
-        await Play(1);
+        await Play(1.5);
+        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Local(1, 1));
+        _district.StrategyCamera.Rotate(-110);
+        Zoom(12);
+        await Save("aussteigen");
+        _district.StrategyCamera.Rotate(110);
         await _district.Walkable.WaitUntilReady();
         commands.Selection.Set(CrewOf(starter, "squad.attack"));
         commands.Explore();
@@ -126,6 +137,43 @@ public partial class ScreenshotTour : Node
         _district.StrategyCamera.Rotate(-75);
         Zoom(9);
         await Save("trupp-nah");
+    }
+
+    private async Task ShowRescue()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
+        await Play(1);
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id));
+        commands.Leave();
+        await Play(2);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(starter, "squad.attack"));
+        commands.Explore();
+        await PlayUntil(() => commands.Operations.Incident.IsExplored);
+        commands.RescueInside();
+        await PlayUntil(() => commands.Operations.Incident.Casualty.State == CasualtyState.Rescued, step: 0.5);
+        await Play(1);
+        LookAtIncident(zoom: 0);
+        Zoom(10);
+        await Save("rettung");
+        await Play(6);
+        await Save("in-sicherheit");
+    }
+
+    private void BoardStarters(Deployment starter)
+    {
+        TacticalCommands commands = _district.Commands;
+        commands.Selection.Set(CrewOf(starter, "squad.attack").Concat(CrewOf(starter, "squad.water")));
+        commands.Board(StarterFleet.Engine.Id);
+        commands.Selection.Set(CrewOf(starter, "squad.hose"));
+        commands.Board(StarterFleet.Ladder.Id);
     }
 
     private void Zoom(double distance)
@@ -211,10 +259,10 @@ public partial class ScreenshotTour : Node
     private static string[] CrewOf(Deployment deployment, string squadId) =>
         deployment.Crew.Where(unit => unit.SquadId == squadId).Select(unit => unit.Id).ToArray();
 
-    private async Task PlayUntil(Func<bool> condition)
+    private async Task PlayUntil(Func<bool> condition, double step = 1)
     {
-        for (int i = 0; i < MaxWaitSeconds && !condition(); i++)
-            await Play(1);
+        for (int i = 0; i < MaxWaitSeconds / step && !condition(); i++)
+            await Play(step);
         if (!condition())
             GD.PushError("Die Aufnahme hat den gewünschten Moment nicht erreicht.");
     }

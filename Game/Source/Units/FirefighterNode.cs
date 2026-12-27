@@ -1,6 +1,7 @@
 using FireCommand.Application.Orders;
 using FireCommand.Domain.Units;
 using FireCommand.Game.Navigation;
+using FireCommand.Game.Vehicles;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -15,6 +16,7 @@ public partial class FirefighterNode : PersonWalker
     private FigureModel _figure;
     private float _heading;
     private Vector3? _focus;
+    private VehicleTransfer _transfer;
 
     public Firefighter Unit { get; private set; }
 
@@ -63,6 +65,27 @@ public partial class FirefighterNode : PersonWalker
 
     public FigureActivity Activity { get; private set; }
 
+    /// <summary>Lage der Figur in der Welt, beim Ein- und Aussteigen abweichend von der Position der Einsatzkraft.</summary>
+    public Transform3D FigureTransform => _figure.GlobalTransform;
+
+    /// <summary>Zeigt das Einsteigen. Für die Spiellogik sitzt die Einsatzkraft bereits im Fahrzeug.</summary>
+    public void ShowBoarding(VehicleNode vehicle)
+    {
+        EndTransfer();
+        _transfer = VehicleTransfer.Boarding(vehicle, GlobalPosition);
+        _figure.Reparent(vehicle);
+    }
+
+    /// <summary>Zeigt das Aussteigen zum Platz neben dem Fahrzeug.</summary>
+    /// <param name="order">Reihenfolge, in der die Besatzung aussteigt.</param>
+    public void ShowLeaving(VehicleNode vehicle, int order)
+    {
+        EndTransfer();
+        _transfer = VehicleTransfer.Leaving(vehicle, order);
+        _figure.Reparent(vehicle);
+        ShowTransfer(0);
+    }
+
     /// <summary>Ungefähre Mündung des Strahlrohrs in der Welt.</summary>
     public Vector3 NozzleTip => _figure.ToGlobal(new Vector3(-0.2f, 1.15f, 0.75f));
 
@@ -70,6 +93,12 @@ public partial class FirefighterNode : PersonWalker
     {
         Vector3 before = GlobalPosition;
         base._Process(delta);
+        if (_transfer != null)
+        {
+            ShowTransfer((float)delta);
+            return;
+        }
+
         if (!Visible)
             return;
 
@@ -79,5 +108,31 @@ public partial class FirefighterNode : PersonWalker
             _heading = Mathf.LerpAngle(_heading, Mathf.Atan2(direction.X, direction.Z), 1 - Mathf.Exp(-TurnPerSecond * (float)delta));
         _figure.Rotation = new Vector3(0, _heading, 0);
         _figure.Animate(Activity, moving ? MetersPerSecond : 0, (float)delta);
+    }
+
+    private void ShowTransfer(float delta)
+    {
+        (Vector3 place, float heading, FigureActivity activity, float speed, bool visible) = _transfer.Advance(delta, GlobalPosition);
+        _figure.Visible = visible;
+        _figure.Position = place;
+        _figure.Rotation = new Vector3(0, heading, 0);
+        _figure.HoldsNozzle = false;
+        _figure.Animate(activity, speed, delta);
+        if (_transfer.IsFinished)
+        {
+            _heading = heading + _transfer.Vehicle.Rotation.Y;
+            EndTransfer();
+        }
+    }
+
+    private void EndTransfer()
+    {
+        if (_transfer == null)
+            return;
+
+        _transfer = null;
+        _figure.Reparent(this);
+        _figure.Position = Vector3.Zero;
+        _figure.Visible = true;
     }
 }

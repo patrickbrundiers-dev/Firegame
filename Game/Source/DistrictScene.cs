@@ -13,6 +13,7 @@ using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Game.City;
 using FireCommand.Game.Incidents;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
@@ -34,6 +35,8 @@ public partial class DistrictScene : Node3D
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
     private readonly CommandFeedback _feedback = new();
     private List<string> _parkedVehicles = new();
+    private readonly Dictionary<string, string> _aboard = new();
+    private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
     private List<CarBody> _cars;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Einsatz.</summary>
@@ -57,6 +60,12 @@ public partial class DistrictScene : Node3D
         City = CityBuilder.Build(Layout);
         AddChild(City);
         AddChild(new Daylight());
+        foreach (StationSite site in Layout.Stations)
+        {
+            StationGates gates = StationGates.Create(Layout.Buildings.Single(building => building.Id == site.BuildingId));
+            _gates.Add((site, gates));
+            AddChild(gates);
+        }
 
         StrategyCamera = new StrategyCamera(Layout.Area, 9, 160);
         StrategyCamera.LookAt(Layout.Stations[0].CrewStart);
@@ -87,12 +96,13 @@ public partial class DistrictScene : Node3D
 
         foreach ((string id, VehicleNode node) in Vehicles)
         {
-            node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction);
+            node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction, delta);
             node.ShowBeacons(Commands.Traffic.IsMoving(id), _clock.ElapsedSeconds);
             double ladder = Commands.Ladders.ProgressOf(id);
             node.ShowLadder(ladder, ladder > 0 ? Commands.Ladders.TargetOf(id) : default);
         }
 
+        MoveGates(delta);
         UpdateObstacles();
     }
 
@@ -137,6 +147,7 @@ public partial class DistrictScene : Node3D
         var world = new CrewWorld(Units);
         var crewOrders = new OrderService(world);
         var crew = new CrewService(crewOrders, traffic, world, _feedback);
+        crew.Changed += unitId => ShowTransfer(crew, unitId);
         var ladders = new LadderService(Layout, traffic, crew, _feedback);
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
         MapLocation site = Layout.IncidentSites.Single(s => s.Id == Deployment.Scenario.SiteId);
@@ -156,6 +167,35 @@ public partial class DistrictScene : Node3D
             foreach ((string id, VehicleNode node) in Vehicles)
                 node.IsSelected = selection.Contains(id);
         };
+    }
+
+    /// <summary>Zeigt an der Fahrzeugtür, was die Logik gerade entschieden hat.</summary>
+    private void ShowTransfer(CrewService crew, string unitId)
+    {
+        string vehicleId = crew.VehicleOf(unitId);
+        if (vehicleId != null)
+        {
+            _aboard[unitId] = vehicleId;
+            Units[unitId].ShowBoarding(Vehicles[vehicleId]);
+        }
+        else if (_aboard.Remove(unitId, out vehicleId))
+        {
+            // Es steigt immer die ganze Besatzung aus, die verbleibende Zahl gibt die Reihenfolge vor.
+            Units[unitId].ShowLeaving(Vehicles[vehicleId], _aboard.Values.Count(id => id == vehicleId));
+        }
+    }
+
+    /// <summary>Die Ausfahrten stehen vom Alarm bis zur Rückkehr aller Fahrzeuge offen.</summary>
+    private void MoveGates(double delta)
+    {
+        IncidentPhase phase = Commands.Operations.Incident.Phase;
+        foreach ((StationSite site, StationGates gates) in _gates)
+        {
+            bool away = StationCatalog.All.Single(station => station.Id == site.Id).Vehicles.Any(vehicle => Vehicles.ContainsKey(vehicle.Id)
+                && site.Bays.All(bay => Layout.Roads.PositionOf(bay).DistanceTo(Commands.Traffic.PoseOf(vehicle.Id).Position) > 1));
+            gates.ShouldOpen = phase == IncidentPhase.Active || away;
+            gates.Move(delta);
+        }
     }
 
     private void CreateInterface()

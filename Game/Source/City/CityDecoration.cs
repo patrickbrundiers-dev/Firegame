@@ -10,6 +10,9 @@ namespace FireCommand.Game.City;
 /// <summary>Verteilt Bäume, Büsche und Straßenmöbel. Gleicher Startwert ergibt immer dieselbe Stadt.</summary>
 public sealed class CityDecoration
 {
+    /// <summary>Eigene Kollisionsebene: Stämme und Pfosten versperren Personen den Weg, fangen aber keine Mausklicks ab.</summary>
+    public const uint ObstacleLayer = 4;
+
     private const int Seed = 112;
     private const float TreeSpacing = 15;
     private const float LampSpacing = 34;
@@ -19,6 +22,7 @@ public sealed class CityDecoration
     private readonly Random _random = new(Seed);
     private readonly Scatter _scatter = new();
     private readonly List<MapPoint> _trees = new();
+    private readonly StaticBody3D _obstacles = new() { Name = "Hindernisse", CollisionLayer = ObstacleLayer, CollisionMask = 0 };
     private readonly CityLayout _layout;
     private readonly GroundPlan _plan;
 
@@ -47,8 +51,15 @@ public sealed class CityDecoration
         decoration.PlantBuildings();
         decoration.PlantSurroundings();
         foreach (MapArea lot in plan.Lots)
-            decoration._scatter.Add("Schild", new MapPoint(lot.West - 0.6, lot.Center.Z).ToWorld(), 0);
-        return decoration._scatter.Build("Ausstattung");
+        {
+            Vector3 place = new MapPoint(lot.West - 0.6, lot.Center.Z).ToWorld();
+            decoration._scatter.Add("Schild", place, 0);
+            decoration.Block(place, 0.15f, 0.15f);
+        }
+
+        Node3D root = decoration._scatter.Build("Ausstattung");
+        root.AddChild(decoration._obstacles);
+        return root;
     }
 
     private void LineRoads()
@@ -77,7 +88,10 @@ public sealed class CityDecoration
                 float side = lamp++ % 2 == 0 ? 1 : -1;
                 Vector3 place = from + along * at + across * side * (half + 0.55f);
                 if (_plan.IsFree(place.ToMap(), half + 0.3f, 1))
+                {
                     _scatter.Add("Laterne", place, Mathf.Atan2(across.X * side, across.Z * side));
+                    Block(place, 0.2f, 0.2f);
+                }
             }
         }
     }
@@ -119,8 +133,12 @@ public sealed class CityDecoration
         {
             foreach (double x in new[] { shop.Area.West + 3, shop.Area.East - 3 })
             {
-                _scatter.Add("Bank", new MapPoint(x, shop.Area.South - 1.2).ToWorld(), 0);
-                _scatter.Add("Muell", new MapPoint(x + 1.4, shop.Area.South - 1.0).ToWorld(), 0);
+                Vector3 bench = new MapPoint(x, shop.Area.South - 1.2).ToWorld();
+                Vector3 bin = new MapPoint(x + 1.4, shop.Area.South - 1.0).ToWorld();
+                _scatter.Add("Bank", bench, 0);
+                _scatter.Add("Muell", bin, 0);
+                Block(bench, 1.7f, 0.5f);
+                Block(bin, 0.5f, 0.5f);
             }
         }
     }
@@ -148,6 +166,7 @@ public sealed class CityDecoration
     private void PlantTree(Vector3 place, string kind, float smallest, float largest)
     {
         _trees.Add(place.ToMap());
+        Block(place, 0.4f, 0.4f);
         _scatter.Add(kind, place, AnyAngle(), Range(smallest, largest));
     }
 
@@ -155,6 +174,12 @@ public sealed class CityDecoration
     {
         for (int i = 0; i < 3; i++)
             _scatter.Add("Busch", place + new Vector3(Range(-1.2f, 1.2f), 0, Range(-1.2f, 1.2f)), AnyAngle(), Range(0.7f, 1.2f));
+    }
+
+    private void Block(Vector3 place, float width, float depth)
+    {
+        const float height = 2;
+        _obstacles.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(width, height, depth) }, Position = place + Vector3.Up * height / 2 });
     }
 
     private float AnyAngle() => Range(0, Mathf.Tau);

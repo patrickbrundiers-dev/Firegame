@@ -57,25 +57,3 @@ for z in(.62,.78): M.box((0,-.25,z),(1.7,.04,.11),'Holz',.01)
 for x in(-.65,.65): M.box((x,-.02,.22),(.07,.42,.44),'Beton',.01); M.box((x,-.24,.62),(.05,.04,.45),'Mast')
 M.join(); M=Mesh('Muell'); M.lathe((0,0,0),'z',[(.21,0),(.24,.75),(.26,.76),(.26,.82),(.15,.90),(.0005,.90)],'Tonnengruen',14); M.join()
 M=Mesh('Schild'); M.lathe((0,0,0),'z',[(.03,0),(.03,2.5),(.0005,2.5)],'Alu',8); M.box((0,.035,2.2),(.6,.02,.6),'Schild',.03); M.text('P',(0,.052,2.2),.40,'Weiss','+y'); M.join(); export(f'{OUT}/moebel.glb')
-# ---- Autos, Front +y, Länge 4,3 bis 4,5 m
-def car(name,L,rear,top):
-    M=Mesh(name); f=L/2; W=1.80; h=W/2; wr=.33
-    def ar(y,zb,r=.40,n=9): a0=np.arcsin((zb-wr)/r) if abs(zb-wr)<r else 0; return [(y+r*np.cos(k),wr+r*np.sin(k)) for k in np.linspace(a0,np.pi-a0,n)]
-    ax,rx=f-.86,-f+.80; zb=.24; belt=.88
-    M.prism([(f-.06,zb),(f,.42),(f-.03,.66),(f-.22,.76),(f-1.15,belt),(-f+(.0 if rear else .55),belt+.02),(-f+.05,belt),(-f,.60),(-f+.05,zb)]+ar(rx,zb)[::-1]+ar(ax,zb)[::-1],-h,h,'Lack',.07,3)
-    a=f-1.15; b=-f+(.12 if rear else .55); ta=a-.75; tb=b+(.30 if rear else .62); z0=belt-.02
-    def frus(zl,zh,ya,yb,ya2,yb2,w1,w2,m,bev): v=[(-w1,ya,zl),(w1,ya,zl),(w1,yb,zl),(-w1,yb,zl),(-w2,ya2,zh),(w2,ya2,zh),(w2,yb2,zh),(-w2,yb2,zh)]; o=M.raw(v,[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],m); M._bev(o.data,bev,3)
-    frus(z0,top-.03,a,b,ta,tb,h-.08,h-.24,'Glas',.05); k=.06; frus(top-.07,top,ta-k*.2,tb+k*.2,ta-.16,tb+.12,h-.235,h-.28,'Lack',.03)
-    for s in(-1,1):
-        P=lambda y0,y1,t:(s*(h-.08-.16*t+.006),y0+(y1-y0)*t,z0+(top-.05-z0)*t)
-        for q in((a,ta),(b,tb)): M.tube(P(*q,0),P(*q,1),.035,'Lack',6)
-        mid=(ta+tb)/2+.05; M.tube(P(mid,mid,0),P(mid,mid,1),.03,'Lack',6); M.tube(P(ta,ta,1),P(tb,tb,1),.03,'Lack',6)
-        for y in(a-.05,mid,b+.35): M.tube((s*(h+.001),y,.36 if y==mid else .75),(s*(h+.001),y,belt),.005,'Schwarz',4)
-        for y in(mid+.18,b+.75): M.box((s*(h+.01),y,.80),(.03,.17,.03),'Lack',.008)
-        M.box((s*(h+.09),a-.30,.98),(.20,.12,.14),'Lack',.04,seg=2)
-        M.box((s*(h-.27),f-.055,.62),(.36,.10,.13),'Scheinwerfer',.03,seg=2); M.box((s*(h-.20),-f+.03,.74),(.26,.08,.16),'Ruecklicht',.02)
-        for y in(ax,rx):
-            pr=[(.2,-.1),(.31,-.1),(wr,-.07),(wr,.07),(.31,.1),(.235,.1),(.225,.06),(.08,.085),(.0005,.09)]; M.lathe((s*(h-.12),y,wr),'x',[(r,q*s) for r,q in pr[:5]],'Gummi',22); M.lathe((s*(h-.12),y,wr),'x',[(r,q*s) for r,q in pr[4:]],'Alu',14)
-            for t in np.linspace(0,2*np.pi,5,endpoint=False): M.box((s*(h-.035),y+.15*np.cos(t),wr+.15*np.sin(t)),(.012,.06,.06),'Schwarz')
-    M.box((0,f-.02,.46),(1.05,.05,.14),'Schwarz',.015); M.box((0,f-.0,.35),(.50,.03,.10),'Weiss'); M.box((0,-f+.0,.62),(.50,.03,.10),'Weiss'); M.box((0,0,.26),(W-.3,L-.8,.12),'Schwarz'); M.join()
-reset(); standard(); car('Limousine',4.3,False,1.42); car('Kombi',4.3,True,1.47); export(f'{OUT}/autos.glb')

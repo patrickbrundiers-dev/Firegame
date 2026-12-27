@@ -6,13 +6,14 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 
 | Skript | Ergebnis |
 | --- | --- |
-| `fahrzeuge.py <Ausgabe>` | `Fahrzeuge/hlf20.glb`, `lf10.glb`, `dlk.glb` |
-| `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `autos.glb`, `laub.png`, `rauschen.png` |
+| `fahrzeuge.py <Ausgabe> [hlf20\|lf10\|dlk]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
+| `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |
+| `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `laub.png`, `rauschen.png` |
 | `effekte.py <Ausgabe>` | `Effekte/rauch.png`, `flamme.png` |
 | `spielfigur.py <Muster> <Ausgabe>`, dann `farbe.py <Muster> <Ausgabe>`, dann `rig.py <Ausgabe> <Muster>` | `Figuren/*` |
 
 `<Muster>` ist der Ordner `gp/m` aus der hochaufgelösten Muster-Einsatzkraft. Sie liegt wegen ihrer Größe nicht im Repository.
 Die Figuren brauchen außerdem die MakeHuman-Daten aus dem npm-Paket `ara3d-data` 1.4.0. Die Umgebungsvariable `ARA3D_ASSETS`
-zeigt auf dessen Ordner `assets/` (mit Schrägstrich am Ende). Die Bilder der Zivilpersonen sind im Spiel auf 1024 Pixel verkleinert.
+zeigt auf dessen Ordner `assets/` (mit Schrägstrich am Ende). Mit `PROBEN=8` rechnen die Verschattungskarten schneller und gröber. Die Bilder der Zivilpersonen sind im Spiel auf 1024 Pixel verkleinert.
 
-`teile.py`, `pack.py`, `body.py` und `pose.py` sind gemeinsame Bausteine. Herkunft und Lizenzen stehen in `Docs/ASSET_LICENSES.md`.
+`teile.py`, `lkw.py`, `pack.py`, `body.py` und `pose.py` sind gemeinsame Bausteine. Herkunft und Lizenzen stehen in `Docs/ASSET_LICENSES.md`.

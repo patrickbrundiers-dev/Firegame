@@ -1,10 +1,13 @@
 # GRAFIK – STATUS
 
-Stand: 27.12.2026, zur Abnahme. Patrick hat diese Arbeit nach Phase 6 vor den Release gezogen.
+Stand: 27.12.2026, zur Abnahme. Patrick hat diese Arbeit nach Phase 6 vor den Release gezogen und nach der ersten Fassung um Nachbesserung gebeten, vor allem um realistischere Feuerwehrautos.
 
+![Fahrzeuge an der Wache](Images/grafik-fahrzeuge.png)
+![Ausrücken](Images/grafik-ausruecken.png)
+![Aussteigen](Images/grafik-aussteigen.png)
+![Rettung](Images/grafik-rettung.png)
 ![Wohnungsbrand mit Drehleiter](Images/grafik-wohnhaus.png)
 ![Trupp beim Löschen](Images/grafik-trupp-nah.png)
-![Wache](Images/grafik-wache-nah.png)
 ![Verkehrsunfall](Images/grafik-unfall.png)
 ![Oststadt](Images/grafik-oststadt.png)
 
@@ -14,20 +17,22 @@ Stand: 27.12.2026, zur Abnahme. Patrick hat diese Arbeit nach Phase 6 vor den Re
 | Bereich | Stand |
 |---|---|
 | Einsatzkräfte | Bestätigtes Muster von 1,15 Mio. auf rund 14.000 Dreiecke vereinfacht. Haltungen: stehen, laufen, löschen, Schlauch halten, knien, Gerät einsetzen. Atemschutz nur bei Kräften mit Lehrgang, die Maske nur bei der Arbeit |
-| Fahrzeuge | HLF 20, LF 10 und DLK 23/12, je rund 11.000 bis 16.000 Dreiecke. Leiter, Korb und Stützen bewegen sich wie bisher |
-| Gebäude | Eigene Hülle für jede Gebäudeart. Flammen schlagen aus den gebauten Fenstern |
+| Fahrzeuge | HLF 20, LF 10 und DLK 23/12, je 39.000 bis 45.000 Dreiecke samt Rädern und Innenraum. Türen, Räder, Lenkung, Leiter, Korb und Stützen bewegen sich |
+| Autos | Limousine, Kombi und Kleinwagen, je rund 14.000 Dreiecke |
+| Gebäude | Eigene Hülle für jede Gebäudeart. Flammen schlagen aus den gebauten Fenstern. Die Tore der Wachen öffnen sich bei Alarm |
 | Umgebung | Gehwege, Zebrastreifen, Parkplätze, Höfe, Bäume, Laternen, Autos und Wald außerhalb der Karte |
 | Effekte | Feuerschein, Funken, Ruß, Rauch, Wasserstrahl, Sprühnebel, Blaulicht |
 
-Spielregeln, Klickflächen und Laufwege richten sich weiter nach einfachen Quadern. Neu im Weg stehen nur die geparkten Autos in den Einfahrten.
+Spielregeln, Klickflächen und Laufwege richten sich weiter nach einfachen Quadern. Neu im Weg stehen die geparkten Autos in den Einfahrten, Baumstämme, Laternen, Schilder, Bänke und Mülleimer. Ein- und Aussteigen, Tragen und Tore sind reine Darstellung und ändern den Ablauf nicht.
 
 ## Aufwand für den Rechner
-Gemessen im Übersichtsbild der ganzen Stadt ohne laufenden Einsatz: rund 1.100 Zeichenaufrufe, 420.000 Dreiecke und 105 MB Grafikspeicher. Eine Bildrate auf einem echten PC wurde noch nicht gemessen.
+Gemessen an drei Ansichten der Wache ohne laufenden Einsatz: rund 770 bis 1.700 Zeichenaufrufe, 700.000 bis 1,1 Mio. Dreiecke und 121 MB (OpenGL) bis 306 MB (Vulkan) Grafikspeicher. Eine Bildrate auf einem echten PC wurde noch nicht gemessen.
 
 ## Bekannte Grenzen
-- Räder drehen sich beim Fahren nicht, Türen und Tore öffnen sich nicht.
-- Ein- und Aussteigen, Klettern und Tragen haben keine eigene Bewegung.
-- Personen können durch Bäume, Laternen und Bänke laufen.
+- Die Fahrzeuge parken vor der Halle, nicht darin.
+- Rollläden bleiben geschlossen, Geräte werden nicht sichtbar entnommen.
+- Bewegliche Türen gibt es nur rechts, dort steigt die Besatzung ein und aus.
+- Personen können durch Büsche laufen.
 - Die Bedienoberfläche ist unverändert, sie gehört zu Phase 7.
 - Kontrollbilder für die Modelle: `Game/Tests/FigurePreview.tscn`, `VehiclePreview.tscn` und `CityPreview.tscn`.
 

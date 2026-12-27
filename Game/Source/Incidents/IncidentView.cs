@@ -24,7 +24,15 @@ public partial class IncidentView : Node3D
     private readonly Node3D _casualty = new() { Visible = false };
     private readonly Label3D _casualtyLabel = ParticleFactory.CreateLabel("Person", new Color(1f, 0.9f, 0.3f));
 
+    /// <summary>Lage der getragenen Person vor der Einsatzkraft: Kopf nach links, Gesicht nach oben.</summary>
+    private static readonly Transform3D InArms = new(new Basis(Vector3.Back, Vector3.Right, Vector3.Up), new Vector3(-0.95f, 1.12f, 0.36f));
+
+    private const double SecondsToCarry = 5;
+
     private readonly Node3D _figure = new() { Visible = false };
+    private FigureModel _civilian;
+    private FirefighterNode _carrier;
+    private double _carrySeconds;
 
     private TacticalCommands _commands;
     private IReadOnlyDictionary<string, FirefighterNode> _units;
@@ -83,6 +91,7 @@ public partial class IncidentView : Node3D
 
         ShowJets();
         ShowActivities();
+        ShowCasualty((float)delta);
         ShowSquadsInside();
     }
 
@@ -100,12 +109,55 @@ public partial class IncidentView : Node3D
         }
         else if (notice == IncidentNotice.PersonRescued)
         {
-            _casualty.Position = _vehicles.TryGetValue(id, out VehicleNode ladder)
-                ? ladder.GlobalPosition + ladder.GlobalBasis.X * 3
-                : Incident.Entrance.ToWorld() + new Vector3(-3, 0, 1);
+            if (_vehicles.TryGetValue(id, out VehicleNode ladder))
+            {
+                _figure.Transform = Transform3D.Identity;
+                _casualty.Position = ladder.GlobalPosition + ladder.GlobalBasis.X * 3;
+            }
+            else
+            {
+                _carrier = _units.Values.First(unit => unit.Unit.SquadId == id);
+                _carrySeconds = SecondsToCarry;
+            }
+
             _figure.Visible = true;
             _casualty.Visible = true;
         }
+    }
+
+    /// <summary>Die Person wartet am Fenster, fährt im Korb mit oder wird ins Freie getragen und dort abgesetzt.</summary>
+    private void ShowCasualty(float delta)
+    {
+        CasualtyState? state = Incident.Casualty?.State;
+        FigureActivity activity = state == CasualtyState.Rescued ? FigureActivity.Sit : FigureActivity.Idle;
+        string ladderId = _commands.Operations.RescueLadder;
+        if (ladderId != null)
+        {
+            _casualty.Position = Vector3.Zero;
+            _figure.GlobalTransform = _vehicles[ladderId].BasketPlace;
+            _figure.Visible = true;
+            _casualty.Visible = true;
+        }
+        else if (_carrier != null)
+        {
+            _carrySeconds -= delta;
+            if (_carrySeconds > 0 && _carrier.Visible)
+            {
+                _casualty.Position = Vector3.Zero;
+                _figure.GlobalTransform = _carrier.FigureTransform * InArms;
+                activity = FigureActivity.BeCarried;
+            }
+            else
+            {
+                _casualty.Position = _carrier.GlobalPosition + _carrier.FigureTransform.Basis.Z * 1.1f;
+                _figure.Transform = Transform3D.Identity;
+                _carrier = null;
+                activity = FigureActivity.Sit;
+            }
+        }
+
+        if (_figure.Visible)
+            _civilian.Animate(activity, 0, delta);
     }
 
     private void ShowJets()
@@ -146,6 +198,9 @@ public partial class IncidentView : Node3D
                 _units[task.UnitIds[i]].ShowActivity(i == 0 ? first : second, focus);
             }
         }
+
+        if (_carrier != null && busy.Add(_carrier.Unit.Id))
+            _carrier.ShowActivity(FigureActivity.Carry, _carrier.GlobalPosition * 2 - Incident.Area.Center.ToWorld());
 
         foreach ((string id, FirefighterNode node) in _units)
         {
@@ -251,7 +306,8 @@ public partial class IncidentView : Node3D
     {
         AddChild(_casualty);
         _casualty.AddChild(_figure);
-        _figure.AddChild(FigureModel.CreateCivilian(Incident.Scenario.Id.Length));
+        _civilian = FigureModel.CreateCivilian(Incident.Scenario.Id.Length);
+        _figure.AddChild(_civilian);
         _casualtyLabel.Position = Vector3.Up * 3;
         _casualty.AddChild(_casualtyLabel);
     }

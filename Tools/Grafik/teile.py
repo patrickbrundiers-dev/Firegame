@@ -9,8 +9,11 @@ def mat(n,rgb,rough=.5,metal=0.,emit=None):
     if emit: b.inputs['Emission Color'].default_value=(*emit,1); b.inputs['Emission Strength'].default_value=1
     m.use_backface_culling=True; MATS[n]=m
 def standard():
-    mat('Lack',(.52,.010,.008),.24); mat('Weiss',(.78,.78,.76),.35); mat('Schwarz',(.018,.018,.02),.55); mat('Glas',(.012,.017,.022),.06,.0); mat('Alu',(.52,.53,.55),.38,.75); mat('Stahl',(.30,.31,.33),.45,.6)
-    mat('Gelb',(.62,.80,.03),.45); mat('Gummi',(.014,.014,.014),.9); mat('Scheinwerfer',(.9,.9,.88),.12,0,(1,.95,.85)); mat('Ruecklicht',(.45,.01,.005),.25,0,(.5,.01,.005)); mat('Blaulicht',(.01,.05,.55),.12); mat('Blinker',(.8,.25,.01),.25); mat('Fuge',(.03,.002,.002),.8)
+    """Farben in linearen Werten, Rot nach RAL 3000, Leuchtgelb nach RAL 1026."""
+    mat('Lack',(.47,.014,.010),.22); mat('Weiss',(.76,.76,.74),.32); mat('Schwarz',(.016,.016,.018),.55); mat('Dunkelgrau',(.055,.057,.062),.5); mat('Glas',(.012,.017,.022),.06); mat('Scheibe',(.02,.03,.035),.04); mat('Spiegel',(.55,.6,.65),.03,1.)
+    mat('Alu',(.50,.51,.53),.36,.8); mat('Riffel',(.36,.37,.39),.42,.75); mat('Stahl',(.22,.23,.25),.45,.6); mat('Chrom',(.72,.73,.75),.12,1.); mat('Felge',(.40,.41,.43),.38,.7); mat('Rollladen',(.42,.43,.45),.40,.7)
+    mat('Gelb',(.70,.62,.02),.45); mat('Leuchtgelb',(.60,.84,.02),.40); mat('Leuchtrot',(.80,.045,.012),.40); mat('Gummi',(.016,.016,.017),.88); mat('Unterboden',(.012,.012,.013),.95); mat('Innen',(.045,.045,.05),.85); mat('Sitz',(.03,.035,.05),.9); mat('Schlauch',(.62,.52,.30),.9)
+    mat('Scheinwerfer',(.85,.88,.92),.08,0,(1,.95,.85)); mat('Ruecklicht',(.42,.008,.005),.18,0,(.5,.01,.005)); mat('Blaulicht',(.01,.05,.55),.10); mat('Blinker',(.75,.22,.01),.2); mat('Fuge',(.02,.004,.004),.8); mat('Plakette',(.02,.06,.45),.4)
 class Mesh:
     def __init__(s,name): s.name=name; s.o=[]
     def raw(s,v,f,m,smooth=False,loc=(0,0,0)):
@@ -43,5 +46,5 @@ class Mesh:
         bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in s.o]; bpy.context.view_layer.objects.active=s.o[0]; bpy.ops.object.join() if len(s.o)>1 else None; o=bpy.context.view_layer.objects.active; bpy.ops.object.transform_apply(location=True); o.name=s.name; o.data.name=s.name
         o.data.shade_smooth(); bpy.ops.object.shade_smooth_by_angle(angle=np.radians(32)); me=o.data
         mo=o.modifiers.new('t','TRIANGULATE'); bpy.ops.object.modifier_apply(modifier='t'); print(s.name,len(me.polygons)); return o
-def export(path):
-    bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_yup=True,export_materials='EXPORT',export_animations=False,export_texcoords=False,export_image_format='NONE')
+def export(path,uv=False):
+    bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',export_yup=True,export_materials='EXPORT',export_animations=False,export_texcoords=uv,export_image_format='NONE')

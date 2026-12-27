@@ -31,7 +31,7 @@ public partial class CarBody : StaticBody3D
         {
             var position = new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z);
             float angle = !crashed ? 0 : cell.Column % 2 == 0 ? -WreckAngle : Mathf.Pi + WreckAngle * 2;
-            cars.Add(Create(incident.Site.Id, position.ToWorld(), angle, Paints[cell.Column % Paints.Length]));
+            cars.Add(Create(incident.Site.Id, position.ToWorld(), angle, cell.Column));
         }
 
         return cars;
@@ -40,8 +40,9 @@ public partial class CarBody : StaticBody3D
     /// <summary>Verrußt den Lack mit fortschreitendem Brand.</summary>
     public void ShowDamage(FireCell cell) => _paint.AlbedoColor = _color.Lerp(Soot, Mathf.Min(1, (float)(1 - cell.Fuel) * 3));
 
-    private static CarBody Create(string siteId, Vector3 position, float angle, Color color)
+    private static CarBody Create(string siteId, Vector3 position, float angle, int index)
     {
+        Color color = Paints[index % Paints.Length];
         var car = new CarBody
         {
             Position = position,
@@ -56,7 +57,7 @@ public partial class CarBody : StaticBody3D
             Position = Vector3.Up * (CarModel.Height / 2)
         });
 
-        car.AddChild(CarModel.Create(car._paint, color.B > 0.5f));
+        car.AddChild(CarModel.Create(car._paint, index));
         return car;
     }
 }

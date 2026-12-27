@@ -12,7 +12,15 @@ public enum FigureActivity
     /// <summary>Arbeitet kniend am Boden, etwa am Hydranten.</summary>
     Kneel,
     /// <summary>Arbeitet gebückt mit schwerem Gerät.</summary>
-    UseTool
+    UseTool,
+    /// <summary>Steigt über Tritte in ein Fahrzeug oder heraus.</summary>
+    Climb,
+    /// <summary>Trägt eine Person auf den Armen.</summary>
+    Carry,
+    /// <summary>Wird getragen, der Rücken liegt auf fremden Armen.</summary>
+    BeCarried,
+    /// <summary>Sitzt mit angezogenen Beinen am Boden.</summary>
+    Sit
 }
 
 /// <summary>
@@ -71,6 +79,41 @@ public struct FigurePose
                     ThighLeft = new Vector3(-0.75f, 0, 0.12f), ShinLeft = new Vector3(0.85f, 0, 0), FootLeft = new Vector3(-0.1f, 0, 0),
                     ThighRight = new Vector3(-0.10f, 0, -0.12f), ShinRight = new Vector3(0.65f, 0, 0), FootRight = new Vector3(-0.25f, 0, 0)
                 };
+            case FigureActivity.Climb:
+                float step = Mathf.Sin(time * 6.5f);
+                float up = Mathf.Max(0, step);
+                float down = Mathf.Max(0, -step);
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.12f, 0, 0), Chest = new Vector3(0.08f, step * 0.08f, 0), Head = new Vector3(-0.15f, 0, 0),
+                    UpperArmLeft = new Vector3(-1.5f - 0.5f * down, 0, 0), LowerArmLeft = new Vector3(-0.7f + 0.3f * down, 0, 0),
+                    UpperArmRight = new Vector3(-1.5f - 0.5f * up, 0, 0), LowerArmRight = new Vector3(-0.7f + 0.3f * up, 0, 0),
+                    ThighLeft = new Vector3(-0.15f - 1.05f * up, 0, 0), ShinLeft = new Vector3(0.2f + 1.2f * up, 0, 0), FootLeft = new Vector3(-0.1f * up, 0, 0),
+                    ThighRight = new Vector3(-0.15f - 1.05f * down, 0, 0), ShinRight = new Vector3(0.2f + 1.2f * down, 0, 0), FootRight = new Vector3(-0.1f * down, 0, 0)
+                };
+            case FigureActivity.Carry:
+                return new FigurePose
+                {
+                    Belly = new Vector3(-0.08f, 0, 0), Chest = new Vector3(-0.06f + breath, 0, 0), Head = new Vector3(0.15f, 0, 0),
+                    UpperArmLeft = new Vector3(-0.45f, 0, 0.15f), LowerArmLeft = new Vector3(-1.05f, 0, 0),
+                    UpperArmRight = new Vector3(-0.45f, 0, -0.15f), LowerArmRight = new Vector3(-1.05f, 0, 0),
+                    ThighLeft = new Vector3(-0.12f, 0, 0.06f), ShinLeft = new Vector3(0.15f, 0, 0), ThighRight = new Vector3(0.05f, 0, -0.06f), ShinRight = new Vector3(0.1f, 0, 0)
+                };
+            case FigureActivity.BeCarried:
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.25f, 0, 0), Chest = new Vector3(0.2f, 0, 0), Head = new Vector3(-0.1f, 0.2f, 0),
+                    UpperArmLeft = new Vector3(-0.5f, 0, 0), LowerArmLeft = new Vector3(-1.2f, -0.5f, 0), UpperArmRight = new Vector3(-0.4f, 0, 0), LowerArmRight = new Vector3(-1.1f, 0.5f, 0),
+                    ThighLeft = new Vector3(-0.95f, 0, 0), ShinLeft = new Vector3(1.35f, 0, 0), ThighRight = new Vector3(-0.85f, 0, 0), ShinRight = new Vector3(1.25f, 0, 0)
+                };
+            case FigureActivity.Sit:
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.18f, 0, 0), Chest = new Vector3(0.2f + breath, 0, 0), Head = new Vector3(0.1f + sway, sway * 2, 0),
+                    UpperArmLeft = new Vector3(-0.95f, 0, 0.1f), LowerArmLeft = new Vector3(-0.45f, -0.2f, 0), UpperArmRight = new Vector3(-0.95f, 0, -0.1f), LowerArmRight = new Vector3(-0.45f, 0.2f, 0),
+                    ThighLeft = new Vector3(-2.2f, 0, 0.1f), ShinLeft = new Vector3(1.38f, 0, 0), FootLeft = new Vector3(0.75f, 0, 0),
+                    ThighRight = new Vector3(-2.1f, 0, -0.1f), ShinRight = new Vector3(1.28f, 0, 0), FootRight = new Vector3(0.75f, 0, 0)
+                };
             default:
                 return new FigurePose
                 {
@@ -101,6 +144,16 @@ public struct FigurePose
         };
         (pose.ThighLeft, pose.ShinLeft, pose.FootLeft) = Leg(cycle, swing, effort);
         (pose.ThighRight, pose.ShinRight, pose.FootRight) = Leg(cycle + Mathf.Pi, swing, effort);
+        return pose;
+    }
+
+    /// <summary>Übernimmt Arme und Rücken der Haltung und behält die Schritte bei.</summary>
+    public readonly FigurePose WithUpperBodyOf(in FigurePose other)
+    {
+        FigurePose pose = this;
+        (pose.Belly, pose.Chest, pose.Head) = (other.Belly, other.Chest, other.Head);
+        (pose.UpperArmLeft, pose.LowerArmLeft, pose.HandLeft) = (other.UpperArmLeft, other.LowerArmLeft, other.HandLeft);
+        (pose.UpperArmRight, pose.LowerArmRight, pose.HandRight) = (other.UpperArmRight, other.LowerArmRight, other.HandRight);
         return pose;
     }
 

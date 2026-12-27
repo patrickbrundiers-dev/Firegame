@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using FireCommand.Domain.World;
 using Godot;
 
@@ -9,8 +10,6 @@ public sealed class BuildingBuilder
 {
     private const float RoofOverhang = 0.55f;
     private const float ParapetHeight = 0.45f;
-    private const float GateWidth = 4.4f;
-    private const float GateHeight = 4.3f;
 
     private readonly SurfaceBuilder _surfaces = new();
     private readonly Node3D _signs = new() { Name = "Schilder" };
@@ -115,8 +114,8 @@ public sealed class BuildingBuilder
 
     private void BuildStation()
     {
-        AddWalls(CityMaterials.StationWall);
-        AddPlinth(0.5f);
+        AddWalls(CityMaterials.StationWall, South, North, West);
+        AddPlinth(0.5f, South, North, West);
         AddFlatRoof(CityMaterials.Red);
         foreach (Facade side in new[] { South, North, West })
         {
@@ -129,24 +128,8 @@ public sealed class BuildingBuilder
             Box(side, CityMaterials.Red, 0, _plan.FloorHeight, 0.05f, side.Width, 0.35f, 0.10f);
         }
 
-        // Die Tore liegen in der Flucht der Stellplätze, dazwischen ein drittes.
         Facade front = East;
-        foreach (float z in new[] { -6f, 0f, 6f })
-        {
-            Box(front, CityMaterials.Red, z, GateHeight / 2 + 0.15f, 0.12f, GateWidth + 0.7f, GateHeight + 0.6f, 0.24f);
-            Box(front, CityMaterials.White, z, GateHeight / 2, 0.22f, GateWidth, GateHeight, 0.12f);
-            for (int row = 0; row < 5; row++)
-            {
-                float y = (row + 0.5f) * GateHeight / 5;
-                Box(front, CityMaterials.Metal, z, row * GateHeight / 5 + 0.02f, 0.29f, GateWidth, 0.05f, 0.04f);
-                if (row is 2 or 3)
-                {
-                    for (int pane = 0; pane < 4; pane++)
-                        AddPane(front, z + (pane - 1.5f) * GateWidth / 4, y, new Vector2(GateWidth / 4 - 0.16f, GateHeight / 5 - 0.18f), 0.295f, shop: true);
-                }
-            }
-        }
-
+        AddGateFront(front);
         foreach (float z in new[] { -9f, -3f, 3f, 9f })
             AddWindow(front, z, _walls - 1.7f, new Vector2(2.4f, 1.2f), CityMaterials.Anthracite, 0, true);
         AddDoor(front, 10.2f, 1.1f, 2.2f, CityMaterials.Anthracite, canopy: true);
@@ -168,6 +151,63 @@ public sealed class BuildingBuilder
         AddSkylights(3, 9);
         AddVent(new Vector3(_width * 0.3f, 0, -_depth * 0.28f), 2.2f);
         AddVent(new Vector3(_width * 0.02f, 0, _depth * 0.3f), 1.6f);
+    }
+
+    /// <summary>Wand mit offenen Toröffnungen und der Fahrzeughalle dahinter. Die Tore selbst sind beweglich, siehe <see cref="StationGates"/>.</summary>
+    private void AddGateFront(Facade front)
+    {
+        const float hallDepth = 13;
+        const float hallHeight = 5.4f;
+        const float half = StationGates.Width / 2;
+        void Wall(Material material, float left, float right, float bottom, float top, float offset, bool inside = false)
+        {
+            Vector3 a = front.At(inside ? right : left, bottom, offset);
+            Vector3 b = front.At(inside ? left : right, bottom, offset);
+            Vector3 up = Vector3.Up * (top - bottom);
+            _surfaces.Quad(material, a, b, b + up, a + up);
+        }
+
+        float edge = -front.Width / 2;
+        foreach (float place in StationGates.Places.Append(front.Width / 2 + half))
+        {
+            float width = place - half - edge;
+            Wall(CityMaterials.StationWall, edge, place - half, 0, StationGates.Height, 0);
+            Wall(CityMaterials.White, edge, place - half, 0, StationGates.Height, -0.3f, inside: true);
+            Box(front, CityMaterials.Plinth, edge + width / 2, 0.25f, 0.02f, width, 0.5f, 0.04f);
+            edge = place + half;
+        }
+
+        Wall(CityMaterials.StationWall, -front.Width / 2, front.Width / 2, StationGates.Height, _walls, 0);
+        Wall(CityMaterials.White, -front.Width / 2, front.Width / 2, StationGates.Height, hallHeight, -0.3f, inside: true);
+        foreach (float place in StationGates.Places)
+        {
+            foreach (float side in new[] { -1f, 1f })
+                Box(front, CityMaterials.Red, place + side * (half + 0.16f), StationGates.Height / 2, 0, 0.34f, StationGates.Height, 0.5f);
+            Box(front, CityMaterials.Red, place, StationGates.Height + 0.2f, 0, StationGates.Width + 0.66f, 0.4f, 0.5f);
+        }
+
+        // Halle: Boden, Decke, Wände, dazu Spinde und Regale an der Rückwand
+        float inner = front.Width / 2 - 0.3f;
+        Vector3 Corner(float x, float y, float depth) => front.At(x, y, -depth);
+        _surfaces.Quad(CityMaterials.Lot, Corner(-inner, 0.03f, 0), Corner(inner, 0.03f, 0), Corner(inner, 0.03f, hallDepth), Corner(-inner, 0.03f, hallDepth));
+        _surfaces.Quad(CityMaterials.White, Corner(-inner, hallHeight, hallDepth), Corner(inner, hallHeight, hallDepth), Corner(inner, hallHeight, 0), Corner(-inner, hallHeight, 0));
+        _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, hallDepth), Corner(inner, 0, hallDepth), Corner(inner, hallHeight, hallDepth), Corner(-inner, hallHeight, hallDepth));
+        _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, 0), Corner(-inner, 0, hallDepth), Corner(-inner, hallHeight, hallDepth), Corner(-inner, hallHeight, 0));
+        _surfaces.Quad(CityMaterials.White, Corner(inner, 0, hallDepth), Corner(inner, 0, 0), Corner(inner, hallHeight, 0), Corner(inner, hallHeight, hallDepth));
+        for (int i = 0; i < 18; i++)
+        {
+            float x = (i - 8.5f) * 1.2f;
+            Box(front, i % 6 == 5 ? CityMaterials.Anthracite : CityMaterials.Red, x, 1.05f, -hallDepth + 0.35f, 1.12f, 2.1f, 0.6f);
+            Box(front, CityMaterials.Metal, x + 0.4f, 1.1f, -hallDepth + 0.67f, 0.05f, 0.25f, 0.04f);
+        }
+
+        foreach (float place in StationGates.Places)
+        {
+            foreach (float side in new[] { -1.7f, 1.7f })
+                _surfaces.Quad(CityMaterials.Marking, Corner(place + side - 0.07f, 0.05f, 0.4f), Corner(place + side + 0.07f, 0.05f, 0.4f),
+                    Corner(place + side + 0.07f, 0.05f, hallDepth - 2), Corner(place + side - 0.07f, 0.05f, hallDepth - 2));
+            Box(front, CityMaterials.Lamp, place, hallHeight - 0.08f, -hallDepth / 2, 0.3f, 0.08f, 7);
+        }
     }
 
     private void BuildHall()
@@ -273,9 +313,11 @@ public sealed class BuildingBuilder
         };
     }
 
-    private void AddWalls(Material material)
+    private void AddWalls(Material material) => AddWalls(material, South, North, East, West);
+
+    private void AddWalls(Material material, params Facade[] sides)
     {
-        foreach (Facade side in new[] { South, North, East, West })
+        foreach (Facade side in sides)
         {
             Vector3 half = side.Right * side.Width / 2;
             Vector3 up = Vector3.Up * _walls;
@@ -283,9 +325,11 @@ public sealed class BuildingBuilder
         }
     }
 
-    private void AddPlinth(float height)
+    private void AddPlinth(float height) => AddPlinth(height, South, North, East, West);
+
+    private void AddPlinth(float height, params Facade[] sides)
     {
-        foreach (Facade side in new[] { South, North, East, West })
+        foreach (Facade side in sides)
             Box(side, CityMaterials.Plinth, 0, height / 2, 0.02f, side.Width + 0.08f, height, 0.04f);
     }
 

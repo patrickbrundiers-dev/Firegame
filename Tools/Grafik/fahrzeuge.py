@@ -1,141 +1,212 @@
-"""Eigene Entwürfe für HLF 20, LF 10 und Drehleiter, ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe>"""
+"""Eigene Entwürfe für HLF 20, LF 10 und Drehleiter, ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe> [Name ...]"""
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from teile import *
-OUT=sys.argv[1]; WR=.50
-def arc(yc,zb,r,n=9):    # Radausschnitt, von vorn nach hinten, am unteren Rand zb
-    a0=np.arcsin((zb-WR)/r); t=np.linspace(a0,np.pi-a0,n); return [(yc+r*np.cos(k),WR+r*np.sin(k)) for k in t]
-def wheel(M,x,y,tw=.30,dual=False):
-    sg=np.sign(x); pr=[(.27,-tw/2),(.44,-tw/2),(.49,-tw/2+.035),(WR,-tw/2+.08),(WR,tw/2-.08),(.49,tw/2-.035),(.44,tw/2),(.29,tw/2)]
-    M.lathe((x,y,WR),'x',pr if sg>0 else [(r,-h) for r,h in pr],'Gummi',28)
-    rim=[(.30,tw/2-.005),(.285,tw/2-.05),(.24,tw/2-(.13 if dual else .06)),(.15,tw/2-(.13 if dual else .02)),(.13,tw/2-.01),(.10,tw/2+.03),(.0005,tw/2+.035)]; M.lathe((x,y,WR),'x',[(r,h*sg) for r,h in rim],'Alu',20)
-    for k in np.linspace(0,2*np.pi,8,endpoint=False): M.lathe((x+sg*(tw/2-(.13 if dual else .03)),y+.195*np.cos(k),WR+.195*np.sin(k)),'x',[(.016,0),(.016,.03*sg),(.0005,.032*sg)],'Stahl',6)
-def poly_panel(M,pts,x,m,t=.012):
-    sg=np.sign(x); M.prism(pts,x,x+sg*t,m,0)
-def cab(M,L,W,yb,top,ax,crew,low=False):
-    f=L/2; h=W/2; zb=.62
-    pr=[(f-.02,zb),(f,1.0),(f-.02,1.52),(f-.24,top-.24),(f-.42,top-.05),(f-.62,top),(yb,top),(yb,zb)]+arc(ax,zb,.64)[::-1]
-    M.prism(pr,-h,h,'Lack',.07,3)
-    # Frontscheibe leicht gewölbt aus drei Feldern
-    zs,zt=1.56,top-.28; sl=(.22)/(top-.24-1.52); ys=lambda z:f-.02-(z-1.52)*sl
-    for a,b,d in((-h+.10,-h+.36,1),(-h+.36,h-.36,0),(h-.36,h-.10,-1)):
-        ya=lambda x:.006-.05*max(0,(abs(x)-(h-.36))/.26); M.raw([(a,ys(zs)+ya(a),zs),(b,ys(zs)+ya(b),zs),(b,ys(zt)+ya(b),zt),(a,ys(zt)+ya(a),zt),(a,ys(zs)-.05,zs),(b,ys(zs)-.05,zs),(b,ys(zt)-.05,zt),(a,ys(zt)-.05,zt)],[(0,3,2,1),(3,7,6,2),(0,1,5,4)],'Glas')
-    M.box((0,ys(zs)+.015,zs-.03),(W-.18,.05,.05),'Schwarz',.01)
-    for x in(-.45,.35): M.tube((x,ys(zs)+.03,zs),(x+.42,ys(zs+.30)+.028,zs+.33),.010,'Schwarz',5)
-    # Front: Grill, Stoßfänger, Leuchten
-    M.box((0,f+.0,1.32),(W-.46,.05,.20),'Schwarz',.012); 
-    for z in(1.265,1.32,1.375): M.box((0,f+.03,z),(W-.52,.02,.016),'Stahl')
-    M.text('FEUERWEHR',(0,f+.018,1.12),.125,'Weiss','+y',1.25)
-    M.box((0,f+.02,.76),(W+.01,.30,.36),'Weiss',.05,seg=2); M.box((0,f+.165,.70),(1.15,.02,.14),'Schwarz',.005); M.box((0,f+.175,.86),(.52,.015,.11),'Weiss'); M.box((0,f+.05,.56),(W-.3,.2,.07),'Schwarz',.02)
+from lkw import *
+OUT=sys.argv[1]
+
+def chassis(M,W,L,ax,rx,front_end):
     for s in(-1,1):
-        M.box((s*(h-.27),f+.165,.80),(.40,.04,.19),'Schwarz',.015); M.lathe((s*(h-.21),f+.18,.80),'y',[(.075,0),(.075,.012),(.055,.02),(.0005,.022)],'Scheinwerfer',16); M.lathe((s*(h-.37),f+.18,.80),'y',[(.055,0),(.055,.012),(.0005,.018)],'Scheinwerfer',14); M.box((s*(h-.03),f+.13,.80),(.05,.10,.13),'Blinker',.01)
-    # Seiten: Fenster, Türen, Tritte, Spiegel
-    dw=1.02; y0=f-.40; doors=[(y0,y0-dw)]+([(y0-dw-.10,yb+.16)] if crew else [])
-    for s in(-1,1):
-        x=s*(h+.001)
-        for i,(a,b) in enumerate(doors):
-            zt2=top-.26; zlo=1.56; pts=[(a-.02,zlo),(a-.02-(.17 if i==0 else 0),zt2),(b+.06,zt2),(b+.06,zlo)]; poly_panel(M,pts,x,'Glas')
-            for (p,q) in(((a+.02,.74 if i==0 else 1.18),(a+.02-(.16 if i==0 else 0),top-.17)),((b,1.18),(b,top-.17))): M.tube((x,p[0],p[1]),(x,q[0],q[1]),.007,'Fuge',4)
-            M.tube((x,a+.02-(.16 if i==0 else 0),top-.17),(x,b,top-.17),.007,'Fuge',4); M.box((x+s*.014,b+.16,1.44),(.03,.17,.035),'Schwarz',.008); M.tube((x+s*.03,b-.05,1.0),(x+s*.03,b-.05,1.75),.013,'Alu',6)
-        for z in(.47,.70): M.box((s*(h-.10),f-.42,z),(.20,.40,.035),'Alu')
-        M.tube((s*h,f-.10,top-.18),(s*(h+.24),f+.10,top-.22),.016,'Schwarz',6); M.tube((s*h,f-.05,1.62),(s*(h+.24),f+.10,1.66),.016,'Schwarz',6); M.box((s*(h+.25),f+.10,top-.45),(.20,.07,.42),'Schwarz',.03,seg=2); M.box((s*(h+.25),f+.062,top-.45),(.16,.006,.36),'Glas')
-        M.box((s*(h+.002),(f-.25+yb)/2,1.26),(.012,f-.25-yb,.035),'Gelb')
-    M.box((0,yb-.05,1.6),(W-.5,.10,1.6),'Schwarz')
-    return zb
-def stripes(M,W,ya,yb,z0,z1):
-    for s in(-1,1): M.box((s*(W/2+.004),(ya+yb)/2,z0),(.012,ya-yb,.05),'Gelb'); M.box((s*(W/2+.004),(ya+yb)/2,(z0+z1)/2+.06),(.010,ya-yb,z1-z0),'Weiss')
-def beacons(L,W,top,rear,zr,low=False):
-    for i,s in enumerate((-1,1)):
-        B=Mesh(f'Blaulicht{i}'); y=L/2-.95; B.box((s*.66,y,top+.115),(.62,.30,.15),'Blaulicht',.045,seg=3); B.box((s*.62,L/2+.035,1.32),(.17,.03,.07),'Blaulicht',.01)
-        B.box((s*(W/2-.16),rear-.01,zr),(.16,.05,.10),'Blaulicht',.015); B.join()
-def shutter(M,s,W,ya,yb,z0,z1):
-    n=int((z1-z0)/.075); v=[];f=[]; x=s*(W/2+.0); 
-    for i in range(n):
-        a=z0+(z1-z0)*i/n; b=z0+(z1-z0)*(i+1)/n
-        for z,o in((a,.002),(a+.012,.016),(b-.012,.016),(b,.002)): v+=[(x+s*o,ya,z),(x+s*o,yb,z)]
-    k=len(v)//2; f=[(2*i,2*i+1,2*i+3,2*i+2) if s>0 else (2*i,2*i+2,2*i+3,2*i+1) for i in range(k-1)]; M.raw(v,[q[::-1] for q in f],'Alu')
-    for y in(ya+.02,yb-.02): M.box((x+s*.014,y,(z0+z1)/2),(.035,.045,z1-z0+.06),'Alu')
-    M.box((x+s*.016,(ya+yb)/2,z1+.03),(.04,ya-yb,.06),'Alu',.01); M.box((x+s*.028,(ya+yb)/2,z0+.09),(.03,(ya-yb)*.5,.03),'Schwarz')
+        M.box((s*.40,(front_end-L/2+.2)/2,.80),(.08,front_end+L/2-.2,.24),'Unterboden'); M.box((s*.40,ax,.62),(.09,1.5,.05),'Unterboden'); M.box((s*.40,rx,.62),(.09,1.5,.06),'Unterboden')
+    for y in(ax,rx): M.tube((-W/2+.35,y,WR),(W/2-.35,y,WR),.075,'Unterboden',10)
+    M.lathe((0,rx,WR),'x',[(.0005,-.24),(.17,-.17),(.21,0),(.17,.17),(.0005,.24)],'Unterboden',14); M.tube((0,rx,WR),(0,ax-.4,.72),.05,'Unterboden',8)
+    for s in(-1,1):    # Schmutzfänger hinten
+        M.box((s*(W/2-.36),rx-.70,.44),(.58,.02,.42),'Gummi')
+
+def shutter(M,s,W,ya,yb,z0,z1,depth=.05):
+    """Rollladen in seiner Nische, mit Führungsschienen, Griffstange und Schloss."""
+    x=s*(W/2-depth); n=int(round((z1-z0-.10)/.062)); zs=np.linspace(z0+.10,z1,n+1); v=[]
+    for a,b in zip(zs[:-1],zs[1:]):
+        d=b-a
+        for z,o in((a,-.007),(a+.10*d,.004),(a+.35*d,.011),(a+.65*d,.011),(a+.90*d,.004),(b,-.007)): v+=[(x+s*o,ya,z),(x+s*o,yb,z)]
+    k=len(v)//2; M.raw(v,[(2*i,2*i+1,2*i+3,2*i+2)[::1 if s<0 else -1] for i in range(k-1)],'Rollladen')
+    M.box((x+s*.004,(ya+yb)/2,z0+.05),(.030,ya-yb,.10),'Alu',.006)
+    for y in(ya-.018,yb+.018): M.box((x+s*.022,y,(z0+z1)/2),(.045,.036,z1-z0),'Alu',.004)
+    M.tube((x+s*.048,ya-.10,z0+.055),(x+s*.048,yb+.10,z0+.055),.013,'Schwarz',8); M.box((x+s*.024,(ya+yb)/2,z0+.055),(.03,.09,.05),'Schwarz',.008)
+
+def shell(M,W,ya,r,roof,rx,floor,niches,skirt=.52,arch=.66):
+    """Aufbau als Körper mit gerundeten Kanten, Radausschnitt und Nischen."""
+    a0=np.arcsin((skirt-WR)/arch); t=np.linspace(a0,np.pi-a0,22); prof=[(ya,skirt),(ya,roof),(r,roof),(r,skirt+.10)]+([(r+.45,skirt)] if rx-arch-r>.6 else [])+[(rx-arch*np.cos(k),WR+arch*np.sin(k)) for k in t]
+    o=M.prism(prof,-W/2,W/2,'Lack',.035,3); M.o.remove(o)
+    for c,size in niches: q=M.box(c,size,'Alu'); M.o.remove(q); boolean(o,q,'DIFFERENCE')
+    M.o.append(o)
+    for s in(-1,1): arch_trim(M,s,W/2,rx,arch,skirt,.045)
+    # Aluminiumprofile an den senkrechten Kanten
+    return o
+
+def chevrons(M,cx,y,z0,z1,w,s):
+    """Schräge Warnstreifen am Heck in Leuchtgelb und Leuchtrot."""
+    st=.17; n=int((z1-z0+w)/st)+2; M.box((cx,y+.004,(z0+z1)/2),(w,.008,z1-z0),'Leuchtgelb')
+    for i in range(0,n,2):
+        b=z0-w+i*st; P=[(-w/2,b if s>0 else b+w),(w/2,b+w if s>0 else b),(w/2,(b+w if s>0 else b)+st),(-w/2,(b if s>0 else b+w)+st)]
+        for ax_,lim,sg in((1,z0,1),(1,z1,-1)):
+            Q=[]
+            for p,q in zip(P,P[1:]+P[:1]):
+                ip,iq=sg*(p[1]-lim)>=0,sg*(q[1]-lim)>=0
+                if ip: Q.append(p)
+                if ip!=iq: k=(lim-p[1])/(q[1]-p[1]); Q.append((p[0]+k*(q[0]-p[0]),lim))
+            P=Q
+            if not P: break
+        if len(P)>2: M.raw([(cx+p,y-.003,z) for p,z in P],[tuple(range(len(P)))],'Leuchtrot')
+
 def rear_lights(M,W,r,z):
-    for s in(-1,1): M.box((s*(W/2-.18),r-.02,z),(.30,.05,.11),'Ruecklicht',.012); M.box((s*(W/2-.38),r-.02,z),(.08,.05,.11),'Blinker',.01)
-    M.box((0,r-.05,z-.17),(W-.2,.14,.10),'Schwarz',.02); M.box((0,r-.035,z),(.50,.02,.11),'Weiss')
-def chassis(M,W,L,ax,rx):
-    for s in(-1,1): M.box((s*.42,-.1,.68),(.09,L-1.0,.22),'Schwarz')
-    for y in(ax,rx): M.tube((-W/2+.3,y,WR),(W/2-.3,y,WR),.07,'Schwarz',8)
-    for s in(-1,1): wheel(M,s*(W/2-.17),ax); wheel(M,s*(W/2-.17),rx,.30,True); wheel(M,s*(W/2-.50),rx,.28,True); M.box((s*(W/2-.35),(ax+rx)/2,.60),(.5,.9,.34),'Stahl' ,.05)
-def engine(name,L,W,rear_overhang,crew_back,roof,nsh,top=2.72):
-    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.42; rx=-f+rear_overhang; yb=f-crew_back
-    cab(M,L,W,yb,top,ax,True); ya=yb-.10; r=-f+.06
-    zb=.62; M.prism([(ya,zb),(ya,roof),(r,roof),(r,zb)]+arc(rx,zb,.66)[::-1],-W/2,W/2,'Lack',.03,2)
-    span=ya-r-.10; edges=np.linspace(ya-.05,r+.05,nsh+1)
     for s in(-1,1):
-        for a,b in zip(edges[:-1],edges[1:]):
-            zl=1.22 if abs((a+b)/2-rx)<.75 else .80; shutter(M,s,W,a-.04,b+.04,zl,roof-.30)
-        M.box((s*(W/2+.004),(ya+r)/2,roof-.12),(.012,ya-r-.05,.13),'Weiss'); M.box((s*(W/2+.004),(ya+r)/2,roof-.215),(.012,ya-r-.05,.035),'Gelb')
-        M.text('FEUERWEHR',(s*(W/2+.014),(ya+r)/2,roof-.12),.10,'Lack','+x' if s>0 else '-x',1.5)
-        M.box((s*(W/2-.05),(ya+r)/2,roof+.07),(.06,ya-r-.1,.14),'Alu',.015)
-    # Türschrift
-    for s in(-1,1): M.text('112',(s*(W/2+.004),f-.95,1.40),.13,'Weiss','+x' if s>0 else '-x')
-    # Heck
-    v0=.95; z1=roof-.32; n=14; hw=W/2-.32
-    for i in range(n): a=v0+(z1-v0)*i/n; b=v0+(z1-v0)*(i+1)/n; M.box((0,r-.008,(a+b)/2),(2*hw,.022,(b-a)*.82),'Alu')
+        M.box((s*(W/2-.20),r-.030,z),(.36,.05,.15),'Schwarz',.012)
+        for k,m in enumerate(('Blinker','Ruecklicht','Ruecklicht')): M.lathe((s*(W/2-.085-k*.112),r-.055,z),'y',[(.048,.0),(.046,-.010),(.0005,-.016)],m,18)
+        M.box((s*.62,r-.02,z),(.12,.02,.10),'Leuchtrot',.0)
+    M.box((0,r-.06,z-.21),(W-.16,.12,.13),'Dunkelgrau',.02); M.box((0,r-.05,z),(.54,.015,.115),'Schwarz',.004); M.box((0,r-.060,z),(.52,.006,.105),'Weiss'); M.box((-.238,r-.0635,z),(.045,.002,.10),'Plakette'); M.text('FC  112',(.02,r-.0645,z),.070,'Schwarz','-y',.36)
+    M.lathe((0,r-.12,z-.21),'z',[(.05,-.06),(.05,.06),(.0005,.06)],'Stahl',12)
+
+def reel(M,x,y,r):
+    """Fahrbare Haspel mit aufgewickeltem Schlauch am Heck."""
+    z=1.02; R=.40; w=.62
     for s in(-1,1):
-        M.box((s*(hw+.04),r-.01,(v0+z1)/2),(.07,.05,z1-v0+.05),'Alu')
-        for k in range(6): M.box((s*(W/2-.13),r-.004,1.05+k*.23),(.20,.012,.10),'Gelb' if k%2 else 'Lack')
-    M.text('FEUERWEHR',(0,r-.006,roof-.15),.12,'Weiss','-y',1.3); rear_lights(M,W,r,.80)
-    M.box((0,(ya+r)/2,roof+.02),(W-.2,ya-r-.1,.03),'Stahl')
-    # Dach: Steckleiter, Kasten, Lichtmast, Monitor
-    x0=.55; yl0,yl1=r+.05,ya-.25
+        t=np.linspace(0,2*np.pi,25)
+        for p,q in zip(t[:-1],t[1:]): M.tube((x+s*w/2,y+R*np.cos(p),z+R*np.sin(p)),(x+s*w/2,y+R*np.cos(q),z+R*np.sin(q)),.016,'Alu',5)
+        for k in range(3): c,q=np.cos(k*np.pi/3),np.sin(k*np.pi/3); M.tube((x+s*w/2,y-R*c,z-R*q),(x+s*w/2,y+R*c,z+R*q),.012,'Alu',5)
+        M.lathe((x+s*(w/2+.055),y,.62+.0),'x',[(.0005,-.03),(.17,-.03),(.19,0),(.17,.03),(.0005,.03)],'Gummi',18)
+    for i in range(6): X=x-w/2+.055+i*.102; M.lathe((X,y,z),'x',[(.12,-.05),(.29,-.046),(.325,-.02),(.325,.02),(.29,.046),(.12,.05)],'Schlauch',22)
+    M.tube((x-w/2-.04,y,z),(x+w/2+.04,y,z),.03,'Stahl',8)
+    for s in(-1,1): M.tube((x+s*.24,y-.10,z-.36),(x+s*.24,y-.38,z+.30),.017,'Lack',6)
+    M.tube((x-.24,y-.38,z+.30),(x+.24,y-.38,z+.30),.017,'Schwarz',6); M.box((x,(y+r)/2+.02,.62),(.5,r-y,.05),'Stahl')
+
+def treads(M,x0,x1,y0,y1,z):
+    """Riffelblech, angedeutet durch feine Querrippen."""
+    M.box(((x0+x1)/2,(y0+y1)/2,z),(x1-x0,abs(y1-y0),.02),'Riffel')
+    for y in np.arange(min(y0,y1)+.12,max(y0,y1)-.05,.24): M.box(((x0+x1)/2,y,z+.012),(x1-x0-.08,.03,.008),'Alu')
+
+def roof_ladder(M,x,y0,y1,z,w=.36):
     for lay in(0,1):
-        for s in(-.20,.20): M.box((x0+s,(yl0+yl1)/2,roof+.16+lay*.11),(.04,yl1-yl0,.07),'Alu')
-        for y in np.arange(yl0+.15,yl1,.30): M.tube((x0-.2,y,roof+.16+lay*.11),(x0+.2,y,roof+.16+lay*.11),.015,'Alu',5)
-    M.box((-.62,(ya+r)/2-.2,roof+.17),(.62,(ya-r)*.55,.28),'Alu',.02); M.lathe((-.1,ya-.45,roof+.03),'z',[(.12,0),(.12,.10),(.06,.14),(.06,.30),(.0005,.31)],'Lack',12); M.tube((-.1,ya-.45,roof+.28),(-.1,ya+.15,roof+.38),.045,'Schwarz',8)
-    M.box((0,ya-.16,roof+.10),(.9,.12,.12),'Schwarz',.02)
-    for s in(-.3,-.1,.1,.3): M.box((s*1.0,ya-.09,roof+.10),(.13,.02,.09),'Scheinwerfer')
-    M.box((0,L/2-.95,top+.02),(1.95,.36,.05),'Schwarz',.015); M.tube((.5,yb+.3,top),(.5,yb+.25,top+.7),.007,'Schwarz',4)
-    chassis(M,W,L,ax,rx); M.join(); beacons(L,W,top,r,roof-.12); export(f'{OUT}/{name}.glb')
-def truss(name,w,LL,h=.34,m='Weiss'):
-    T=Mesh(name)
+        zz=z+lay*.10
+        for s in(-1,1): M.box((x+s*w/2,(y0+y1)/2,zz),(.032,y1-y0,.066),'Alu',.006)
+        for y in np.arange(y0+.14,y1,.28): M.tube((x-w/2,y,zz),(x+w/2,y,zz),.015,'Alu',6)
+    for y in(y0+.5,y1-.5): M.box((x,y,z-.05),(w+.16,.05,.05),'Schwarz'); M.box((x,y,z+.16),(w+.10,.04,.02),'Schwarz')
+
+def engine(name,L,W,rear,crew_back,roof,edges,top,call,reels):
+    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.40; rx=-f+rear; yb=f-crew_back; C,doors=cabin(M,L,W,yb,top,ax,True,call)
+    ya=yb-.07; r=-f+(.72 if reels else .10); z1=roof-.34; N=[]; sh=[]
+    for i,(a,b) in enumerate(edges):
+        a,b=ya-a,(ya-b if b else r+.13); zl=.66 if (b>rx+.62 or a<rx-.62) else 1.26; sh.append((a,b,zl))
+        for s in(-1,1): N.append(((s*W/2,(a+b)/2,(zl+z1)/2),(.12,a-b,z1-zl)))
+    hw=W/2-.40; N.append(((0,r,(1.0+z1)/2),(2*hw,.12,z1-1.0))); shell(M,W,ya,r,roof,rx,.6,N)
+    M.box((0,(ya+yb)/2,1.75),(W-.34,.12,1.9),'Schwarz')
     for s in(-1,1):
-        x=s*w/2; T.box((x,LL/2,0),(.06,LL,.09),m); T.box((x,LL/2,h),(.045,LL,.05),m); n=int(LL/.55)
-        for i in range(n): y=LL*i/n; T.tube((x,y,0),(x,y+LL/n/2,h),.014,m,4); T.tube((x,y+LL/n/2,h),(x,y+LL/n,0),.014,m,4)
-    for y in np.arange(.2,LL,.32): T.tube((-w/2,y,.01),(w/2,y,.01),.016,'Alu',5)
+        for a,b,zl in sh:
+            shutter(M,s,W,a-.004,b+.004,zl,z1)
+            e=s*(W/2+.004)
+            for y in(a+.018,b-.018): M.box((e,y,(zl+z1)/2),(.012,.036,z1-zl+.07),'Alu',.003)
+            for z in(zl-.018,z1+.018): M.box((e,(a+b)/2,z),(.012,a-b+.07,.036),'Alu',.003)
+        # Konturstreifen, Schrift, Umfeldbeleuchtung
+        M.box((s*(W/2+.002),(ya+r)/2,roof-.255),(.005,ya-r-.10,.045),'Leuchtgelb'); M.text('FEUERWEHR',(s*(W/2+.004),(ya+r)/2,roof-.135),.135,'Weiss','+x' if s>0 else '-x',1.85)
+        for y in np.linspace(ya-.45,r+.45,3): M.box((s*(W/2+.012),y,roof-.035),(.035,.34,.045),'Scheinwerfer',.008)
+        M.box((s*(W/2+.002),(rx-.72+r+.1)/2,.60),(.005,max(.05,rx-.72-r-.15),.05),'Leuchtgelb')
+        for y in np.linspace(ya-.25,r+.25,3):
+            if abs(y-rx)>.8: M.box((s*(W/2+.006),y,.59),(.014,.12,.045),'Blinker',.004)
+        well(M,rx,.655,W/2)
+        # Trittklappe unter dem ersten Geräteraum, Dachkante
+        M.box((s*(W/2-.02),(ya+r)/2,roof+.035),(.05,ya-r-.06,.07),'Alu',.012)
+        for y in np.linspace(ya-.2,r+.2,5): M.tube((s*(W/2-.05),y,roof+.05),(s*(W/2-.05),y,roof+.19),.013,'Alu',6)
+        M.tube((s*(W/2-.05),ya-.2,roof+.19),(s*(W/2-.05),r+.2,roof+.19),.016,'Alu',7)
+    # Heck
+    n=int((z1-1.10)/.062); v=[]
+    for a,b in zip(np.linspace(1.10,z1,n+1)[:-1],np.linspace(1.10,z1,n+1)[1:]):
+        d=b-a
+        for z,o in((a,.007),(a+.35*d,-.011),(a+.65*d,-.011),(b,.007)): v+=[(-hw,r+.05+o,z),(hw,r+.05+o,z)]
+    M.raw(v,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(v)//2-1)],'Rollladen'); M.box((0,r+.04,1.05),(2*hw,.03,.10),'Alu',.005); M.tube((-hw+.2,r-.01,1.06),(hw-.2,r-.01,1.06),.013,'Schwarz',8)
+    for s in(-1,1): M.box((s*(hw+.018),r-.004,(1+z1)/2),(.036,.012,z1-.93),'Alu',.003); chevrons(M,s*(W/2-.205),r-.004,1.02,z1+.02,.30,s)
+    M.box((0,r-.004,z1+.018),(2*hw,.012,.036),'Alu',.003); M.text('FEUERWEHR',(0,r-.006,roof-.14),.14,'Weiss','-y',1.5); rear_lights(M,W,r,.80)
+    if not reels: M.box((.0,r-.05,.42),(W-.5,.24,.03),'Riffel')
+    x=hw-.02    # Aufstiegsleiter zum Dach
+    if not reels:
+        for s in(0,.34): M.tube((x-s,r-.13,1.0),(x-s,r-.13,roof+.25),.018,'Alu',7); M.tube((x-s,r-.13,roof+.25),(x-s,r+.25,roof+.25),.018,'Alu',7); M.tube((x-s,r-.13,1.05),(x-s,r,1.05),.014,'Alu',6)
+        for z in np.arange(1.1,roof,.28): M.tube((x-.34,r-.13,z),(x,r-.13,z),.014,'Alu',6)
+    else:
+        for s in(-1,1): reel(M,s*.56,-f+.45,r)
+    # Dach: Riffelblech, Steckleiter, Schiebleiter, Kasten, Lichtmast, Werfer, Saugschläuche
+    treads(M,-W/2+.09,W/2-.09,r+.06,ya-.06,roof+.006); roof_ladder(M,.78,r+.12,ya-.20,roof+.12); 
+    M.box((-.74,(ya+r)/2-.25,roof+.19),(.62,(ya-r)*.55,.32),'Alu',.02,seg=2); M.box((-.74,(ya+r)/2-.25,roof+.355),(.64,(ya-r)*.55+.02,.02),'Riffel',.004)
+    for k in(-1,1): M.box((-.74+.32,(ya+r)/2-.25+k*(ya-r)*.17,roof+.27),(.02,.10,.06),'Schwarz')
+    for k in(0,1): M.tube((.10+k*.14,r+.35,roof+.08),(.10+k*.14,r+1.95,roof+.08),.058,'Schwarz',12); M.lathe((.10+k*.14,r+1.95,roof+.08),'y',[(.07,0),(.07,.09),(.05,.09)],'Alu',12)
+    y=ya-.42; M.box((.12,y,roof+.06),(.40,.40,.10),'Stahl',.02); M.lathe((.12,y,roof+.10),'z',[(.09,0),(.09,.10),(.055,.12),(.055,.26),(.0005,.27)],'Lack',14); M.tube((.12,y-.12,roof+.34),(.12,y+.32,roof+.42),.040,'Lack',10); M.lathe((.12,y+.32,roof+.42),'y',[(.040,0),(.060,.10),(.050,.13),(.0005,.10)],'Schwarz',12)
+    y=ya-.13; M.box((-.35,y,roof+.07),(1.15,.16,.10),'Dunkelgrau',.02); M.tube((-.80,y,roof+.12),(-.80,y,roof+.24),.035,'Alu',8)
+    for k in range(4): M.box((-.78+k*.27,y,roof+.21),(.23,.13,.16),'Dunkelgrau',.015); M.box((-.78+k*.27,y+.068,roof+.21),(.20,.008,.13),'Scheinwerfer')
+    horns(M,C.f-1.50,C.top,-.55); M.box((.62,C.f-1.75,C.top+.05),(.55,.65,.12),'Weiss',.04,seg=2)
+    for x in(-.15,.15): M.tube((x,yb+.35,C.top-.01),(x,yb+.30,C.top+.62),.006,'Schwarz',5); M.lathe((x,yb+.35,C.top-.01),'z',[(.03,0),(.02,.05),(.0005,.05)],'Schwarz',8)
+    roof_lights(M,C,W,r+.16,roof+.13); chassis(M,W,L,ax,rx,f-.5); M.join(); wheels(W,ax,rx)
+    for d in doors: part(d,d.hinge)
+    finish(name,f'{OUT}/{name}.glb',OUT,('RadVorn','RadHinten'))
+
+def wheels(W,ax,rx):
+    a=wheel('RadVorn',False); a.location=(W/2-.165,ax,WR); b=wheel('RadHinten',True); b.location=(W/2-.165,rx,WR)
+
+def truss(name,w,LL,h,m='Weiss'):
+    """Leiterteil mit Untergurt, Obergurt, Fachwerk und Sprossen."""
+    T=Mesh(name); n=max(1,int(LL/.62)); st=LL/n
+    for s in(-1,1):
+        x=s*w/2; T.box((x,LL/2,0),(.050,LL,.075),m,.008); T.box((x,LL/2,h),(.036,LL,.042),m,.006)
+        for i in range(n): y=st*i; T.tube((x,y+.01,.02),(x,y+st/2,h),.0125,m,5); T.tube((x,y+st/2,h),(x,y+st-.01,.02),.0125,m,5)
+    for y in np.arange(.2,LL,.30): T.box((0,y,.015),(w,.030,.024),'Alu')
     T.join()
-def ladder(name,L,W):
-    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.42; rx=-f+2.45; yb=f-1.75; top=2.42; cab(M,L,W,yb,top,ax,False,True); r=-f+.06; ya=yb-.12; zb=.62; deck=1.36
-    M.prism([(ya,zb),(ya,deck),(r,deck),(r,zb)]+arc(rx,zb,.66)[::-1],-W/2,W/2,'Lack',.03,2); M.box((0,(ya+r)/2,deck+.012),(W-.12,ya-r-.08,.03),'Stahl')
+
+def ladder(name,L,W,call):
+    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.40; rx=-f+2.55; yb=f-1.95; top=2.46; C,doors=cabin(M,L,W,yb,top,ax,False,call); r=-f+.08; ya=yb-.08; deck=1.38
+    z1=deck-.13; spans=[(ya-.10,ya-1.55),(ya-1.68,rx+.80),(rx-.80,r+.38)]; N=[((s*W/2,(a+b)/2,(.62+z1)/2),(.12,a-b,z1-.62)) for a,b in spans for s in(-1,1)]; shell(M,W,ya,r,deck,rx,.6,N,arch=.64)
+    treads(M,-W/2+.05,W/2-.05,r+.05,ya-.05,deck+.006)
     for s in(-1,1):
-        for a,b in((ya-.10,rx+.85),(rx-.80,r+.10)):
-            if a-b>.4: shutter(M,s,W,a,b,.74,deck-.17)
-        M.box((s*(W/2+.004),(ya+r)/2,deck-.06),(.012,ya-r-.05,.05),'Gelb'); M.text('112',(s*(W/2+.004),f-.95,1.40),.13,'Weiss','+x' if s>0 else '-x')
-        for y in np.linspace(ya-.1,r+2.7,5): M.tube((s*(W/2-.06),y,deck),(s*(W/2-.06),y,deck+.42),.016,'Alu',5)
-        M.tube((s*(W/2-.06),ya-.1,deck+.42),(s*(W/2-.06),r+2.7,deck+.42),.018,'Alu',6)
-        for k in range(3): M.box((s*(W/2-.13),r-.004,.95+k*.13),(.2,.012,.08),'Gelb' if k%2 else 'Weiss')
-        M.box((s*(W/2-.16),r+.10,deck+.08),(.18,.10,.14),'Schwarz',.02)
-    M.text('FEUERWEHR',(0,r-.006,1.18),.13,'Weiss','-y',1.4); rear_lights(M,W,r,.80)
-    M.box((-.70,ya-.55,deck+.22),(.75,.8,.40),'Alu',.02); M.box((.70,ya-.55,deck+.22),(.75,.8,.40),'Lack',.02)
-    M.lathe((0,-(L/2-1.5),deck),'z',[(1.0,0),(1.0,.12),(.92,.16),(.0005,.16)],'Stahl',28)
-    M.box((0,yb+.25,top+.10),(.9,.10,.22),'Stahl',.02); M.box((0,L/2-.95,top+.02),(1.95,.36,.05),'Schwarz',.015)
-    chassis(M,W,L,ax,rx); M.join(); beacons(L,W,top,r,deck+.09)
-    D=Mesh('Drehkranz')   # Ursprung = Drehpunkt der Leiter in Höhe 2,55 m
-    z0=deck+.16-2.55; D.lathe((0,0,z0),'z',[(.86,0),(.86,.16),(.72,.22),(.0005,.22)],'Stahl',28)
-    for s in(-1,1): D.prism([(.35,z0+.2),(.16,.42),(-.20,.42),(-.75,z0+.2)],s*.60-.05,s*.60+.05,'Lack',.02); D.tube((s*.42,.55,z0+.25),(s*.42,1.7,.22),.07,'Alu',8)
-    D.box((.98,-.30,z0+.62),(.50,.62,.10),'Schwarz',.03); D.box((.98,-.58,z0+.90),(.46,.10,.55),'Schwarz',.03); D.box((.98,.10,z0+.72),(.55,.18,.62),'Lack',.04); D.box((.98,-.1,z0+.24),(.62,1.0,.06),'Stahl'); D.box((-.92,-.1,z0+.48),(.42,.9,.52),'Lack',.03); D.join()
-    LL=L-1.5; truss('Leiter',1.02,LL,.42); truss('Leiterteil1',.86,LL,.35); truss('Leiterteil2',.72,LL,.29); truss('Leiterteil3',.58,LL,.24)
-    K=Mesh('Korb')   # Ursprung = Leiterspitze, Korbboden hängt davor
-    w,d,h=1.5,.85,1.05; K.box((0,d/2+.12,-.42),(w,d,.06),'Alu')
-    for z in(-.05,.30,h-.45):
-        K.tube((-w/2,.12,z),(w/2,.12,z),.022,'Lack',6); K.tube((-w/2,d+.12,z),(w/2,d+.12,z),.022,'Lack',6)
-        for s in(-1,1): K.tube((s*w/2,.12,z),(s*w/2,d+.12,z),.022,'Lack',6)
+        fc='+x' if s>0 else '-x'; well(M,rx,.635,W/2)
+        for a,b in spans:
+            shutter(M,s,W,a-.004,b+.004,.62,z1); e=s*(W/2+.004)
+            for y in(a+.016,b-.016): M.box((e,y,(.62+z1)/2),(.012,.032,z1-.62+.06),'Alu',.003)
+            for z in(.604,z1+.016): M.box((e,(a+b)/2,z),(.012,a-b+.06,.032),'Alu',.003)
+        M.box((s*(W/2+.002),(ya+r)/2,deck-.045),(.005,ya-r-.08,.045),'Leuchtgelb')
+        # Geländer am Podium
+        x=s*(W/2-.07); ys=np.linspace(ya-.75,r+2.55,5)
+        for y in ys: M.tube((x,y,deck),(x,y,deck+.62),.016,'Alu',7)
+        for z in(.34,.62): M.tube((x,ys[0],deck+z),(x,ys[-1],deck+z),.016,'Alu' if z<.5 else 'Leuchtgelb',7)
+        M.box((s*(W/2-.03),rx,deck+.03),(.05,1.2,.06),'Alu',.01)
+        # Stützenkästen mit Warnstreifen
+        for y in(.55,-(f-.55)):
+            for k in range(3): M.box((s*(W/2+.0035),y-.12+k*.12,.55),(.006,.06,.10),'Leuchtrot' if k%2 else 'Leuchtgelb')
+        chevrons(M,s*(W/2-.26),r-.004,.98,deck-.04,.42,s); M.box((s*.42,ya-.42,deck+.24),(.74,.62,.46),'Lack' if s>0 else 'Alu',.025,seg=2); M.box((s*.42,ya-.735,deck+.24),(.62,.012,.36),'Rollladen',.0)
+    M.text('FEUERWEHR',(0,r-.006,1.17),.15,'Weiss','-y',1.35); rear_lights(M,W,r,.80); M.box((0,r-.05,.44),(1.4,.24,.03),'Riffel')
+    M.lathe((0,-(f-1.5),deck),'z',[(1.03,0),(1.03,.07),(.97,.09),(.97,.15),(.90,.17),(.0005,.17)],'Stahl',44)
+    for k in np.linspace(0,2*np.pi,24,endpoint=False): M.lathe((.935*np.cos(k),-(f-1.5)+.935*np.sin(k),deck+.16),'z',[(.018,0),(.018,.025),(.0005,.025)],'Alu',6)
+    M.box((0,yb+.12,top+.10),(.80,.10,.26),'Dunkelgrau',.02); M.box((0,yb+.12,top+.25),(.86,.16,.05),'Gummi',.01)      # Leiterauflage
+    horns(M,C.f-1.52,C.top,-.55); roof_lights(M,C,W,r+.18,deck+.09); chassis(M,W,L,ax,rx,f-.5); M.join(); wheels(W,ax,rx)
+    for d in doors: part(d,d.hinge)
+    D=Mesh('Drehkranz')    # Ursprung = Drehpunkt der Leiter in Höhe 2,55 m
+    z0=deck+.17-2.55; D.lathe((0,0,z0),'z',[(.88,0),(.88,.09),(.84,.12),(.0005,.12)],'Dunkelgrau',36)
     for s in(-1,1):
-        for y in(.12,d+.12): K.tube((s*w/2,y,-.42),(s*w/2,y,h-.45),.025,'Alu',6)
-    K.box((0,d+.13,-.22),(w-.05,.03,.34),'Weiss'); K.text('FEUERWEHR',(0,d+.150,-.22),.14,'Lack','+y',1.15)
-    for s in(-.5,.5): K.box((s,d+.18,h-.40),(.20,.08,.14),'Scheinwerfer',.01)
-    K.lathe((0,d+.05,h-.42),'z',[(.05,0),(.05,.16),(.0005,.17)],'Lack',10); K.tube((0,d,h-.28),(0,d+.55,h-.20),.045,'Schwarz',8); K.join()
+        D.prism([(.55,z0+.12),(.42,z0+.40),(.16,.10),(-.16,.14),(-.34,-.10),(-.72,z0+.12)],s*.615-.045,s*.615+.045,'Lack',.015); D.lathe((s*.615,0,0),'x',[(.11,-.07),(.11,.07),(.0005,.075)],'Alu',18) if s>0 else D.lathe((s*.615,0,0),'x',[(.11,.07),(.11,-.07),(.0005,-.075)],'Alu',18)
+        D.tube((s*.40,.62,z0+.20),(s*.40,1.05,-.33),.075,'Lack',14); D.tube((s*.40,1.05,-.33),(s*.40,1.45,-.12),.042,'Chrom',12)
+        for k in range(3): D.box((s*.663,-.30+k*.16,z0+.30),(.004,.07,.07),'Leuchtgelb')
+    # Bedienstand links der Leiter mit Sitz, Pult und Schutzbügel
+    D.box((-1.02,-.05,z0+.20),(.68,1.35,.05),'Riffel',.01); seat(D,-1.02,-.28,z0+.36); D.box((-1.02,.28,z0+.62),(.50,.22,.52),'Dunkelgrau',.04,rot=('X',-.25),seg=2); D.box((-1.02,.24,z0+.90),(.44,.05,.26),'Schwarz',.02,rot=('X',-.45)); D.box((-1.02,.222,z0+.91),(.34,.012,.18),'Spiegel',.0,rot=('X',-.45))
+    for x in(-.14,.14): D.tube((-1.02+x,.16,z0+.86),(-1.02+x,.10,z0+1.0),.014,'Schwarz',6)
+    for x in(-1.34,-.70): D.tube((x,-.62,z0+.22),(x,-.62,z0+1.30),.018,'Alu',7)
+    D.tube((-1.34,-.62,z0+1.30),(-.70,-.62,z0+1.30),.018,'Alu',7); D.tube((-1.34,-.62,z0+.75),(-1.34,.55,z0+.75),.018,'Leuchtgelb',7); D.tube((-1.34,.55,z0+.22),(-1.34,.55,z0+.75),.018,'Alu',7)
+    D.box((1.0,-.12,z0+.46),(.46,.98,.62),'Lack',.04,seg=2); D.box((1.235,-.12,z0+.46),(.012,.74,.42),'Rollladen'); D.box((1.0,-.12,z0+.80),(.36,.5,.07),'Dunkelgrau',.02); D.box((0,-.66,z0+.38),(1.0,.22,.46),'Dunkelgrau',.04,seg=2); D.join()
+    LL=L-1.5; truss('Leiter',1.00,LL,.40); truss('Leiterteil1',.86,LL,.34); truss('Leiterteil2',.73,LL,.285); truss('Leiterteil3',.60,LL,.235)
+    K=Mesh('Korb'); w,d,h=1.62,.92,1.06; y0=.12; z0=-.44    # Ursprung = Leiterspitze, der Korb hängt davor
+    K.box((0,d/2+y0,z0),(w,d,.05),'Riffel',.01); K.box((0,d/2+y0,z0-.05),(w-.1,d-.1,.05),'Stahl')
+    for z in(z0+.36,z0+.70,z0+h):
+        for y in(y0,y0+d): K.tube((-w/2+.05,y,z),(w/2-.05,y,z),.021,'Alu' if z<z0+1 else 'Leuchtgelb',8)
+        for s in(-1,1): K.tube((s*w/2,y0+.05,z),(s*w/2,y0+d-.05,z),.021,'Alu' if z<z0+1 else 'Leuchtgelb',8); K.tube((s*w/2,y0+.05,z),(s*(w/2-.05),y0,z),.021,'Alu',6); K.tube((s*w/2,y0+d-.05,z),(s*(w/2-.05),y0+d,z),.021,'Alu',6)
+    for s in(-1,1):
+        for y in(y0,y0+d): K.tube((s*(w/2-.05),y,z0),(s*(w/2-.05),y,z0+h),.022,'Alu',8)
+        K.box((s*(w/2+.012),y0+d/2,z0+.20),(.018,d-.12,.34),'Lack',.004)
+        for k in range(4): K.box((s*(w/2+.023),y0+.16+k*.2,z0+.20),(.004,.09,.10),'Leuchtgelb')
+        K.box((s*.58,y0+d+.07,z0+h-.02),(.24,.10,.17),'Dunkelgrau',.02); K.box((s*.58,y0+d+.123,z0+h-.02),(.20,.008,.13),'Scheinwerfer')
+    K.box((0,y0+d+.015,z0+.20),(w-.12,.020,.36),'Lack',.004); K.text('FEUERWEHR',(0,y0+d+.027,z0+.21),.155,'Weiss','+y',1.22)
+    for s in(-1,1): K.box((s*.73,y0+d+.027,z0+.20),(.05,.004,.36),'Leuchtgelb')
+    K.box((.0,y0+.12,z0+.82),(.40,.14,.24),'Dunkelgrau',.03,seg=2); K.lathe((.0,y0+d-.02,z0+h),'z',[(.05,0),(.05,.10),(.035,.12),(.0005,.13)],'Lack',12); K.tube((0,y0+d-.10,z0+h+.13),(0,y0+d+.34,z0+h+.20),.036,'Lack',10); K.lathe((0,y0+d+.34,z0+h+.20),'y',[(.036,0),(.055,.09),(.045,.12),(.0005,.1)],'Schwarz',12)
+    K.box((0,.06,-.12),(.62,.16,.34),'Stahl',.02); K.join()
     S=Mesh('Stuetzen')
-    for y in(.55,-(L/2-.55)):
-        S.box((0,y,.66),(W+1.5,.20,.18),'Stahl',.02)
-        for s in(-1,1): S.tube((s*(W/2+.68),y,.10),(s*(W/2+.68),y,.86),.07,'Alu',10); S.box((s*(W/2+.68),y,.05),(.46,.46,.08),'Schwarz',.02); S.box((s*(W/2+.76),y,.66),(.04,.22,.20),'Gelb')
-    S.join(); export(f'{OUT}/{name}.glb')
-engine('hlf20',8.5,2.5,2.35,2.95,3.0,3)
-engine('lf10',7.5,2.5,1.95,2.85,2.85,2,2.62)
-ladder('dlk',10.0,2.5)
+    for y in(.55,-(f-.55)):
+        S.box((0,y,.50),(W+1.5,.17,.16),'Stahl',.015)
+        for s in(-1,1):
+            X=s*(W/2+.68); S.box((X,y,.50),(.20,.24,.24),'Lack',.02); S.tube((X,y,.10),(X,y,.60),.055,'Chrom',14); S.tube((X,y,.38),(X,y,.86),.082,'Dunkelgrau',14); S.box((X,y,.05),(.50,.50,.06),'Schwarz',.02); S.lathe((X,y,.08),'z',[(.17,0),(.15,.05),(.07,.08),(.0005,.08)],'Stahl',18)
+            for k in range(4): S.box((s*(W/2+.16+k*.12),y,.50),(.06,.176,.166),'Leuchtrot' if k%2 else 'Leuchtgelb')
+    S.join(); finish(name,f'{OUT}/{name}.glb',OUT,('RadVorn','RadHinten','Drehkranz','Leiter','Leiterteil1','Leiterteil2','Leiterteil3','Korb','Stuetzen'))
+JOBS={'hlf20':lambda:engine('hlf20',8.5,2.5,2.55,2.95,3.10,[(.12,1.42),(1.55,2.72),(2.85,None)],2.78,'46-1',True),
+      'lf10':lambda:engine('lf10',7.5,2.5,2.05,2.95,2.98,[(.12,1.62),(1.75,None)],2.72,'43-1',False),
+      'dlk':lambda:ladder('dlk',10.0,2.5,'33-1')}
+for n in sys.argv[2:] or JOBS: JOBS[n]()
