@@ -32,6 +32,59 @@ public static class ParticleFactory
         return particles;
     }
 
+    /// <summary>Flammenzungen auf brennenden Möbeln. Jede Zunge wird im Shader berechnet.</summary>
+    public static CpuParticles3D CreateRoomFlames()
+    {
+        CpuParticles3D particles = Create(30, 0.95f, 1, Puff, glowing: false);
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/flamme.gdshader") };
+        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
+        // Die Zunge steht auf ihrem Ursprung und wächst nach oben.
+        particles.Mesh = new QuadMesh { Size = new Vector2(0.85f, 1.35f), CenterOffset = Vector3.Up * 0.45f, Material = material };
+        particles.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
+        particles.Direction = Vector3.Up;
+        particles.Spread = 10;
+        particles.Gravity = Vector3.Up * 0.6f;
+        particles.InitialVelocityMin = 0.15f;
+        particles.InitialVelocityMax = 0.55f;
+        particles.AnimOffsetMin = 0;
+        particles.AnimOffsetMax = 1;
+        particles.ScaleAmountCurve = Shape((0, 0.5f), (0.35f, 1), (1, 0.7f));
+        return particles;
+    }
+
+    /// <summary>Feiner Sprühkegel eines Hohlstrahlrohrs für kurze Stöße in den Rauch.</summary>
+    public static CpuParticles3D CreateFog()
+    {
+        CpuParticles3D particles = Create(150, 0.5f, 0.42f, Puff, glowing: false);
+        particles.Spread = 24;
+        particles.Gravity = Vector3.Down * 2;
+        particles.DampingMin = 6;
+        particles.DampingMax = 9;
+        particles.InitialVelocityMin = 6;
+        particles.InitialVelocityMax = 9;
+        particles.ScaleAmountCurve = Shape((0, 0.12f), (1, 1.6f));
+        particles.ColorRamp = Ramp((0, new Color(0.92f, 0.97f, 1f, 0.55f)), (0.6f, new Color(0.92f, 0.96f, 1f, 0.28f)), (1, new Color(0.95f, 0.97f, 1f, 0)));
+        return particles;
+    }
+
+    /// <summary>Wasserdampf, der von abgelöschten Möbeln aufquillt.</summary>
+    public static CpuParticles3D CreateSteam()
+    {
+        CpuParticles3D particles = Create(34, 2.4f, 1.1f, Puff, glowing: false);
+        particles.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
+        particles.EmissionBoxExtents = new Vector3(0.5f, 0.15f, 0.4f);
+        particles.Direction = Vector3.Up;
+        particles.Spread = 40;
+        particles.Gravity = Vector3.Up * 0.35f;
+        particles.InitialVelocityMin = 0.5f;
+        particles.InitialVelocityMax = 1.4f;
+        particles.AngleMin = -180;
+        particles.AngleMax = 180;
+        particles.ScaleAmountCurve = Shape((0, 0.35f), (1, 1.9f));
+        particles.ColorRamp = Ramp((0, new Color(0.86f, 0.88f, 0.90f, 0)), (0.12f, new Color(0.86f, 0.88f, 0.90f, 0.42f)), (1, new Color(0.80f, 0.82f, 0.84f, 0)));
+        return particles;
+    }
+
     public static CpuParticles3D CreateSparks()
     {
         CpuParticles3D particles = Create(9, 1.8f, 0.055f, Puff, glowing: true);

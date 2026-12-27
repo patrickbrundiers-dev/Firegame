@@ -92,9 +92,12 @@ namespace FireCommand.Application.Tests
             Commands.RescueWithLadder();
             Assert.That(Refusals.Last(), Is.EqualTo(RefusalReason.LadderNotReady));
 
+            Assert.That(Commands.Operations.LadderAtCasualty, Is.Null, "Ohne Leiter steht niemand am Fenster");
             Commands.ToggleLadder();
             Run(LadderService.SecondsToRaise + 1);
+            Assert.That(Commands.Operations.LadderAtCasualty, Is.EqualTo(Ladder));
             Commands.RescueWithLadder();
+            Assert.That(Commands.Operations.LadderAtCasualty, Is.Null, "Die Person ist schon im Korb");
             Commands.ToggleLadder();
             Assert.That(Refusals.Last(), Is.EqualTo(RefusalReason.LadderBusy));
             Run(20);
@@ -211,7 +214,7 @@ namespace FireCommand.Application.Tests
             {
                 FireCell cell = Incident.Fire.Cells.FirstOrDefault(c => c.State == FireCellState.Burning);
                 if (cell != null && cell.Intensity < 0.5)
-                    Incident.Fire.ApplyWater(cell, -60);
+                    Incident.Fire.ApplyWater(cell, -23);
                 Water.ConnectHydrant(Engine, Hydrant("hydrant.02"));
                 return Notices.Contains(IncidentNotice.RetreatLowAir);
             }, 600);

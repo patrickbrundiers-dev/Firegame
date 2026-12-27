@@ -43,7 +43,7 @@ public partial class VehiclePreview : Node3D
                 node.ShowPose(pose, pose, 1, 1);
             }
 
-            node.ShowLadder(i == 4 ? 1 : 0, new MapPoint(-14, -20));
+            node.ShowLadder(i == 4 ? 1 : 0, new MapPoint(-14, -20).ToWorld(10));
         }
 
         for (int i = 0; i < 3; i++)

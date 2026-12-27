@@ -111,6 +111,7 @@ public sealed class InteriorPlan
         if (isInRoom && Mathf.Abs(to.X) > StairHalf)
         {
             float door = DoorOf(column, south: true);
+            AddReserve(way, y, door);
             way.Add(new Vector3(door, y, 0));
             way.Add(new Vector3(door, y, CorridorHalf + 0.5f));
         }
@@ -119,8 +120,29 @@ public sealed class InteriorPlan
             way.RemoveAt(1);
         }
 
+        if (to.Z < -CorridorHalf)
+        {
+            float door = DoorOf(column, south: false);
+            way.Add(new Vector3(door, y, 0));
+            way.Add(new Vector3(door, y, -CorridorHalf - 0.5f));
+        }
+
         way.Add(to);
         return way;
+    }
+
+    /// <summary>Schlauchreserve in Buchten auf dem Flur, damit der Trupp in der Wohnung ungehindert vorgehen kann.</summary>
+    private static void AddReserve(List<Vector3> way, float height, float door)
+    {
+        const float room = 6;
+        const float side = 0.62f;
+        if (Mathf.Abs(door) < room)
+            return;
+
+        float away = Mathf.Sign(door);
+        float middle = door * 0.55f;
+        foreach ((float x, float z) in new[] { (-1.3f, -side), (1.1f, -side), (1.1f, 0f), (-0.9f, 0f), (-0.9f, side), (1.6f, side) })
+            way.Add(new Vector3(middle + away * x, height, z));
     }
 
     private Vector3 Outside => new(0, 0, Depth / 2 + 0.6f);
@@ -133,10 +155,38 @@ public sealed class InteriorPlan
 
         float y = HeightOf(cell.Floor);
         float door = DoorOf(cell.Column, south: true);
-        Vector3 inside = new(door, y, CorridorHalf + WallGap);
-        Vector3 way = inside - seat;
-        Vector3 stand = seat + way.Normalized() * Mathf.Min(DistanceToFire, way.Length()) + way.Normalized().Cross(Vector3.Up) * lane;
-        return new List<Vector3> { new(0, y, 0), new(door, y, 0), inside, stand };
+        return new List<Vector3> { new(0, y, 0), new(door, y, 0), DoorwayOf(cell, lane) };
+    }
+
+    /// <summary>Gleich hinter der Zimmertür. Von hier kühlt ein Trupp den Rauch, bevor er weiter vorgeht.</summary>
+    private Vector3 DoorwayOf(FireCell cell, float lane) =>
+        new(DoorOf(cell.Column, south: true) - lane * 0.35f, HeightOf(cell.Floor), CorridorHalf + WallGap);
+
+    /// <summary>Weg von der Tür bis vor eine Brandstelle oder zu einer Person, auch in das Zimmer auf der anderen Seite des Flurs.</summary>
+    /// <param name="target">Ziel, bezogen auf die Mitte des Gebäudes.</param>
+    /// <param name="distance">Abstand, den der Trupp zum Ziel hält.</param>
+    public List<Vector3> Advance(FireCell cell, Vector3 target, float distance, float lane)
+    {
+        Vector3 start = IsHall ? FromStairs(cell, lane)[^1] : DoorwayOf(cell, lane);
+        target.Y = start.Y;
+        var way = new List<Vector3> { start };
+        if (!IsHall && target.Z < -CorridorHalf)
+        {
+            float door = DoorOf(cell.Column, south: false);
+            way.Add(new Vector3(DoorOf(cell.Column, south: true), start.Y, 0));
+            way.Add(new Vector3(door, start.Y, 0));
+            way.Add(new Vector3(door, start.Y, -CorridorHalf - WallGap));
+        }
+
+        Vector3 last = way[^1];
+        Vector3 rest = target - last;
+        if (rest.Length() > distance)
+        {
+            Vector3 forward = rest.Normalized();
+            way.Add(target - forward * distance + forward.Cross(Vector3.Up) * lane * 0.7f);
+        }
+
+        return way;
     }
 
     private void AddStairs(List<Vector3> way, int from, int to, bool fromOutside, bool toOutside)

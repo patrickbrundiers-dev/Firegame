@@ -58,9 +58,9 @@ namespace FireCommand.Application.Tests
         [Test]
         public void SquadAtTheFire_HangsASmokeCurtain()
         {
-            StartWith(Everyone);
-            RunUntil(() => Operations.Tasks.Any(task => task.Kind == CrewTaskKind.AttackInside && task.IsSpraying), 300);
-            Assert.That(Operations.Tasks.First(task => task.Kind == CrewTaskKind.AttackInside).Cell.HasSmokeCurtain, Is.True);
+            StartWith(new[] { Attack[0], Attack[1] });
+            RunUntil(() => Operations.Tasks.Any(task => task.IsInside && task.IsSpraying), 300);
+            Assert.That(Operations.Tasks.First(task => task.IsInside && task.IsSpraying).Cell.HasSmokeCurtain, Is.True);
         }
 
         [Test]
@@ -107,7 +107,7 @@ namespace FireCommand.Application.Tests
         {
             BuildingFire Extinguished()
             {
-                var fire = new BuildingFire(1, 2, new Core.SeededRandom(1), leavesEmbers: true);
+                var fire = new BuildingFire(1, 2, new Core.SeededRandom(1), isEnclosed: true);
                 fire.Ignite(fire.CellAt(0, 0), 0.5);
                 fire.ApplyWater(fire.CellAt(0, 0), 1000);
                 Assert.That(fire.HasEmbers && !fire.IsBurning, Is.True);
@@ -132,8 +132,8 @@ namespace FireCommand.Application.Tests
         {
             (double Smoke, double Intensity) After(bool fan, bool burning)
             {
-                var fire = new BuildingFire(2, 2, new Core.SeededRandom(1));
-                fire.Ignite(fire.CellAt(0, 0), 0.3);
+                var fire = new BuildingFire(2, 2, new Core.SeededRandom(1), isEnclosed: true);
+                fire.Ignite(fire.CellAt(0, 0), 0.05);
                 for (int i = 0; i < 40; i++)
                     fire.Tick(1);
                 if (!burning)

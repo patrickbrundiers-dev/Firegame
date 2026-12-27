@@ -34,6 +34,9 @@ public partial class IncidentView : Node3D
     private const double SecondsToCarry = 5;
     private const float LyingHeight = 0.13f;
     private const float WalkingSpeed = 1.3f;
+
+    /// <summary>So weit reichen die Beine einer Person am Fenster unter die Fensterbank.</summary>
+    private const float HeightBelowSill = 0.88f;
     private const float StretcherDistance = 1.55f;
 
     private const float PumpHeight = 0.72f;
@@ -47,6 +50,8 @@ public partial class IncidentView : Node3D
     private readonly Dictionary<string, int> _outlets = new();
     private readonly Node3D _figure = new() { Visible = false };
     private FigureModel _civilian;
+    private MeshInstance3D _opening;
+    private bool _isAtWindow;
     private FirefighterNode _carrier;
     private double _carrySeconds;
     private readonly Node3D _stretcher = Stretcher.Create();
@@ -136,9 +141,7 @@ public partial class IncidentView : Node3D
         if (person?.State is CasualtyState.BeingRescued or CasualtyState.Lost)
             _casualty.Visible = false;
         _casualtyLabel.Visible = person?.State == CasualtyState.Located;
-        // Im geöffneten Haus liegt die Person im Raum und wartet nicht zugleich am Fenster.
-        if (person?.State == CasualtyState.Located && _operations.RescueLadder == null)
-            _figure.Visible = Incident.Scenario.HasInterior && _interior.OpenFloor == null;
+        ShowAtWindow(person);
 
         _distributor.Visible = _operations.Distributor != null;
         if (_operations.Distributor is { } distributor)
@@ -157,11 +160,10 @@ public partial class IncidentView : Node3D
     {
         if (notice == IncidentNotice.PersonLocated)
         {
-            // Im Auto ist die Person nicht zu sehen, dort zeigt nur die Beschriftung den Ort.
+            // Bis eine Leiter da ist, liegt die Person im Raum. Von außen zeigt nur die Beschriftung den Ort.
             FireCell cell = Incident.Casualty.Cell;
-            _figure.Visible = Incident.Scenario.HasInterior;
             _casualty.Position = Incident.Scenario.HasInterior
-                ? OutermostWindowOf(cell) + Vector3.Down
+                ? SouthSideOf(cell) + Vector3.Down
                 : _cars[cell.Column].GlobalPosition;
             _casualty.Visible = true;
         }
@@ -187,7 +189,7 @@ public partial class IncidentView : Node3D
     private void ShowCasualty(float delta)
     {
         CasualtyState? state = Incident.Casualty?.State;
-        FigureActivity activity = state == CasualtyState.Rescued ? FigureActivity.Sit : FigureActivity.Idle;
+        FigureActivity activity = state == CasualtyState.Rescued ? FigureActivity.Sit : _isAtWindow ? FigureActivity.Wave : FigureActivity.Idle;
         float speed = 0;
         string ladderId = _operations.RescueLadder;
         if (ladderId != null)
@@ -276,6 +278,39 @@ public partial class IncidentView : Node3D
         }
     }
 
+    /// <summary>Erst wenn die Drehleiter bis zu ihr reicht, steht die Person an dem Fenster, vor dem der Korb wartet.</summary>
+    private void ShowAtWindow(Casualty person)
+    {
+        if (!Incident.Scenario.HasInterior || person == null || person.State == CasualtyState.Rescued)
+        {
+            _opening.Visible = false;
+            _civilian.HideBelow(null);
+            return;
+        }
+
+        string ladder = _operations.RescueLadder == null && _interior.OpenFloor == null ? _operations.LadderAtCasualty : null;
+        _isAtWindow = ladder != null;
+        _opening.Visible = _isAtWindow;
+        if (_operations.RescueLadder == null)
+            _figure.Visible = _isAtWindow;
+        if (!_isAtWindow)
+        {
+            _civilian.HideBelow(null);
+            return;
+        }
+
+        Transform3D window = NearestWindowOf(person.Cell, _vehicles[ladder].BasketPlace.Origin);
+        float sill = window.Origin.Y - _plan.WindowSize.Y / 2;
+        _opening.GlobalTransform = window.TranslatedLocal(new Vector3(0, 0, 0.06f));
+        _civilian.HideBelow(sill + 0.04f);
+        _figure.GlobalTransform = window.TranslatedLocal(new Vector3(0, -_plan.WindowSize.Y / 2 - HeightBelowSill, 0.12f));
+    }
+
+    /// <summary>Mitte des Fensters einer Einheit, das einem Punkt am nächsten liegt. +Z zeigt nach draußen.</summary>
+    private Transform3D NearestWindowOf(FireCell cell, Vector3 from) => FacadesOf(cell)
+        .SelectMany(facade => new[] { -0.5f, 0.5f }.Select(side => facade.TranslatedLocal(new Vector3(side * _plan.Spacing, 0, 0)).RotatedLocal(Vector3.Up, Mathf.Pi)))
+        .MinBy(window => window.Origin.DistanceSquaredTo(from));
+
     private void ShowJets()
     {
         var active = new HashSet<string>();
@@ -293,7 +328,7 @@ public partial class IncidentView : Node3D
                 AddChild(water.Spray);
             }
 
-            Vector3 target = SouthSideOf(task.Cell);
+            Vector3 target = WindowFor(task.Cell, _units[task.UnitIds[0]].GlobalPosition);
             ParticleFactory.Aim(water.Jet, _units[task.UnitIds[0]].NozzleTip, target);
             water.Spray.GlobalPosition = target + Vector3.Back * 0.4f;
         }
@@ -540,12 +575,13 @@ public partial class IncidentView : Node3D
         return Incident.SouthSideOf(cell).ToWorld(height);
     }
 
-    /// <summary>Fenster am Giebel, falls die Einheit dort liegt, sonst auf der Südseite. Etwas vor der Wand.</summary>
-    private Vector3 OutermostWindowOf(FireCell cell)
+    /// <summary>Das Fenster einer Einheit, das dem Trupp am nächsten liegt. An Autos zielt er auf die Mitte.</summary>
+    private Vector3 WindowFor(FireCell cell, Vector3 from)
     {
-        List<Transform3D> facades = FacadesOf(cell);
-        Transform3D facade = facades.Count > 2 ? facades[2] : facades[0];
-        return facade.Origin - facade.Basis.Z * 0.25f;
+        Vector3 middle = SouthSideOf(cell);
+        if (!Incident.Scenario.HasInterior)
+            return middle;
+        return middle + Vector3.Right * _plan.Spacing / 2 * (from.X < middle.X ? -1 : 1);
     }
 
     /// <summary>Mitte und Blickrichtung (-Z) jeder Außenwand einer Einheit: Süden, Norden und gegebenenfalls Giebel.</summary>
@@ -575,6 +611,13 @@ public partial class IncidentView : Node3D
         _casualty.AddChild(_figure);
         _civilian = FigureModel.CreateCivilian(Incident.Scenario.Id.Length);
         _figure.AddChild(_civilian);
+        // Geöffnetes Fenster: dunkler Raum hinter der Person.
+        _opening = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = _plan?.WindowSize ?? Vector2.One }, MaterialOverride = CityMaterials.Dark, Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        AddChild(_opening);
         _casualtyLabel.Position = Vector3.Up * 3;
         _casualty.AddChild(_casualtyLabel);
     }

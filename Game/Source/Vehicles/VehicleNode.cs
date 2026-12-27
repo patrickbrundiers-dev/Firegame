@@ -19,7 +19,6 @@ public partial class VehicleNode : AnimatableBody3D
     private const float BlinkSeconds = 0.25f;
     private const float RestAngle = 0.3f;
     private const float LadderBaseHeight = 2.55f;
-    private const float FacadeHeight = 10f;
     private const float BasketClearance = 1.3f;
     private const int ExtensionCount = 3;
     private const float NestingStep = 0.03f;
@@ -139,8 +138,8 @@ public partial class VehicleNode : AnimatableBody3D
     }
 
     /// <param name="progress">0 eingefahren, 1 in Stellung.</param>
-    /// <param name="target">Punkt an der Fassade. Ohne Bedeutung bei eingefahrener Leiter.</param>
-    public void ShowLadder(double progress, MapPoint target)
+    /// <param name="target">Fenster in der Welt. Ohne Bedeutung bei eingefahrener Leiter.</param>
+    public void ShowLadder(double progress, Vector3 target)
     {
         if (_turntable == null)
             return;
@@ -153,11 +152,11 @@ public partial class VehicleNode : AnimatableBody3D
         _outriggers.Scale = new Vector3(Mathf.Lerp(0.66f, 1, support), 1, 1);
 
         Vector3 local = _turntable.Transform.Origin;
-        Vector3 toTarget = progress > 0 ? ToLocal(target.ToWorld(FacadeHeight)) - local : Vector3.Forward;
+        Vector3 toTarget = progress > 0 ? ToLocal(target) - local : Vector3.Forward;
         float distance = new Vector2(toTarget.X, toTarget.Z).Length();
         float bearing = Mathf.Atan2(-toTarget.X, -toTarget.Z);
-        float elevation = Mathf.Atan2(FacadeHeight - LadderBaseHeight, distance);
-        float reach = Mathf.Sqrt(distance * distance + Mathf.Pow(FacadeHeight - LadderBaseHeight, 2));
+        float elevation = Mathf.Atan2(toTarget.Y, distance);
+        float reach = toTarget.Length();
 
         _turntable.Rotation = new Vector3(0, Mathf.LerpAngle(0, bearing, raise), 0);
         _ladder.Rotation = new Vector3(Mathf.Lerp(-Mathf.DegToRad(RestAngle), elevation, raise), 0, 0);

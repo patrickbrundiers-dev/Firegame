@@ -26,6 +26,7 @@ public partial class FigureModel : Node3D
     private Bone _upperArmLeft, _lowerArmLeft, _handLeft, _upperArmRight, _lowerArmRight, _handRight;
     private Bone _thighLeft, _shinLeft, _footLeft, _thighRight, _shinRight, _footRight;
     private Node3D _nozzle;
+    private ShaderMaterial _person;
     private Node3D _mask;
     private Vector3 _nozzleTip;
     private Vector3 _nozzleRear;
@@ -50,6 +51,9 @@ public partial class FigureModel : Node3D
             return (hand * _nozzleTip, hand * _nozzleRear);
         }
     }
+
+    /// <summary>Wie tief sich die Figur im Gehen duckt, 0 aufrecht, 1 tief unter dem Rauch.</summary>
+    public float Crouch { get; set; }
 
     public bool WearsMask
     {
@@ -90,17 +94,15 @@ public partial class FigureModel : Node3D
     {
         string build = Math.Abs(variant) % 2 == 0 ? "a" : "b";
         FigureModel figure = Load($"person_{build}", phase);
-        var material = new StandardMaterial3D
-        {
-            AlbedoTexture = GD.Load<Texture2D>($"{Folder}{clothing}_{build}.png"),
-            Roughness = 0.8f,
-            Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
-            AlphaScissorThreshold = 0.35f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled
-        };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/person.gdshader") };
+        material.SetShaderParameter("farbe", GD.Load<Texture2D>($"{Folder}{clothing}_{build}.png"));
+        figure._person = material;
         figure._skeleton.GetNode<MeshInstance3D>("Person").MaterialOverride = material;
         return figure;
     }
+
+    /// <summary>Verdeckt eine Zivilperson unterhalb einer Höhe in der Welt, etwa hinter der Brüstung eines Fensters.</summary>
+    public void HideBelow(float? height) => _person.SetShaderParameter("unterkante", height ?? -1000f);
 
     /// <param name="metersPerSecond">Tatsächliche Geschwindigkeit, damit die Schritte zum Weg passen.</param>
     public void Animate(FigureActivity activity, float metersPerSecond, float delta)
@@ -114,6 +116,7 @@ public partial class FigureModel : Node3D
             target = FigurePose.Stride(_cycle, effort);
             if (activity == FigureActivity.Carry)
                 target = target.WithUpperBodyOf(FigurePose.Of(activity, _seconds));
+            target = target.Crouched(Crouch);
         }
         else
         {

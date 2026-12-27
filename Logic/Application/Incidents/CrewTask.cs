@@ -37,6 +37,14 @@ namespace FireCommand.Application.Incidents
         CordonOff
     }
 
+    public enum NozzleUse
+    {
+        /// <summary>Voller Strahl auf eine Brandstelle.</summary>
+        Seat,
+        /// <summary>Kurze Sprühstöße in die Rauchschicht.</summary>
+        SmokeCooling
+    }
+
     public enum CrewTaskPhase
     {
         /// <summary>Auf dem Weg zum Ausgangspunkt im Freien.</summary>
@@ -111,6 +119,15 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Gibt der Trupp gerade Wasser ab?</summary>
         public bool IsSpraying { get; internal set; }
+
+        /// <summary>Wofür das Strahlrohr zuletzt geöffnet war.</summary>
+        public NozzleUse NozzleUse { get; internal set; }
+
+        /// <summary>Zeit an der Tür zum Brandraum, in der der Trupp den Rauch kühlt, bevor er hineingeht.</summary>
+        internal double SecondsAtDoor { get; set; }
+
+        /// <summary>Der Trupp hockt an der Tür und kühlt mit kurzen Sprühstößen den Rauch.</summary>
+        public bool IsCoolingSmoke => IsInside && Phase == CrewTaskPhase.Working && IsSpraying && NozzleUse == NozzleUse.SmokeCooling;
 
         /// <summary>Person, die der Trupp gerade mitführt.</summary>
         public bool CarriesCasualty { get; internal set; }

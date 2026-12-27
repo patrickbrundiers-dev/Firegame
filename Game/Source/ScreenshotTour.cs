@@ -79,6 +79,8 @@ public partial class ScreenshotTour : Node
         Deployment ready = department.CreateDeployment();
         if (IsWanted("wohnhaus"))
             await ShowApartments();
+        if (IsWanted("leiter"))
+            await ShowLadderRescue();
         if (IsWanted("rettung"))
             await ShowRescue();
         if (IsWanted("innen"))
@@ -211,6 +213,43 @@ public partial class ScreenshotTour : Node
         await Save("in-sicherheit");
     }
 
+    /// <summary>Person am Fenster vor dem Korb der Drehleiter.</summary>
+    private async Task ShowLadderRescue()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(StarterFleet.Ladder.Id));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(starter, "squad.attack"));
+        commands.Explore();
+        await PlayUntil(() => commands.Operations.Incident.IsExplored, step: 0.5);
+        MapPoint corner = commands.Operations.Incident.Area.Center;
+        _district.StrategyCamera.Rotate(70);
+        LookAtSetup(new MapPoint(corner.X - 17, corner.Z + 2), 26);
+        await Play(0.5);
+        await Save("leiter-vorher");
+        commands.Selection.Set(new[] { StarterFleet.Ladder.Id });
+        commands.ToggleLadder();
+        await PlayUntil(() => commands.Operations.LadderAtCasualty != null, step: 0.5);
+        await Play(1);
+        await Save("leiter-fenster");
+        LookAtSetup(new MapPoint(corner.X - 15.5, corner.Z + 1), 17);
+        await Save("leiter-fenster-nah");
+        commands.RescueWithLadder();
+        await Play(2);
+        await Save("leiter-korb");
+    }
+
     /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>
     private async Task ShowInterior()
     {
@@ -235,11 +274,18 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.RescueInside && task.Phase == CrewTaskPhase.Working), step: 0.25);
         await Play(1.5);
         await Save("innen-person");
-        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying), step: 0.25);
-        await Play(1);
-        await Save("innenangriff");
-        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 12);
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
+        await Play(1.9);
+        await Save("innen-rauchkuehlung");
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying && !task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
+        await Play(3);
         await Save("innenangriff-nah");
+        LookAtSetup(new MapPoint(entrance.X - 5, entrance.Z + 6), 24);
+        await Save("innenangriff");
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        await Play(9);
+        await Save("innen-dampf");
         await PlayUntil(() => operations.HasSafetySquad || !operations.Incident.Fire.IsBurning, step: 0.25);
         LookAtSetup(entrance, 13);
         await Save("sicherheitstrupp");

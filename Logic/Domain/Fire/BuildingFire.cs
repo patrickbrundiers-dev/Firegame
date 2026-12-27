@@ -25,57 +25,72 @@ namespace FireCommand.Domain.Fire
         Gutted
     }
 
-    /// <summary>Wohnung als kleinste Einheit des Brandes. Alle Werte liegen zwischen 0 und 1.</summary>
-    public sealed class FireCell
-    {
-        public FireCell(int floor, int column, double heatResistance)
-        {
-            Floor = floor;
-            Column = column;
-            HeatResistance = heatResistance;
-        }
-
-        /// <summary>0 ist das Erdgeschoss.</summary>
-        public int Floor { get; }
-
-        /// <summary>0 ist die westlichste Wohnung.</summary>
-        public int Column { get; }
-
-        public FireCellState State { get; internal set; }
-        public double Intensity { get; internal set; }
-        public double Fuel { get; internal set; } = 1;
-        public double Smoke { get; internal set; }
-
-        /// <summary>Sichtbarer Schaden, den auch gelöschte Einheiten behalten.</summary>
-        public DamageLevel Damage => Fuel switch
-        {
-            > 0.97 => DamageLevel.None,
-            > 0.75 => DamageLevel.Sooted,
-            > 0.35 => DamageLevel.Burnt,
-            _ => DamageLevel.Gutted
-        };
-
-        /// <summary>Glut nach dem Löschen, 1 unberührt, 0 abgelöscht oder erkaltet.</summary>
-        public double Embers { get; internal set; }
-
-        /// <summary>Ein Rauchvorhang in der Tür hält den Rauch zurück.</summary>
-        public bool HasSmokeCurtain { get; internal set; }
-
-        internal double SecondsSmouldering { get; set; }
-        internal double Heat { get; set; }
-        internal double HeatResistance { get; }
-    }
-
     /// <summary>
-    /// Vereinfachter, reproduzierbarer Brandverlauf in einem Gebäude aus Wohnungen. Keine wissenschaftliche
-    /// Brandsimulation. Feuer greift nach oben am schnellsten über, Wasser senkt die Intensität.
+    /// Reproduzierbarer Brandverlauf in einem Gebäude aus Wohnungen nach einfachen Ingenieurformeln: Das Feuer wächst
+    /// quadratisch mit der Zeit, die Luft durch Türen und Fenster begrenzt es, heißer Rauch lässt den Raum
+    /// durchzünden, Wasser bindet Wärme beim Verdampfen. Ausbreitung zwischen Wohnungen und Abbrand laufen
+    /// schneller als in Wirklichkeit. Herleitung und Quellen in Docs/BRANDMODELL.md.
     /// </summary>
     public sealed class BuildingFire
     {
         private const double GrowthPerSecond = 0.007;
         private const double FuelPerSecond = 1.0 / 300;
         private const double BurntOutFuel = 0.02;
-        private const double LitersToExtinguish = 260;
+
+        /// <summary>
+        /// Wasser für eine Einheit in Vollbrand. Bei 2,6 MJ je Liter und knapp der Hälfte Wirkung sind das rund 120 MJ.
+        /// </summary>
+        private const double LitersToExtinguish = 100;
+
+        /// <summary>Sehr schnelle Brandentwicklung durch Polstermöbel, 0,19 kW/s².</summary>
+        private const double GrowthRate = 0.00019;
+        private const double LeastIntensity = 0.02;
+
+        /// <summary>Durchgezündete Räume steigern sich fast doppelt so schnell.</summary>
+        private const double GrowthAfterFlashover = 1.7;
+
+        /// <summary>Megawatt je m^2,5 Öffnung: 1,5 MW * Fläche * Wurzel der Höhe.</summary>
+        private const double HeatPerOpening = 1.5;
+
+        /// <summary>Angelehnte Wohnungstür und gekippte Fenster.</summary>
+        private const double OpeningAtFirst = 1.4;
+
+        /// <summary>Zusätzliche Luft durch den Überdrucklüfter.</summary>
+        private const double OpeningOfFan = 1;
+        private const double OpeningOfDoor = 2.5;
+        private const double OpeningOfWindows = 5.1;
+        private const double StarvingPerSecond = 0.06;
+
+        /// <summary>Faktor der Formel von McCaffrey, Quintiere und Harkleroad für die Heißgasschicht, Leistung in kW.</summary>
+        private const double LayerFactor = 6.85;
+
+        /// <summary>Wärmeverlust an Wände und Decke in kW je Kelvin.</summary>
+        private const double WallLoss = 3;
+        private const double HottestLayer = 1100;
+        private const double FlashoverTemperature = 600;
+        private const double SecondsToHeatLayer = 8;
+        private const double SecondsToCoolLayer = 45;
+        private const double SecondsToCoolLayerWithFan = 12;
+        private const double WarmthOfSmoke = 90;
+        private const double DegreesPerLiter = 8;
+        private const double DegreesPerLiterOfFog = 40;
+        private const double SteamTemperature = 100;
+        private const double SteamPerLiter = 0.012;
+        private const double SecondsOfSteam = 14;
+        private const double GasPerSecond = 0.02;
+        private const double GasTemperature = 250;
+        private const double GasPerLiterOfFog = 0.08;
+        private const double SecondsOfFlash = 4;
+        private const double IntensityOfFlash = 0.35;
+        private const double DegreesOfFlash = 60;
+        private const double GasToFlash = 0.15;
+        private const double WindowTemperature = 300;
+        private const double WindowLimit = 70;
+        private const double SecondsToChar = 70;
+        private const double SecondsToDry = 90;
+
+        /// <summary>Solange die Scheiben halten, schlagen keine Flammen zum nächsten Geschoss hoch.</summary>
+        private const double SpreadBehindWindows = 0.6;
         private const double SmokePerSecond = 0.02;
         private const double SmokeExchangePerSecond = 0.008;
         private const double SmokeClearingPerSecond = 0.004;
@@ -89,19 +104,19 @@ namespace FireCommand.Domain.Fire
         private const double SecondsToRekindle = 220;
         private const double RekindledIntensity = 0.1;
         private const double FuelToRekindle = 0.15;
-        private const double LitersToCool = 200;
+        private const double LitersToCool = 100;
 
         private const double SecondsToIgniteAbove = 85;
         private const double SecondsToIgniteBeside = 140;
         private const double SecondsToIgniteBelow = 350;
 
         private readonly FireCell[] _cells;
-        private readonly bool _leavesEmbers;
+        private readonly bool _isEnclosed;
 
-        /// <param name="leavesEmbers">Bleiben nach dem Löschen Glutnester zurück? In Gebäuden ja, an Autos nicht.</param>
-        public BuildingFire(int floors, int columns, SeededRandom random, bool leavesEmbers = false)
+        /// <param name="isEnclosed">Brennt es in Räumen? Dort begrenzt die Luft das Feuer, Rauch heizt den Raum auf und Glutnester bleiben zurück. An Autos nicht.</param>
+        public BuildingFire(int floors, int columns, SeededRandom random, bool isEnclosed = false)
         {
-            _leavesEmbers = leavesEmbers;
+            _isEnclosed = isEnclosed;
             Floors = floors;
             Columns = columns;
             _cells = new FireCell[floors * columns];
@@ -139,7 +154,7 @@ namespace FireCommand.Domain.Fire
         {
             HasCollapsed = true;
             foreach (FireCell cell in _cells.Where(cell => cell.Floor == Floors - 1))
-                cell.Intensity *= 0.5;
+                cell.ScaleTo(cell.Intensity * 0.5);
         }
 
         /// <summary>Anteil des zerstörten Inventars, 0 bis 1.</summary>
@@ -153,27 +168,60 @@ namespace FireCommand.Domain.Fire
                 return;
 
             cell.State = FireCellState.Burning;
-            cell.Intensity = intensity;
+            cell.Grow(intensity);
         }
 
         /// <param name="liters">Wasser, das den Brand tatsächlich erreicht.</param>
-        public void ApplyWater(FireCell cell, double liters)
+        /// <param name="throughWindow">Von außen. Der Strahl zerschlägt die Scheiben und trifft zuerst, was am Fenster brennt.</param>
+        public void ApplyWater(FireCell cell, double liters, bool throughWindow = false)
         {
+            if (throughWindow && _isEnclosed && liters > 0)
+                BreakWindows(cell);
+            Evaporate(cell, liters, DegreesPerLiter);
             if (cell.State != FireCellState.Burning)
             {
                 Cool(cell, liters / LitersToCool);
                 return;
             }
 
-            cell.Intensity -= liters / LitersToExtinguish;
+            if (liters < 0)
+                cell.Grow(-liters / LitersToExtinguish);
+            else
+                cell.Extinguish(liters / LitersToExtinguish, throughWindow);
             if (cell.Intensity > 0)
                 return;
 
-            cell.Intensity = 0;
+            cell.UnburntGas = 0;
             cell.State = FireCellState.Extinguished;
             cell.SecondsSmouldering = 0;
-            cell.Embers = _leavesEmbers ? 1 : 0;
+            cell.Embers = _isEnclosed ? 1 : 0;
         }
+
+        /// <summary>
+        /// Kurze Sprühstöße in die Rauchschicht. Der feine Nebel verdampft im Rauch, kühlt ihn und nimmt ihm die Zündfähigkeit,
+        /// löscht aber keine Glut.
+        /// </summary>
+        public void CoolSmoke(FireCell cell, double liters)
+        {
+            Evaporate(cell, liters, DegreesPerLiterOfFog);
+            cell.UnburntGas = Math.Max(0, cell.UnburntGas - liters * GasPerLiterOfFog);
+        }
+
+        /// <summary>Öffnet die Tür zum Brandraum. Frische Luft kann angesammelte Rauchgase durchzünden lassen.</summary>
+        public void OpenDoor(FireCell cell)
+        {
+            if (!_isEnclosed || cell.HasOpenDoor)
+                return;
+
+            cell.HasOpenDoor = true;
+            LetAirIn(cell);
+        }
+
+        /// <summary>So viele Räume haben bisher durchgezündet.</summary>
+        public int Flashovers { get; private set; }
+
+        /// <summary>So oft sind angesammelte Rauchgase durchgezündet.</summary>
+        public int Flashes { get; private set; }
 
         /// <summary>Hängt einen Rauchvorhang in die Tür. Der Rauch bleibt in der Einheit, das Treppenhaus länger frei.</summary>
         public void HangSmokeCurtain(FireCell cell) => cell.HasSmokeCurtain = true;
@@ -186,6 +234,8 @@ namespace FireCommand.Domain.Fire
         {
             foreach (FireCell cell in _cells)
                 Burn(cell, seconds);
+            foreach (FireCell cell in _cells.Where(_ => _isEnclosed))
+                HeatLayer(cell, seconds);
             foreach (FireCell cell in _cells)
                 Smoulder(cell, seconds);
             foreach (FireCell cell in _cells)
@@ -199,13 +249,116 @@ namespace FireCommand.Domain.Fire
                 return;
 
             cell.Fuel = Math.Max(0, cell.Fuel - cell.Intensity * FuelPerSecond * seconds);
+            foreach (FireSeat seat in cell.Seats)
+                seat.Char = Math.Min(1, seat.Char + seat.Burn * seconds / SecondsToChar);
+            double growth = Math.Min(GrowthOf(cell) * seconds, 1 - cell.Intensity);
+            double air = AirFor(cell);
+            cell.IsStarvedOfAir = cell.Intensity + growth > air && air < 1;
+            if (cell.IsStarvedOfAir)
+            {
+                cell.ScaleTo(Math.Max(Math.Min(air, cell.Intensity + growth), cell.Intensity - StarvingPerSecond * seconds));
+                if (cell.Temperature > GasTemperature)
+                    cell.UnburntGas = Math.Min(1, cell.UnburntGas + GasPerSecond * seconds);
+            }
+            else
+            {
+                cell.Grow(growth);
+            }
+
             // Gegen Ende fehlt Brennstoff, das Feuer wird von selbst schwächer.
-            cell.Intensity = Math.Min(cell.Intensity + GrowthPerSecond * (IsVentilated ? GrowthWithFan : 1) * seconds, Math.Min(1, cell.Fuel * 4));
+            if (cell.Intensity > cell.Fuel * 4)
+                cell.ScaleTo(cell.Fuel * 4);
             if (cell.Fuel > BurntOutFuel)
                 return;
 
-            cell.Intensity = 0;
+            cell.ScaleTo(0);
             cell.State = FireCellState.BurntOut;
+        }
+
+        private double GrowthOf(FireCell cell)
+        {
+            if (!_isEnclosed)
+                return GrowthPerSecond;
+
+            // Aus Q = a * t² folgt dQ/dt = 2 * Wurzel(a * Q), hier bezogen auf die volle Leistung in MW.
+            double growth = 2 * Math.Sqrt(GrowthRate * Math.Max(LeastIntensity, cell.Intensity) / FireCell.FullHeatRelease);
+            // Nasses Material brennt nicht mit, deshalb gewinnt anhaltendes Wasser gegen das Wachstum.
+            double dry = cell.Seats.Sum(seat => seat.Share * (1 - seat.Wetness));
+            return growth * dry * (IsVentilated ? GrowthWithFan : 1) * (cell.HasFlashedOver ? GrowthAfterFlashover : 1);
+        }
+
+        /// <summary>Größte Intensität, für die die Luft durch Türen und Fenster reicht.</summary>
+        private double AirFor(FireCell cell) =>
+            _isEnclosed && !HasCollapsed ? Math.Min(1, OpeningOf(cell) * HeatPerOpening / FireCell.FullHeatRelease) : 1;
+
+        private double OpeningOf(FireCell cell) => OpeningAtFirst + (IsVentilated ? OpeningOfFan : 0)
+            + (cell.HasOpenDoor ? OpeningOfDoor * (cell.HasSmokeCurtain ? LeakThroughCurtain : 1) : 0)
+            + (cell.HasBrokenWindows ? OpeningOfWindows : 0);
+
+        private void LetAirIn(FireCell cell)
+        {
+            if (cell.State != FireCellState.Burning || cell.UnburntGas < GasToFlash || cell.Temperature < GasTemperature)
+                return;
+
+            cell.IsFlashing = true;
+            Flashes++;
+        }
+
+        /// <summary>Temperatur der Rauchschicht, Durchzündung und platzende Scheiben.</summary>
+        private void HeatLayer(FireCell cell, double seconds)
+        {
+            if (cell.IsFlashing)
+            {
+                double burnt = Math.Min(cell.UnburntGas, seconds / SecondsOfFlash);
+                cell.UnburntGas -= burnt;
+                if (cell.State == FireCellState.Burning)
+                    cell.Grow(Math.Min(burnt * IntensityOfFlash, 1 - cell.Intensity));
+                cell.Temperature = Math.Min(HottestLayer, cell.Temperature + DegreesOfFlash * seconds);
+                cell.IsFlashing = cell.UnburntGas > 0 && cell.State == FireCellState.Burning;
+            }
+
+            double kilowatts = cell.HeatRelease * 1000;
+            double rise = LayerFactor * Math.Pow(kilowatts * kilowatts / (OpeningOf(cell) * WallLoss), 1.0 / 3);
+            double target = Math.Min(HottestLayer, FireCell.OutsideTemperature + Math.Max(rise, cell.Smoke * WarmthOfSmoke));
+            double time = target > cell.Temperature ? SecondsToHeatLayer : IsVentilated ? SecondsToCoolLayerWithFan : SecondsToCoolLayer;
+            cell.Temperature += (target - cell.Temperature) * Math.Min(1, seconds / time);
+            cell.Steam = Math.Max(0, cell.Steam - cell.Steam * seconds / SecondsOfSteam * (IsVentilated ? 3 : 1));
+            foreach (FireSeat seat in cell.Seats)
+                seat.Wetness = Math.Max(0, seat.Wetness - seconds / SecondsToDry);
+
+            if (cell.State == FireCellState.Burning && cell.Temperature >= FlashoverTemperature && !cell.HasFlashedOver)
+            {
+                cell.HasFlashedOver = true;
+                Flashovers++;
+            }
+            else if (cell.Temperature < GasTemperature)
+                cell.HasFlashedOver = false;
+
+            if (cell.HasBrokenWindows || cell.Temperature <= WindowTemperature)
+                return;
+            cell.WindowStress += (cell.Temperature - WindowTemperature) / 200 * seconds;
+            if (cell.WindowStress < WindowLimit * cell.HeatResistance)
+                return;
+            BreakWindows(cell);
+        }
+
+        private void BreakWindows(FireCell cell)
+        {
+            if (cell.HasBrokenWindows)
+                return;
+
+            cell.HasBrokenWindows = true;
+            LetAirIn(cell);
+        }
+
+        /// <summary>Verdampfendes Wasser entzieht der Rauchschicht Wärme.</summary>
+        private void Evaporate(FireCell cell, double liters, double degreesPerLiter)
+        {
+            if (!_isEnclosed || liters <= 0 || cell.Temperature <= SteamTemperature)
+                return;
+
+            cell.Temperature = Math.Max(SteamTemperature, cell.Temperature - liters * degreesPerLiter);
+            cell.Steam = Math.Min(1, cell.Steam + liters * SteamPerLiter * degreesPerLiter / DegreesPerLiter);
         }
 
         /// <summary>Ein Glutnest flammt nach einiger Zeit wieder auf oder erkaltet, wenn nichts Brennbares mehr da ist.</summary>
@@ -219,7 +372,7 @@ namespace FireCommand.Domain.Fire
                 return;
 
             cell.State = FireCellState.Burning;
-            cell.Intensity = RekindledIntensity;
+            cell.Grow(RekindledIntensity);
             Rekindled++;
         }
 
@@ -228,7 +381,7 @@ namespace FireCommand.Domain.Fire
             if (cell.State != FireCellState.Intact)
                 return;
 
-            double heat = IntensityAt(cell.Floor - 1, cell.Column) / SecondsToIgniteAbove
+            double heat = IntensityAt(cell.Floor - 1, cell.Column) * SpreadUpFrom(cell.Floor - 1, cell.Column) / SecondsToIgniteAbove
                 + IntensityAt(cell.Floor + 1, cell.Column) / SecondsToIgniteBelow
                 + (IntensityAt(cell.Floor, cell.Column - 1) + IntensityAt(cell.Floor, cell.Column + 1)) / SecondsToIgniteBeside;
             cell.Heat += heat * seconds;
@@ -261,6 +414,9 @@ namespace FireCommand.Domain.Fire
         }
 
         private double IntensityAt(int floor, int column) => Exists(floor, column) ? CellAt(floor, column).Intensity : 0;
+
+        private double SpreadUpFrom(int floor, int column) =>
+            !_isEnclosed || !Exists(floor, column) || CellAt(floor, column).HasBrokenWindows ? 1 : SpreadBehindWindows;
 
         private bool Exists(int floor, int column) => floor >= 0 && floor < Floors && column >= 0 && column < Columns;
     }

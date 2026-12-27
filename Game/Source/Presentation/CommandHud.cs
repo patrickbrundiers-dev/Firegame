@@ -389,6 +389,8 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.SafetySquadMissing => "! Trupp im Gebäude ohne Sicherheitstrupp",
         IncidentNotice.OutsideWaterHeld => "Wasser halt von außen, eigener Trupp im Raum",
         IncidentNotice.RescueWithoutLine => "! Lebensgefahr: Trupp geht sofort ohne Rohr zur Rettung vor",
+        IncidentNotice.Flashover => "! Durchzündung: Ein ganzer Raum steht in Flammen",
+        IncidentNotice.SmokeIgnited => "! Rauchgase haben durchgezündet",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };

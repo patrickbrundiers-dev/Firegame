@@ -30,11 +30,12 @@ public partial class CellEffects : Node3D
     private readonly List<CpuParticles3D> _sparks = new();
     private readonly List<OmniLight3D> _lights = new();
     private double _seconds;
+    private bool _isEnclosed;
 
     /// <param name="facades">Außenwände der Wohnung, Blickrichtung ist jeweils -Z.</param>
     public static CellEffects Create(IEnumerable<Transform3D> facades, FacadePlan plan)
     {
-        var effects = new CellEffects();
+        var effects = new CellEffects { _isEnclosed = true };
         effects._window.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
         foreach (Transform3D facade in facades)
         {
@@ -74,28 +75,30 @@ public partial class CellEffects : Node3D
         foreach (Node3D frame in _charredFrames)
             frame.Visible = cell.Damage >= DamageLevel.Burnt;
 
+        // Hinter heilen Scheiben ist das Feuer nur zu sehen, erst durch geplatzte schlagen Flammen heraus.
+        bool isOpen = !_isEnclosed || cell.HasBrokenWindows;
         foreach (CpuParticles3D flames in _flames)
         {
-            flames.Emitting = burning;
+            flames.Emitting = burning && isOpen;
             flames.ScaleAmountMin = 0.45f + intensity * 0.6f;
             flames.ScaleAmountMax = 0.8f + intensity * 1.2f;
         }
 
         foreach (CpuParticles3D sparks in _sparks)
-            sparks.Emitting = burning && intensity > 0.4f;
+            sparks.Emitting = burning && isOpen && intensity > 0.4f;
 
         foreach (CpuParticles3D smoke in _smoke)
         {
             // Über Glutnestern steigt auch ohne Flammen noch dünner Rauch auf.
             smoke.Emitting = cell.Smoke > VisibleSmoke || cell.Embers > 0;
-            smoke.ScaleAmountMax = 1.3f + (float)cell.Smoke * 1.9f;
+            smoke.ScaleAmountMax = (isOpen ? 1.3f : 0.7f) + (float)cell.Smoke * (isOpen ? 1.9f : 1.0f);
         }
 
         float flicker = 0.85f + 0.15f * Mathf.Sin((float)_seconds * 17) * Mathf.Sin((float)_seconds * 7.3f);
         foreach (OmniLight3D light in _lights)
         {
             light.Visible = burning;
-            light.LightEnergy = (1.2f + intensity * 4.5f) * flicker;
+            light.LightEnergy = (1.2f + intensity * 4.5f) * flicker * (isOpen ? 1 : 0.45f);
         }
     }
 

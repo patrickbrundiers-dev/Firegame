@@ -1,7 +1,10 @@
 # TRUPPFÜHRUNG, FAHRZEUGHALLE, RESERVE UND POLIZEI – STATUS
 
-Stand: 27.12.2026, Fassung 1.5.0-rc1, zur Abnahme. Anlass war die Rückmeldung nach dem ersten Spielen: Die Führung der Trupps war zu umständlich, Wasserversorgung und Verteiler fehlten.
+Stand: 27.12.2026, Fassung 1.6.0-rc1, zur Abnahme. Anlass war die Rückmeldung nach dem ersten Spielen: Die Führung der Trupps war zu umständlich, Wasserversorgung und Verteiler fehlten.
 
+![Innenangriff im Vollbrand](Images/phase-9-innenangriff.png)
+![Trupp am Brandherd](Images/phase-9-innenangriff-nah.png)
+![Person am Fenster vor der Drehleiter](Images/phase-9-fenster.png)
 ![Schnellangriff im geöffneten Haus](Images/phase-9-schnellangriff.png)
 ![Nachlöschen](Images/phase-9-nachloeschen.png)
 ![Fahrzeuge auf der Wiese](Images/phase-9-wiese.png)
@@ -21,6 +24,8 @@ Stand: 27.12.2026, Fassung 1.5.0-rc1, zur Abnahme. Anlass war die Rückmeldung n
 |---|---|
 | Löschangriff | Ein Befehl genügt. Der Angriffstrupp erkundet, rettet und löscht innen, der Wassertrupp stellt die Wasserversorgung her, der Schlauchtrupp verlegt die Leitungen und löscht außen. Bei weniger Trupps übernimmt einer mehrere Aufgaben |
 | Innenansicht | Das Haus öffnet sich, solange Trupps darin arbeiten. Gezeigt wird das Geschoss des ausgewählten Trupps |
+| Brandverlauf | Hitze, Rauchschicht, Luft, Durchzündung und Wasserwirkung je Raum, siehe [Brandmodell](BRANDMODELL.md) |
+| Vermisste | Liegen im Raum und stehen nur an einem Fenster, wenn die Drehleiter bis dorthin reicht |
 | Sicherheitstrupp | Der Wassertrupp steht nach der Wasserversorgung mit Atemschutz bereit und beschleunigt einen Notrückzug |
 | Abweichen vom Ablauf | Bei Lebensgefahr geht der Trupp sofort vor. Die Schwelle hängt von der Erfahrung ab. Fehlt der Sicherheitstrupp, meldet das Spiel es |
 | Schnellangriff | Ein Trupp mit höchstens 50 m Leitung direkt vom Fahrzeug, mit weniger Wasser und nur aus dem Tank |
@@ -50,7 +55,7 @@ Vereinfacht: Gruppenführer, Maschinist und Melder gibt es nicht als Figuren. De
 ## Testbericht
 | Prüfung | Ergebnis |
 |---|---|
-| Logik, `dotnet test Tests/FireCommand.Logic.Tests` | 208 bestanden. Darin 16 ganze Dienste, in denen Fahrzeuge je Dienst unter 0,5 s ineinander oder quer fahren dürfen |
+| Logik, `dotnet test Tests/FireCommand.Logic.Tests` | 216 bestanden. Darin 16 ganze Dienste, in denen Fahrzeuge je Dienst unter 0,5 s ineinander oder quer fahren dürfen |
 | Navigation, Bedienung, Fahrzeuge (`Game/Tests`) | 10, 20 und 23 bestanden |
 | Einsatz, Leitstelle, Wache, Stadt | 25, 34, 21 und 35 bestanden |
 | Menüs, Einstellungen, Speichern, Beenden | 35 bestanden |
@@ -58,6 +63,8 @@ Vereinfacht: Gruppenführer, Maschinist und Melder gibt es nicht als Figuren. De
 ## Bekannte Einschränkungen
 - Wer 40 Sekunden mit dem Löschangriff wartet, schneidet beim Wohnungsbrand deutlich schlechter ab als in 1.4.0, weil der vorgeschriebene Ablauf Zeit kostet.
 - Räume und Möbel in der Innenansicht sind angenommen und in allen Häusern ähnlich.
+- Von oben gesehen ist der Rauch lichter dargestellt, als er wäre, damit Trupp und Feuer erkennbar bleiben.
+- Zimmer einer Wohnung teilen sich Temperatur und Rauch. Weitere Vereinfachungen stehen im [Brandmodell](BRANDMODELL.md).
 - Beim gleichzeitigen Wenden am Nordende können sich HLF und DLK kurz an den Ecken berühren (unter 0,5 s je Dienst).
 - Das Absperrband steht nur auf der Seite der Schaulustigen und ist kein Hindernis für Laufwege.
 - Die Polizei hat außer dem Absperren noch keine Aufgabe.

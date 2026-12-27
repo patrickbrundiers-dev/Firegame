@@ -1,0 +1,40 @@
+# Brandmodell für Räume
+
+Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei Schichten: oben heißer Rauch, unten kühlere Luft. Es ist ein vereinfachtes Ingenieurmodell für ein Spiel und kein Werkzeug für Brandschutznachweise. Quelltext: `Logic/Domain/Fire/`.
+
+## Was gerechnet wird
+
+| Größe | Rechnung im Spiel |
+|---|---|
+| Brandleistung | Wächst quadratisch mit der Zeit (0,19 kW/s², sehr schnelle Entwicklung durch Polstermöbel) bis höchstens 5 MW je Einheit. |
+| Brandstellen | Fünf je Einheit, zum Beispiel Sofa, Teppich mit Tisch, Schrankwand, Sessel mit Vorhang und das hintere Zimmer. Das Feuer springt von einer zur nächsten über. |
+| Luft | Die Öffnungen begrenzen die Leistung auf 1,5 MW je Quadratmeter Öffnung mal Wurzel der Öffnungshöhe. Hinter geschlossenen Fenstern bleiben rund 2 MW. |
+| Temperatur der Rauchschicht | 6,85 · (Q² / (Öffnung · Wärmeverlust))^(1/3) in Kelvin über der Umgebung, Q in kW. |
+| Durchzündung | Ab 600 °C unter der Decke brennt alles Trockene im Raum. |
+| Scheiben | Platzen nach längerer Hitze oder durch den Strahl von außen. Danach bekommt das Feuer Luft und schlägt nach oben. |
+| Unverbrannte Rauchgase | Sammeln sich, solange Luft fehlt. Öffnet sich die Tür oder ein Fenster, bevor sie gekühlt sind, zünden sie durch. |
+| Rauchgrenze und Sicht | Folgen aus der Füllung mit Rauch und Dampf. |
+| Löschen | Rund 100 Liter müssen den Vollbrand einer Einheit erreichen. Das entspricht 2,6 MJ je Liter bei knapp der Hälfte Wirkung. Nasses Material entzündet sich erst wieder, wenn es getrocknet ist. |
+| Rauchkühlung | Kurze Sprühstöße senken die Temperatur und nehmen den Rauchgasen die Zündfähigkeit, löschen aber nichts. |
+| Strahlrohr | 235 Liter je Minute, im Schnellangriff 150. |
+
+## So arbeitet der Trupp
+
+An der Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch, bis er unter 280 °C liegt, höchstens sechs Sekunden lang. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
+
+## Bewusst vereinfacht
+
+- Abbrand und Übergreifen auf andere Wohnungen laufen schneller als in Wirklichkeit, sonst würde ein Einsatz Stunden dauern.
+- Zimmer einer Wohnung teilen sich eine Temperatur und eine Rauchschicht.
+- Wind, Bauweise der Decken und Druck durch den Dampf werden nicht gerechnet.
+- Der Trupp verbrüht sich nicht am Dampf. Eine Durchzündung zwingt ihn zum Rückzug, wenn er kein Wasser gibt.
+- Zeiten für Atemluft, Wege und Handgriffe sind auf die Spieldauer gekürzt.
+- Fahrzeugbrände im Freien nutzen das einfachere Modell ohne Raum.
+
+## Quellen
+
+- National Bureau of Standards, NBSIR 83-2712: Rauchschichttemperatur, größte Brandleistung einer Öffnung, Durchzündung. <https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir83-2712.pdf>. Die Formeln waren im eingescannten Text schlecht lesbar und sind sinngemäß übernommen.
+- J. McDonough, The Science of Water Extinguishment: Wärmebindung, Wirkungsgrad 25 bis 50 %, Durchfluss. <https://www.firehouse.com/operations-training/article/12395735/the-science-of-water-extinguishment-international-innovations-john-mcdonough>
+- Lernunterlage B1-401, Phänomene der extremen Brandausbreitung. <https://atemschutzunfaelle.de/download/Ausbildung/LU_B1-401_Phaenomene_der_extremen_Brandausbreitung.pdf>
+- Hessische Landesfeuerwehrschule, Lehrunterlage Atemschutzeinsatz: Vorgehen an der Tür, Rauchkühlung, Schlauchreserve. <https://hlfs.hessen.de/sites/hlfs.hessen.de/files/2022-09/Lehrunterlage_Atemschutzeinsatz_Final_0.pdf>
+- FSRI, Fire Attack Study Part III. <https://fsri.org/research-update/part-iii-fire-attack-study-released-full-scale-experiments>

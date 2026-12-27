@@ -11,6 +11,12 @@ public enum FigureActivity
     BraceHose,
     /// <summary>Arbeitet kniend am Boden, etwa am Hydranten.</summary>
     Kneel,
+    /// <summary>Löscht kniend, unter der Rauchschicht ist es kühler und die Sicht besser.</summary>
+    KneelSpray,
+    /// <summary>Hockt hinter dem Strahlrohrführer und führt den Schlauch nach.</summary>
+    KneelBrace,
+    /// <summary>Kniet an der Tür und hält das Rohr schräg nach oben in den Rauch.</summary>
+    KneelCool,
     /// <summary>Arbeitet gebückt mit schwerem Gerät.</summary>
     UseTool,
     /// <summary>Steigt über Tritte in ein Fahrzeug oder heraus.</summary>
@@ -22,7 +28,9 @@ public enum FigureActivity
     /// <summary>Sitzt mit angezogenen Beinen am Boden.</summary>
     Sit,
     /// <summary>Liegt ausgestreckt auf dem Rücken.</summary>
-    Lie
+    Lie,
+    /// <summary>Winkt aus einem Fenster um Hilfe, die andere Hand liegt auf der Fensterbank.</summary>
+    Wave
 }
 
 /// <summary>
@@ -71,6 +79,18 @@ public struct FigurePose
                     ThighLeft = new Vector3(-1.45f, 0.1f, 0.12f), ShinLeft = new Vector3(1.55f, 0, 0), FootLeft = new Vector3(-0.1f, 0, 0),
                     ThighRight = new Vector3(0.05f, 0, -0.08f), ShinRight = new Vector3(1.55f, 0, 0), FootRight = new Vector3(0.5f, 0, 0)
                 };
+            case FigureActivity.KneelSpray:
+                return Of(FigureActivity.Kneel, seconds).WithUpperBodyOf(Of(FigureActivity.Spray, seconds));
+            case FigureActivity.KneelBrace:
+                return Of(FigureActivity.Kneel, seconds).WithUpperBodyOf(Of(FigureActivity.BraceHose, seconds));
+            case FigureActivity.KneelCool:
+                FigurePose cooling = Of(FigureActivity.KneelSpray, seconds);
+                cooling.Belly.X -= 0.12f;
+                cooling.Chest.X -= 0.22f;
+                cooling.UpperArmRight.X -= 0.25f;
+                cooling.LowerArmRight.X -= 0.25f;
+                cooling.UpperArmLeft.X -= 0.30f;
+                return cooling;
             case FigureActivity.UseTool:
                 float strain = Mathf.Sin(time * 5) * 0.03f;
                 return new FigurePose
@@ -115,6 +135,14 @@ public struct FigurePose
                     UpperArmLeft = new Vector3(-0.95f, 0, 0.1f), LowerArmLeft = new Vector3(-0.45f, -0.2f, 0), UpperArmRight = new Vector3(-0.95f, 0, -0.1f), LowerArmRight = new Vector3(-0.45f, 0.2f, 0),
                     ThighLeft = new Vector3(-2.2f, 0, 0.1f), ShinLeft = new Vector3(1.38f, 0, 0), FootLeft = new Vector3(0.75f, 0, 0),
                     ThighRight = new Vector3(-2.1f, 0, -0.1f), ShinRight = new Vector3(1.28f, 0, 0), FootRight = new Vector3(0.75f, 0, 0)
+                };
+            case FigureActivity.Wave:
+                float wave = Mathf.Sin(time * 5.5f);
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.16f, 0, 0), Chest = new Vector3(0.10f + breath, sway, 0), Head = new Vector3(0.05f, sway * 3, 0),
+                    UpperArmRight = new Vector3(-2.55f, 0, -0.25f + wave * 0.18f), LowerArmRight = new Vector3(-0.45f, 0, wave * 0.35f),
+                    UpperArmLeft = new Vector3(-0.35f, 0, 0.12f), LowerArmLeft = new Vector3(-1.0f, -0.3f, 0)
                 };
             case FigureActivity.Lie:
                 return new FigurePose
@@ -163,6 +191,22 @@ public struct FigurePose
         (pose.Belly, pose.Chest, pose.Head) = (other.Belly, other.Chest, other.Head);
         (pose.UpperArmLeft, pose.LowerArmLeft, pose.HandLeft) = (other.UpperArmLeft, other.LowerArmLeft, other.HandLeft);
         (pose.UpperArmRight, pose.LowerArmRight, pose.HandRight) = (other.UpperArmRight, other.LowerArmRight, other.HandRight);
+        return pose;
+    }
+
+    /// <summary>Geduckt unter dem Rauch: Knie gebeugt, Rücken vorgeneigt, Blick nach vorn.</summary>
+    public readonly FigurePose Crouched(float share)
+    {
+        FigurePose pose = this;
+        pose.Belly.X += 0.38f * share;
+        pose.Chest.X += 0.22f * share;
+        pose.Head.X -= 0.50f * share;
+        pose.ThighLeft.X -= 0.62f * share;
+        pose.ThighRight.X -= 0.62f * share;
+        pose.ShinLeft.X += 0.95f * share;
+        pose.ShinRight.X += 0.95f * share;
+        pose.FootLeft.X -= 0.33f * share;
+        pose.FootRight.X -= 0.33f * share;
         return pose;
     }
 

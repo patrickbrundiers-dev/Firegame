@@ -106,7 +106,7 @@ namespace FireCommand.Domain.Incidents
 
             Scenario = scenario;
             Site = site;
-            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, leavesEmbers: scenario.HasInterior);
+            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, isEnclosed: scenario.HasInterior);
             if (scenario.CasualtyAt is { } place)
                 Casualty = new Casualty(Fire.CellAt(place.Floor, place.Column), scenario.IsCasualtyTrapped);
             HasFuelLeak = scenario.HasFuelLeak;

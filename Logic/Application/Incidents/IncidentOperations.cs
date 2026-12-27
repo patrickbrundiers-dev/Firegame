@@ -54,7 +54,11 @@ namespace FireCommand.Application.Incidents
         /// <summary>Kein Wasser von außen in den Raum, in dem ein eigener Trupp arbeitet.</summary>
         OutsideWaterHeld,
         /// <summary>Ein Trupp weicht vom üblichen Ablauf ab und geht wegen Lebensgefahr sofort ohne Rohr vor.</summary>
-        RescueWithoutLine
+        RescueWithoutLine,
+        /// <summary>Angesammelte Rauchgase haben durchgezündet.</summary>
+        SmokeIgnited,
+        /// <summary>Ein ganzer Raum steht schlagartig in Flammen.</summary>
+        Flashover
     }
 
     /// <summary>
@@ -64,7 +68,9 @@ namespace FireCommand.Application.Incidents
     public sealed class IncidentOperations
     {
         private const int MinSquadSize = 2;
-        private const double NozzleLitersPerSecond = 8;
+        
+        /// <summary>Hohlstrahlrohr mit 235 Litern je Minute.</summary>
+        private const double NozzleLitersPerSecond = 3.9;
 
         /// <summary>Durch das Fenster erreicht nur ein Teil des Wassers den Brand.</summary>
         private const double OutsideEffect = 0.5;
@@ -106,6 +112,13 @@ namespace FireCommand.Application.Incidents
         private const double AirToMopUp = 0.35;
         private const double HeatLimit = 0.85;
 
+        /// <summary>Kühler Rauch zündet nicht mehr durch, ab hier geht der Trupp weiter vor.</summary>
+        private const double SafeSmokeTemperature = 280;
+        private const double MaxSecondsAtDoor = 6;
+
+        /// <summary>Anteil der Zeit, in der das Rohr bei kurzen Sprühstößen offen ist.</summary>
+        private const double ShareOfPulse = 0.35;
+
         /// <summary>Dichter Rauch bremst Trupps im Gebäude um so viel.</summary>
         private const double SlowdownInSmoke = 0.3;
 
@@ -124,7 +137,7 @@ namespace FireCommand.Application.Incidents
         private const double SafetyBesideEntrance = 3.5;
         private const double SafetyBeforeEntrance = 2.5;
         public const double QuickLineLength = 50;
-        private const double QuickLitersPerSecond = 5;
+        private const double QuickLitersPerSecond = 2.5;
         private const double HealthInDanger = 0.6;
         private const double HealthPerLevel = 0.1;
         private const double SmokeInDanger = 0.6;
@@ -213,6 +226,11 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Drehleiter, die gerade eine Person rettet, sonst null.</summary>
         public string RescueLadder => _rescueLadder;
+
+        /// <summary>Aufgerichtete Drehleiter, die an das Fenster der gefundenen Person reicht, null ohne eine solche.</summary>
+        public string LadderAtCasualty => Incident.Casualty?.State != CasualtyState.Located ? null
+            : _traffic.Vehicles.Where(vehicle => vehicle.Type.HasLadder && _ladders.StateOf(vehicle.Id) == LadderState.Raised)
+                .Select(vehicle => vehicle.Id).FirstOrDefault(LadderReachesCasualty);
 
         /// <summary>Restliche Atemluft, 0 bis 1.</summary>
         public double AirOf(string unitId) => _roster.AirOf(unitId);
@@ -459,6 +477,8 @@ namespace FireCommand.Application.Incidents
             bool wasBurning = Incident.Fire.IsBurning;
             bool hadEmbers = Incident.Fire.HasEmbers;
             int rekindled = Incident.Fire.Rekindled;
+            int flashes = Incident.Fire.Flashes;
+            int flashovers = Incident.Fire.Flashovers;
             bool wasLeaking = Incident.HasFuelLeak;
             bool wasUnsafe = Incident.IsCollapseImminent;
             bool hadCollapsed = Incident.Fire.HasCollapsed;
@@ -473,6 +493,8 @@ namespace FireCommand.Application.Incidents
                 Notify(IncidentNotice.FuelIgnited);
             if (Incident.Fire.Rekindled > rekindled)
                 Notify(IncidentNotice.Rekindled);
+            if (Incident.Fire.Flashovers > flashovers)
+                Notify(IncidentNotice.Flashover);
             if (!hadOnlookers && Incident.HasOnlookers)
                 Notify(IncidentNotice.OnlookersInWay);
             if (!wasLost && Incident.Casualty?.State == CasualtyState.Lost)
@@ -490,6 +512,8 @@ namespace FireCommand.Application.Incidents
             AdvanceAttacks();
             AdvanceLadderRescue(seconds);
 
+            if (Incident.Fire.Flashes > flashes)
+                Notify(IncidentNotice.SmokeIgnited);
             if (wasBurning && !Incident.Fire.IsBurning)
                 Notify(IncidentNotice.FireOut);
             if (hadEmbers && !Incident.Fire.HasEmbers && !Incident.Fire.IsBurning)
@@ -829,6 +853,9 @@ namespace FireCommand.Application.Incidents
             task.Phase = CrewTaskPhase.Working;
             if (task.UsesNozzle && task.IsInside && Incident.Fire.Floors > 1)
                 Incident.Fire.HangSmokeCurtain(task.Cell);
+            if (task.IsInside)
+                Incident.Fire.OpenDoor(task.Cell);
+            task.SecondsAtDoor = 0;
             switch (task.Kind)
             {
                 case CrewTaskKind.Explore:
@@ -1127,7 +1154,17 @@ namespace FireCommand.Application.Incidents
         {
             if (task.Cell.State == FireCellState.Burning && task.UsesNozzle)
             {
-                Spray(task, seconds, 1);
+                if (task.SecondsAtDoor < MaxSecondsAtDoor && task.Cell.Temperature > SafeSmokeTemperature && Incident.Fire.Floors > 1)
+                {
+                    task.SecondsAtDoor += seconds;
+                    Spray(task, seconds, 1, NozzleUse.SmokeCooling);
+                }
+                else
+                {
+                    task.SecondsAtDoor = MaxSecondsAtDoor;
+                    Spray(task, seconds, 1);
+                }
+
                 return;
             }
 
@@ -1176,12 +1213,17 @@ namespace FireCommand.Application.Incidents
             StartLeaving(task);
         }
 
-        private void Spray(CrewTask task, double seconds, double effect)
+        private void Spray(CrewTask task, double seconds, double effect, NozzleUse use = NozzleUse.Seat)
         {
-            double liters = Water.Draw(task.SupplierId, (task.IsQuick ? QuickLitersPerSecond : NozzleLitersPerSecond) * seconds);
+            double open = use == NozzleUse.SmokeCooling ? ShareOfPulse : 1;
+            double liters = Water.Draw(task.SupplierId, (task.IsQuick ? QuickLitersPerSecond : NozzleLitersPerSecond) * seconds * open);
             LitersUsed += liters;
             task.IsSpraying = liters > 0;
-            Incident.Fire.ApplyWater(task.Cell, liters * effect);
+            task.NozzleUse = use;
+            if (use == NozzleUse.SmokeCooling)
+                Incident.Fire.CoolSmoke(task.Cell, liters);
+            else
+                Incident.Fire.ApplyWater(task.Cell, liters * effect, throughWindow: task.Kind == CrewTaskKind.AttackOutside);
             if (task.IsSpraying)
             {
                 task.ReportedEmptyTank &= Water.LitersIn(task.SupplierId) < NozzleLitersPerSecond;
@@ -1197,7 +1239,7 @@ namespace FireCommand.Application.Incidents
         {
             bool lowAir = task.UnitIds.Any(id => _roster.AirOf(id) < RetreatAir);
             // Mit Wasser am Rohr hält ein Trupp große Hitze aus, sonst nicht.
-            bool heat = wasWorking && task.Phase == CrewTaskPhase.Working && !task.IsSpraying && task.Cell.Intensity > HeatLimit;
+            bool heat = wasWorking && task.Phase == CrewTaskPhase.Working && !task.IsSpraying && (task.Cell.Intensity > HeatLimit || task.Cell.IsFlashing);
             bool collapse = Incident.IsUnsafe;
             if (!lowAir && !heat && !collapse)
                 return;

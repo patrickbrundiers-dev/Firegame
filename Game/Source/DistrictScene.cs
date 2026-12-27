@@ -123,7 +123,7 @@ public partial class DistrictScene : Node3D
             node.ShowBeacons(Commands.Center.IsOnEmergencyRun(id), _clock.ElapsedSeconds);
             node.ShowDamage(Commands.Center.Heat.Of(id));
             double ladder = Commands.Ladders.ProgressOf(id);
-            node.ShowLadder(ladder, ladder > 0 ? Commands.Ladders.TargetOf(id) : default);
+            node.ShowLadder(ladder, ladder > 0 ? LadderAim.At(Layout, Commands.Ladders.TargetOf(id), FloorFor(id)) : default);
         }
 
         MoveGates(delta);
@@ -234,6 +234,10 @@ public partial class DistrictScene : Node3D
             Units[unitId].ShowLeaving(Vehicles[vehicleId], _aboard.Values.Count(id => id == vehicleId));
         }
     }
+
+    /// <summary>Geschoss der Person, die über diese Leiter zu retten ist, null ohne eine.</summary>
+    private int? FloorFor(string ladderId) => Commands.Center.All
+        .FirstOrDefault(operations => operations.LadderAtCasualty == ladderId || operations.RescueLadder == ladderId)?.Incident.Casualty.Cell.Floor;
 
     /// <summary>Jedes Tor öffnet, sobald sein Fahrzeug ausrücken soll oder heimkommt, und schließt danach wieder.</summary>
     private void MoveGates(double delta)

@@ -33,10 +33,10 @@ namespace FireCommand.Domain.Tests
         public void Water_ReducesIntensity_AndExtinguishesForGood()
         {
             FireCell cell = _fire.CellAt(1, 1);
-            _fire.ApplyWater(cell, 26);
+            _fire.ApplyWater(cell, 10);
             Assert.That(cell.Intensity, Is.EqualTo(0.25).Within(0.001));
 
-            _fire.ApplyWater(cell, 150);
+            _fire.ApplyWater(cell, 75);
             Assert.That(cell.State, Is.EqualTo(FireCellState.Extinguished));
             Run(300);
             Assert.That(_fire.IsBurning, Is.False);

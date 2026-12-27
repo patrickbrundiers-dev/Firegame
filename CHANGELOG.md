@@ -1,5 +1,15 @@
 # Changelog
 
+## Brand und Löschen im Raum 1.6.0-rc1 (zur Abnahme)
+- Jeder Raum rechnet Brandleistung, Rauchtemperatur, Rauchgrenze, Sicht und Luft. Ab 600 °C zündet er durch, Scheiben platzen durch Hitze oder Wasser von außen.
+- Fehlt dem Feuer Luft, sammeln sich unverbrannte Rauchgase. Wird die Tür geöffnet, bevor sie gekühlt sind, zünden sie durch.
+- Der Trupp hockt an der Tür, kühlt den Rauch mit kurzen Sprühstößen und löscht dann eine Brandstelle nach der anderen. Er rückt dabei bis ins hintere Zimmer vor.
+- Strahlrohre geben 235 Liter je Minute ab, im Schnellangriff 150. Wasser verdampft, kühlt und hält Möbel eine Weile nass.
+- Wohnungen sind eingerichtet: Wohnzimmer, Küche oder Schlafzimmer, Bad und Flur. Möbel verkohlen einzeln, Wände verrußen von oben, Rauch hängt als Schicht unter der Decke.
+- Temperatur, Rauchgrenze und Sicht stehen am Brandraum.
+- Vermisste liegen im Raum. Am Fenster steht eine Person erst, wenn die Drehleiter bis zu ihr reicht. Vorher hing sie am Giebel zwischen zwei Fenstern.
+- Der Strahl von außen trifft ein Fenster statt der Wand dazwischen.
+
 ## Innenangriff und Ablauf nach Vorschrift 1.5.0-rc1 (zur Abnahme)
 - Arbeiten Trupps in einem Gebäude, öffnet sich das Haus im Schnitt: Räume, Treppe, Rauch, Feuer, Schlauch und Trupp sind zu sehen. In den Einstellungen abschaltbar.
 - Der Löschangriff folgt FwDV 3 und FwDV 7: Sicherheitstrupp vor dem Eingang, Druckabfragen nach einem und zwei Dritteln der Luft, Rauchvorhang an der Tür, kein Wasser von außen in einen Raum mit eigenem Trupp.

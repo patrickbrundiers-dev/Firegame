@@ -22,12 +22,23 @@ public partial class InteriorView : Node3D
     private const float LaneWidth = 1.3f;
     private const float FastestWalk = 7;
     private const float JetSeconds = 0.35f;
+    private const float AdvanceSpeed = 1.1f;
+    private const float RetreatSpeed = 3;
+    private const float DistanceToSeat = 2.6f;
+    private const float DistanceToCasualty = 0.8f;
+
+    /// <summary>Ein Sprühstoß dauert eine gute halbe Sekunde, danach beobachtet der Trupp die Wirkung.</summary>
+    private const float PulseEvery = 1.6f;
+    private const float PulseLength = 0.55f;
+    private const float LowSmoke = 1.9f;
 
     private static readonly Transform3D InArms = new(new Basis(Vector3.Back, Vector3.Right, Vector3.Up), new Vector3(-0.95f, 1.12f, 0.36f));
     private static readonly Basis OnBack = new(Vector3.Left, Vector3.Forward, Vector3.Up);
 
     private readonly Dictionary<string, Person> _people = new();
-    private readonly Dictionary<string, (CpuParticles3D Jet, CpuParticles3D Spray)> _jets = new();
+    private readonly Dictionary<string, Advance> _advances = new();
+    private readonly Dictionary<string, NozzleWater> _water = new();
+    private double _seconds;
     private readonly Dictionary<int, InteriorFloor> _floors = new();
     private readonly Dictionary<int, Node3D> _shells = new();
     private readonly HoseView _hoses = new() { Name = "SchlaeucheInnen", TopLevel = true };
@@ -67,6 +78,7 @@ public partial class InteriorView : Node3D
     /// <param name="isEnabled">Einstellung des Spielers.</param>
     public void Show(bool isEnabled, float delta)
     {
+        _seconds += delta;
         List<CrewTask> inside = isEnabled && !_operations.Incident.Fire.HasCollapsed
             ? _operations.Tasks.Where(task => task.IsInside && task.Cell != null).ToList()
             : new List<CrewTask>();
@@ -77,6 +89,9 @@ public partial class InteriorView : Node3D
             _people[gone].Figure.QueueFree();
             _people.Remove(gone);
         }
+
+        foreach (string gone in _advances.Keys.Where(squad => inside.All(task => task.SquadId != squad)).ToList())
+            _advances.Remove(gone);
 
         // Ausgewählte Trupps gehen vor, sonst zählt der oberste.
         CrewTask followed = inside.OrderByDescending(task => task.UnitIds.Any(_commands.Selection.Contains))
@@ -101,10 +116,13 @@ public partial class InteriorView : Node3D
             : _plan.Route(task.CameFrom, task.Cell, SideOf(lane));
         float length = InteriorPlan.LengthOf(way);
         float done = (task.Phase == CrewTaskPhase.Working ? 1 : (float)task.WayShare) * length;
+        List<Vector3> advance = AdvanceOf(task, lane, delta);
         for (int i = 0; i < task.UnitIds.Count; i++)
         {
             string id = task.UnitIds[i];
-            Vector3 target = InteriorPlan.Along(way, Mathf.Max(0, done - i * SecondBehind));
+            Vector3 target = advance == null
+                ? InteriorPlan.Along(way, Mathf.Max(0, done - i * SecondBehind))
+                : PlaceOnAdvance(way, advance, _advances[task.SquadId].Done, i);
             if (!_people.TryGetValue(id, out Person person))
             {
                 person = new Person { Figure = FigureModel.CreateFirefighter(_operations.Units.First(unit => unit.Id == id).HasBreathingApparatus, i * 1.7), Place = target };
@@ -120,6 +138,7 @@ public partial class InteriorView : Node3D
             if (look.LengthSquared() > 0.00001f)
                 person.Heading = Mathf.LerpAngle(person.Heading, Mathf.Atan2(look.X, look.Z), 1 - Mathf.Exp(-9 * delta));
             FigureActivity activity = ActivityOf(task, i);
+            person.Figure.Crouch = Mathf.MoveToward(person.Figure.Crouch, IsLowSmokeAt(person.Place) ? 1 : 0, delta * 2);
             person.Figure.HoldsNozzle = i == 0 && task.UsesNozzle;
             person.Figure.WearsMask = true;
             person.Figure.Position = person.Place;
@@ -130,7 +149,73 @@ public partial class InteriorView : Node3D
 
     private static float SideOf(int lane) => lane == 0 ? 0 : lane % 2 == 1 ? LaneWidth : -LaneWidth;
 
-    private Vector3 FocusOf(CrewTask task) => task.Kind == CrewTaskKind.RescueInside ? _plan.CasualtyPlaceOf(task.Cell) : _plan.SeatOf(task.Cell);
+    /// <summary>Weg des Trupps im Brandraum. Er rückt mit den abgelöschten Brandstellen Stück für Stück vor.</summary>
+    /// <returns>null, solange der Trupp noch zum Raum unterwegs ist oder ihn schon verlassen hat.</returns>
+    private List<Vector3> AdvanceOf(CrewTask task, int lane, float delta)
+    {
+        _advances.TryGetValue(task.SquadId, out Advance current);
+        bool works = task.Phase == CrewTaskPhase.Working;
+        if (works && (current == null || current.Cell != task.Cell))
+            _advances[task.SquadId] = current = new Advance { Cell = task.Cell, Way = WayTo(task, lane), Index = TargetIndexOf(task) };
+        if (current == null)
+            return null;
+
+        int wanted = works ? TargetIndexOf(task) : -1;
+        bool holds = task.IsCoolingSmoke;
+        if (wanted == current.Index && !holds)
+        {
+            current.Done = Mathf.Min(InteriorPlan.LengthOf(current.Way), current.Done + AdvanceSpeed * delta);
+            return current.Way;
+        }
+
+        // Zu einer anderen Brandstelle geht es über die Tür, im selben Zimmer sind das nur wenige Schritte.
+        current.Done = Mathf.Max(0, current.Done - RetreatSpeed * delta);
+        if (current.Done > 0)
+            return current.Way;
+        if (!works)
+        {
+            _advances.Remove(task.SquadId);
+            return null;
+        }
+
+        current.Way = WayTo(task, lane);
+        current.Index = wanted;
+        return current.Way;
+    }
+
+    /// <summary>Nummer der Brandstelle, nach denen kommt die gesuchte Person.</summary>
+    private static int TargetIndexOf(CrewTask task) =>
+        task.Kind == CrewTaskKind.RescueInside ? task.Cell.Seats.Count : SeatFor(task).Index;
+
+    /// <summary>Solange es brennt die nächste Brandstelle, danach die mit der meisten Glut.</summary>
+    private static FireSeat SeatFor(CrewTask task) =>
+        task.Cell.NextSeat ?? task.Cell.Seats.MaxBy(seat => seat.Char);
+
+    private List<Vector3> WayTo(CrewTask task, int lane) => task.Kind == CrewTaskKind.RescueInside
+        ? _plan.Advance(task.Cell, _plan.CasualtyPlaceOf(task.Cell), DistanceToCasualty, SideOf(lane))
+        : _plan.Advance(task.Cell, FocusOf(task), task.UsesNozzle ? DistanceToSeat : DistanceToCasualty, SideOf(lane));
+
+    /// <summary>Der zweite folgt mit Abstand, am Anfang steht er noch auf dem Weg zur Tür.</summary>
+    private static Vector3 PlaceOnAdvance(List<Vector3> way, List<Vector3> advance, float done, int index)
+    {
+        float place = done - index * SecondBehind;
+        return place >= 0 ? InteriorPlan.Along(advance, place) : InteriorPlan.Along(way, Mathf.Max(0, InteriorPlan.LengthOf(way) + place));
+    }
+
+    private bool IsLowSmokeAt(Vector3 place)
+    {
+        if (!_plan.IsHall && Mathf.Abs(place.X) < InteriorPlan.StairHalf)
+            return false;
+        int column = Mathf.Clamp(Mathf.FloorToInt((place.X + _plan.Width / 2) / (_plan.Width / _plan.Columns)), 0, _plan.Columns - 1);
+        return _operations.Incident.Fire.CellAt(_plan.FloorAt(place.Y), column).SmokeBase < LowSmoke;
+    }
+
+    private Vector3 FocusOf(CrewTask task)
+    {
+        if (task.Kind == CrewTaskKind.RescueInside)
+            return _plan.CasualtyPlaceOf(task.Cell);
+        return _floors.TryGetValue(task.Cell.Floor, out InteriorFloor floor) ? floor.SeatOf(task.Cell, SeatFor(task)) : _plan.SeatOf(task.Cell);
+    }
 
     private static FigureActivity ActivityOf(CrewTask task, int index)
     {
@@ -142,7 +227,11 @@ public partial class InteriorView : Node3D
             return FigureActivity.Kneel;
         if (task.IsMoppingUp && !task.UsesNozzle)
             return index == 0 ? FigureActivity.UseTool : FigureActivity.Kneel;
-        return index == 0 ? FigureActivity.Spray : task.IsMoppingUp ? FigureActivity.UseTool : FigureActivity.BraceHose;
+        if (task.IsCoolingSmoke)
+            return index == 0 ? FigureActivity.KneelCool : FigureActivity.KneelBrace;
+        if (task.IsMoppingUp)
+            return index == 0 ? FigureActivity.Spray : FigureActivity.UseTool;
+        return index == 0 ? FigureActivity.KneelSpray : FigureActivity.KneelBrace;
     }
 
     private void Open(int? floor)
@@ -162,8 +251,8 @@ public partial class InteriorView : Node3D
         if (floor is not { } shown)
         {
             _hoses.Show(Enumerable.Empty<HoseLine>());
-            foreach ((CpuParticles3D jet, CpuParticles3D spray) in _jets.Values)
-                jet.Emitting = spray.Emitting = false;
+            foreach (NozzleWater water in _water.Values)
+                water.Stop();
             return;
         }
 
@@ -203,21 +292,20 @@ public partial class InteriorView : Node3D
             if (!task.IsSpraying)
                 continue;
             active.Add(task.SquadId);
-            if (!_jets.TryGetValue(task.SquadId, out (CpuParticles3D Jet, CpuParticles3D Spray) water))
+            if (!_water.TryGetValue(task.SquadId, out NozzleWater water))
             {
-                water = (ParticleFactory.CreateJet(), ParticleFactory.CreateSpray());
-                _jets.Add(task.SquadId, water);
-                AddChild(water.Jet);
-                AddChild(water.Spray);
+                _water.Add(task.SquadId, water = NozzleWater.Create());
+                AddChild(water);
             }
 
-            Vector3 target = GlobalPosition + _plan.SeatOf(task.Cell) + new Vector3(0, 0.6f, 0.5f);
-            ParticleFactory.Aim(water.Jet, tip, target, JetSeconds);
-            water.Spray.GlobalPosition = target;
+            if (task.IsCoolingSmoke)
+                water.Pulse(tip, first.Figure.GlobalBasis.Z.Normalized(), _seconds % PulseEvery < PulseLength);
+            else
+                water.Extinguish(tip, GlobalPosition + FocusOf(task), (float)_seconds, JetSeconds);
         }
 
-        foreach ((string squad, (CpuParticles3D jet, CpuParticles3D spray)) in _jets)
-            jet.Emitting = spray.Emitting = active.Contains(squad);
+        foreach ((string _, NozzleWater water) in _water.Where(entry => !active.Contains(entry.Key)))
+            water.Stop();
         _hoses.Show(lines);
     }
 
@@ -247,6 +335,15 @@ public partial class InteriorView : Node3D
             _casualty.Transform = new Transform3D(new Basis(Vector3.Up, 1.1f) * OnBack, _plan.CasualtyPlaceOf(person.Cell) + Vector3.Up * 0.16f);
             _casualty.Animate(FigureActivity.Lie, 0, delta);
         }
+    }
+
+    /// <summary>Wie weit ein Trupp im Brandraum vorgegangen ist.</summary>
+    private sealed class Advance
+    {
+        public FireCell Cell { get; init; }
+        public List<Vector3> Way { get; set; }
+        public int Index { get; set; }
+        public float Done { get; set; }
     }
 
     private sealed class Person
