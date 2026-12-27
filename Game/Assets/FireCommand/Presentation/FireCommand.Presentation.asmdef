@@ -1,0 +1,19 @@
+{
+    "name": "FireCommand.Presentation",
+    "rootNamespace": "FireCommand.Presentation",
+    "references": [
+        "FireCommand.Core",
+        "FireCommand.Domain",
+        "FireCommand.Application",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

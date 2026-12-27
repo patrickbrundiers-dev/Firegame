@@ -1,0 +1,91 @@
+namespace FireCommand.Domain.World
+{
+    /// <summary>
+    /// Erstes Stadtgebiet nach Assets/ConceptArt/City_Blockout_Map.png: zwei mal zwei Straßen,
+    /// neun Baublöcke, Wache im Westen, Einsatzort im Nordosten.
+    /// </summary>
+    public static class StarterDistrict
+    {
+        private const double WestRoad = -60;
+        private const double EastRoad = 50;
+        private const double NorthRoad = 22;
+        private const double SouthRoad = -56;
+
+        public static CityLayout Create()
+        {
+            var buildings = new[]
+            {
+                new Building("building.station-01", BuildingKind.FireStation, new MapPoint(-100, -17), 40, 24, 8),
+                new Building("building.apartments-01", BuildingKind.ApartmentBlock, new MapPoint(95, 67), 44, 14, 15),
+                new Building("building.commercial-01", BuildingKind.Commercial, new MapPoint(-5, -17), 50, 30, 7),
+                new Building("building.house-nw-01", BuildingKind.House, new MapPoint(-140, 67), 12, 10, 8),
+                new Building("building.house-nw-02", BuildingKind.House, new MapPoint(-95, 67), 12, 10, 8),
+                new Building("building.house-n-01", BuildingKind.House, new MapPoint(-25, 67), 12, 10, 8),
+                new Building("building.house-n-02", BuildingKind.House, new MapPoint(15, 67), 12, 10, 8),
+                new Building("building.house-e-01", BuildingKind.House, new MapPoint(85, -17), 12, 10, 8),
+                new Building("building.house-e-02", BuildingKind.House, new MapPoint(130, -17), 12, 10, 8),
+                new Building("building.house-sw-01", BuildingKind.House, new MapPoint(-110, -86), 12, 10, 8),
+                new Building("building.house-s-01", BuildingKind.House, new MapPoint(-5, -86), 12, 10, 8),
+                new Building("building.house-se-01", BuildingKind.House, new MapPoint(110, -86), 12, 10, 8)
+            };
+
+            var hydrants = new[]
+            {
+                new Hydrant("hydrant.01", new MapPoint(-68, 30)),
+                new Hydrant("hydrant.02", new MapPoint(58, 30)),
+                new Hydrant("hydrant.03", new MapPoint(-68, -48)),
+                new Hydrant("hydrant.04", new MapPoint(58, -48))
+            };
+
+            return new CityLayout(
+                350, 226, 12, CreateRoads(), buildings, hydrants,
+                new MapLocation("location.station-01", "building.station-01", "road.station-01"),
+                new[]
+                {
+                    new MapLocation("location.apartments-01", "building.apartments-01", "road.apartments-01"),
+                    new MapLocation("location.commercial-01", "building.commercial-01", "road.commercial-01")
+                });
+        }
+
+        private static RoadGraph CreateRoads()
+        {
+            var roads = new RoadGraph();
+            roads.AddNode("road.crossing-nw", new MapPoint(WestRoad, NorthRoad));
+            roads.AddNode("road.crossing-ne", new MapPoint(EastRoad, NorthRoad));
+            roads.AddNode("road.crossing-sw", new MapPoint(WestRoad, SouthRoad));
+            roads.AddNode("road.crossing-se", new MapPoint(EastRoad, SouthRoad));
+
+            roads.AddNode("road.edge-west-n", new MapPoint(-169, NorthRoad));
+            roads.AddNode("road.edge-west-s", new MapPoint(-169, SouthRoad));
+            roads.AddNode("road.edge-east-n", new MapPoint(169, NorthRoad));
+            roads.AddNode("road.edge-east-s", new MapPoint(169, SouthRoad));
+            roads.AddNode("road.edge-north-w", new MapPoint(WestRoad, 107));
+            roads.AddNode("road.edge-north-e", new MapPoint(EastRoad, 107));
+            roads.AddNode("road.edge-south-w", new MapPoint(WestRoad, -107));
+            roads.AddNode("road.edge-south-e", new MapPoint(EastRoad, -107));
+
+            roads.AddNode("road.station-01", new MapPoint(WestRoad, -17));
+            roads.AddNode("road.apartments-01", new MapPoint(EastRoad, 67));
+            roads.AddNode("road.commercial-01", new MapPoint(EastRoad, -17));
+
+            roads.Connect("road.edge-north-w", "road.crossing-nw");
+            roads.Connect("road.crossing-nw", "road.station-01");
+            roads.Connect("road.station-01", "road.crossing-sw");
+            roads.Connect("road.crossing-sw", "road.edge-south-w");
+
+            roads.Connect("road.edge-north-e", "road.apartments-01");
+            roads.Connect("road.apartments-01", "road.crossing-ne");
+            roads.Connect("road.crossing-ne", "road.commercial-01");
+            roads.Connect("road.commercial-01", "road.crossing-se");
+            roads.Connect("road.crossing-se", "road.edge-south-e");
+
+            roads.Connect("road.edge-west-n", "road.crossing-nw");
+            roads.Connect("road.crossing-nw", "road.crossing-ne");
+            roads.Connect("road.crossing-ne", "road.edge-east-n");
+            roads.Connect("road.edge-west-s", "road.crossing-sw");
+            roads.Connect("road.crossing-sw", "road.crossing-se");
+            roads.Connect("road.crossing-se", "road.edge-east-s");
+            return roads;
+        }
+    }
+}

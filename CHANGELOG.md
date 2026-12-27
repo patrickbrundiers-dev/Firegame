@@ -1,6 +1,12 @@
 # Changelog
 
-## Phase 0 – Projektfundament (zur Abnahme)
+## Phase 1 – 3D-Welt (in Arbeit)
+- Straßennetz, erstes Stadtgebiet und Kamerasteuerung mit Tests ergänzt.
+- Unity-Skripte für Greybox-Stadt, Personennavigation, Testszene, Projekteinrichtung und Windows-Build ergänzt; noch nicht in Unity ausgeführt.
+- Unity 6.7 LTS (6000.7.1f1) festgelegt.
+- Bieberfelde als Referenz dokumentiert.
+
+## Phase 0 – Projektfundament
 - Projektpaket V2.0 ins Repository übernommen, ohne das Übersichtsbild.
 - Simulationsuhr und reproduzierbarer Zufallsgenerator mit Tests angelegt.
 - Testlauf ohne Unity und Prüfung bei Pull Requests eingerichtet.

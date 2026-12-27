@@ -13,9 +13,9 @@ Eigenständiges 3D-Feuerwehr-Echtzeitstrategiespiel für Windows-PC.
 - Unity 6 LTS, C#, URP, Windows x64
 
 ## Aktueller Stand
-Phase 0 liegt zur Abnahme vor: [Docs/PHASE_0_BERICHT.md](Docs/PHASE_0_BERICHT.md). Phase 1 ist noch nicht freigegeben.
+Phase 1 läuft: [Docs/PHASE_1_STATUS.md](Docs/PHASE_1_STATUS.md). Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
 
-Kern-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/FireCommand.Core.Tests`
+Logik-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/FireCommand.Logic.Tests`
 
 ## Einstieg für Claude Code
 1. Repository in ein lokales Arbeitsverzeichnis entpacken.
@@ -34,7 +34,7 @@ Kern-Tests ohne Unity ausführen (benötigt .NET 8 SDK): `dotnet test Tests/Fire
 - `Tasks/`: Startauftrag für Claude und Review-Auftrag für Codex
 - `Plans/`: Entwicklungsplan und Meilensteinplan
 - `Game/`: Unity-Projekt
-- `Tests/`: Testlauf des Simulationskerns ohne Unity
+- `Tests/`: Testlauf der Spiellogik ohne Unity
 - `Assets/`: Konzeptreferenzen (nicht Teil des Unity-Projekts) und eigens erstellte schematische UI-/Icon-Referenzen
 
 ## Hinweis zu Assets

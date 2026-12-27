@@ -11,7 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Game/Assets/FireCommand/Core/**/*.cs" LinkBase="Core" />
-    <Compile Include="../../Game/Assets/FireCommand/Tests/EditMode/Core/**/*.cs" LinkBase="Tests" />
+    <Compile Include="../../Game/Assets/FireCommand/Domain/**/*.cs" LinkBase="Domain" />
+    <Compile Include="../../Game/Assets/FireCommand/Application/**/*.cs" LinkBase="Application" />
+    <Compile Include="../../Game/Assets/FireCommand/Tests/EditMode/**/*.cs" LinkBase="Tests/EditMode" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

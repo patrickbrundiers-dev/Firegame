@@ -1,0 +1,17 @@
+{
+    "name": "FireCommand.Application",
+    "rootNamespace": "FireCommand.Application",
+    "references": [
+        "FireCommand.Core",
+        "FireCommand.Domain"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
