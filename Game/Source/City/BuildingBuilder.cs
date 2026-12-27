@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using FireCommand.Domain.World;
+using FireCommand.Game.Presentation;
 using Godot;
 
 namespace FireCommand.Game.City;
@@ -58,6 +59,9 @@ public sealed class BuildingBuilder
                 break;
             case BuildingKind.Clinic:
                 builder.BuildClinic();
+                break;
+            case BuildingKind.VehicleHall:
+                builder.BuildVehicleHall(layout.Stations.Single(station => station.HallId == building.Id), layout.Roads);
                 break;
             case BuildingKind.Industrial:
                 builder.BuildHall();
@@ -139,7 +143,7 @@ public sealed class BuildingBuilder
         }
 
         Facade front = East;
-        AddGateFront(front);
+        AddGateFront(front, StationGates.Places, 13, 5.4f, CityMaterials.Red);
         foreach (float z in new[] { -9f, -3f, 3f, 9f })
             AddWindow(front, z, _walls - 1.7f, new Vector2(2.4f, 1.2f), CityMaterials.Anthracite, 0, true);
         AddDoor(front, 10.2f, 1.1f, 2.2f, CityMaterials.Anthracite, canopy: true);
@@ -164,10 +168,8 @@ public sealed class BuildingBuilder
     }
 
     /// <summary>Wand mit offenen Toröffnungen und der Fahrzeughalle dahinter. Die Tore selbst sind beweglich, siehe <see cref="StationGates"/>.</summary>
-    private void AddGateFront(Facade front)
+    private void AddGateFront(Facade front, float[] places, float hallDepth, float hallHeight, Material trim)
     {
-        const float hallDepth = 13;
-        const float hallHeight = 5.4f;
         const float half = StationGates.Width / 2;
         void Wall(Material material, float left, float right, float bottom, float top, float offset, bool inside = false)
         {
@@ -178,7 +180,7 @@ public sealed class BuildingBuilder
         }
 
         float edge = -front.Width / 2;
-        foreach (float place in StationGates.Places.Append(front.Width / 2 + half))
+        foreach (float place in places.Append(front.Width / 2 + half))
         {
             float width = place - half - edge;
             Wall(CityMaterials.StationWall, edge, place - half, 0, StationGates.Height, 0);
@@ -189,11 +191,11 @@ public sealed class BuildingBuilder
 
         Wall(CityMaterials.StationWall, -front.Width / 2, front.Width / 2, StationGates.Height, _walls, 0);
         Wall(CityMaterials.White, -front.Width / 2, front.Width / 2, StationGates.Height, hallHeight, -0.3f, inside: true);
-        foreach (float place in StationGates.Places)
+        foreach (float place in places)
         {
             foreach (float side in new[] { -1f, 1f })
-                Box(front, CityMaterials.Red, place + side * (half + 0.16f), StationGates.Height / 2, 0, 0.34f, StationGates.Height, 0.5f);
-            Box(front, CityMaterials.Red, place, StationGates.Height + 0.2f, 0, StationGates.Width + 0.66f, 0.4f, 0.5f);
+                Box(front, trim, place + side * (half + 0.16f), StationGates.Height / 2, 0, 0.34f, StationGates.Height, 0.5f);
+            Box(front, trim, place, StationGates.Height + 0.2f, 0, StationGates.Width + 0.66f, 0.4f, 0.5f);
         }
 
         // Halle: Boden, Decke, Wände, dazu Spinde und Regale an der Rückwand
@@ -204,20 +206,59 @@ public sealed class BuildingBuilder
         _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, hallDepth), Corner(inner, 0, hallDepth), Corner(inner, hallHeight, hallDepth), Corner(-inner, hallHeight, hallDepth));
         _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, 0), Corner(-inner, 0, hallDepth), Corner(-inner, hallHeight, hallDepth), Corner(-inner, hallHeight, 0));
         _surfaces.Quad(CityMaterials.White, Corner(inner, 0, hallDepth), Corner(inner, 0, 0), Corner(inner, hallHeight, 0), Corner(inner, hallHeight, hallDepth));
-        for (int i = 0; i < 18; i++)
+        int lockers = Mathf.FloorToInt((front.Width - 2.4f) / 1.2f);
+        for (int i = 0; i < lockers; i++)
         {
-            float x = (i - 8.5f) * 1.2f;
-            Box(front, i % 6 == 5 ? CityMaterials.Anthracite : CityMaterials.Red, x, 1.05f, -hallDepth + 0.35f, 1.12f, 2.1f, 0.6f);
+            float x = (i - (lockers - 1) / 2f) * 1.2f;
+            Box(front, i % 6 == 5 ? CityMaterials.Anthracite : trim, x, 1.05f, -hallDepth + 0.35f, 1.12f, 2.1f, 0.6f);
             Box(front, CityMaterials.Metal, x + 0.4f, 1.1f, -hallDepth + 0.67f, 0.05f, 0.25f, 0.04f);
         }
 
-        foreach (float place in StationGates.Places)
+        foreach (float place in places)
         {
             foreach (float side in new[] { -1.7f, 1.7f })
                 _surfaces.Quad(CityMaterials.Marking, Corner(place + side - 0.07f, 0.05f, 0.4f), Corner(place + side + 0.07f, 0.05f, 0.4f),
                     Corner(place + side + 0.07f, 0.05f, hallDepth - 2), Corner(place + side - 0.07f, 0.05f, hallDepth - 2));
             Box(front, CityMaterials.Lamp, place, hallHeight - 0.08f, -hallDepth / 2, 0.3f, 0.08f, 7);
         }
+    }
+
+    /// <summary>Flache Halle mit einem Tor je Stellplatz. Über den Toren steht, wem sie gehört.</summary>
+    private void BuildVehicleHall(StationSite station, RoadGraph roads)
+    {
+        bool isRescue = station.Id == StarterDistrict.ClinicId;
+        Material wall = isRescue ? CityMaterials.ClinicWall : CityMaterials.StationWall;
+        Material trim = isRescue ? CityMaterials.ClinicAccent : CityMaterials.Red;
+        Facade[] sides = { South, North, East, West };
+        Vector3 ahead = Vector3.Forward.Rotated(Vector3.Down, Mathf.DegToRad((float)station.BayHeading));
+        Facade front = sides.MaxBy(side => side.Normal.Dot(ahead));
+        Facade[] closed = sides.Where(side => side.Normal.Dot(ahead) < 0.5f).ToArray();
+        AddWalls(wall, closed);
+        AddPlinth(0.5f, closed);
+        AddFlatRoof(trim);
+
+        float[] places = station.Bays.Select(bay => (roads.PositionOf(bay).ToWorld() - _building.Center.ToWorld()).Dot(front.Right)).OrderBy(place => place).ToArray();
+        float length = Mathf.Abs(front.Normal.X) > 0.5f ? _width : _depth;
+        AddGateFront(front, places, length - 0.6f, _walls - 0.15f, trim);
+        foreach (Facade side in closed.Where(side => Mathf.Abs(side.Normal.Dot(ahead)) < 0.5f))
+        {
+            foreach (float x in new[] { -0.28f, 0, 0.28f })
+                AddWindow(side, x * side.Width, 2.9f, new Vector2(2.0f, 1.0f), CityMaterials.Anthracite, 0, true);
+        }
+
+        // Türen und Fenster in den breiten Wandstücken zwischen den Toren
+        for (int i = 0; i + 1 < places.Length; i++)
+        {
+            float middle = (places[i] + places[i + 1]) / 2;
+            if (places[i + 1] - places[i] < 9)
+                continue;
+            AddDoor(front, middle - 1.6f, 1.1f, 2.2f, CityMaterials.Anthracite, canopy: true);
+            AddWindow(front, middle + 1.0f, 1.9f, new Vector2(2.0f, 1.4f), CityMaterials.Anthracite, 0, true);
+        }
+
+        float center = (places[0] + places[^1]) / 2;
+        Box(front, trim, center, _walls + 0.45f, 0.15f, isRescue ? 15 : 9, 1.3f, 0.3f);
+        AddSign(front, isRescue ? "NOTAUFNAHME" : "FEUERWEHR", center, _walls + 0.45f, 1.0f, new Color(0.95f, 0.95f, 0.93f), 0.36f);
     }
 
     private void BuildClinic()
@@ -247,20 +288,8 @@ public sealed class BuildingBuilder
         AddDoor(North, 0, 1.6f, 2.4f, CityMaterials.Anthracite, canopy: true);
         AddSign(South, "KLINIK", 0, _walls - 1.0f, 1.7f, new Color(0.05f, 0.42f, 0.46f), 0.10f);
 
-        // Anfahrt des Rettungsdienstes mit Vordach
+        // Davor steht die Halle des Rettungsdienstes.
         Facade front = West;
-        const float canopyDepth = 6;
-        Box(front, CityMaterials.White, 0, 4.15f, canopyDepth / 2, 32, 0.45f, canopyDepth);
-        Box(front, CityMaterials.ClinicAccent, 0, 4.15f, canopyDepth, 32.1f, 0.62f, 0.12f);
-        foreach (float x in new[] { -15.5f, -6f, 6f, 15.5f })
-            Box(front, CityMaterials.Metal, x, 1.95f, canopyDepth - 0.4f, 0.28f, 3.9f, 0.28f);
-        foreach (float x in new[] { -12f, 0, 12f })
-        {
-            AddDoor(front, x, 2.8f, 2.6f, CityMaterials.Anthracite, canopy: false);
-            Box(front, CityMaterials.Lamp, x, 3.88f, canopyDepth / 2, 2.4f, 0.06f, 0.3f);
-        }
-
-        AddSign(front, "NOTAUFNAHME", 0, 5.05f, 1.0f, new Color(0.78f, 0.09f, 0.07f), canopyDepth - 0.3f);
         AddSign(front, "KLINIK", 0, _walls - 0.9f, 1.8f, new Color(0.05f, 0.42f, 0.46f), 0.10f);
         AddVent(new Vector3(-_width * 0.25f, 0, -_depth * 0.2f), 3.4f);
         AddVent(new Vector3(_width * 0.22f, 0, _depth * 0.18f), 2.8f);

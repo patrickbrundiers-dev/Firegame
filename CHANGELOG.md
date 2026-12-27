@@ -7,6 +7,7 @@
 - Am Strahlrohr steht der zweite im Trupp hinter dem ersten und hält die Leitung.
 - Einsatzkräfte gehen umeinander herum statt durcheinander hindurch.
 - Fahrzeuge drehen nicht mehr auf der Stelle, sondern wenden in drei Zügen oder fahren um den Block. Rückwärts einparken geht im Bogen.
+- Rettungswagen und Notarzt stehen in einer Halle mit drei Toren vor der Klinik statt unter einem Vordach.
 - An Kreuzungen und Ausfahrten wartet, wer keine Einsatzfahrt hat. Fahrzeuge halten auch um Ecken herum Abstand.
 
 ## Truppführung und Fahrzeughalle 1.2.0-rc1 (zur Abnahme)

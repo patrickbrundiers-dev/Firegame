@@ -68,6 +68,7 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Umweg um den Block, der sich gegenüber dem Wenden in drei Zügen noch lohnt.</summary>
         private const double TurnPenalty = 70;
         private const double TurnClearance = 13;
+        private const double LaneWidth = 3.5;
         private const double LongestCurvePart = 4;
         private const double MinMetersBeforeTurn = 12;
         private const double MaxMetersBeforeTurn = 40;
@@ -190,7 +191,7 @@ namespace FireCommand.Application.Vehicles
         {
             List<DrivingPoint> begun = BegunManoeuvre(driver);
             VehiclePose start = PoseAfter(begun, driver.Pose);
-            IReadOnlyList<RoadLeg> legs = _roads.FindPath(_roads.NearestTo(start.Position), spot, start.HeadingDegrees, TurnPenalty);
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start.Position), spot, start.HeadingDegrees, TurnPenalty);
             driver.Goal = _roads.PointAt(spot);
             driver.GoalOnDriveway = spot.Segment.IsDriveway;
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
@@ -204,6 +205,13 @@ namespace FireCommand.Application.Vehicles
             }
 
             driver.NextPoint = Math.Min(1, driver.Path.Count);
+        }
+
+        /// <summary>Wer auf der Fahrbahn an einer Zufahrt vorbeikommt, ist noch auf der Straße und nicht in der Zufahrt.</summary>
+        private RoadPosition PositionOnRoad(MapPoint point)
+        {
+            RoadPosition road = _roads.NearestTo(point, skipDriveways: true);
+            return _roads.PointAt(road).DistanceTo(point) < LaneWidth ? road : _roads.NearestTo(point);
         }
 
         private static VehiclePose PoseAfter(List<DrivingPoint> manoeuvre, VehiclePose pose)
@@ -239,7 +247,7 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Sucht eine Stelle zum Wenden, an der kein anderes Fahrzeug steht. Wer schon rollt, braucht erst Platz zum Bremsen.</summary>
         private double MetersBeforeTurn(Driver driver, VehiclePose start)
         {
-            RoadPosition here = _roads.NearestTo(start.Position);
+            RoadPosition here = PositionOnRoad(start.Position);
             string aheadId = new[] { here.Segment.FromId, here.Segment.ToId }
                 .OrderByDescending(id => ForwardDistance(start, _roads.PositionOf(id))).First();
             double room = Math.Min(MaxMetersBeforeTurn, ForwardDistance(start, _roads.PositionOf(aheadId)));

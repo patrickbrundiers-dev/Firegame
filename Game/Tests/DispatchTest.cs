@@ -37,6 +37,7 @@ public partial class DispatchTest : SceneTest
 
     private async Task AnswerCalls()
     {
+        Check(Scene.Commands.Traffic.IsInHall(RescueService.Ambulance1.Id), "Der Rettungswagen steht in der Halle");
         Check(await Until(() => Center.Reported.Count() == 2), "Zwei Notrufe gehen ein");
         await Frames(2);
         await ClickButton("Annehmen");
@@ -53,6 +54,8 @@ public partial class DispatchTest : SceneTest
     {
         IncidentOperations operations = Center.All[0];
         Patient patient = operations.Incident.Patient;
+        StationGates gates = Scene.GetChildren().OfType<StationGates>().Single(node => node.GlobalPosition.DistanceTo(Scene.Vehicles[RescueService.Ambulance1.Id].GlobalPosition) < 40);
+        Check(await Until(() => gates.OpeningOf(0) > 0.95f, 40), "Das Tor vor dem Rettungswagen geht auf");
         FigureModel lying = FindFigure(operations);
         Check(lying.IsVisibleInTree() && lying.GlobalBasis.Y.Y < 0.1f, "Der Patient liegt am Einsatzort");
         Check(await Until(() => patient.IsReadyForTransport && patient.Care >= 1, 150), "Der Rettungsdienst versorgt den Patienten selbstständig");

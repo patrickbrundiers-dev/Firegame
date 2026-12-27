@@ -252,10 +252,10 @@ public partial class UnitCommandInput : Control
         return (position, collider as VehicleNode ?? VehicleBehindGate(from, to, id), id);
     }
 
-    /// <summary>In der Halle ist kein Fahrzeug zu treffen, dann zählt ein Klick auf die Wache für das dahinter.</summary>
+    /// <summary>In der Halle ist kein Fahrzeug zu treffen, dann zählt ein Klick auf Wache oder Halle für das dahinter.</summary>
     private VehicleNode VehicleBehindGate(Vector3 from, Vector3 to, string placeId)
     {
-        if (_layout.Stations.All(station => station.BuildingId != placeId))
+        if (_layout.Stations.All(station => station.BuildingId != placeId && station.HallId != placeId))
             return null;
 
         return _vehicles.Where(node => _commands.Traffic.IsInHall(node.Vehicle.Id))

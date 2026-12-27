@@ -103,7 +103,8 @@ namespace FireCommand.Domain.World
         }
 
         /// <summary>Stelle im Straßennetz, die dem Punkt am nächsten liegt.</summary>
-        public RoadPosition NearestTo(MapPoint point)
+        /// <param name="skipDriveways">Zufahrten nicht beachten.</param>
+        public RoadPosition NearestTo(MapPoint point, bool skipDriveways = false)
         {
             if (_segments.Count == 0)
                 throw new InvalidOperationException("Das Straßennetz ist leer.");
@@ -112,6 +113,9 @@ namespace FireCommand.Domain.World
             double nearestDistance = double.MaxValue;
             foreach (RoadSegment segment in _segments)
             {
+                if (skipDriveways && segment.IsDriveway)
+                    continue;
+
                 MapPoint from = _nodes[segment.FromId];
                 MapPoint to = _nodes[segment.ToId];
                 double length = LengthOf(segment);

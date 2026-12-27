@@ -6,7 +6,7 @@ using Godot;
 
 namespace FireCommand.Game.City;
 
-/// <summary>Bewegliche Sektionaltore einer Feuerwache. Halle und Öffnungen gehören zur Hülle des Gebäudes.</summary>
+/// <summary>Bewegliche Sektionaltore einer Fahrzeughalle. Halle und Öffnungen gehören zur Hülle des Gebäudes.</summary>
 public partial class StationGates : Node3D
 {
     public const float Width = 4.4f;
@@ -21,13 +21,14 @@ public partial class StationGates : Node3D
     private const float BehindWall = 0.18f;
     private const float HallLight = 2.2f;
 
-    private readonly List<(Node3D[] Panels, float Place)> _gates = new();
-    private readonly OmniLight3D _light = new() { OmniRange = 17, LightColor = new Color(1f, 0.93f, 0.82f), Position = new Vector3(-5, 4.6f, 0) };
-    private readonly bool[] _shouldOpen = new bool[2];
-    private readonly float[] _opening = new float[2];
+    /// <summary>Alle Tore mit ihrem Stellplatz, -1 für ein Tor ohne Fahrzeug, das immer zu bleibt.</summary>
+    private readonly List<(Node3D[] Panels, float Place, int Bay)> _gates = new();
+    private readonly List<OmniLight3D> _lights = new();
+    private bool[] _shouldOpen;
+    private float[] _opening;
 
     /// <summary>Öffnet oder schließt das Tor vor einem Stellplatz.</summary>
-    /// <param name="bay">Nummer des Stellplatzes, 0 im Norden.</param>
+    /// <param name="bay">Nummer des Stellplatzes in der Reihenfolge der Wache.</param>
     public void SetOpen(int bay, bool open) => _shouldOpen[bay] = open;
 
     public bool IsMoving => Enumerable.Range(0, _opening.Length).Any(bay => _opening[bay] != (_shouldOpen[bay] ? 1 : 0));
@@ -35,21 +36,38 @@ public partial class StationGates : Node3D
     /// <summary>Anteil, zu dem das Tor offen ist.</summary>
     public float OpeningOf(int bay) => _opening[bay];
 
-    /// <summary>Die Tore zeigen wie an jeder Wache nach Osten.</summary>
-    public static StationGates Create(Building station)
+    /// <summary>Setzt vor jeden Stellplatz ein Tor. Im Knoten zeigt +X nach draußen.</summary>
+    public static StationGates Create(StationSite site, RoadGraph roads, Building hall)
     {
-        var gates = new StationGates { Name = "Tore", Position = station.Center.ToWorld() + Vector3.Right * (float)station.Width / 2 };
+        var turn = new Basis(Vector3.Up, Mathf.DegToRad(90 - (float)site.BayHeading));
+        float toFront = (float)(Mathf.Abs(turn.X.X) > 0.5f ? hall.Width : hall.Depth) / 2;
+        var gates = new StationGates
+        {
+            Name = "Tore",
+            Transform = new Transform3D(turn, hall.Center.ToWorld() + turn.X * toFront),
+            _shouldOpen = new bool[site.Bays.Count],
+            _opening = new float[site.Bays.Count]
+        };
+        List<(float Place, int Bay)> places = site.Bays
+            .Select((bay, index) => ((gates.Transform.AffineInverse() * roads.PositionOf(bay).ToWorld()).Z, index)).ToList();
+        if (hall.Kind == BuildingKind.FireStation)
+            places.Add((0, -1));
         Mesh plain = BuildPanel(withWindows: false);
         Mesh glazed = BuildPanel(withWindows: true);
-        foreach (float place in Places)
+        foreach ((float place, int bay) in places)
         {
             var panels = new Node3D[PanelCount];
             for (int row = 0; row < PanelCount; row++)
                 gates.AddChild(panels[row] = new MeshInstance3D { Mesh = row is 2 or 3 ? glazed : plain });
-            gates._gates.Add((panels, place));
+            gates._gates.Add((panels, place, bay));
+            if (bay < 0)
+                continue;
+
+            var light = new OmniLight3D { OmniRange = 13, LightColor = new Color(1f, 0.93f, 0.82f), Position = new Vector3(-5, 4.2f, place) };
+            gates._lights.Add(light);
+            gates.AddChild(light);
         }
 
-        gates.AddChild(gates._light);
         gates.Move(0);
         return gates;
     }
@@ -57,11 +75,15 @@ public partial class StationGates : Node3D
     public void Move(double delta)
     {
         for (int bay = 0; bay < _opening.Length; bay++)
-            _opening[bay] = Mathf.MoveToward(_opening[bay], _shouldOpen[bay] ? 1 : 0, (float)delta / SecondsToOpen);
-        foreach ((Node3D[] panels, float place) in _gates)
         {
-            // Das mittlere Tor hat keinen Stellplatz und bleibt zu.
-            float lifted = place == 0 ? 0 : Mathf.SmoothStep(0, 1, _opening[place < 0 ? 0 : 1]) * Height;
+            _opening[bay] = Mathf.MoveToward(_opening[bay], _shouldOpen[bay] ? 1 : 0, (float)delta / SecondsToOpen);
+            _lights[bay].Visible = _opening[bay] > 0;
+            _lights[bay].LightEnergy = HallLight * _opening[bay];
+        }
+
+        foreach ((Node3D[] panels, float place, int bay) in _gates)
+        {
+            float lifted = bay < 0 ? 0 : Mathf.SmoothStep(0, 1, _opening[bay]) * Height;
             for (int row = 0; row < PanelCount; row++)
             {
                 // Oben laufen die Sektionen unter die Decke.
@@ -73,10 +95,6 @@ public partial class StationGates : Node3D
                 panels[row].Rotation = new Vector3(0, 0, overhead ? Mathf.Pi / 2 : 0);
             }
         }
-
-        float widest = _opening.Max();
-        _light.Visible = widest > 0;
-        _light.LightEnergy = HallLight * widest;
     }
 
     private static Mesh BuildPanel(bool withWindows)

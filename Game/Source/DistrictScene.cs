@@ -82,11 +82,10 @@ public partial class DistrictScene : Node3D
         Settings.Changed += ApplySettings;
         foreach (StationSite site in Layout.Stations)
         {
-            Building building = Layout.Buildings.Single(b => b.Id == site.BuildingId);
-            if (building.Kind != BuildingKind.FireStation)
+            if (!site.HasHall)
                 continue;
 
-            StationGates gates = StationGates.Create(building);
+            StationGates gates = StationGates.Create(site, Layout.Roads, Layout.Buildings.Single(b => b.Id == site.HallId));
             _gates.Add((site, gates));
             AddChild(gates);
         }

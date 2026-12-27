@@ -278,6 +278,9 @@ public partial class ScreenshotTour : Node
         Press("Alarmieren");
 
         IncidentOperations patient = center.All[1];
+        await PlayUntil(() => center.VehiclesAt(patient).Concat(commands.Traffic.Vehicles.Where(vehicle => vehicle.Type.CarriesPatients))
+            .Any(vehicle => commands.Traffic.PoseOf(vehicle.Id).Position.DistanceTo(commands.Traffic.HomeOf(vehicle.Id)) > 4), step: 0.25);
+        await Save("rettungshalle");
         await PlayUntil(() => patient.Tasks.Any(task => task.Kind == CrewTaskKind.Treat && task.Phase == CrewTaskPhase.Working));
         await Play(3);
         MapPoint place = patient.Incident.PatientPlace;

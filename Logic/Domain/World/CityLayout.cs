@@ -10,7 +10,10 @@ namespace FireCommand.Domain.World
         House,
         Commercial,
         Industrial,
-        Clinic
+        Clinic,
+
+        /// <summary>Fahrzeughalle neben dem Hauptgebäude einer Wache oder Klinik.</summary>
+        VehicleHall
     }
 
     /// <summary>Rechteckige, an den Achsen ausgerichtete Grundfläche. Alle Maße in Metern.</summary>
@@ -89,9 +92,9 @@ namespace FireCommand.Domain.World
     {
         public StationSite(
             string id, string buildingId, string roadNodeId, IReadOnlyList<string> bays, double bayHeading, MapPoint crewStart,
-            bool hasHall = false)
+            bool hasHall = false, string hallId = null)
         {
-            HasHall = hasHall;
+            HallId = hallId ?? (hasHall ? buildingId : null);
             Id = id;
             BuildingId = buildingId;
             RoadNodeId = roadNodeId;
@@ -114,8 +117,10 @@ namespace FireCommand.Domain.World
 
         public MapPoint CrewStart { get; }
 
-        /// <summary>Liegen die Stellplätze in einer Halle hinter Toren?</summary>
-        public bool HasHall { get; }
+        /// <summary>Gebäude, in dem die Stellplätze hinter Toren liegen. null bei Stellplätzen im Freien.</summary>
+        public string HallId { get; }
+
+        public bool HasHall => HallId != null;
     }
 
     public sealed class Hydrant

@@ -14,7 +14,6 @@ namespace FireCommand.Game.City;
 public sealed class StreetBuilder
 {
     /// <summary>Straßen am Kartenrand laufen sichtbar so weit weiter.</summary>
-    private const float DistanceToForecourt = 14.5f;
     private const float Extension = 260;
 
     private const float PathTop = 0.012f;
@@ -126,13 +125,24 @@ public sealed class StreetBuilder
 
         foreach (StationSite station in _layout.Stations)
         {
-            // Vor einer Halle führen die Linien vom Tor zur Straße.
-            float ahead = station.HasHall ? DistanceToForecourt : 0.5f;
+            // Vor einer Halle führen die Linien vom Tor bis kurz vor den Gehweg.
+            Vector3 ahead = Vector3.Forward.Rotated(Vector3.Down, Mathf.DegToRad((float)station.BayHeading));
+            bool alongX = Mathf.Abs(ahead.X) > 0.5f;
+            Building hall = _layout.Buildings.SingleOrDefault(building => building.Id == station.HallId);
             foreach (string bay in station.Bays)
             {
                 Vector3 place = _layout.Roads.PositionOf(bay).ToWorld();
+                float start = -5.5f;
+                float end = 5.5f;
+                if (hall != null)
+                {
+                    RoadSegment driveway = _layout.Roads.Segments.First(segment => segment.FromId == bay || segment.ToId == bay);
+                    start = (hall.Center.ToWorld() - place).Dot(ahead) + (float)(alongX ? hall.Width : hall.Depth) / 2 + 0.3f;
+                    end = Mathf.Min(start + 12, (float)(_layout.Roads.LengthOf(driveway) - _layout.RoadWidth / 2) - GroundPlan.SidewalkWidth - 0.3f);
+                }
+
                 foreach (float side in new[] { -2.1f, 2.1f })
-                    Mark(place + new Vector3(ahead, 0, side), 11, 0.14f);
+                    Mark(place + ahead * (start + end) / 2 + ahead.Cross(Vector3.Up) * side, alongX ? end - start : 0.14f, alongX ? 0.14f : end - start);
             }
         }
     }

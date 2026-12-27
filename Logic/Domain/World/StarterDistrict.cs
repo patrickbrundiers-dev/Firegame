@@ -37,6 +37,7 @@ namespace FireCommand.Domain.World
                 new Building("building.house-n-01", BuildingKind.House, new MapPoint(-25, 67), 12, 10, 8),
                 new Building("building.house-n-02", BuildingKind.House, new MapPoint(15, 67), 12, 10, 8),
                 new Building("building.clinic-01", BuildingKind.Clinic, new MapPoint(98, -17), 44, 34, 12),
+                new Building("building.clinic-01-hall", BuildingKind.VehicleHall, new MapPoint(70.2, -17), 11.4, 32, 4.9),
                 new Building("building.house-e-02", BuildingKind.House, new MapPoint(145, -17), 12, 10, 8),
                 new Building("building.house-sw-01", BuildingKind.House, new MapPoint(-110, -86), 12, 10, 8),
                 new Building("building.house-s-01", BuildingKind.House, new MapPoint(-5, -86), 12, 10, 8),
@@ -64,7 +65,7 @@ namespace FireCommand.Domain.World
                     new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17), hasHall: true),
                     new StationSite(
                         ClinicId, "building.clinic-01", "road.commercial-01",
-                        new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(70, -11))
+                        new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall")
                 },
                 IncidentSites = new[]
                 {
@@ -104,9 +105,9 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.commercial-01", new MapPoint(EastRoad, -17));
             roads.AddNode("road.clinic-exit-1", new MapPoint(EastRoad, -5));
             roads.AddNode("road.clinic-exit-3", new MapPoint(EastRoad, -29));
-            roads.AddNode("road.clinic-bay-1", new MapPoint(64, -5));
-            roads.AddNode("road.clinic-bay-2", new MapPoint(64, -17));
-            roads.AddNode("road.clinic-bay-3", new MapPoint(64, -29));
+            roads.AddNode("road.clinic-bay-1", new MapPoint(69, -5));
+            roads.AddNode("road.clinic-bay-2", new MapPoint(69, -17));
+            roads.AddNode("road.clinic-bay-3", new MapPoint(69, -29));
 
             roads.Connect("road.edge-north-w", "road.crossing-nw");
             roads.Connect("road.crossing-nw", "road.station-exit-1");

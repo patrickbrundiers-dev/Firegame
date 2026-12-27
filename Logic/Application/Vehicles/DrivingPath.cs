@@ -65,12 +65,17 @@ namespace FireCommand.Application.Vehicles
             if (!first.IsDriveway && first.Length > 2 * MergeLength)
                 result.Add(Free(Offset(first, first.From, MergeLength, LaneOffset)));
 
-            for (int i = 1; i < legs.Count; i++)
-                AddCorner(result, legs[i - 1], legs[i], backIn && i == legs.Count - 1);
-
             // Zum Rand ziehen und die letzten Meter gerade ausrollen, damit das Heck nicht in die Spur ragt.
+            // Liegt der Halteplatz gleich hinter einer Ecke, führt schon die Kurve an den Rand.
             double pullOver = Math.Min(PullOverLength, legs.Count > 1 ? last.Length - CornerCut - 2 * LaneOffset : last.Length);
-            if (!last.IsDriveway && pullOver > 2 * StraightenLength)
+            bool hasRoom = pullOver > 2 * StraightenLength;
+            for (int i = 1; i < legs.Count; i++)
+            {
+                bool isLast = i == legs.Count - 1;
+                AddCorner(result, legs[i - 1], legs[i], isLast && !last.IsDriveway && !hasRoom ? ParkingOffset : LaneOf(legs[i]), backIn && isLast);
+            }
+
+            if (!last.IsDriveway && hasRoom)
             {
                 result.Add(Free(Offset(last, last.To, -pullOver, LaneOffset)));
                 result.Add(Free(Offset(last, last.To, -StraightenLength, ParkingOffset)));
@@ -108,14 +113,14 @@ namespace FireCommand.Application.Vehicles
             return x1 * z2 - z1 * x2;
         }
 
-        private static void AddCorner(List<DrivingPoint> result, RoadLeg before, RoadLeg after, bool backIn)
+        private static void AddCorner(List<DrivingPoint> result, RoadLeg before, RoadLeg after, double laneAfter, bool backIn)
         {
             (double x1, double z1) = Direction(before);
             (double x2, double z2) = Direction(after);
             double cross = Cross(before, after);
             // Schnittpunkt der beiden Fahrspuren.
             MapPoint a = Offset(before, before.To, 0, LaneOf(before));
-            MapPoint b = Offset(after, after.From, 0, LaneOf(after));
+            MapPoint b = Offset(after, after.From, 0, laneAfter);
             double along = ((b.X - a.X) * z2 - (b.Z - a.Z) * x2) / cross;
             var corner = new MapPoint(a.X + x1 * along, a.Z + z1 * along);
 
