@@ -4,6 +4,8 @@ using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Game.Presentation;
 
@@ -13,8 +15,10 @@ public static class IncidentActions
     public static IReadOnlyList<(string Text, Action Run)> For(TacticalCommands commands)
     {
         IncidentScenario scenario = commands.Operations.Incident.Scenario;
-        if (HasOnlyMedics(commands))
+        if (HasOnly(commands, unit => unit.IsMedical, type => type.IsMedical))
             return ForMedics(commands);
+        if (HasOnly(commands, unit => unit.IsPolice, type => type.IsPolice))
+            return ForPolice(commands);
         if (HasCrew(commands))
         {
             return scenario switch
@@ -71,11 +75,21 @@ public static class IncidentActions
         return actions;
     }
 
-    /// <summary>Nur Rettungsdienst ausgewählt, Kräfte oder Fahrzeuge.</summary>
-    private static bool HasOnlyMedics(TacticalCommands commands) =>
+    private static IReadOnlyList<(string Text, Action Run)> ForPolice(TacticalCommands commands)
+    {
+        var actions = new List<(string, Action)>();
+        if (!commands.Operations.Incident.IsCordoned)
+            actions.Add(("Einsatzstelle absperren", commands.CordonOff));
+        if (!HasCrew(commands))
+            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+        return actions;
+    }
+
+    /// <summary>Gehören alle ausgewählten Kräfte und Fahrzeuge zu einem Dienst?</summary>
+    private static bool HasOnly(TacticalCommands commands, Func<Firefighter, bool> isUnit, Func<VehicleType, bool> isVehicle) =>
         commands.Selection.UnitIds.Count > 0 && commands.Selection.UnitIds.All(id =>
-            commands.Operations.Units.Any(unit => unit.Id == id && unit.IsMedical)
-            || commands.Traffic.Vehicles.Any(vehicle => vehicle.Id == id && vehicle.Type.IsMedical));
+            commands.Operations.Units.Any(unit => unit.Id == id && isUnit(unit))
+            || commands.Traffic.Vehicles.Any(vehicle => vehicle.Id == id && isVehicle(vehicle.Type)));
 
     public static bool HasCrew(TacticalCommands commands) =>
         commands.Selection.UnitIds.Any(id => commands.Operations.Units.Any(unit => unit.Id == id));

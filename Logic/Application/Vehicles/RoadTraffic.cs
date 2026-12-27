@@ -41,6 +41,9 @@ namespace FireCommand.Application.Vehicles
     {
         public const double MaxDistanceToRoad = 30;
 
+        /// <summary>So weit weg darf ein Fahrzeug halten, wenn am Ziel schon andere stehen.</summary>
+        private const double MaxDistanceWhenCrowded = 75;
+
         private const double StationRadius = 8;
 
         /// <summary>Stellplätze anderer Wachen bleiben frei.</summary>
@@ -52,7 +55,7 @@ namespace FireCommand.Application.Vehicles
         private const double CrossingClearance = 14;
         private const double DrivewayClearance = 9;
         private const double GapBetweenVehicles = 3;
-        private const double SideBySideDistance = 5;
+        private const double SideBySideDistance = 4;
 
         /// <summary>So lange lässt ein Fahrzeug am Stellplatz den Nachbarn erst hinaus- oder hineinfahren.</summary>
         private const double YardClearance = 16;
@@ -191,7 +194,7 @@ namespace FireCommand.Application.Vehicles
         {
             List<DrivingPoint> begun = BegunManoeuvre(driver);
             VehiclePose start = PoseAfter(begun, driver.Pose);
-            IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start.Position), spot, start.HeadingDegrees, TurnPenalty);
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start), spot, start.HeadingDegrees, TurnPenalty);
             driver.Goal = _roads.PointAt(spot);
             driver.GoalOnDriveway = spot.Segment.IsDriveway;
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
@@ -207,11 +210,17 @@ namespace FireCommand.Application.Vehicles
             driver.NextPoint = Math.Min(1, driver.Path.Count);
         }
 
-        /// <summary>Wer auf der Fahrbahn an einer Zufahrt vorbeikommt, ist noch auf der Straße und nicht in der Zufahrt.</summary>
-        private RoadPosition PositionOnRoad(MapPoint point)
+        /// <summary>
+        /// Wer auf der Fahrbahn oder am Straßenrand an einer Zufahrt vorbeikommt, ist noch auf der Straße und nicht in
+        /// der Zufahrt. Am Rand zählt das nur, wenn das Fahrzeug in Richtung der Straße steht.
+        /// </summary>
+        private RoadPosition PositionOnRoad(VehiclePose pose)
         {
-            RoadPosition road = _roads.NearestTo(point, skipDriveways: true);
-            return _roads.PointAt(road).DistanceTo(point) < LaneWidth ? road : _roads.NearestTo(point);
+            RoadPosition road = _roads.NearestTo(pose.Position, skipDriveways: true);
+            double course = Course(_roads.PositionOf(road.Segment.FromId), _roads.PositionOf(road.Segment.ToId));
+            bool isAligned = Math.Abs(Math.Sin((course - pose.HeadingDegrees) * Math.PI / 180)) < 0.5;
+            double width = isAligned ? DrivingPath.ParkingOffset + 0.5 : LaneWidth;
+            return _roads.PointAt(road).DistanceTo(pose.Position) < width ? road : _roads.NearestTo(pose.Position);
         }
 
         private static VehiclePose PoseAfter(List<DrivingPoint> manoeuvre, VehiclePose pose)
@@ -228,8 +237,10 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Eine angefangene Kurve oder Wende fährt das Fahrzeug auch bei neuem Ziel erst zu Ende.</summary>
         private static List<DrivingPoint> BegunManoeuvre(Driver driver)
         {
-            // Rückwärts in die Halle ist keine Wende, da geht es bei einem neuen Auftrag gleich wieder hinaus.
+            // Wer schon rückwärts in die Zufahrt einbiegt, beendet nur den Bogen und fährt dann gleich wieder hinaus.
             int end = driver.Path.FindLastIndex(point => !point.Reverse);
+            if (driver.NextPoint > end)
+                end = driver.Path.Count;
             var begun = new List<DrivingPoint>();
             MapPoint position = driver.Pose.Position;
             foreach (DrivingPoint point in driver.Path.Take(end).Skip(driver.NextPoint))
@@ -247,7 +258,7 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Sucht eine Stelle zum Wenden, an der kein anderes Fahrzeug steht. Wer schon rollt, braucht erst Platz zum Bremsen.</summary>
         private double MetersBeforeTurn(Driver driver, VehiclePose start)
         {
-            RoadPosition here = PositionOnRoad(start.Position);
+            RoadPosition here = PositionOnRoad(start);
             string aheadId = new[] { here.Segment.FromId, here.Segment.ToId }
                 .OrderByDescending(id => ForwardDistance(start, _roads.PositionOf(id))).First();
             double room = Math.Min(MaxMetersBeforeTurn, ForwardDistance(start, _roads.PositionOf(aheadId)));
@@ -377,7 +388,8 @@ namespace FireCommand.Application.Vehicles
         private RoadPosition? FindSpot(Driver driver, MapPoint target, Func<MapPoint, bool> isSuitable)
         {
             RoadPosition? best = null;
-            double bestDistance = MaxDistanceToRoad;
+            bool isRoadNear = _spots.Any(spot => _roads.PointAt(spot).DistanceTo(target) < MaxDistanceToRoad);
+            double bestDistance = isRoadNear ? MaxDistanceWhenCrowded : 0;
             foreach (RoadPosition spot in _spots)
             {
                 MapPoint point = _roads.PointAt(spot);

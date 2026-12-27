@@ -78,6 +78,7 @@ public sealed class FacadePlan
         BuildingKind.Commercial when building.Height > 12 => (5, 5),
         BuildingKind.FireStation => (2, 6),
         BuildingKind.Clinic => (3, 6),
+        BuildingKind.Police => (2, 6),
         _ => (1, 5)
     };
 }

@@ -4,7 +4,8 @@ namespace FireCommand.Domain.Vehicles
     public sealed class VehicleType
     {
         public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0, double tankLiters = 0,
-            bool hasRescueTools = false, bool carriesPatients = false, bool carriesDoctor = false)
+            bool hasRescueTools = false, bool carriesPatients = false, bool carriesDoctor = false,
+            bool hasHeavyRescueTools = false, bool carriesAirSupply = false, bool isPolice = false)
         {
             Name = name;
             Seats = seats;
@@ -13,7 +14,10 @@ namespace FireCommand.Domain.Vehicles
             Width = width;
             LadderReach = ladderReach;
             TankLiters = tankLiters;
-            HasRescueTools = hasRescueTools;
+            HasRescueTools = hasRescueTools || hasHeavyRescueTools;
+            HasHeavyRescueTools = hasHeavyRescueTools;
+            CarriesAirSupply = carriesAirSupply;
+            IsPolice = isPolice;
             CarriesPatients = carriesPatients;
             CarriesDoctor = carriesDoctor;
         }
@@ -33,6 +37,14 @@ namespace FireCommand.Domain.Vehicles
         /// <summary>Hydraulisches Rettungsgerät für eingeklemmte Personen.</summary>
         public bool HasRescueTools { get; }
 
+        /// <summary>Großer Rüstsatz, mit dem eine Befreiung schneller geht.</summary>
+        public bool HasHeavyRescueTools { get; }
+
+        /// <summary>Bringt gefüllte Atemluftflaschen zum Einsatzort.</summary>
+        public bool CarriesAirSupply { get; }
+
+        public bool IsPolice { get; }
+
         /// <summary>Rettungswagen mit Platz für einen Patienten.</summary>
         public bool CarriesPatients { get; }
 
@@ -40,6 +52,9 @@ namespace FireCommand.Domain.Vehicles
         public bool CarriesDoctor { get; }
 
         public bool IsMedical => CarriesPatients || CarriesDoctor;
+
+        /// <summary>Fahrzeug der Feuerwehr, also weder Rettungsdienst noch Polizei.</summary>
+        public bool IsFireService => !IsMedical && !IsPolice;
 
         public bool HasLadder => LadderReach > 0;
     }

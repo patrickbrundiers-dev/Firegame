@@ -22,16 +22,33 @@ namespace FireCommand.Application.Tests
         public double SecondsTouching { get; private set; }
         public double SecondsSliding { get; private set; }
 
+        /// <summary>Auffällige Fahrzeuge mit Ort, damit ein fehlgeschlagener Test die Stelle nennt.</summary>
+        public HashSet<string> Findings { get; } = new HashSet<string>();
+
         public void Tick(double seconds)
         {
             List<string> ids = _traffic.Vehicles.Select(vehicle => vehicle.Id).ToList();
             for (int i = 0; i < ids.Count; i++)
             {
                 if (IsSliding(ids[i]))
+                {
                     SecondsSliding += seconds;
-                if (ids.Skip(i + 1).Any(other => Touch(ids[i], other)))
+                    Findings.Add("quer: " + Describe(ids[i]));
+                }
+
+                string touched = ids.Skip(i + 1).FirstOrDefault(other => Touch(ids[i], other));
+                if (touched != null)
+                {
                     SecondsTouching += seconds;
+                    Findings.Add($"berührt: {Describe(ids[i])} und {Describe(touched)}");
+                }
             }
+        }
+
+        private string Describe(string id)
+        {
+            VehiclePose pose = _traffic.PoseOf(id);
+            return $"{id} bei {pose.Position.X:0}/{pose.Position.Z:0}, {pose.HeadingDegrees:0} Grad";
         }
 
         private bool IsSliding(string id)

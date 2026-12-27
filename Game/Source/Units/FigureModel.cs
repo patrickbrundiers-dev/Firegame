@@ -83,6 +83,9 @@ public partial class FigureModel : Node3D
     /// <summary>Rettungskraft in Schutzkleidung ohne Helm.</summary>
     public static FigureModel CreateMedic(int variant, double phase) => CreatePerson(variant, "rettungskraft", phase);
 
+    /// <summary>Streife in dunkelblauer Uniform mit gelber Warnweste.</summary>
+    public static FigureModel CreatePoliceOfficer(int variant, double phase) => CreatePerson(variant, "polizei", phase);
+
     private static FigureModel CreatePerson(int variant, string clothing, double phase)
     {
         string build = Math.Abs(variant) % 2 == 0 ? "a" : "b";

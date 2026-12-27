@@ -1,4 +1,4 @@
-"""Kleidet die Zivilpersonen als Rettungskräfte ein: nur eine neue Textur, das Modell bleibt. Aufruf: python rettungskraft.py <Figuren-Ordner>"""
+"""Kleidet die Zivilpersonen als Rettungskräfte und als Polizei ein: nur eine neue Textur, das Modell bleibt. Aufruf: python rettungskraft.py <Figuren-Ordner>"""
 import sys,bpy,numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter,distance_transform_edt
@@ -23,9 +23,11 @@ for name in('person_a','person_b'):
     waist=.60*h; top=z>=waist; legs=(z<waist)&(z>.055*h); red=np.array((176,20,16.)); yellow=np.array((205,224,28.)); silver=np.array((205,208,206.)); navy=np.array((26,30,44.))
     c=np.where((z>.735*h)[...,None],yellow,red); arm=x>.145*h/1.0
     s=shade(top&~miss); t=np.where(legs,shade(legs&~miss),s); c=np.where(legs[...,None],red,c)
+    police=np.where((top&~arm&(z<.80*h))[...,None],yellow,navy)
     band=np.zeros_like(z,bool)
     for q in(.635,.700): band|=(np.abs(z/h-q)<.0115)
     for q in(.17,.215): band|=(np.abs(z/h-q)<.0105)
-    c=np.where(band[...,None],silver,c); edge=np.zeros_like(band)
-    out=c*t[...,None]; sel=near&(top|legs); a[...,:3]=np.where(sel[...,None],np.clip(out,0,255),a[...,:3]); shoes=near&~top&~legs; a[...,:3]=np.where(shoes[...,None],lum[...,None]*.25,a[...,:3])
-    Image.fromarray(a.astype('u1'),im.mode).save(f'{D}/rettungskraft_{name[-1]}.png')
+    for word,color,bands in(('rettungskraft',c,band),('polizei',police,band&top&~arm)):
+        b=a.copy(); out=np.where(bands[...,None],silver,color)*t[...,None]; sel=near&(top|legs); shoes=near&~top&~legs
+        b[...,:3]=np.where(sel[...,None],np.clip(out,0,255),b[...,:3]); b[...,:3]=np.where(shoes[...,None],lum[...,None]*.25,b[...,:3])
+        Image.fromarray(b.astype('u1'),im.mode).save(f'{D}/{word}_{name[-1]}.png')

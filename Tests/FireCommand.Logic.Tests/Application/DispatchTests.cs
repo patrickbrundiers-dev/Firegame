@@ -24,6 +24,8 @@ namespace FireCommand.Application.Tests
         private static readonly IncidentScenario Collapse = IncidentCatalog.Medical.Single(s => s.Id == "incident.medical-02");
         private static readonly IncidentScenario Fracture = IncidentCatalog.Medical.Single(s => s.Id == "incident.medical-01");
 
+        private static readonly IncidentScenario Accident = IncidentCatalog.All.Single(s => s.Id == "incident.accident-01");
+
         private CityLayout _layout;
         private TestWorld _world;
         private RoadTraffic _traffic;
@@ -48,12 +50,12 @@ namespace FireCommand.Application.Tests
             Center.Answer(call);
             Assert.That(IncidentGuide.NextStep(_commands), Is.EqualTo(GuideStep.DispatchVehicles));
             Assert.That(DispatchAdvice.For(Collapse, Center),
-                Is.EquivalentTo(new[] { RescueService.Ambulance1.Id, RescueService.Doctor.Id }));
+                Is.EquivalentTo(new[] { RescueService.Ambulance1.Id, RescueService.Doctor.Id, PoliceService.Patrol1.Id }));
 
             Run(5);
             IEnumerable<string> fire = DispatchAdvice.For(IncidentCatalog.First, Center);
             Assert.That(fire, Is.SupersetOf(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id }));
-            Assert.That(fire.Count(), Is.EqualTo(3), "Dazu kommt ein Rettungswagen für die vermisste Person");
+            Assert.That(fire.Count(), Is.EqualTo(4), "Dazu kommen eine Streife und ein Rettungswagen für die vermisste Person");
         }
 
         [Test]
@@ -102,6 +104,110 @@ namespace FireCommand.Application.Tests
             double alone = Outcome(RescueService.Ambulance1.Id);
             double withDoctor = Outcome(RescueService.Ambulance1.Id, RescueService.Doctor.Id);
             Assert.That(withDoctor, Is.GreaterThan(alone + 0.1));
+        }
+
+        [Test]
+        public void Police_CordonsOff_AndRescueWorksFaster()
+        {
+            double TimeToTreat(params string[] police)
+            {
+                Begin(new PlannedCall(1, Collapse));
+                Run(2);
+                IncidentOperations call = Center.Reported.Single();
+                Center.Answer(call);
+                Center.Dispatch(police, call);
+                Run(100);
+                Assert.That(call.Incident.IsCordoned, Is.EqualTo(police.Length > 0));
+                Assert.That(call.Incident.HasOnlookers, Is.EqualTo(police.Length == 0));
+                Center.Dispatch(new[] { RescueService.Ambulance1.Id, RescueService.Doctor.Id }, call);
+                RunUntil(() => call.Incident.Patient.IsReadyForTransport, 400);
+                return _seconds;
+            }
+
+            double alone = TimeToTreat();
+            double withPolice = TimeToTreat(PoliceService.Patrol1.Id);
+            Assert.That(withPolice, Is.LessThan(alone - 2));
+        }
+
+        [Test]
+        public void PoliceAndOthers_KeepToTheirOwnTasks()
+        {
+            Begin(new PlannedCall(1, Collapse));
+            Run(2);
+            _commands.Selection.Set(new[] { "police.01", "police.02" });
+            _commands.Treat();
+            _commands.Explore();
+            _commands.Selection.Set(StarterCrew.Members.Take(1).Select(unit => unit.Id));
+            _commands.CordonOff();
+            Assert.That(_refusals, Is.EqualTo(new[] { RefusalReason.NotMedicalCrew, RefusalReason.NotFireCrew, RefusalReason.NotPoliceCrew }));
+        }
+
+        [Test]
+        public void ReserveVehicle_TakesTheLadderCrew_AndGivesItBack()
+        {
+            Begin(new PlannedCall(1, Accident), new PlannedCall(900, IncidentCatalog.First));
+            Run(2);
+            IncidentOperations call = Center.Reported.Single();
+            Center.Answer(call);
+            string truck = StarterFleet.RescueTruck.Id;
+            string ladder = StarterFleet.Ladder.Id;
+            string[] ladderCrew = Center.MembersOf(ladder).ToArray();
+            Assert.That(Center.DonorOf(truck), Is.EqualTo(ladder));
+            Assert.That(DispatchAdvice.For(Accident, Center), Is.SupersetOf(new[] { StarterFleet.Engine.Id, truck }));
+
+            Center.Dispatch(new[] { truck }, call);
+            Assert.That(Center.MembersOf(truck), Is.EquivalentTo(ladderCrew));
+            Assert.That(Center.IsFree(ladder), Is.False, "Ohne Besatzung bleibt die Drehleiter stehen");
+            Assert.That(Center.IsFree(StarterFleet.Tanker.Id), Is.True, "Vom HLF kann noch ein Trupp wechseln");
+            RunUntil(() => Center.MissionOf(truck) == VehicleMission.OnScene, 200);
+
+            Center.SendHome(new[] { truck });
+            RunUntil(() => Center.MissionOf(truck) == VehicleMission.None, 300);
+            Assert.That(Center.MembersOf(ladder), Is.EquivalentTo(ladderCrew));
+            Assert.That(Center.IsFree(ladder), Is.True);
+        }
+
+        [Test]
+        public void Dispatch_KeepsRegularCrews_BeforeMovingAnyoneToTheReserve()
+        {
+            Begin(new PlannedCall(1, Accident));
+            Run(2);
+            string[] all = { StarterFleet.RescueTruck.Id, StarterFleet.Ladder.Id, StarterFleet.Engine.Id };
+            Center.Dispatch(all, Center.Reported.Single());
+            Assert.That(all.Select(Center.MissionOf), Is.EqualTo(new[] { VehicleMission.None, VehicleMission.Turnout, VehicleMission.Turnout }));
+            Assert.That(_refusals, Is.EqualTo(new[] { RefusalReason.NoCrew }));
+        }
+
+        [Test]
+        public void RescueTruck_FreesTrappedPersonFaster()
+        {
+            double Free(params string[] vehicles)
+            {
+                Begin(new PlannedCall(1, Accident));
+                Run(2);
+                IncidentOperations call = Center.Reported.Single();
+                Center.Answer(call);
+                Center.Dispatch(vehicles, call);
+                RunUntil(() => vehicles.All(id => Center.MissionOf(id) == VehicleMission.OnScene), 200);
+                _commands.Selection.Set(vehicles.Take(1));
+                _commands.Leave();
+                string[] squad = StarterCrew.Members.Where(unit => unit.SquadId == StarterCrew.Members[0].SquadId).Select(unit => unit.Id).ToArray();
+                _commands.Selection.Set(squad);
+                _commands.Explore();
+                RunUntil(() => call.Incident.IsExplored, 60);
+                _commands.FreeTrapped();
+                double start = 0;
+                RunUntil(() =>
+                {
+                    if (start == 0 && Center.Roster.TaskOf(squad[0])?.Phase == CrewTaskPhase.Working)
+                        start = _seconds;
+                    return call.Incident.Casualty.State == CasualtyState.Rescued;
+                }, 120);
+                return _seconds - start;
+            }
+
+            double engine = Free(StarterFleet.Engine.Id);
+            Assert.That(Free(StarterFleet.Engine.Id, StarterFleet.RescueTruck.Id), Is.LessThan(engine * 0.7));
         }
 
         [Test]
@@ -210,8 +316,8 @@ namespace FireCommand.Application.Tests
                     o => $"{o.Incident.Scenario.Id.Substring(9)} {o.Incident.Report.Points} ({Center.All.ToList().IndexOf(o)}: {_closed[o]:0} s)")));
                 Assert.That(reports.Average(r => r.Points), Is.GreaterThan(60));
                 Assert.That(reports.Count(r => r.HadCasualty && !r.PersonRescued), Is.LessThanOrEqualTo(1));
-                Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), "Fahrzeuge fahren nicht ineinander");
-                Assert.That(_watch.SecondsSliding, Is.LessThan(0.5), "Fahrzeuge fahren nicht quer");
+                Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), "Fahrzeuge fahren nicht ineinander: " + string.Join("; ", _watch.Findings));
+                Assert.That(_watch.SecondsSliding, Is.LessThan(0.5), "Fahrzeuge fahren nicht quer: " + string.Join("; ", _watch.Findings));
             }
         }
 
@@ -222,13 +328,13 @@ namespace FireCommand.Application.Tests
             _world = new TestWorld();
             _traffic = new RoadTraffic(_layout.Roads);
             _watch = new TrafficWatch(_traffic);
-            var vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder }.Concat(RescueService.Station.Vehicles).ToList();
-            List<Firefighter> units = StarterCrew.Members.Concat(RescueService.Crew).ToList();
+            var vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder }.Concat(StationCatalog.Main.Reserve)
+                .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles).ToList();
+            List<Firefighter> units = StarterCrew.Members.Concat(RescueService.Crew).Concat(PoliceService.Crew).ToList();
             foreach (Vehicle vehicle in vehicles)
             {
-                StationProfile station = StationCatalog.OfVehicle(vehicle.Id);
-                StationSite site = _layout.Stations.Single(s => s.Id == station.Id);
-                _traffic.Add(vehicle, site.Bays[station.Vehicles.ToList().IndexOf(vehicle)], site.BayHeading);
+                (StationSite site, string bay) = StationCatalog.OfVehicle(vehicle.Id).PlaceOf(vehicle, _layout);
+                _traffic.Add(vehicle, bay, site.BayHeading);
             }
 
             var feedback = new CommandFeedback();

@@ -25,7 +25,9 @@ namespace FireCommand.Application.Incidents
         /// <summary>Patienten versorgen.</summary>
         Treat,
         /// <summary>Patienten in den Rettungswagen bringen.</summary>
-        LoadPatient
+        LoadPatient,
+        /// <summary>Die Polizei hält Schaulustige zurück und sperrt ab.</summary>
+        CordonOff
     }
 
     public enum CrewTaskPhase

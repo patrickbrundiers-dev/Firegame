@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
 using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Application.Dispatch
@@ -23,22 +24,31 @@ namespace FireCommand.Application.Dispatch
             return chosen;
         }
 
+        private static bool IsReserve(Vehicle vehicle) => StationCatalog.OfVehicle(vehicle.Id).Reserve.Contains(vehicle);
+
         private static IEnumerable<System.Func<Vehicle, bool>> NeedsOf(IncidentScenario scenario)
         {
             if (scenario.IsMedical)
             {
                 yield return vehicle => vehicle.Type.CarriesPatients;
-                if (scenario.IsSevere)
-                    yield return vehicle => vehicle.Type.CarriesDoctor;
+                if (!scenario.IsSevere)
+                    yield break;
+                yield return vehicle => vehicle.Type.CarriesDoctor;
+                yield return vehicle => vehicle.Type.IsPolice;
                 yield break;
             }
 
             if (scenario.IsCasualtyTrapped)
-                yield return vehicle => vehicle.Type.HasRescueTools;
+                yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
             else
-                yield return vehicle => vehicle.Type.TankLiters > 0;
+                yield return vehicle => vehicle.Type.TankLiters > 0 && !IsReserve(vehicle);
             if (scenario.Kind == IncidentKind.ApartmentFire)
                 yield return vehicle => vehicle.Type.HasLadder;
+            if (scenario.Kind == IncidentKind.CommercialFire)
+                yield return vehicle => vehicle.Type.TankLiters > 0 && IsReserve(vehicle);
+            if (scenario.IsCasualtyTrapped)
+                yield return vehicle => vehicle.Type.HasHeavyRescueTools;
+            yield return vehicle => vehicle.Type.IsPolice;
             if (scenario.CasualtyAt == null)
                 yield break;
 

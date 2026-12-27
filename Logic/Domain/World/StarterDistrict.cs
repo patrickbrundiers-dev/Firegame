@@ -18,6 +18,9 @@ namespace FireCommand.Domain.World
         /// <summary>Klinik mit Rettungswache an der Oststraße.</summary>
         public const string ClinicId = "location.clinic-01";
 
+        /// <summary>Polizeiwache an der Südstraße.</summary>
+        public const string PoliceId = "location.police-01";
+
         /// <summary>Stellplätze in der Fahrzeughalle.</summary>
         public const string Bay1 = "road.station-bay-1";
         public const string Bay2 = "road.station-bay-2";
@@ -30,6 +33,8 @@ namespace FireCommand.Domain.World
             var buildings = new[]
             {
                 new Building("building.station-01", BuildingKind.FireStation, new MapPoint(-100, -17), 40, 24, 8),
+                new Building("building.station-01-hall", BuildingKind.VehicleHall, new MapPoint(-78.2, -39), 11.4, 16, 4.9),
+                new Building("building.police-01", BuildingKind.Police, new MapPoint(27, -88), 26, 14, 8),
                 new Building("building.apartments-01", BuildingKind.ApartmentBlock, new MapPoint(95, 67), 44, 14, 15),
                 new Building("building.commercial-01", BuildingKind.Commercial, new MapPoint(-5, -17), 50, 30, 7),
                 new Building("building.house-nw-01", BuildingKind.House, new MapPoint(-140, 67), 12, 10, 8),
@@ -62,10 +67,16 @@ namespace FireCommand.Domain.World
                 AddRoads = AddRoads,
                 Stations = new[]
                 {
-                    new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17), hasHall: true),
+                    new StationSite(StationId, "building.station-01", "road.station-01", new[] { Bay1, Bay2 }, 90, new MapPoint(-70, -17), hasHall: true,
+                        reserve: new StationSite(
+                            StationId + "-reserve", "building.station-01", "road.station-01",
+                            new[] { "road.station-bay-3", "road.station-bay-4", "road.station-bay-5" }, 90, new MapPoint(-69, -39),
+                            hallId: "building.station-01-hall")),
                     new StationSite(
                         ClinicId, "building.clinic-01", "road.commercial-01",
-                        new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall")
+                        new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall"),
+                    new StationSite(
+                        PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5))
                 },
                 IncidentSites = new[]
                 {
@@ -101,6 +112,16 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.station-exit-2", new MapPoint(WestRoad, -23));
             roads.AddNode(Bay1, new MapPoint(-87, -11));
             roads.AddNode(Bay2, new MapPoint(-87, -23));
+            for (int i = 0; i < 3; i++)
+            {
+                roads.AddNode($"road.station-exit-{i + 3}", new MapPoint(WestRoad, -34 - i * 5));
+                roads.AddNode($"road.station-bay-{i + 3}", new MapPoint(-77.6, -34 - i * 5));
+            }
+
+            roads.AddNode("road.police-exit-1", new MapPoint(18, SouthRoad));
+            roads.AddNode("road.police-exit-2", new MapPoint(23, SouthRoad));
+            roads.AddNode("road.police-bay-1", new MapPoint(18, -72));
+            roads.AddNode("road.police-bay-2", new MapPoint(23, -72));
             roads.AddNode("road.apartments-01", new MapPoint(EastRoad, 67));
             roads.AddNode("road.commercial-01", new MapPoint(EastRoad, -17));
             roads.AddNode("road.clinic-exit-1", new MapPoint(EastRoad, -5));
@@ -113,7 +134,12 @@ namespace FireCommand.Domain.World
             roads.Connect("road.crossing-nw", "road.station-exit-1");
             roads.Connect("road.station-exit-1", "road.station-01");
             roads.Connect("road.station-01", "road.station-exit-2");
-            roads.Connect("road.station-exit-2", "road.crossing-sw");
+            roads.Connect("road.station-exit-2", "road.station-exit-3");
+            roads.Connect("road.station-exit-3", "road.station-exit-4");
+            roads.Connect("road.station-exit-4", "road.station-exit-5");
+            roads.Connect("road.station-exit-5", "road.crossing-sw");
+            for (int i = 3; i <= 5; i++)
+                roads.Connect($"road.station-exit-{i}", $"road.station-bay-{i}", isDriveway: true);
             roads.Connect("road.station-exit-1", Bay1, isDriveway: true);
             roads.Connect("road.station-exit-2", Bay2, isDriveway: true);
             roads.Connect("road.crossing-sw", "road.edge-south-w");
@@ -133,7 +159,11 @@ namespace FireCommand.Domain.World
             roads.Connect("road.crossing-nw", "road.crossing-ne");
             roads.Connect("road.crossing-ne", "road.edge-east-n");
             roads.Connect("road.edge-west-s", "road.crossing-sw");
-            roads.Connect("road.crossing-sw", "road.crossing-se");
+            roads.Connect("road.crossing-sw", "road.police-exit-1");
+            roads.Connect("road.police-exit-1", "road.police-exit-2");
+            roads.Connect("road.police-exit-2", "road.crossing-se");
+            roads.Connect("road.police-exit-1", "road.police-bay-1", isDriveway: true);
+            roads.Connect("road.police-exit-2", "road.police-bay-2", isDriveway: true);
             roads.Connect("road.crossing-se", "road.edge-east-s");
         }
     }

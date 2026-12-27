@@ -31,6 +31,8 @@ namespace FireCommand.Application.Vehicles
         CollapseDanger,
         NotFireCrew,
         NotMedicalCrew,
+        NotPoliceCrew,
+        AlreadyCordoned,
         NoPatient,
         PatientNotReady,
         NoAmbulanceNearby,

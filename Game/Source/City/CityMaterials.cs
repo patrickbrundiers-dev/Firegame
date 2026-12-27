@@ -51,6 +51,7 @@ public static class CityMaterials
     public static Material White => Plain("weiss", new Color(0.88f, 0.88f, 0.86f), 0.5f);
     public static Material Anthracite => Plain("anthrazit", new Color(0.20f, 0.21f, 0.23f), 0.5f);
     public static Material Red => Plain("rot", new Color(0.58f, 0.07f, 0.055f), 0.45f);
+    public static Material PoliceBlue => Plain("polizeiblau", new Color(0.04f, 0.13f, 0.34f), 0.45f);
     public static Material Metal => Plain("metall", new Color(0.66f, 0.68f, 0.70f), 0.4f, 0.6f);
     public static Material Door => Plain("tuer", new Color(0.36f, 0.20f, 0.12f), 0.55f);
     public static Material Dark => Plain("dunkel", new Color(0.09f, 0.09f, 0.10f), 0.8f);

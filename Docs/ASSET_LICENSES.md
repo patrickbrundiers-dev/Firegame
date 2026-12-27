@@ -4,7 +4,8 @@
 |---|---|---|---|
 | `Figuren/einsatzkraft*` | Projekt Fire Command; Kopf und Körperform nach MakeHuman | Eigene Arbeit, MakeHuman-Anteil CC0 1.0 | Kleidung, Helm, Geräte, Skelett und Texturen selbst erstellt |
 | `Figuren/person_a*`, `person_b*` | MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier) | CC0 1.0 | Körper, Kleidung, Haare und Texturen, zusammengestellt und vereinfacht |
-| `Figuren/rettungskraft*` | Projekt Fire Command | Eigene Arbeit | Umgefärbte Texturen der Einsatzkraft |
+| `Figuren/rettungskraft*` | Projekt Fire Command | Eigene Arbeit | Umgefärbte Texturen der Zivilpersonen |
+| `Figuren/polizei*` | Projekt Fire Command | Eigene Arbeit | Umgefärbte Texturen der Zivilpersonen, ohne Hoheitszeichen |
 | `Fahrzeuge/*` | Projekt Fire Command | Eigene Arbeit | Freie Entwürfe ohne Vorbild eines Herstellers |
 | `Ton/*` | Projekt Fire Command | Eigene Arbeit | Mit `Tools/Ton/klang.py` berechnet, keine Aufnahmen |
 | `Oberflaeche/*` | Projekt Fire Command | Eigene Arbeit | Startbild aus dem Spiel, Symbol selbst gezeichnet |

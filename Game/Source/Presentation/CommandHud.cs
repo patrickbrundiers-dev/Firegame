@@ -104,6 +104,8 @@ public partial class CommandHud : CanvasLayer
         {
             int crew = _commands.Crew.CrewOf(vehicle.Id).Count;
             int status = (int)RadioStatusReport.Of(vehicle.Id, _commands.Traffic, _commands.Center);
+            // Unbesetzte Reserve in der Halle braucht keinen Platz in der Liste.
+            _buttons[vehicle.Id].Visible = _commands.Center.MembersOf(vehicle.Id).Any() || !_commands.Traffic.IsAtStation(vehicle.Id);
             ShowEntry(vehicle.Id, $"{vehicle.CallSign} · {vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}]\nStatus {status} – {DescribeVehicle(vehicle.Id)}{DescribeDamage(vehicle.Id)}");
         }
 
@@ -183,8 +185,8 @@ public partial class CommandHud : CanvasLayer
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
             Button squadButton = UiStyle.AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
-            // Der Rettungsdienst arbeitet selbstständig, ein Knopf je Besatzung genügt.
-            if (!_units.First(unit => unit.SquadId == squad.Id).IsMedical)
+            // Rettungsdienst und Polizei arbeiten selbstständig, ein Knopf je Besatzung genügt.
+            if (_units.First(unit => unit.SquadId == squad.Id).IsFireService)
                 members.ForEach(id => AddEntry(list, id));
         }
 
@@ -265,8 +267,8 @@ public partial class CommandHud : CanvasLayer
     /// <summary>Anzeigename einer Einsatzkraft, eines Trupps oder eines Fahrzeugs.</summary>
     public string NameOf(string id)
     {
-        if (_vehicles.Find(vehicle => vehicle.Id == id) is { Type.IsMedical: true } medical)
-            return $"{medical.Type.Name} {medical.CallSign}";
+        if (_vehicles.Find(vehicle => vehicle.Id == id) is { Type.IsFireService: false } partner)
+            return $"{partner.Type.Name} {partner.CallSign}";
         return _units.FirstOrDefault(unit => unit.Id == id)?.Name 
             ?? _squads.FirstOrDefault(squad => squad.Id == id)?.Name
             ?? _commands.Traffic.VehicleOf(id).Type.Name;
@@ -310,6 +312,7 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.FreeTrapped => "befreit Person",
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
+            CrewTaskKind.CordonOff => "sperrt ab",
             _ => "Rettung"
         };
         if (task.IsInside)
@@ -367,6 +370,8 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.DoctorNeeded => "! Ohne Notarzt lässt sich nicht mehr tun",
         IncidentNotice.PatientLoaded => "Patient ist an Bord, Fahrt in die Klinik",
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
+        IncidentNotice.OnlookersInWay => "! Schaulustige behindern die Arbeit, eine Streife kann absperren",
+        IncidentNotice.SceneCordoned => "Einsatzstelle ist abgesperrt",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
@@ -397,11 +402,13 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.LadderBusy => "Auf der Leiter läuft gerade die Rettung",
         RefusalReason.NothingLeaking => "Der Brandschutz ist nicht mehr nötig",
         RefusalReason.NobodyTrapped => "Es ist niemand mehr eingeklemmt",
-        RefusalReason.NoRescueToolsNearby => "Das HLF mit dem Rettungsgerät steht nicht in der Nähe",
+        RefusalReason.NoRescueToolsNearby => "Weder HLF noch Rüstwagen stehen mit Rettungsgerät in der Nähe",
         RefusalReason.BurningAtPerson => "Erst das Feuer an der Person löschen",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
-        RefusalReason.NotFireCrew => "Das ist keine Aufgabe für den Rettungsdienst",
+        RefusalReason.NotFireCrew => "Das ist eine Aufgabe für die Feuerwehr",
         RefusalReason.NotMedicalCrew => "Das kann nur der Rettungsdienst",
+        RefusalReason.NotPoliceCrew => "Absperren kann nur die Polizei",
+        RefusalReason.AlreadyCordoned => "Die Einsatzstelle ist schon abgesperrt",
         RefusalReason.NoPatient => "Hier ist kein Patient",
         RefusalReason.PatientNotReady => "Der Patient muss erst versorgt werden",
         RefusalReason.NoAmbulanceNearby => "Kein freier Rettungswagen in der Nähe",

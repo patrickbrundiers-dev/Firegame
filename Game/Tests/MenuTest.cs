@@ -122,7 +122,7 @@ public partial class MenuTest : SceneTest
         await ClickButton("Annehmen");
         Check(district.Commands.Center.IsAnswered(district.Commands.Operations), "Die Leitstelle nimmt den Notruf an");
         await ClickButton("Schließen");
-        string[] crew = district.Units.Values.Where(unit => !unit.Unit.IsMedical).Select(unit => unit.Unit.Id).ToArray();
+        string[] crew = district.Units.Values.Where(unit => unit.Unit.IsFireService).Select(unit => unit.Unit.Id).ToArray();
         district.Commands.Selection.Set(crew);
         await Frames(2);
         Check(FindButton("Lage erkunden") != null, "Die Befehlsleiste zeigt Aufträge für Einsatzkräfte");

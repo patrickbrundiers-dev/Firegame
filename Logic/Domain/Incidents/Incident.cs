@@ -83,6 +83,9 @@ namespace FireCommand.Domain.Incidents
         private const double IgnitionIntensity = 0.1;
 
         private const double SecondsFromWarningToCollapse = 45;
+        /// <summary>Nach dieser Zeit haben sich Schaulustige versammelt.</summary>
+        private const double SecondsToOnlookers = 90;
+        private const double PaceWithOnlookers = 0.75;
         private const double HealthWithoutSevereInjury = 0.6;
 
         private readonly double _ignitionAt;
@@ -123,6 +126,18 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
         public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
+
+        /// <summary>Platz, von dem aus die Polizei absperrt.</summary>
+        public MapPoint CordonPlace => new MapPoint(Entrance.X - 6, Entrance.Z - 3);
+
+        /// <summary>Die Polizei hat den Einsatzort abgesperrt.</summary>
+        public bool IsCordoned { get; private set; }
+
+        /// <summary>Schaulustige stehen im Weg, solange niemand absperrt.</summary>
+        public bool HasOnlookers => Phase == IncidentPhase.Active && _seconds >= SecondsToOnlookers && !IsCordoned;
+
+        /// <summary>Arbeitstempo am Patienten und an der Unfallstelle, 1 ohne Behinderung.</summary>
+        public double WorkPace => HasOnlookers ? PaceWithOnlookers : 1;
 
         /// <summary>Das Gebäude droht einzustürzen, niemand darf mehr hinein.</summary>
         public bool IsCollapseImminent => Scenario.HasInterior && !Fire.HasCollapsed && Fire.IsUnstable;
@@ -177,6 +192,8 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Stellt den Brandschutz sicher und bindet ausgelaufenen Kraftstoff.</summary>
         public void Secure() => HasFuelLeak = false;
+
+        public void CordonOff() => IsCordoned = true;
 
         public void Tick(double seconds)
         {

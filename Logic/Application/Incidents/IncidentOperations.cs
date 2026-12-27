@@ -36,7 +36,10 @@ namespace FireCommand.Application.Incidents
         DoctorNeeded,
         PatientLoaded,
         PatientDied,
-        VehicleTooClose
+        VehicleTooClose,
+        /// <summary>Schaulustige behindern die Arbeit.</summary>
+        OnlookersInWay,
+        SceneCordoned
     }
 
     /// <summary>
@@ -73,10 +76,14 @@ namespace FireCommand.Application.Incidents
         private const double SecondsToPickUp = 6;
         private const double SecondsToSecure = 12;
         private const double SecondsToFree = 45;
+        private const double PaceWithHeavyTools = 1.8;
+        private const double SecondsToCordonOff = 10;
         private const double SecondsToLoad = 4;
         private const double SecondsToLift = 5;
         private const double DistanceBehindAmbulance = 1.8;
-        private const double MaxDistanceToAmbulance = 60;
+
+        /// <summary>Reicht auch dann, wenn am Einsatzort schon alles zugeparkt ist und der Rettungswagen weiter hinten hält.</summary>
+        private const double MaxDistanceToAmbulance = 90;
         private const double SecondsPerFloor = 5;
         private const double SecondsPerColumn = 3;
         private const double MinAirToEnter = 0.5;
@@ -227,6 +234,13 @@ namespace FireCommand.Application.Incidents
                 StartPerSquad(CrewTaskKind.Treat, unitIds, Incident.PatientPlace);
         }
 
+        /// <summary>Lässt Streifen den Einsatzort absperren.</summary>
+        public void CordonOff(IEnumerable<string> unitIds)
+        {
+            if (IsActive(unitIds) && !RefuseAll(unitIds, Incident.IsCordoned, RefusalReason.AlreadyCordoned))
+                StartPerSquad(CrewTaskKind.CordonOff, unitIds, Incident.CordonPlace);
+        }
+
         /// <summary>Bringt die Person in den nächsten freien Rettungswagen.</summary>
         public void LoadPatient(IEnumerable<string> unitIds)
         {
@@ -316,12 +330,15 @@ namespace FireCommand.Application.Incidents
             bool wasUnsafe = Incident.IsCollapseImminent;
             bool hadCollapsed = Incident.Fire.HasCollapsed;
             bool wasDead = Incident.Patient?.State == PatientState.Dead;
+            bool hadOnlookers = Incident.HasOnlookers;
             bool wasLost = Incident.Casualty?.State == CasualtyState.Lost;
             Incident.Tick(seconds);
             if (!wasActive && Incident.Phase == IncidentPhase.Active)
                 Notify(IncidentNotice.Alarm);
             if (wasLeaking && !Incident.HasFuelLeak)
                 Notify(IncidentNotice.FuelIgnited);
+            if (!hadOnlookers && Incident.HasOnlookers)
+                Notify(IncidentNotice.OnlookersInWay);
             if (!wasLost && Incident.Casualty?.State == CasualtyState.Lost)
                 Notify(IncidentNotice.PersonLost);
             if (!wasDead && Incident.Patient?.State == PatientState.Dead)
@@ -410,7 +427,7 @@ namespace FireCommand.Application.Incidents
             {
                 List<string> members = squad.ToList();
                 bool inside = goal == AttackGoal.Inside;
-                if (RefuseIf(_roster[members[0]].IsMedical, members[0], RefusalReason.NotFireCrew)
+                if (RefuseIf(!_roster[members[0]].IsFireService, members[0], RefusalReason.NotFireCrew)
                     || (inside && RefuseIf(!HaveApparatus(members), members[0], RefusalReason.NoBreathingApparatus))
                     || (inside && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
                     || (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
@@ -469,8 +486,9 @@ namespace FireCommand.Application.Incidents
             bool inside = kind == CrewTaskKind.AttackInside || kind == CrewTaskKind.RescueInside;
             bool freeing = kind == CrewTaskKind.FreeTrapped;
             bool medical = kind == CrewTaskKind.Treat || kind == CrewTaskKind.LoadPatient;
+            bool policing = kind == CrewTaskKind.CordonOff;
             bool loading = kind == CrewTaskKind.LoadPatient;
-            bool needsPump = kind != CrewTaskKind.Explore && kind != CrewTaskKind.RescueInside && !freeing && !medical;
+            bool needsPump = kind != CrewTaskKind.Explore && kind != CrewTaskKind.RescueInside && !freeing && !medical && !policing;
             string supplier = isPartOfAttack && needsPump ? PumpForAttack
                 : needsPump ? Water.NearestPump(start)
                 : freeing ? Water.NearestRescueTools(start)
@@ -481,9 +499,11 @@ namespace FireCommand.Application.Incidents
             foreach (var squad in free.GroupBy(id => _roster[id].SquadId).ToList())
             {
                 List<string> members = squad.ToList();
-                if (RefuseIf(!medical && _roster[members[0]].IsMedical, members[0], RefusalReason.NotFireCrew))
+                if (RefuseIf(!medical && !policing && !_roster[members[0]].IsFireService, members[0], RefusalReason.NotFireCrew))
                     continue;
                 if (RefuseIf(medical && !_roster[members[0]].IsMedical, members[0], RefusalReason.NotMedicalCrew))
+                    continue;
+                if (RefuseIf(policing && !_roster[members[0]].IsPolice, members[0], RefusalReason.NotPoliceCrew))
                     continue;
                 if (loading && RefuseIf(supplier == null, members[0], RefusalReason.NoAmbulanceNearby))
                     continue;
@@ -641,6 +661,9 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.FreeTrapped:
                     task.SecondsLeft = SecondsToFree;
                     break;
+                case CrewTaskKind.CordonOff:
+                    task.SecondsLeft = SecondsToCordonOff;
+                    break;
             }
         }
 
@@ -681,7 +704,7 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.Secure:
                     if (!Incident.HasFuelLeak)
                         Finish(task);
-                    else if (Countdown(task, seconds))
+                    else if (Countdown(task, seconds * Incident.WorkPace))
                         CompleteSecuring(task);
                     break;
                 case CrewTaskKind.Treat:
@@ -691,7 +714,11 @@ namespace FireCommand.Application.Incidents
                     LoadPatient(task, seconds);
                     break;
                 case CrewTaskKind.FreeTrapped:
-                    FreeCasualty(task, seconds);
+                    FreeCasualty(task, seconds * Incident.WorkPace * (HasHeavyTools(task.SupplierId) ? PaceWithHeavyTools : 1));
+                    break;
+                case CrewTaskKind.CordonOff:
+                    if (Countdown(task, seconds))
+                        CompleteCordon(task);
                     break;
             }
         }
@@ -705,7 +732,7 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
-            patient.Treat(seconds, task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor));
+            patient.Treat(seconds * Incident.WorkPace, task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor));
             if (!patient.IsReadyForTransport)
                 return;
 
@@ -766,6 +793,17 @@ namespace FireCommand.Application.Incidents
                 Notify(IncidentNotice.NobodyInDanger);
             else if (isNew && Incident.Casualty.State == CasualtyState.Located)
                 Notify(IncidentNotice.PersonLocated);
+        }
+
+        private bool HasHeavyTools(string vehicleId) => _traffic.VehicleOf(vehicleId).Type.HasHeavyRescueTools;
+
+        private void CompleteCordon(CrewTask task)
+        {
+            bool isNew = !Incident.IsCordoned;
+            Incident.CordonOff();
+            Finish(task);
+            if (isNew)
+                Notify(IncidentNotice.SceneCordoned, task.SquadId);
         }
 
         private void CompleteSecuring(CrewTask task)

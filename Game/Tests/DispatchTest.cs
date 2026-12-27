@@ -24,13 +24,15 @@ public partial class DispatchTest : SceneTest
     private ControlCenter Center => Scene.Commands.Center;
 
     protected override Task Prepare() => Load(new Deployment(
-        StarterCrew.Members.Concat(RescueService.Crew).ToList(),
-        new[] { StarterFleet.Engine, StarterFleet.Ladder }.Concat(RescueService.Station.Vehicles).ToList(),
+        StarterCrew.Members.Concat(RescueService.Crew).Concat(PoliceService.Crew).ToList(),
+        StationCatalog.Main.AllVehicles.Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles).ToList(),
         1, new[] { new PlannedCall(2, Emergency), new PlannedCall(4, Fire) }));
 
     protected override async Task Run()
     {
         await AnswerCalls();
+        await CheckCordon();
+        await SwitchToReserve();
         await BringPatientToClinic();
         await ShowDamage();
     }
@@ -43,19 +45,58 @@ public partial class DispatchTest : SceneTest
         await ClickButton("Annehmen");
         Check(Center.IsAnswered(Center.All[0]) && !Center.IsAnswered(Center.All[1]), "Der ältere Notruf kommt zuerst dran");
         await ClickButton("Alarmieren");
-        Check(Center.VehiclesAt(Center.All[0]).Count() == 2, "Vorgeschlagen sind Rettungswagen und Notarzt");
+        VehicleType[] sent = Center.VehiclesAt(Center.All[0]).Select(vehicle => vehicle.Type).ToArray();
+        Check(sent.Length == 3 && sent.Any(type => type.CarriesPatients) && sent.Any(type => type.CarriesDoctor) && sent.Any(type => type.IsPolice),
+            "Vorgeschlagen sind Rettungswagen, Notarzt und eine Streife");
         await ClickButton("Annehmen");
         Check(Center.Focused == Center.All[1], "Mit dem Annehmen wechselt die Lagetafel zum neuen Einsatz");
         await ClickButton("Alarmieren");
         Check(Center.VehiclesAt(Center.All[1]).Contains(StarterFleet.Engine), "Zum Brand fährt das HLF");
+        StationGates rescueGates = Scene.GetChildren().OfType<StationGates>().Single(node => node.GlobalPosition.DistanceTo(Scene.Vehicles[RescueService.Ambulance1.Id].GlobalPosition) < 40);
+        Check(await Until(() => rescueGates.OpeningOf(0) > 0.95f, 40), "Das Tor vor dem Rettungswagen geht auf");
+    }
+
+    private async Task CheckCordon()
+    {
+        IncidentOperations operations = Center.All[1];
+        Vehicle patrol = Center.VehiclesAt(operations).FirstOrDefault(vehicle => vehicle.Type.IsPolice);
+        Check(patrol != null, "Zum Brand fährt auch eine Streife");
+        var onlookers = Scene.FindChildren("Schaulustige*", nameof(Node3D), true, false).Cast<Onlookers>()
+            .MinBy(node => node.GlobalPosition.DistanceTo(operations.Incident.Entrance.ToWorld()));
+        var tape = onlookers.GetNode<Node3D>(Onlookers.Tape);
+        Check(!onlookers.Visible, "Anfangs steht niemand im Weg");
+        Check(await Until(() => operations.Incident.IsCordoned, 120), "Die Streife sperrt von selbst ab");
+        await Frames(2);
+        Check(onlookers.Visible && tape.Visible, "Die Schaulustigen stehen hinter dem Absperrband");
+    }
+
+    private async Task SwitchToReserve()
+    {
+        string tanker = StarterFleet.Tanker.Id;
+        Check(Scene.Commands.Traffic.IsInHall(tanker), "Das TLF steht in der Halle");
+        string donor = Center.DonorOf(tanker);
+        await ClickButton("Hausbrand");
+        await ClickButton("Kräfte nachalarmieren");
+        if (donor != null)
+        {
+            Button button = ButtonOf(StarterFleet.Tanker.Type.Name);
+            Check(button?.Text.Contains("Besatzung von") == true, "Die Leitstelle zeigt, wer das TLF besetzt");
+            await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);
+            await ClickButton("Alarmieren");
+            StationGates gates = Scene.GetChildren().OfType<StationGates>().MinBy(node => node.GlobalPosition.DistanceTo(Scene.Vehicles[tanker].GlobalPosition));
+            Check(await Until(() => gates.OpeningOf(0) > 0.95f, 60), "Das Tor der Reservehalle geht auf");
+            Check(await Until(() => !Scene.Commands.Traffic.IsInHall(tanker), 60), "Das TLF rückt mit dem gewechselten Trupp aus");
+        }
+        else
+        {
+            Check(false, "Ein Trupp der Wache kann auf das TLF wechseln");
+        }
     }
 
     private async Task BringPatientToClinic()
     {
         IncidentOperations operations = Center.All[0];
         Patient patient = operations.Incident.Patient;
-        StationGates gates = Scene.GetChildren().OfType<StationGates>().Single(node => node.GlobalPosition.DistanceTo(Scene.Vehicles[RescueService.Ambulance1.Id].GlobalPosition) < 40);
-        Check(await Until(() => gates.OpeningOf(0) > 0.95f, 40), "Das Tor vor dem Rettungswagen geht auf");
         FigureModel lying = FindFigure(operations);
         Check(lying.IsVisibleInTree() && lying.GlobalBasis.Y.Y < 0.1f, "Der Patient liegt am Einsatzort");
         Check(await Until(() => patient.IsReadyForTransport && patient.Care >= 1, 150), "Der Rettungsdienst versorgt den Patienten selbstständig");
@@ -85,10 +126,12 @@ public partial class DispatchTest : SceneTest
     private FigureModel FindFigure(IncidentOperations operations) => Scene.FindChildren("*", nameof(Node3D), true, false).OfType<FigureModel>()
         .MinBy(figure => figure.GlobalPosition.DistanceTo(operations.Incident.PatientPlace.ToWorld()));
 
+    private Button ButtonOf(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
+        .FirstOrDefault(b => b.IsVisibleInTree() && b.Text.StartsWith(text, StringComparison.Ordinal));
+
     private async Task ClickButton(string text)
     {
-        Button button = Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-            .FirstOrDefault(b => b.IsVisibleInTree() && b.Text.StartsWith(text, StringComparison.Ordinal));
+        Button button = ButtonOf(text);
         Check(button != null, $"Knopf „{text}“ ist vorhanden");
         if (button != null)
             await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);

@@ -87,6 +87,8 @@ public partial class ScreenshotTour : Node
             await ShowWarehouse(ready);
         if (IsWanted("leitstelle"))
             await ShowControlCenter(ready);
+        if (IsWanted("polizei"))
+            await ShowPolice(ready);
         if (IsWanted("schaden"))
             await ShowDamage();
         GetTree().Quit();
@@ -148,7 +150,7 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => commands.Operations.Incident.IsExplored);
         commands.Selection.Set(new[] { StarterFleet.Ladder.Id });
         commands.Leave();
-        commands.Selection.Set(starter.Crew.Where(unit => !unit.IsMedical).Select(unit => unit.Id));
+        commands.Selection.Set(starter.Crew.Where(unit => unit.IsFireService).Select(unit => unit.Id));
         commands.StartFireAttack();
         await PlayUntil(() => commands.Operations.Distributor?.IsConnected == true && commands.Operations.Tasks.Any(task => task.Kind == CrewTaskKind.ConnectHydrant && task.HasEquipment));
         await Play(2);
@@ -296,6 +298,52 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => patient.Tasks.Any(task => task.CarriesStretcher), step: 0.25);
         await Play(1);
         await Save("trage");
+    }
+
+    /// <summary>Verkehrsunfall mit Reserve und Polizei: Reservehalle, Polizeiwache, Schaulustige und Absperrung.</summary>
+    private async Task ShowPolice(Deployment ready)
+    {
+        IncidentScenario accident = IncidentCatalog.All.Single(s => s.Id == "incident.accident-01");
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(2, accident) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        IncidentOperations operations = center.All[0];
+        _district.StrategyCamera.LookAt(new MapPoint(27, -75));
+        _district.StrategyCamera.Rotate(150);
+        Zoom(28);
+        await PlayUntil(() => center.Reported.Any());
+        await Save("polizeiwache");
+        Press("Annehmen");
+        _district.StrategyCamera.LookAt(new MapPoint(-70, -39));
+        _district.StrategyCamera.Rotate(150);
+        Zoom(24);
+        await Play(0.3);
+        await Save("alarmierung");
+        Press("Alarmieren");
+        string rescueTruck = StarterFleet.RescueTruck.Id;
+        await PlayUntil(() => !commands.Traffic.IsInHall(rescueTruck), step: 0.25);
+        await Play(0.8);
+        await Save("reservehalle");
+        await PlayUntil(() => operations.Incident.IsCordoned);
+        await Play(5);
+        _district.StrategyCamera.LookAt(operations.Incident.Entrance);
+        Zoom(30);
+        await Save("absperrung");
+        center.Focus(operations);
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(rescueTruck));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(4);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(ready, "squad.attack"));
+        commands.Explore();
+        await PlayUntil(() => operations.Incident.IsExplored);
+        commands.FreeTrapped();
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
+        await Play(3);
+        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(rescueTruck).Position);
+        Zoom(15);
+        await Save("ruestwagen");
     }
 
     /// <summary>Ein Hausbrand, um den sich niemand kümmert, und ein Fahrzeug, das zu nah steht.</summary>

@@ -42,7 +42,7 @@ namespace FireCommand.Domain.Tests
                 Assert.That(building.Area.South >= _layout.Area.South && building.Area.North <= _layout.Area.North, building.Id);
 
                 // Die Zufahrten einer Wache mit Halle führen absichtlich durch die Tore hinein.
-                string[] ownBays = _layout.Stations.Where(station => station.HallId == building.Id)
+                string[] ownBays = _layout.BayGroups.Where(station => station.HallId == building.Id)
                     .SelectMany(station => station.Bays).ToArray();
                 foreach (RoadSegment segment in _layout.Roads.Segments
                     .Where(segment => !ownBays.Contains(segment.FromId) && !ownBays.Contains(segment.ToId)))
@@ -89,15 +89,16 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void Stations_MatchTheirProfiles()
         {
-            Assert.That(_layout.Stations.Select(s => s.Id), Is.EquivalentTo(StationCatalog.WithRescueService.Select(s => s.Id)));
-            foreach (StationProfile profile in StationCatalog.WithRescueService)
+            Assert.That(_layout.Stations.Select(s => s.Id), Is.EquivalentTo(StationCatalog.WithPartners.Select(s => s.Id)));
+            foreach (StationProfile profile in StationCatalog.WithPartners)
             {
                 StationSite site = _layout.Stations.Single(s => s.Id == profile.Id);
                 Assert.That(site.Bays.All(_layout.Roads.Contains), Is.True);
                 Assert.That(profile.Vehicles.Count, Is.LessThanOrEqualTo(site.Bays.Count));
+                Assert.That(profile.AllVehicles.Select(vehicle => profile.PlaceOf(vehicle, _layout).Bay), Is.Unique.And.All.Matches<string>(_layout.Roads.Contains));
             }
 
-            Assert.That(StationCatalog.WithRescueService.SelectMany(s => s.Squads).Select(s => s.Id), Is.Unique);
+            Assert.That(StationCatalog.WithPartners.SelectMany(s => s.Squads).Select(s => s.Id), Is.Unique);
         }
 
         [Test]

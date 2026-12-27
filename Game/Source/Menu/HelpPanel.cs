@@ -29,6 +29,8 @@ public partial class HelpPanel : Control
         "Vor Ort das Löschfahrzeug auswählen und „Löschangriff aufbauen“ wählen. Der Angriffstrupp erkundet, rettet und löscht, der Wassertrupp legt die Leitungen zu Verteiler und Hydrant, der Schlauchtrupp die Schläuche zu den Rohren.",
         "Jeder andere Befehl nimmt einen Trupp aus dem Löschangriff heraus. An einen Verteiler passen drei Rohre. Der Rettungsdienst versorgt Patienten selbstständig.",
         "In die Klinik geht es erst auf deinen Befehl. Bei Lebensgefahr gehört ein Notarzt dazu.",
+        "Die Polizei sperrt von selbst ab. Ohne Absperrung stehen nach einer Weile Schaulustige im Weg, dann dauern Versorgung und Befreiung länger.",
+        "TLF, Rüstwagen und GW-Atemschutz haben keine eigene Besatzung, ein Trupp der Wache wechselt beim Alarm herüber. Das TLF bringt 4000 Liter mit, der Rüstwagen befreit schneller, am GW-Atemschutz geht der Flaschenwechsel schneller.",
         "Ins Gebäude dürfen nur Trupps aus zwei Kräften mit Atemschutz. Bei wenig Luft kommen sie von selbst heraus.",
         "Der Tank des Löschfahrzeugs reicht nicht lange. Hydranten sind blaue Punkte auf der Karte.",
         "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",

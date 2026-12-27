@@ -12,6 +12,7 @@ namespace FireCommand.Application.Incidents
         private const double SecondsOfAirInSmoke = 200;
         private const double AirBonusPerLevel = 0.1;
         private const double SecondsToChangeBottle = 40;
+        private const double SecondsWithAirSupply = 12;
 
         private readonly Dictionary<string, Firefighter> _units;
         private readonly Dictionary<string, double> _air;
@@ -65,14 +66,15 @@ namespace FireCommand.Application.Incidents
 
         internal void Remove(CrewTask task) => _tasks.Remove(task);
 
-        internal void Breathe(double seconds)
+        /// <param name="hasAirSupply">Steht für diese Einsatzkraft ein Gerätewagen Atemschutz bereit?</param>
+        internal void Breathe(double seconds, Func<string, bool> hasAirSupply)
         {
             foreach (string unitId in _units.Keys)
             {
                 CrewTask task = TaskOf(unitId);
                 double change = task?.IsInside == true
                     ? -1 / ((task.Cell.Smoke > 0.3 ? SecondsOfAirInSmoke : SecondsOfAirAtRest) * (1 + AirBonusPerLevel * _units[unitId].Level))
-                    : 1 / SecondsToChangeBottle;
+                    : _air[unitId] >= 1 ? 0 : 1 / (hasAirSupply(unitId) ? SecondsWithAirSupply : SecondsToChangeBottle);
                 _air[unitId] = Math.Clamp(_air[unitId] + change * seconds, 0, 1);
             }
         }

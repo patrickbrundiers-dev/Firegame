@@ -212,6 +212,8 @@ public partial class StationScreen : CanvasLayer
             UiStyle.AddLabel(row, station.Name, color: open ? null : UiStyle.Muted);
             string vehicles = string.Join(" und ", station.Vehicles.Select(vehicle => vehicle.Type.Name));
             UiStyle.AddLabel(row, $"{vehicles}, {station.Squads.Count} Trupps, {station.Capacity} Plätze", color: UiStyle.Muted);
+            if (open && station.Reserve.Count > 0)
+                UiStyle.AddLabel(row, "Reserve: " + string.Join(", ", station.Reserve.Select(vehicle => vehicle.Type.Name)), color: UiStyle.Muted);
             if (open)
                 UiStyle.AddLabel(row, "in Betrieb", color: UiStyle.Good);
             else

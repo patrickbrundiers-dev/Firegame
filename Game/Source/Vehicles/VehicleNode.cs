@@ -30,6 +30,9 @@ public partial class VehicleNode : AnimatableBody3D
     private const float DoorAngle = 1.2f;
     private const float DoorsPerSecond = 2.2f;
 
+    /// <summary>Ab so vielen Litern ist es ein Tanklöschfahrzeug.</summary>
+    private const int LargeTank = 3000;
+
     private static readonly Color Blue = new(0.05f, 0.20f, 1f);
     private static readonly Color SelectionGreen = new(0.15f, 1f, 0.25f);
 
@@ -56,10 +59,10 @@ public partial class VehicleNode : AnimatableBody3D
     public Vehicle Vehicle { get; private set; }
 
     /// <summary>Ungefähre Höhe des Aufbaus.</summary>
-    private float Height => Vehicle.Type.CarriesDoctor ? 1.9f : 3;
+    private float Height => Vehicle.Type.CarriesDoctor || Vehicle.Type.IsPolice ? 1.9f : 3;
 
     /// <summary>Höhe des Kabinenbodens über der Straße.</summary>
-    public float FloorHeight => Vehicle.Type.IsMedical ? 0.45f : 1.05f;
+    public float FloorHeight => Vehicle.Type.IsFireService ? 1.05f : 0.45f;
 
     /// <summary>Länge eines Leiterteils, vom Drehkranz bis zur Fahrzeugfront.</summary>
     private float LadderLength => _length - 1.5f;
@@ -233,7 +236,18 @@ public partial class VehicleNode : AnimatableBody3D
 
     private static string ModelOf(VehicleType type)
     {
-        string name = type.CarriesPatients ? "rtw" : type.CarriesDoctor ? "nef" : type.HasLadder ? "dlk" : type.HasRescueTools ? "hlf20" : "lf10";
+        string name = type switch
+        {
+            { IsPolice: true } => "streifenwagen",
+            { CarriesPatients: true } => "rtw",
+            { CarriesDoctor: true } => "nef",
+            { HasLadder: true } => "dlk",
+            { CarriesAirSupply: true } => "gw",
+            { HasHeavyRescueTools: true } => "rw",
+            { HasRescueTools: true } => "hlf20",
+            { TankLiters: >= LargeTank } => "tlf",
+            _ => "lf10"
+        };
         return $"res://Assets/Fahrzeuge/{name}";
     }
 

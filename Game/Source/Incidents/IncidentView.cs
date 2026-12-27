@@ -97,6 +97,7 @@ public partial class IncidentView : Node3D
 
         AddCasualty();
 
+        AddChild(Onlookers.Create(Incident, layout));
         AddChild(_hoses);
         AddChild(_distributor);
         _operations.Notified += OnNotified;
@@ -314,6 +315,7 @@ public partial class IncidentView : Node3D
             task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
         CrewTaskKind.ConnectHydrant => (FigureActivity.Kneel, FigureActivity.BraceHose, task.Hydrant.Position.ToWorld()),
         CrewTaskKind.Secure => (FigureActivity.Spray, FigureActivity.BraceHose, Incident.Area.Center.ToWorld()),
+        CrewTaskKind.CordonOff => (FigureActivity.Idle, FigureActivity.Idle, Incident.CordonPlace.ToWorld() * 2 - Incident.Entrance.ToWorld()),
         CrewTaskKind.FreeTrapped => (FigureActivity.UseTool, FigureActivity.Kneel, Incident.Area.Center.ToWorld()),
         CrewTaskKind.Treat or CrewTaskKind.LoadPatient when !task.CarriesStretcher =>
             (FigureActivity.Kneel, FigureActivity.Kneel, Incident.PatientPlace.ToWorld()),

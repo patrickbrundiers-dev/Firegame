@@ -13,7 +13,8 @@ namespace FireCommand.Domain.World
         Clinic,
 
         /// <summary>Fahrzeughalle neben dem Hauptgebäude einer Wache oder Klinik.</summary>
-        VehicleHall
+        VehicleHall,
+        Police
     }
 
     /// <summary>Rechteckige, an den Achsen ausgerichtete Grundfläche. Alle Maße in Metern.</summary>
@@ -92,9 +93,10 @@ namespace FireCommand.Domain.World
     {
         public StationSite(
             string id, string buildingId, string roadNodeId, IReadOnlyList<string> bays, double bayHeading, MapPoint crewStart,
-            bool hasHall = false, string hallId = null)
+            bool hasHall = false, string hallId = null, StationSite reserve = null)
         {
             HallId = hallId ?? (hasHall ? buildingId : null);
+            Reserve = reserve;
             Id = id;
             BuildingId = buildingId;
             RoadNodeId = roadNodeId;
@@ -121,6 +123,9 @@ namespace FireCommand.Domain.World
         public string HallId { get; }
 
         public bool HasHall => HallId != null;
+
+        /// <summary>Stellplätze der Reserve in einer eigenen Halle, null ohne Reserve.</summary>
+        public StationSite Reserve { get; }
     }
 
     public sealed class Hydrant
@@ -175,5 +180,8 @@ namespace FireCommand.Domain.World
         public IReadOnlyList<Hydrant> Hydrants { get; }
         public IReadOnlyList<StationSite> Stations { get; }
         public IReadOnlyList<MapLocation> IncidentSites { get; }
+
+        /// <summary>Alle Stellplatzgruppen: die Wachen und die Plätze ihrer Reserve.</summary>
+        public IEnumerable<StationSite> BayGroups => Stations.Concat(Stations.Select(station => station.Reserve).Where(site => site != null));
     }
 }

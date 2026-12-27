@@ -80,7 +80,7 @@ public partial class DistrictScene : Node3D
         AddChild(_daylight);
         ApplySettings();
         Settings.Changed += ApplySettings;
-        foreach (StationSite site in Layout.Stations)
+        foreach (StationSite site in Layout.BayGroups)
         {
             if (!site.HasHall)
                 continue;
@@ -181,9 +181,8 @@ public partial class DistrictScene : Node3D
         var traffic = new RoadTraffic(Layout.Roads) { IsGateOpen = IsGateOpen };
         foreach (Vehicle vehicle in Deployment.Vehicles)
         {
-            StationProfile station = StationCatalog.OfVehicle(vehicle.Id);
-            StationSite home = SiteOf(station.Id);
-            traffic.Add(vehicle, home.Bays[station.Vehicles.ToList().IndexOf(vehicle)], home.BayHeading, home.HasHall);
+            (StationSite home, string bay) = StationCatalog.OfVehicle(vehicle.Id).PlaceOf(vehicle, Layout);
+            traffic.Add(vehicle, bay, home.BayHeading, home.HasHall);
         }
 
         Vehicles = traffic.Vehicles.ToDictionary(vehicle => vehicle.Id, VehicleNode.Create);
@@ -301,7 +300,7 @@ public partial class DistrictScene : Node3D
         map.Initialize(Layout, Commands, StrategyCamera, Units, CommandHud.MapWidth);
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StationCatalog.WithRescueService.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
+        hud.Initialize(StationCatalog.WithPartners.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
         var bar = new ActionBar { Name = "Befehle" };
         AddChild(bar);
         bar.Initialize(Commands, hud.NameOf);

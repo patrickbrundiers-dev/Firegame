@@ -1,5 +1,14 @@
 # Changelog
 
+## Reservefahrzeuge und Polizei 1.4.0-rc1 (zur Abnahme)
+- Tanklöschfahrzeug, Rüstwagen und Gerätewagen Atemschutz stehen in einer eigenen Halle neben der Wache. Rücken sie aus, wechselt ein Trupp der Wache herüber und danach wieder zurück.
+- Das TLF bringt 4000 Liter mit, der Rüstwagen befreit Eingeklemmte schneller, am GW-Atemschutz dauert der Flaschenwechsel nur noch 12 statt 40 Sekunden.
+- Polizeiwache an der Südstraße mit zwei Streifen. Sie werden über die Leitstelle alarmiert und sperren die Einsatzstelle selbst ab.
+- Ohne Absperrung versammeln sich nach 90 Sekunden Schaulustige. Versorgung, Befreiung und Brandschutz dauern dann länger.
+- Die Leitstelle schlägt Reserve und Polizei passend zur Meldung vor und zeigt, von welchem Fahrzeug die Besatzung kommt.
+- Ist vor dem Einsatzort alles belegt, halten Fahrzeuge weiter hinten statt den Auftrag abzubrechen. Die Trage überbrückt dann den längeren Weg.
+- Fahrzeuge rutschen nicht mehr quer, wenn sie beim Einparken einen neuen Auftrag bekommen.
+
 ## Verkehr, Schläuche und Laufwege 1.3.0-rc1 (zur Abnahme)
 - Verteiler nach dem Vorbild B-CBC neu gebaut: gegossenes Gehäuse, drei Abgänge mit Handrad, Kupplungen und Standfüße.
 - Schläuche sind runde Gewebeschläuche in den Durchmessern B und C, liegen in leichten Bögen, sind ohne Wasser flach und haben alle 20 m eine Kupplung.

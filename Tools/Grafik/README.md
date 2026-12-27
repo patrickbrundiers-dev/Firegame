@@ -6,9 +6,9 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 
 | Skript | Ergebnis |
 | --- | --- |
-| `fahrzeuge.py <Ausgabe> [hlf20\|lf10\|dlk]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
-| `rettungskraft.py <Figuren-Ordner>` | `Figuren/rettungskraft_a.png`, `rettungskraft_b.png` aus der Einsatzkraft |
-| `rettung.py <Ausgabe> [rtw\|nef]` | dasselbe für Rettungswagen und Notarztfahrzeug |
+| `fahrzeuge.py <Ausgabe> [hlf20\|lf10\|dlk\|tlf\|rw\|gw]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
+| `rettungskraft.py <Figuren-Ordner>` | `Figuren/rettungskraft_*.png` und `polizei_*.png` aus den Zivilpersonen |
+| `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen]` | dasselbe für Rettungswagen, Notarztfahrzeug und Streifenwagen |
 | `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |
 | `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `laub.png`, `rauschen.png` |
 | `effekte.py <Ausgabe>` | `Effekte/rauch.png`, `flamme.png` |

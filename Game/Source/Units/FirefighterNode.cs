@@ -38,6 +38,7 @@ public partial class FirefighterNode : PersonWalker
             ProcessMode = ProcessModeEnum.Pausable,
             _figure = unit.IsMedical
                 ? FigureModel.CreateMedic(unit.Id[^1], phase)
+                : unit.IsPolice ? FigureModel.CreatePoliceOfficer(unit.Id[^1], phase)
                 : FigureModel.CreateFirefighter(unit.HasBreathingApparatus, phase),
             _heading = Mathf.Pi / 2
         };

@@ -154,7 +154,7 @@ namespace FireCommand.Application.Incidents
         public static IEnumerable<string> FreeSquads(TacticalCommands commands)
         {
             return commands.Operations.Units.GroupBy(unit => unit.SquadId)
-                .Where(squad => squad.All(unit => !unit.IsMedical
+                .Where(squad => squad.All(unit => unit.IsFireService
                     && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
                     && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null)
                     && commands.Center.Roster.AttackOf(squad.Key) == null)

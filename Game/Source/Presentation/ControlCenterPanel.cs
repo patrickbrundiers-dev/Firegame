@@ -180,7 +180,10 @@ public partial class ControlCenterPanel : CanvasLayer
         foreach ((string id, Button button) in _vehicleButtons)
         {
             button.Disabled = !Center.IsFree(id);
-            button.Text = button.Disabled ? $"{_nameOf(id)}\nnicht verfügbar" : $"{_nameOf(id)}\n{Center.DistanceTo(id, scenario):0} m entfernt";
+            string donor = Center.DonorOf(id);
+            button.Text = $"{_nameOf(id)}\n" + (button.Disabled ? "nicht verfügbar"
+                : donor != null ? $"Besatzung von {_nameOf(donor)}"
+                : $"{Center.DistanceTo(id, scenario):0} m entfernt");
         }
 
         _alarm.Disabled = !Chosen.Any();

@@ -4,7 +4,8 @@ namespace FireCommand.Domain.Units
     {
         Firefighter,
         Paramedic,
-        Doctor
+        Doctor,
+        PoliceOfficer
     }
 
     /// <summary>Feste Angaben zu einer Einsatzkraft. Ihr Auftrag wird getrennt verwaltet.</summary>
@@ -25,7 +26,9 @@ namespace FireCommand.Domain.Units
         public string Name { get; }
         public string SquadId { get; }
         public CrewRole Role { get; }
-        public bool IsMedical => Role != CrewRole.Firefighter;
+        public bool IsMedical => Role == CrewRole.Paramedic || Role == CrewRole.Doctor;
+        public bool IsPolice => Role == CrewRole.PoliceOfficer;
+        public bool IsFireService => Role == CrewRole.Firefighter;
 
         /// <summary>Ausgebildet und ausgerüstet für den Einsatz unter Atemschutz.</summary>
         public bool HasBreathingApparatus { get; }

@@ -20,6 +20,7 @@ public partial class MiniMap : Control
     private static readonly Color BuildingColor = new(0.72f, 0.70f, 0.66f);
     private static readonly Color StationColor = new(0.82f, 0.22f, 0.17f);
     private static readonly Color ClinicColor = new(0.20f, 0.68f, 0.70f);
+    private static readonly Color PoliceColor = new(0.24f, 0.45f, 0.95f);
     private static readonly Color VehicleColor = new(1f, 0.32f, 0.24f);
     private static readonly Color MedicalColor = new(0.96f, 0.96f, 1f);
     private static readonly Color CrewColor = new(1f, 0.93f, 0.42f);
@@ -95,6 +96,7 @@ public partial class MiniMap : Control
             {
                 BuildingKind.FireStation => StationColor,
                 BuildingKind.Clinic => ClinicColor,
+                BuildingKind.Police => PoliceColor,
                 _ => BuildingColor
             });
         }
@@ -112,7 +114,7 @@ public partial class MiniMap : Control
         }
 
         foreach (var vehicle in _commands.Traffic.Vehicles)
-            DrawMarker(PlaceOf(_commands.Traffic.PoseOf(vehicle.Id).Position), 4f, vehicle.Id, vehicle.Type.IsMedical ? MedicalColor : VehicleColor);
+            DrawMarker(PlaceOf(_commands.Traffic.PoseOf(vehicle.Id).Position), 4f, vehicle.Id, vehicle.Type.IsMedical ? MedicalColor : vehicle.Type.IsPolice ? PoliceColor : VehicleColor);
     }
 
     private void DrawMarker(Vector2 place, float radius, string id, Color color)

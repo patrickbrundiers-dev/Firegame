@@ -1,4 +1,4 @@
-"""Eigene Entwürfe für HLF 20, LF 10 und Drehleiter, ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe> [Name ...]"""
+"""Eigene Entwürfe für HLF 20, LF 10, Drehleiter und die Reserve (TLF 4000, RW, GW-Atemschutz), ohne Vorbild eines Herstellers. Aufruf: python fahrzeuge.py <Ausgabe> [Name ...]"""
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lkw import *
 OUT=sys.argv[1]
@@ -65,8 +65,9 @@ def roof_ladder(M,x,y0,y1,z,w=.36):
         for y in np.arange(y0+.14,y1,.28): M.tube((x-w/2,y,zz),(x+w/2,y,zz),.015,'Alu',6)
     for y in(y0+.5,y1-.5): M.box((x,y,z-.05),(w+.16,.05,.05),'Schwarz'); M.box((x,y,z+.16),(w+.10,.04,.02),'Schwarz')
 
-def engine(name,L,W,rear,crew_back,roof,edges,top,call,reels):
-    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.40; rx=-f+rear; yb=f-crew_back; C,doors=cabin(M,L,W,yb,top,ax,True,call)
+def engine(name,L,W,rear,crew_back,roof,edges,top,call,reels,crew=True,label=None,ladders=True,monitor=True):
+    """label: Beschriftung der glatten Wand als (Text, Abstand von vorn, Höhe über der Straße, Breite)."""
+    reset(); standard(); M=Mesh('Aufbau'); f=L/2; ax=f-1.40; rx=-f+rear; yb=f-crew_back; C,doors=cabin(M,L,W,yb,top,ax,crew,call)
     ya=yb-.07; r=-f+(.72 if reels else .10); z1=roof-.34; N=[]; sh=[]
     for i,(a,b) in enumerate(edges):
         a,b=ya-a,(ya-b if b else r+.13); zl=.66 if (b>rx+.62 or a<rx-.62) else 1.26; sh.append((a,b,zl))
@@ -82,6 +83,7 @@ def engine(name,L,W,rear,crew_back,roof,edges,top,call,reels):
         # Konturstreifen, Schrift, Umfeldbeleuchtung
         M.box((s*(W/2+.002),(ya+r)/2,roof-.255),(.005,ya-r-.10,.045),'Leuchtgelb'); M.text('FEUERWEHR',(s*(W/2+.004),(ya+r)/2,roof-.135),.135,'Weiss','+x' if s>0 else '-x',1.85)
         for y in np.linspace(ya-.45,r+.45,3): M.box((s*(W/2+.012),y,roof-.035),(.035,.34,.045),'Scheinwerfer',.008)
+        if label: M.text(label[0],(s*(W/2+.004),ya-label[1],label[2]),label[3]*.17,'Weiss','+x' if s>0 else '-x',label[3])
         M.box((s*(W/2+.002),(rx-.72+r+.1)/2,.60),(.005,max(.05,rx-.72-r-.15),.05),'Leuchtgelb')
         for y in np.linspace(ya-.25,r+.25,3):
             if abs(y-rx)>.8: M.box((s*(W/2+.006),y,.59),(.014,.12,.045),'Blinker',.004)
@@ -106,11 +108,13 @@ def engine(name,L,W,rear,crew_back,roof,edges,top,call,reels):
     else:
         for s in(-1,1): reel(M,s*.56,-f+.45,r)
     # Dach: Riffelblech, Steckleiter, Schiebleiter, Kasten, Lichtmast, Werfer, Saugschläuche
-    treads(M,-W/2+.09,W/2-.09,r+.06,ya-.06,roof+.006); roof_ladder(M,.78,r+.12,ya-.20,roof+.12); 
+    treads(M,-W/2+.09,W/2-.09,r+.06,ya-.06,roof+.006)
+    if ladders: roof_ladder(M,.78,r+.12,ya-.20,roof+.12)
     M.box((-.74,(ya+r)/2-.25,roof+.19),(.62,(ya-r)*.55,.32),'Alu',.02,seg=2); M.box((-.74,(ya+r)/2-.25,roof+.355),(.64,(ya-r)*.55+.02,.02),'Riffel',.004)
     for k in(-1,1): M.box((-.74+.32,(ya+r)/2-.25+k*(ya-r)*.17,roof+.27),(.02,.10,.06),'Schwarz')
-    for k in(0,1): M.tube((.10+k*.14,r+.35,roof+.08),(.10+k*.14,r+1.95,roof+.08),.058,'Schwarz',12); M.lathe((.10+k*.14,r+1.95,roof+.08),'y',[(.07,0),(.07,.09),(.05,.09)],'Alu',12)
-    y=ya-.42; M.box((.12,y,roof+.06),(.40,.40,.10),'Stahl',.02); M.lathe((.12,y,roof+.10),'z',[(.09,0),(.09,.10),(.055,.12),(.055,.26),(.0005,.27)],'Lack',14); M.tube((.12,y-.12,roof+.34),(.12,y+.32,roof+.42),.040,'Lack',10); M.lathe((.12,y+.32,roof+.42),'y',[(.040,0),(.060,.10),(.050,.13),(.0005,.10)],'Schwarz',12)
+    for k in(0,1) if monitor else(): M.tube((.10+k*.14,r+.35,roof+.08),(.10+k*.14,r+1.95,roof+.08),.058,'Schwarz',12); M.lathe((.10+k*.14,r+1.95,roof+.08),'y',[(.07,0),(.07,.09),(.05,.09)],'Alu',12)
+    y=ya-.42
+    if monitor: M.box((.12,y,roof+.06),(.40,.40,.10),'Stahl',.02); M.lathe((.12,y,roof+.10),'z',[(.09,0),(.09,.10),(.055,.12),(.055,.26),(.0005,.27)],'Lack',14); M.tube((.12,y-.12,roof+.34),(.12,y+.32,roof+.42),.040,'Lack',10); M.lathe((.12,y+.32,roof+.42),'y',[(.040,0),(.060,.10),(.050,.13),(.0005,.10)],'Schwarz',12)
     y=ya-.13; M.box((-.35,y,roof+.07),(1.15,.16,.10),'Dunkelgrau',.02); M.tube((-.80,y,roof+.12),(-.80,y,roof+.24),.035,'Alu',8)
     for k in range(4): M.box((-.78+k*.27,y,roof+.21),(.23,.13,.16),'Dunkelgrau',.015); M.box((-.78+k*.27,y+.068,roof+.21),(.20,.008,.13),'Scheinwerfer')
     horns(M,C.f-1.50,C.top,-.55); M.box((.62,C.f-1.75,C.top+.05),(.55,.65,.12),'Weiss',.04,seg=2)
@@ -193,5 +197,8 @@ def ladder(name,L,W,call):
     S.join(); finish(name,f'{OUT}/{name}.glb',OUT,('RadVorn','RadHinten','Drehkranz','Leiter','Leiterteil1','Leiterteil2','Leiterteil3','Korb','Stuetzen'))
 JOBS={'hlf20':lambda:engine('hlf20',8.5,2.5,2.55,2.95,3.10,[(.12,1.42),(1.55,2.72),(2.85,None)],2.78,'46-1',True),
       'lf10':lambda:engine('lf10',7.5,2.5,2.05,2.95,2.98,[(.12,1.62),(1.75,None)],2.72,'43-1',False),
+      'tlf':lambda:engine('tlf',8.0,2.5,2.35,1.95,2.95,[(.12,1.35),(4.55,None)],2.70,'24-1',False,False,('4000 LITER',2.35,1.75,1.9),False),
+      'rw':lambda:engine('rw',8.2,2.5,2.45,1.95,3.15,[(.12,1.50),(1.63,2.85),(2.98,4.45),(4.58,None)],2.72,'52-1',False,False,monitor=False),
+      'gw':lambda:engine('gw',7.4,2.5,2.20,1.95,3.10,[(.12,1.15),(4.05,None)],2.70,'56-1',False,False,('ATEMSCHUTZ',2.55,1.95,2.3),False,False),
       'dlk':lambda:ladder('dlk',10.0,2.5,'33-1')}
 for n in sys.argv[2:] or JOBS: JOBS[n]()

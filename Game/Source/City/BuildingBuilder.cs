@@ -60,8 +60,11 @@ public sealed class BuildingBuilder
             case BuildingKind.Clinic:
                 builder.BuildClinic();
                 break;
+            case BuildingKind.Police:
+                builder.BuildPolice();
+                break;
             case BuildingKind.VehicleHall:
-                builder.BuildVehicleHall(layout.Stations.Single(station => station.HallId == building.Id), layout.Roads);
+                builder.BuildVehicleHall(layout.BayGroups.Single(site => site.HallId == building.Id), layout.Roads);
                 break;
             case BuildingKind.Industrial:
                 builder.BuildHall();
@@ -259,6 +262,35 @@ public sealed class BuildingBuilder
         float center = (places[0] + places[^1]) / 2;
         Box(front, trim, center, _walls + 0.45f, 0.15f, isRescue ? 15 : 9, 1.3f, 0.3f);
         AddSign(front, isRescue ? "NOTAUFNAHME" : "FEUERWEHR", center, _walls + 0.45f, 1.0f, new Color(0.95f, 0.95f, 0.93f), 0.36f);
+    }
+
+    /// <summary>Zweigeschossige Polizeiwache. Der Eingang liegt im Norden zu den Stellplätzen der Streifen.</summary>
+    private void BuildPolice()
+    {
+        AddWalls(CityMaterials.ClinicWall);
+        AddPlinth(0.6f);
+        AddFlatRoof(CityMaterials.PoliceBlue);
+        foreach (Facade side in new[] { South, North, East, West })
+        {
+            Box(side, CityMaterials.PoliceBlue, 0, _plan.FloorHeight, 0.05f, side.Width, 0.45f, 0.10f);
+            int panes = Mathf.RoundToInt(side.Width / 3.4f) - 1;
+            for (int i = 0; i < panes; i++)
+            {
+                float x = (i - (panes - 1) / 2f) * 3.4f;
+                for (int floor = 0; floor < _plan.Floors; floor++)
+                {
+                    if (floor > 0 || side.Normal.Z == 0 || Mathf.Abs(x) > 2.4f)
+                        AddWindow(side, x, (floor + FacadePlan.WindowShare) * _plan.FloorHeight, new Vector2(2.2f, 1.5f), CityMaterials.Anthracite, 0, true);
+                }
+            }
+        }
+
+        AddDoor(North, 0, 2.2f, 2.4f, CityMaterials.Anthracite, canopy: true);
+        AddDoor(South, 0, 1.4f, 2.3f, CityMaterials.Anthracite, canopy: true);
+        Box(North, CityMaterials.PoliceBlue, 0, _walls + 0.5f, 0.15f, 9, 1.5f, 0.3f);
+        AddSign(North, "POLIZEI", 0, _walls + 0.5f, 1.1f, new Color(0.95f, 0.95f, 0.93f), 0.36f);
+        AddVent(new Vector3(-_width * 0.25f, 0, _depth * 0.1f), 2.2f);
+        AddVent(new Vector3(_width * 0.28f, 0, _depth * 0.15f), 1.6f);
     }
 
     private void BuildClinic()

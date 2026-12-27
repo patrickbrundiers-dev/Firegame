@@ -45,7 +45,13 @@ namespace FireCommand.Application.Dispatch
         private readonly Dictionary<string, Assignment> _assignments = new Dictionary<string, Assignment>();
         private readonly Dictionary<string, Patient> _aboard = new Dictionary<string, Patient>();
         private readonly HashSet<string> _used = new HashSet<string>();
+        private const double AirSupplyRadius = 60;
+
+        /// <summary>Fahrzeug, mit dem eine Einsatzkraft gerade fährt oder fahren soll.</summary>
         private readonly Dictionary<string, string> _homeVehicle;
+
+        /// <summary>Fahrzeug, zu dem sie laut Einteilung der Wache gehört.</summary>
+        private readonly Dictionary<string, string> _regularVehicle;
         private readonly OrderService _crewOrders;
         private readonly OrderService _vehicleOrders;
         private readonly RoadTraffic _traffic;
@@ -70,6 +76,8 @@ namespace FireCommand.Application.Dispatch
             Water = new WaterSupply(traffic);
             Heat = new HeatDamage(traffic);
             _homeVehicle = AssignHomeVehicles(deployment);
+            _regularVehicle = new Dictionary<string, string>(_homeVehicle);
+            crew.Changed += OnCrewChanged;
             foreach (Vehicle vehicle in deployment.Vehicles)
                 _assignments.Add(vehicle.Id, new Assignment());
 
@@ -156,9 +164,13 @@ namespace FireCommand.Application.Dispatch
         public bool IsFree(string vehicleId)
         {
             Assignment assignment = _assignments[vehicleId];
-            return !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && MembersOf(vehicleId).Any()
+            return !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && (MembersOf(vehicleId).Any() || SquadFor(vehicleId).Count > 0)
                 && (assignment.Operations == null || assignment.Mission == VehicleMission.Returning);
         }
+
+        /// <summary>Fahrzeug, dessen Trupp beim Ausrücken herüberwechselt. null, wenn eine Besatzung da ist oder niemand wechseln kann.</summary>
+        public string DonorOf(string vehicleId) =>
+            MembersOf(vehicleId).Any() ? null : SquadFor(vehicleId).Select(unitId => _homeVehicle[unitId]).FirstOrDefault();
 
         public double DistanceTo(string vehicleId, IncidentScenario scenario) =>
             _traffic.PoseOf(vehicleId).Position.DistanceTo(_operations.First(o => o.Incident.Scenario == scenario).Incident.Entrance);
@@ -178,13 +190,14 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Alarmiert Fahrzeuge zu einem Einsatz. Sie rücken aus, sobald die Besatzung aufgesessen ist.</summary>
         public void Dispatch(IEnumerable<string> vehicleIds, IncidentOperations operations)
         {
-            foreach (string id in vehicleIds)
+            // Wer eine eigene Besatzung hat, behält sie. Erst danach wechseln Trupps auf die Reserve.
+            foreach (string id in vehicleIds.OrderByDescending(id => MembersOf(id).Any()).ToList())
             {
                 if (_aboard.ContainsKey(id))
                     _feedback.Refuse(id, RefusalReason.PatientAboard);
                 else if (Heat.IsWrecked(id))
                     _feedback.Refuse(id, RefusalReason.VehicleWrecked);
-                else if (!MembersOf(id).Any())
+                else if (!MembersOf(id).Any() && !Man(id))
                     _feedback.Refuse(id, RefusalReason.NoCrew);
                 else if (!IsFree(id))
                     _feedback.Refuse(id, RefusalReason.VehicleBusy);
@@ -251,7 +264,7 @@ namespace FireCommand.Application.Dispatch
                     Notified?.Invoke(operations, IncidentNotice.VehicleTooClose, vehicleId);
             }
 
-            Roster.Breathe(seconds);
+            Roster.Breathe(seconds, HasAirSupply);
             foreach ((string id, Assignment assignment) in _assignments)
                 Advance(id, assignment, seconds);
         }
@@ -298,6 +311,8 @@ namespace FireCommand.Application.Dispatch
                 case VehicleMission.OnScene:
                     if (_traffic.VehicleOf(id).Type.IsMedical)
                         CareForPatient(id, assignment.Operations);
+                    else if (_traffic.VehicleOf(id).Type.IsPolice)
+                        CordonOff(id, assignment.Operations);
                     break;
                 case VehicleMission.Returning:
                     Return(id, assignment);
@@ -325,6 +340,70 @@ namespace FireCommand.Application.Dispatch
                 operations.Treat(idle);
         }
 
+        /// <summary>Die Streife sperrt von sich aus ab, danach wartet sie auf Befehle.</summary>
+        private void CordonOff(string vehicleId, IncidentOperations operations)
+        {
+            if (operations.Incident.Phase != IncidentPhase.Active || operations.Incident.IsCordoned)
+                return;
+
+            if (_crew.CrewOf(vehicleId).Count > 0)
+            {
+                _crew.Leave(vehicleId);
+                return;
+            }
+
+            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
+            if (idle.Count > 0)
+                operations.CordonOff(idle);
+        }
+
+        /// <summary>
+        /// Trupp, der ein unbesetztes Fahrzeug übernehmen kann: zuerst seine eigene Besatzung, wenn sie gerade einem
+        /// anderen Fahrzeug zugeteilt ist. Auf die Reserve wechseln auch andere Trupps der Wache, zuerst der von der
+        /// Drehleiter, dann einer von einem Fahrzeug mit mehreren Trupps.
+        /// </summary>
+        private List<string> SquadFor(string vehicleId)
+        {
+            Vehicle vehicle = _traffic.VehicleOf(vehicleId);
+            StationProfile station = StationCatalog.OfVehicle(vehicleId);
+            return _homeVehicle.GroupBy(entry => Roster[entry.Key].SquadId)
+                .Where(squad => squad.Count() <= vehicle.Type.Seats && squad.All(entry => entry.Value == squad.First().Value))
+                .Select(squad => (Donor: squad.First().Value, Units: squad.Select(entry => entry.Key).ToList()))
+                .Where(squad => squad.Donor != vehicleId && station.AllVehicles.Any(v => v.Id == squad.Donor) && CanSwitch(squad.Donor, squad.Units))
+                .Where(squad => station.Reserve.Contains(vehicle) || squad.Units.All(id => _regularVehicle[id] == vehicleId))
+                .OrderByDescending(squad => squad.Units.All(id => _regularVehicle[id] == vehicleId))
+                .ThenByDescending(squad => _traffic.VehicleOf(squad.Donor).Type.HasLadder)
+                .ThenByDescending(squad => MembersOf(squad.Donor).Count())
+                .Select(squad => squad.Units).FirstOrDefault() ?? new List<string>();
+        }
+
+        private bool CanSwitch(string donor, List<string> unitIds) =>
+            _assignments[donor].Mission == VehicleMission.None && _traffic.IsAtStation(donor) && !_traffic.IsMoving(donor)
+            && unitIds.All(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null);
+
+        private bool Man(string vehicleId)
+        {
+            List<string> squad = SquadFor(vehicleId);
+            foreach (string unitId in squad)
+                _homeVehicle[unitId] = vehicleId;
+            return squad.Count > 0;
+        }
+
+        /// <summary>Wer von Hand in ein anderes Fahrzeug geschickt wird, gehört bis zur Rückkehr zu dessen Besatzung.</summary>
+        private void OnCrewChanged(string unitId)
+        {
+            if (_crew.VehicleOf(unitId) is { } vehicleId)
+                _homeVehicle[unitId] = vehicleId;
+        }
+
+        /// <summary>Steht am selben Einsatzort ein besetzter Gerätewagen Atemschutz?</summary>
+        private bool HasAirSupply(string unitId)
+        {
+            IncidentOperations operations = AssignmentOfUnit(unitId);
+            return operations != null && _traffic.Vehicles.Any(vehicle => vehicle.Type.CarriesAirSupply && AssignmentOf(vehicle.Id) == operations
+                && !_traffic.IsMoving(vehicle.Id) && _traffic.PoseOf(vehicle.Id).Position.DistanceTo(operations.Incident.Entrance) < AirSupplyRadius);
+        }
+
         private bool HasDoctor(string vehicleId) => MembersOf(vehicleId).Any(id => Roster[id].Role == CrewRole.Doctor);
 
         private void Return(string id, Assignment assignment)
@@ -339,6 +418,8 @@ namespace FireCommand.Application.Dispatch
                     patient.Deliver();
                 if (_crew.CrewOf(id).Count > 0)
                     _crew.Leave(id);
+                foreach (string unitId in MembersOf(id).ToList())
+                    _homeVehicle[unitId] = _regularVehicle.TryGetValue(unitId, out string regular) ? regular : id;
                 Water.Refill(id);
                 assignment.Begin(VehicleMission.None, null);
             }
@@ -444,7 +525,7 @@ namespace FireCommand.Application.Dispatch
         private static Vehicle PreferredVehicle(StationProfile station, List<Vehicle> vehicles, string squadId)
         {
             int squad = station.Squads.ToList().FindIndex(s => s.Id == squadId);
-            if (station == RescueService.Station)
+            if (!StationCatalog.All.Contains(station))
                 return vehicles.Find(vehicle => vehicle == station.Vehicles[squad]);
             bool isLast = squad == station.Squads.Count - 1;
             return vehicles.Find(vehicle => vehicle.Type.HasLadder == (isLast && station.Vehicles.Any(v => v.Type.HasLadder)));

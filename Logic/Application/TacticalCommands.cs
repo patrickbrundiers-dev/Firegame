@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application.Dispatch;
@@ -5,6 +6,7 @@ using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application
@@ -76,6 +78,8 @@ namespace FireCommand.Application
 
         public void LoadPatient() => Operations.LoadPatient(TakeOverMedics());
 
+        public void CordonOff() => Operations.CordonOff(TakeOverCrewsOf(type => type.IsPolice));
+
         private void Drive(MapPoint target)
         {
             // Drehleitern zuerst, damit sie den Platz direkt am Objekt bekommen.
@@ -116,7 +120,7 @@ namespace FireCommand.Application
         /// </summary>
         public void StartFireAttack()
         {
-            List<string> vehicles = SelectedVehicles.Where(id => !Traffic.VehicleOf(id).Type.IsMedical).ToList();
+            List<string> vehicles = SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsFireService).ToList();
             if (vehicles.Count > 0)
             {
                 if (RefuseIf(!Operations.CanReachFire, vehicles[0], RefusalReason.NoPumpNearby))
@@ -127,7 +131,7 @@ namespace FireCommand.Application
                 units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id))));
                 // Liegt der Brand gleich neben der Wache, ist die Mannschaft vielleicht noch gar nicht eingestiegen.
                 if (units.Count == 0)
-                    units.AddRange(Operations.Units.Where(unit => !unit.IsMedical && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
+                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
                         .Select(unit => unit.Id));
                 if (RefuseIf(units.Count == 0, vehicles[0], RefusalReason.NoCrew))
                     return;
@@ -210,10 +214,12 @@ namespace FireCommand.Application
             return units;
         }
 
-        /// <summary>Beim Rettungsdienst genügt es, das Fahrzeug auszuwählen, dann ist seine Besatzung gemeint.</summary>
-        private List<string> TakeOverMedics()
+        private List<string> TakeOverMedics() => TakeOverCrewsOf(type => type.IsMedical);
+
+        /// <summary>Bei Rettungsdienst und Polizei genügt es, das Fahrzeug auszuwählen, dann ist seine Besatzung gemeint.</summary>
+        private List<string> TakeOverCrewsOf(Func<VehicleType, bool> isMeant)
         {
-            IEnumerable<string> crews = SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsMedical)
+            IEnumerable<string> crews = SelectedVehicles.Where(id => isMeant(Traffic.VehicleOf(id).Type))
                 .SelectMany(Center.MembersOf).Where(id => Crew.VehicleOf(id) == null);
             List<string> units = SelectedUnits.Union(crews).ToList();
             Center.TakeOver(units);

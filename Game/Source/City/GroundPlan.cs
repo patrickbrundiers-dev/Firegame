@@ -19,7 +19,7 @@ public sealed class GroundPlan
     {
         _layout = layout;
         Lots = layout.IncidentSites.Where(site => site.BuildingId == null).Select(LotOf).ToList();
-        Forecourts = layout.Stations.Select(ForecourtOf).ToList();
+        Forecourts = layout.BayGroups.Select(ForecourtOf).ToList();
         _paved.AddRange(Lots);
         _paved.AddRange(Forecourts);
         foreach (Building building in layout.Buildings)
@@ -59,8 +59,13 @@ public sealed class GroundPlan
             return false;
         if (_layout.IncidentSites.Any(site => Contains(WorkingAreaOf(site), point, 0)))
             return false;
-        return _layout.Roads.Segments.All(segment => DistanceTo(segment, point) >= (segment.IsDriveway ? 5 : roadDistance));
+        return _layout.Roads.Segments.All(segment => DistanceTo(_layout, segment, point) >= (segment.IsDriveway ? 5 : roadDistance));
     }
+
+    /// <summary>Kann hier jemand stehen, ohne auf der Fahrbahn oder in einem Gebäude zu sein?</summary>
+    public static bool IsBesideRoad(CityLayout layout, MapPoint point) =>
+        layout.Buildings.All(building => !Contains(building.Area, point, 1))
+        && layout.Roads.Segments.All(segment => DistanceTo(layout, segment, point) > (segment.IsDriveway ? 2.5 : layout.RoadWidth / 2 + 0.5));
 
     public static bool Contains(MapArea area, MapPoint point, double margin) =>
         point.X > area.West - margin && point.X < area.East + margin && point.Z > area.South - margin && point.Z < area.North + margin;
@@ -84,12 +89,19 @@ public sealed class GroundPlan
 
     private MapArea ForecourtOf(StationSite station)
     {
-        Building building = _layout.Buildings.Single(b => b.Id == station.BuildingId);
-        double road = _layout.Roads.PositionOf(station.RoadNodeId).X;
+        MapArea area = _layout.Buildings.Single(b => b.Id == (station.HallId ?? station.BuildingId)).Area;
+        MapPoint road = _layout.Roads.PositionOf(station.RoadNodeId);
         double edge = _layout.RoadWidth / 2 - 0.5;
-        return road > building.Center.X
-            ? Between(building.Area.East, road - edge, building.Area.South, building.Area.North)
-            : Between(road + edge, building.Area.West, building.Area.South, building.Area.North);
+        if (Math.Abs(Math.Cos(station.BayHeading * Math.PI / 180)) > 0.5)
+        {
+            return road.Z > area.Center.Z
+                ? Between(area.West, area.East, area.North, road.Z - edge)
+                : Between(area.West, area.East, road.Z + edge, area.South);
+        }
+
+        return road.X > area.Center.X
+            ? Between(area.East, road.X - edge, area.South, area.North)
+            : Between(road.X + edge, area.West, area.South, area.North);
     }
 
     private MapArea PathOf(Building house)
@@ -130,10 +142,10 @@ public sealed class GroundPlan
         return (southward ? road + edge : road - edge, southward);
     }
 
-    private double DistanceTo(RoadSegment segment, MapPoint point)
+    private static double DistanceTo(CityLayout layout, RoadSegment segment, MapPoint point)
     {
-        MapPoint a = _layout.Roads.PositionOf(segment.FromId);
-        MapPoint b = _layout.Roads.PositionOf(segment.ToId);
+        MapPoint a = layout.Roads.PositionOf(segment.FromId);
+        MapPoint b = layout.Roads.PositionOf(segment.ToId);
         double dx = b.X - a.X;
         double dz = b.Z - a.Z;
         double share = Math.Clamp(((point.X - a.X) * dx + (point.Z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1);

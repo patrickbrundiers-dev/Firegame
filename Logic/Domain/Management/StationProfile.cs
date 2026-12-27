@@ -17,6 +17,22 @@ namespace FireCommand.Domain.Management
         public IReadOnlyList<Squad> Squads { get; init; }
         public IReadOnlyList<Vehicle> Vehicles { get; init; }
 
+        /// <summary>
+        /// Fahrzeuge ohne eigene Besatzung. Rücken sie aus, wechselt ein Trupp der Wache herüber. Den Unterhalt
+        /// trägt die Stadt, deshalb tauchen sie nicht in der Verwaltung auf.
+        /// </summary>
+        public IReadOnlyList<Vehicle> Reserve { get; init; } = Array.Empty<Vehicle>();
+
+        public IEnumerable<Vehicle> AllVehicles => Vehicles.Concat(Reserve);
+
+        /// <summary>Stellplatz eines Fahrzeugs in der Stadt.</summary>
+        public (StationSite Site, string Bay) PlaceOf(Vehicle vehicle, CityLayout layout)
+        {
+            StationSite site = layout.Stations.Single(s => s.Id == Id);
+            int number = Vehicles.ToList().IndexOf(vehicle);
+            return number >= 0 ? (site, site.Bays[number]) : (site.Reserve, site.Reserve.Bays[Reserve.ToList().IndexOf(vehicle)]);
+        }
+
         /// <summary>Plätze für Einsatzkräfte.</summary>
         public int Capacity { get; init; }
 
@@ -35,6 +51,7 @@ namespace FireCommand.Domain.Management
             Name = "Feuerwache 1",
             Squads = StarterCrew.Squads,
             Vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder },
+            Reserve = new[] { StarterFleet.Tanker, StarterFleet.RescueTruck, StarterFleet.AirSupplyTruck },
             Capacity = 9,
             DailyGrant = 1000
         };
@@ -52,13 +69,13 @@ namespace FireCommand.Domain.Management
 
         public static readonly IReadOnlyList<StationProfile> All = new[] { Main, East };
 
-        /// <summary>Alle Standorte in der Stadt, auch die Rettungswache des Landkreises.</summary>
-        public static IEnumerable<StationProfile> WithRescueService => All.Append(RescueService.Station);
+        /// <summary>Alle Standorte in der Stadt, auch Rettungswache und Polizei.</summary>
+        public static IEnumerable<StationProfile> WithPartners => All.Append(RescueService.Station).Append(PoliceService.Station);
 
         public static StationProfile OfSquad(string squadId) =>
-            WithRescueService.Single(station => station.Squads.Any(squad => squad.Id == squadId));
+            WithPartners.Single(station => station.Squads.Any(squad => squad.Id == squadId));
 
         public static StationProfile OfVehicle(string vehicleId) =>
-            WithRescueService.Single(station => station.Vehicles.Any(vehicle => vehicle.Id == vehicleId));
+            WithPartners.Single(station => station.AllVehicles.Any(vehicle => vehicle.Id == vehicleId));
     }
 }

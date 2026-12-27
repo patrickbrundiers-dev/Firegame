@@ -65,10 +65,11 @@ namespace FireCommand.Application.Incidents
         /// <summary>Nächstes stehendes Löschfahrzeug in Schlauchreichweite oder null.</summary>
         public string NearestPump(MapPoint point) => Nearest(_tanks.Keys, point);
 
-        /// <summary>Nächstes stehendes Fahrzeug mit Rettungsgerät in Reichweite oder null.</summary>
+        /// <summary>Stehendes Fahrzeug mit Rettungsgerät in Reichweite oder null. Der Rüstwagen geht vor.</summary>
         public string NearestRescueTools(MapPoint point)
         {
-            return Nearest(_traffic.Vehicles.Where(v => v.Type.HasRescueTools).Select(v => v.Id), point);
+            return Nearest(_traffic.Vehicles.Where(v => v.Type.HasHeavyRescueTools).Select(v => v.Id), point)
+                ?? Nearest(_traffic.Vehicles.Where(v => v.Type.HasRescueTools).Select(v => v.Id), point);
         }
 
         private string Nearest(IEnumerable<string> vehicleIds, MapPoint point)

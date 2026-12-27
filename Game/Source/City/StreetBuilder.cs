@@ -123,7 +123,7 @@ public sealed class StreetBuilder
                 Mark(new MapPoint(x, site.Area.Center.Z).ToWorld(), 0.12f, 5.2f);
         }
 
-        foreach (StationSite station in _layout.Stations)
+        foreach (StationSite station in _layout.BayGroups)
         {
             // Vor einer Halle führen die Linien vom Tor bis kurz vor den Gehweg.
             Vector3 ahead = Vector3.Forward.Rotated(Vector3.Down, Mathf.DegToRad((float)station.BayHeading));
