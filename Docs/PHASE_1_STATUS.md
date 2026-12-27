@@ -1,6 +1,6 @@
 # PHASE 1 – STATUS
 
-Stand: 27.12.2026. Engine: Godot 4.8 (.NET).
+Stand: 27.12.2026, vom Projektinhaber abgenommen. Engine: Godot 4.8 (.NET).
 
 ![Stadtgebiet](Images/phase-1-stadt.png)
 ![Feuerwache](Images/phase-1-wache.png)
@@ -27,5 +27,5 @@ Unter Linux ohne Grafikkarte, vorher einmal `dotnet build Game/FireCommand.sln`:
 
 `xvfb-run -a -s "-screen 0 1600x900x24" godot --path Game --rendering-driver opengl3 --rendering-method gl_compatibility --fixed-fps 10 -- --screenshot=/tmp/spiel.png`
 
-## Bedienung der Testszene
-Rechtsklick: Testfigur gehen lassen. Mausrad: Zoom. Mittlere Maustaste: drehen. Bildschirmrand oder WASD: verschieben. Leertaste: Pause.
+## Bedienung
+Siehe [PHASE_2_STATUS.md](PHASE_2_STATUS.md). Die Testfigur aus Phase 1 ist durch sechs Einsatzkräfte ersetzt.

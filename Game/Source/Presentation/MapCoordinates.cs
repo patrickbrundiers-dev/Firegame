@@ -13,4 +13,9 @@ public static class MapCoordinates
     {
         return new Vector3((float)point.X, height, -(float)point.Z);
     }
+
+    public static MapPoint ToMap(this Vector3 position)
+    {
+        return new MapPoint(position.X, -position.Z);
+    }
 }

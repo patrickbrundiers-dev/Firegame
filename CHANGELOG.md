@@ -1,6 +1,13 @@
 # Changelog
 
-## Phase 1 – 3D-Welt (in Arbeit)
+## Phase 2 – Auswahl und direkte Befehle (zur Abnahme)
+- Sechs steuerbare Einsatzkräfte in drei Trupps ersetzen die Testfigur.
+- Auswahl per Klick, Strg+Klick, Rahmen und Truppliste.
+- Bewegungsaufträge mit Status, Formation, Abbruch, Blockademeldung und begrenzten neuen Versuchen.
+- Anzeige der Einsatzleitung mit Status je Einsatzkraft und Meldungen.
+- Automatischer Bedientest mit simulierten Maus- und Tastatureingaben.
+
+## Phase 1 – 3D-Welt
 - Straßennetz, erstes Stadtgebiet und Kamerasteuerung mit Tests ergänzt.
 - Umstieg von Unity auf Godot 4.8 auf Entscheidung des Projektinhabers.
 - Greybox-Stadt, Personennavigation und Testszene in Godot umgesetzt.

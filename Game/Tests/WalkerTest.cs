@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using FireCommand.Application.Orders;
 using FireCommand.Domain.World;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
@@ -49,20 +50,20 @@ public partial class WalkerTest : Node3D
         Check(walker.MoveTo(behindStation), "Ziel hinter der Wache ist erreichbar");
 
         bool enteredBuilding = false;
-        for (int i = 0; i < 2000 && walker.State == WalkState.Moving; i++)
+        for (int i = 0; i < 2000 && walker.State == MovementState.Moving; i++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Vector3 offset = walker.GlobalPosition - station.Center.ToWorld();
             enteredBuilding |= Math.Abs(offset.X) < station.Width / 2 && Math.Abs(offset.Z) < station.Depth / 2;
         }
 
-        Check(walker.State == WalkState.Arrived, "Figur kommt an");
+        Check(walker.State == MovementState.Arrived, "Figur kommt an");
         Check(walker.GlobalPosition.DistanceTo(behindStation) < 1, "Figur steht am Ziel");
         Check(Math.Abs(walker.GlobalPosition.Y) < 0.15f, "Figur steht auf dem Boden");
         Check(!enteredBuilding, "Figur läuft nicht durch die Wache");
 
         Vector3 roof = station.Center.ToWorld((float)station.Height);
-        Check(!walker.MoveTo(roof) && walker.State == WalkState.Unreachable, "Dach wird als unerreichbar gemeldet");
+        Check(!walker.MoveTo(roof) && walker.State == MovementState.Blocked, "Dach wird als unerreichbar gemeldet");
         Check(!walker.MoveTo(new Vector3(1000, 0, 0)), "Ziel außerhalb der Karte wird als unerreichbar gemeldet");
     }
 
