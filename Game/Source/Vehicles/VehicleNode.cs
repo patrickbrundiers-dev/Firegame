@@ -15,7 +15,7 @@ public partial class VehicleNode : AnimatableBody3D
     private const float BlinkSeconds = 0.25f;
     private const float RestAngle = 2f;
     private const float LadderBaseHeight = 2.6f;
-    private const float FacadeHeight = 9f;
+    private const float FacadeHeight = 10f;
     private const float BasketClearance = 1.2f;
     private const int ExtensionCount = 3;
 

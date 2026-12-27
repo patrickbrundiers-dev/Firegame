@@ -1,6 +1,14 @@
 # Changelog
 
-## Phase 3 – Fahrzeuge (zur Abnahme)
+## Phase 4 – Erster Brandeinsatz (zur Abnahme)
+- Vollständiger Wohnungsbrand vom Alarm bis zur Bewertung.
+- Feuer und Rauch breiten sich zwischen zwölf Wohnungen aus, Wasser löscht.
+- Erkundung, Innenangriff, Außenangriff, Rettung durch den Trupp oder über die Drehleiter.
+- Tank des HLF, Hydrantenanschluss und Schläuche.
+- Atemluft, Rückzug bei Gefahr und Regeln für den Atemschutztrupp.
+- Kontextmenü am Gebäude, Lageanzeige und Einsatzbericht.
+
+## Phase 3 – Fahrzeuge
 - HLF 20 und DLK 23/12 fahren über das Straßennetz, halten Abstand und parken am rechten Rand.
 - Ein- und Absitzen der Einsatzkräfte mit begrenzten Sitzplätzen.
 - Drehleiter lässt sich am Gebäude auf- und abbauen.

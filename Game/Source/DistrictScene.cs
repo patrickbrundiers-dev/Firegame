@@ -2,13 +2,16 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
@@ -23,6 +26,9 @@ public partial class DistrictScene : Node3D
     private const double SimulationStep = 0.1;
     private const int MaxStepsPerFrame = 10;
     private const double BayHeading = 90;
+
+    /// <summary>Jeder neue Einsatz verläuft etwas anders, der erste nach dem Start immer gleich.</summary>
+    private static ulong _nextSeed = 1;
 
     /// <summary>Aufstellplatz der Mannschaft zwischen den beiden Fahrzeugen vor der Wache.</summary>
     private static readonly MapPoint CrewStart = new(-70, -17);
@@ -124,8 +130,13 @@ public partial class DistrictScene : Node3D
         var crew = new CrewService(crewOrders, traffic, world, _feedback);
         var ladders = new LadderService(Layout, traffic, crew, _feedback);
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
+        MapLocation site = Layout.IncidentSites[0];
+        var incident = new Incident(
+            "incident.apartments", Layout.Buildings.Single(b => b.Id == site.BuildingId), new SeededRandom(_nextSeed++));
+        var operations = new IncidentOperations(
+            incident, StarterCrew.Members, crewOrders, world, traffic, crew, ladders, _feedback);
         Commands = new TacticalCommands(
-            selection, crewOrders, new OrderService(traffic), traffic, crew, ladders, _feedback);
+            selection, crewOrders, new OrderService(traffic), traffic, crew, ladders, operations, _feedback);
 
         selection.Changed += () =>
         {
@@ -138,19 +149,29 @@ public partial class DistrictScene : Node3D
 
     private void CreateInterface()
     {
-        var paths = new OrderPathView { Name = "Wege" };
+        var paths = new GroundPathView { Name = "Wege" };
         AddChild(paths);
-        paths.Initialize(SelectedPaths);
+        paths.Initialize(SelectedPaths, new Color(1f, 0.75f, 0.1f), 0.18f, markEnd: true);
+
+        var incidentView = new IncidentView { Name = "Einsatz" };
+        AddChild(incidentView);
+        incidentView.Initialize(Commands, Units, Vehicles);
 
         var inputLayer = new CanvasLayer { Layer = 0 };
         AddChild(inputLayer);
         var input = new UnitCommandInput { Name = "Eingabe" };
         inputLayer.AddChild(input);
-        input.Initialize(Units.Values.ToList(), Vehicles.Values.ToList(), Commands, StrategyCamera);
+        var menu = new ContextMenu { Name = "Menue" };
+        inputLayer.AddChild(menu);
+        input.Initialize(Units.Values.ToList(), Vehicles.Values.ToList(), Commands, StrategyCamera, Layout, menu);
 
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
         hud.Initialize(StarterCrew.Squads, StarterCrew.Members, Commands, _feedback);
+
+        var panel = new IncidentPanel { Name = "Lage" };
+        AddChild(panel);
+        panel.Initialize(Commands, StrategyCamera);
     }
 
     private IEnumerable<List<Vector3>> SelectedPaths()

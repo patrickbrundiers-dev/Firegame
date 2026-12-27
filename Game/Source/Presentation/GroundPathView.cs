@@ -5,26 +5,30 @@ using Godot;
 
 namespace FireCommand.Game.Presentation;
 
-/// <summary>Zeichnet Weg und Zielpunkt der Auswahl auf den Boden.</summary>
-public partial class OrderPathView : MeshInstance3D
+/// <summary>Zeichnet Linien auf den Boden, zum Beispiel Wege oder Schläuche.</summary>
+public partial class GroundPathView : MeshInstance3D
 {
-    private const float LineWidth = 0.18f;
     private const float MarkerRadius = 0.45f;
     private const float HeightAboveGround = 0.12f;
 
     private readonly ImmediateMesh _lines = new();
-    private Func<IEnumerable<List<Vector3>>> _selectedPaths;
+    private Func<IEnumerable<List<Vector3>>> _paths;
+    private float _width;
+    private bool _markEnd;
 
-    /// <param name="selectedPaths">Liefert je Auswahl die aktuelle Position und alle weiteren Wegpunkte.</param>
-    public void Initialize(Func<IEnumerable<List<Vector3>>> selectedPaths)
+    /// <param name="paths">Liefert in jedem Bild die Punkte aller Linien.</param>
+    /// <param name="markEnd">Zeichnet am letzten Punkt eine Raute.</param>
+    public void Initialize(Func<IEnumerable<List<Vector3>>> paths, Color color, float width, bool markEnd)
     {
-        _selectedPaths = selectedPaths;
+        _paths = paths;
+        _width = width;
+        _markEnd = markEnd;
         ProcessMode = ProcessModeEnum.Always;
         CastShadow = ShadowCastingSetting.Off;
         Mesh = _lines;
         MaterialOverride = new StandardMaterial3D
         {
-            AlbedoColor = new Color(1f, 0.75f, 0.1f),
+            AlbedoColor = color,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled
         };
@@ -33,7 +37,7 @@ public partial class OrderPathView : MeshInstance3D
     public override void _Process(double delta)
     {
         _lines.ClearSurfaces();
-        List<List<Vector3>> paths = _selectedPaths().Where(path => path.Count > 1).ToList();
+        List<List<Vector3>> paths = _paths().Where(path => path.Count > 1).ToList();
         if (paths.Count == 0)
             return;
 
@@ -42,7 +46,8 @@ public partial class OrderPathView : MeshInstance3D
         {
             for (int i = 1; i < path.Count; i++)
                 AddLine(path[i - 1], path[i]);
-            AddMarker(path[^1]);
+            if (_markEnd)
+                AddMarker(path[^1]);
         }
 
         _lines.SurfaceEnd();
@@ -50,7 +55,7 @@ public partial class OrderPathView : MeshInstance3D
 
     private void AddLine(Vector3 from, Vector3 to)
     {
-        Vector3 side = (to - from).Cross(Vector3.Up).Normalized() * (LineWidth / 2);
+        Vector3 side = (to - from).Cross(Vector3.Up).Normalized() * (_width / 2);
         AddQuad(from - side, from + side, to + side, to - side);
     }
 

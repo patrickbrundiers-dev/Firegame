@@ -12,7 +12,20 @@ namespace FireCommand.Application.Vehicles
         VehicleLeft,
         NoLadder,
         NoBuildingInReach,
-        UnitAboard
+        UnitAboard,
+        UnitInside,
+        HosesConnected,
+        NoIncident,
+        NotExplored,
+        NobodyMissing,
+        NothingBurning,
+        NoBreathingApparatus,
+        SquadIncomplete,
+        AirLow,
+        NoPumpNearby,
+        LadderNotReady,
+        LadderBusy,
+        PersonOutOfReach
     }
 
     /// <summary>Meldet dem Spieler, warum ein Befehl nicht ausgeführt wird.</summary>

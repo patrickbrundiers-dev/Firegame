@@ -1,6 +1,6 @@
 # PHASE 3 – STATUS
 
-Stand: 27.12.2026, zur Abnahme.
+Stand: 27.12.2026, abgenommen.
 
 ![Aufsitzen an der Wache](Images/phase-3-aufsitzen.png)
 ![Anfahrt](Images/phase-3-anfahrt.png)
@@ -38,7 +38,7 @@ Ohne Besatzung fährt kein Fahrzeug, mit aufgebauter Leiter fährt die DLK nicht
 ## Bekannte Einschränkungen
 - Fahrzeuge wenden fast auf der Stelle und beachten an Kreuzungen keine Vorfahrt.
 - Fahrende Fahrzeuge und Einsatzkräfte weichen einander nicht aus.
-- Die Drehleiter hat noch keine Wirkung im Einsatz. Feuer, Wasser und Rettung gehören zu Phase 4.
+- Die Drehleiter hat erst seit Phase 4 eine Wirkung im Einsatz.
 - Fahrzeugdaten sind für das Spiel gerundet, Modelle sind Platzhalter ohne Herstellervorbild.
 - Bedienung mit echter Maus und Bildrate auf einem Windows-PC sind noch nicht geprüft.
 - Die unabhängige Prüfung durch Codex steht aus.

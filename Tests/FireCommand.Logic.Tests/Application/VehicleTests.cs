@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
+using FireCommand.Core;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using NUnit.Framework;
@@ -21,7 +25,7 @@ namespace FireCommand.Application.Tests
 
         private CityLayout _layout;
         private RoadTraffic _traffic;
-        private World _world;
+        private TestWorld _world;
         private TacticalCommands _commands;
         private List<(string Id, RefusalReason Reason)> _refusals;
 
@@ -32,7 +36,7 @@ namespace FireCommand.Application.Tests
             _traffic = new RoadTraffic(_layout.Roads);
             _traffic.Add(StarterFleet.Engine, StarterDistrict.Bay1, 90);
             _traffic.Add(StarterFleet.Ladder, StarterDistrict.Bay2, 90);
-            _world = new World();
+            _world = new TestWorld();
             _refusals = new List<(string, RefusalReason)>();
             var feedback = new CommandFeedback();
             feedback.Refused += (id, reason) => _refusals.Add((id, reason));
@@ -40,9 +44,13 @@ namespace FireCommand.Application.Tests
             string[] units = { "a", "b", "c", "d", "e", "f" };
             var crewOrders = new OrderService(_world);
             var crew = new CrewService(crewOrders, _traffic, _world, feedback);
+            var ladders = new LadderService(_layout, _traffic, crew, feedback);
+            var operations = new IncidentOperations(
+                new Incident("test", _layout.Buildings[1], new SeededRandom(1)), new Firefighter[0],
+                crewOrders, _world, _traffic, crew, ladders, feedback);
             _commands = new TacticalCommands(
                 new UnitSelection(units.Append(Engine).Append(Ladder)), crewOrders, new OrderService(_traffic),
-                _traffic, crew, new LadderService(_layout, _traffic, crew, feedback), feedback);
+                _traffic, crew, ladders, operations, feedback);
         }
 
         [Test]
@@ -307,40 +315,6 @@ namespace FireCommand.Application.Tests
             }
 
             Assert.That(Status(vehicleId), Is.EqualTo(OrderStatus.Completed));
-        }
-
-        /// <summary>Ersetzt die Spielwelt: Kräfte kommen erst auf Zuruf an.</summary>
-        private sealed class World : IUnitNavigator, ICrewPlacement
-        {
-            private readonly Dictionary<string, MovementState> _states = new Dictionary<string, MovementState>();
-
-            public HashSet<string> Hidden { get; } = new HashSet<string>();
-            public Dictionary<string, MapPoint> Shown { get; } = new Dictionary<string, MapPoint>();
-
-            public void ArriveAll()
-            {
-                foreach (string id in _states.Keys.ToList())
-                    if (_states[id] == MovementState.Moving)
-                        _states[id] = MovementState.Arrived;
-            }
-
-            public bool TryMove(string unitId, MapPoint target)
-            {
-                _states[unitId] = MovementState.Moving;
-                return true;
-            }
-
-            public MovementState StateOf(string unitId) => _states[unitId];
-
-            public void Stop(string unitId) => _states[unitId] = MovementState.Idle;
-
-            public void Hide(string unitId) => Hidden.Add(unitId);
-
-            public void Show(string unitId, MapPoint position)
-            {
-                Hidden.Remove(unitId);
-                Shown[unitId] = position;
-            }
         }
     }
 }

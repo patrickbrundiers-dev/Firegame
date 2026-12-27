@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
@@ -18,7 +19,8 @@ namespace FireCommand.Application
 
         public TacticalCommands(
             UnitSelection selection, OrderService crewOrders, OrderService vehicleOrders,
-            RoadTraffic traffic, CrewService crew, LadderService ladders, CommandFeedback feedback)
+            RoadTraffic traffic, CrewService crew, LadderService ladders,
+            IncidentOperations operations, CommandFeedback feedback)
         {
             Selection = selection;
             CrewOrders = crewOrders;
@@ -26,6 +28,7 @@ namespace FireCommand.Application
             Traffic = traffic;
             Crew = crew;
             Ladders = ladders;
+            Operations = operations;
             _feedback = feedback;
             _vehicleIds = new HashSet<string>(traffic.Vehicles.Select(v => v.Id));
             Crew.Changed += DeselectWhenAboard;
@@ -37,6 +40,7 @@ namespace FireCommand.Application
         public RoadTraffic Traffic { get; }
         public CrewService Crew { get; }
         public LadderService Ladders { get; }
+        public IncidentOperations Operations { get; }
 
         private List<string> SelectedVehicles => Selection.UnitIds.Where(_vehicleIds.Contains).ToList();
 
@@ -45,6 +49,7 @@ namespace FireCommand.Application
         public void Move(MapPoint target)
         {
             List<string> walking = SelectedUnits.Where(id => !RefuseIf(Crew.VehicleOf(id) != null, id, RefusalReason.UnitAboard)).ToList();
+            walking = Operations.Release(walking);
             if (walking.Count > 0)
                 CrewOrders.Move(walking, target);
 
@@ -52,6 +57,7 @@ namespace FireCommand.Application
             foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder))
             {
                 bool refused = RefuseIf(Crew.CrewOf(id).Count == 0, id, RefusalReason.NoCrew)
+                    || RefuseIf(Operations.Water.HasHoses(id), id, RefusalReason.HosesConnected)
                     || RefuseIf(Ladders.StateOf(id) != LadderState.Stowed, id, RefusalReason.LadderRaised)
                     || RefuseIf(!Traffic.CanReach(id, target), id, RefusalReason.NoRoadNearby);
                 if (!refused)
@@ -59,23 +65,52 @@ namespace FireCommand.Application
             }
         }
 
-        public void Board(string vehicleId) => Crew.Board(SelectedUnits, vehicleId);
+        public void Board(string vehicleId) => Crew.Board(Operations.Release(SelectedUnits), vehicleId);
+
+        public void Explore() => Operations.Explore(SelectedUnits);
+
+        public void AttackOutside() => Operations.AttackOutside(SelectedUnits);
+
+        public void AttackInside() => Operations.AttackInside(SelectedUnits);
+
+        public void RescueInside() => Operations.RescueInside(SelectedUnits);
+
+        public void ToggleHydrant(Hydrant hydrant) => Operations.ToggleHydrant(SelectedUnits, hydrant);
+
+        public void RescueWithLadder()
+        {
+            string ladder = SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).FirstOrDefault();
+            if (ladder != null)
+                Operations.RescueWithLadder(ladder);
+        }
 
         /// <summary>Lässt die Besatzung der ausgewählten Fahrzeuge aussteigen und wählt sie aus.</summary>
         public void Leave()
         {
             List<string> crew = SelectedVehicles.SelectMany(Crew.CrewOf).ToList();
-            SelectedVehicles.ForEach(Crew.Leave);
+            foreach (string id in SelectedVehicles)
+            {
+                if (!RefuseIf(Operations.RescueLadder == id, id, RefusalReason.LadderBusy))
+                    Crew.Leave(id);
+            }
+
             List<string> outside = crew.Where(id => Crew.VehicleOf(id) == null).ToList();
             if (outside.Count > 0)
                 Selection.Set(outside);
         }
 
-        public void ToggleLadder() => SelectedVehicles.ForEach(Ladders.Toggle);
+        public void ToggleLadder()
+        {
+            foreach (string id in SelectedVehicles)
+            {
+                if (!RefuseIf(Operations.RescueLadder == id, id, RefusalReason.LadderBusy))
+                    Ladders.Toggle(id);
+            }
+        }
 
         public void Cancel()
         {
-            CrewOrders.Cancel(SelectedUnits);
+            CrewOrders.Cancel(Operations.Release(SelectedUnits));
             VehicleOrders.Cancel(SelectedVehicles);
         }
 
@@ -85,6 +120,7 @@ namespace FireCommand.Application
             CrewOrders.Tick(seconds);
             VehicleOrders.Tick(seconds);
             Ladders.Tick(seconds);
+            Operations.Tick(seconds);
         }
 
         private void DeselectWhenAboard(string unitId)

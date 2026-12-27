@@ -14,12 +14,12 @@ namespace FireCommand.Domain.Units
 
         public static readonly IReadOnlyList<Firefighter> Members = new[]
         {
-            new Firefighter("unit.01", "Kaya Brandt", "squad.attack"),
-            new Firefighter("unit.02", "Jonas Weber", "squad.attack"),
-            new Firefighter("unit.03", "Mira Schulz", "squad.water"),
-            new Firefighter("unit.04", "Emre Yilmaz", "squad.water"),
-            new Firefighter("unit.05", "Lena Vogt", "squad.hose"),
-            new Firefighter("unit.06", "Tim Krüger", "squad.hose")
+            new Firefighter("unit.01", "Kaya Brandt", "squad.attack", true),
+            new Firefighter("unit.02", "Jonas Weber", "squad.attack", true),
+            new Firefighter("unit.03", "Mira Schulz", "squad.water", true),
+            new Firefighter("unit.04", "Emre Yilmaz", "squad.water", true),
+            new Firefighter("unit.05", "Lena Vogt", "squad.hose", false),
+            new Firefighter("unit.06", "Tim Krüger", "squad.hose", false)
         };
     }
 }

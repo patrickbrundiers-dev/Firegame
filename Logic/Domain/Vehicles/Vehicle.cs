@@ -3,7 +3,7 @@ namespace FireCommand.Domain.Vehicles
     /// <summary>Technische Daten eines Fahrzeugtyps. Maße in Metern, Geschwindigkeit in Metern pro Sekunde.</summary>
     public sealed class VehicleType
     {
-        public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0)
+        public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0, double tankLiters = 0)
         {
             Name = name;
             Seats = seats;
@@ -11,6 +11,7 @@ namespace FireCommand.Domain.Vehicles
             Length = length;
             Width = width;
             LadderReach = ladderReach;
+            TankLiters = tankLiters;
         }
 
         public string Name { get; }
@@ -21,6 +22,9 @@ namespace FireCommand.Domain.Vehicles
 
         /// <summary>Waagerechte Reichweite der Drehleiter, 0 ohne Leiter.</summary>
         public double LadderReach { get; }
+
+        /// <summary>Löschwasser an Bord, 0 ohne Pumpe.</summary>
+        public double TankLiters { get; }
 
         public bool HasLadder => LadderReach > 0;
     }

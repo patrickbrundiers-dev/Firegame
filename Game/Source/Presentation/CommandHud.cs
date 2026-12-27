@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
+using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Orders;
@@ -22,6 +23,7 @@ public partial class CommandHud : CanvasLayer
     private readonly List<string> _messages = new();
 
     private IReadOnlyList<Firefighter> _units;
+    private IReadOnlyList<Squad> _squads;
     private List<Vehicle> _vehicles;
     private TacticalCommands _commands;
     private CommandFeedback _feedback;
@@ -32,12 +34,14 @@ public partial class CommandHud : CanvasLayer
         IReadOnlyList<Squad> squads, IReadOnlyList<Firefighter> units, TacticalCommands commands, CommandFeedback feedback)
     {
         _units = units;
+        _squads = squads;
         _vehicles = commands.Traffic.Vehicles.ToList();
         _commands = commands;
         _feedback = feedback;
         _commands.CrewOrders.StatusChanged += ReportProblem;
         _commands.VehicleOrders.StatusChanged += ReportProblem;
         _feedback.Refused += ReportRefusal;
+        _commands.Operations.Notified += ReportNotice;
         ProcessMode = ProcessModeEnum.Always;
 
         _header = AddLabel(Control.LayoutPreset.TopLeft);
@@ -51,14 +55,15 @@ public partial class CommandHud : CanvasLayer
         _commands.CrewOrders.StatusChanged -= ReportProblem;
         _commands.VehicleOrders.StatusChanged -= ReportProblem;
         _feedback.Refused -= ReportRefusal;
+        _commands.Operations.Notified -= ReportNotice;
     }
 
     public override void _Process(double delta)
     {
         string pause = GetTree().Paused ? "PAUSE" : "läuft";
         _header.Text =
-            $"FIRE COMMAND – Phase 3 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
-            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen\n" +
+            $"FIRE COMMAND – Phase 4 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
+            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Haus oder Hydrant\n" +
             "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
             "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";
 
@@ -72,7 +77,7 @@ public partial class CommandHud : CanvasLayer
         {
             string vehicleId = _commands.Crew.VehicleOf(unit.Id);
             string state = vehicleId == null
-                ? Describe(_commands.CrewOrders.LatestOrderOf(unit.Id))
+                ? DescribeUnit(unit.Id)
                 : $"im {NameOf(vehicleId)}";
             ShowEntry(unit.Id, $"{unit.Name} – {state}");
         }
@@ -183,11 +188,39 @@ public partial class CommandHud : CanvasLayer
 
     private string NameOf(string id)
     {
-        return _units.FirstOrDefault(unit => unit.Id == id)?.Name ?? _commands.Traffic.VehicleOf(id).Type.Name;
+        return _units.FirstOrDefault(unit => unit.Id == id)?.Name 
+            ?? _squads.FirstOrDefault(squad => squad.Id == id)?.Name
+            ?? _commands.Traffic.VehicleOf(id).Type.Name;
+    }
+
+    private void ReportNotice(IncidentNotice notice, string id)
+    {
+        string text = Describe(notice);
+        _messages.Add(id == null ? text : $"{text} ({NameOf(id)})");
+    }
+
+    private string DescribeUnit(string id)
+    {
+        CrewTask task = _commands.Operations.TaskOf(id);
+        if (task == null)
+            return Describe(_commands.CrewOrders.LatestOrderOf(id));
+
+        string text = task.Kind switch
+        {
+            CrewTaskKind.Explore => "Erkundung",
+            CrewTaskKind.ConnectHydrant => "Hydrant",
+            CrewTaskKind.AttackOutside => "Außenangriff",
+            CrewTaskKind.AttackInside => "Innenangriff",
+            _ => "Rettung"
+        };
+        if (task.IsInside)
+            text += $", Luft {_commands.Operations.AirOf(id) * 100:0} %";
+        return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
     }
 
     private string DescribeVehicle(string id) => _commands.Ladders.StateOf(id) switch
     {
+        _ when _commands.Operations.RescueLadder == id => "rettet Person",
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
         LadderState.Lowering => "Leiter fährt ein",
@@ -204,6 +237,20 @@ public partial class CommandHud : CanvasLayer
         _ => "unterwegs"
     };
 
+    private static string Describe(IncidentNotice notice) => notice switch
+    {
+        IncidentNotice.Alarm => "! ALARM: Wohnungsbrand, eine Person wird vermisst",
+        IncidentNotice.PersonLocated => "Person gefunden: 2. Obergeschoss, Westgiebel",
+        IncidentNotice.HydrantConnected => "Wasserversorgung vom Hydranten steht",
+        IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
+        IncidentNotice.RetreatLowAir => "! Rückzug: Atemluft knapp",
+        IncidentNotice.RetreatHeat => "! Rückzug: zu heiß ohne Wasser",
+        IncidentNotice.PersonRescued => "Person gerettet",
+        IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
+        IncidentNotice.FireOut => "Feuer aus",
+        _ => throw new ArgumentOutOfRangeException(nameof(notice))
+    };
+
     private static string Describe(RefusalReason reason) => reason switch
     {
         RefusalReason.NoCrew => "Keine Besatzung an Bord",
@@ -215,6 +262,19 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NoLadder => "Dieses Fahrzeug hat keine Drehleiter",
         RefusalReason.NoBuildingInReach => "Kein Gebäude in Reichweite der Leiter",
         RefusalReason.UnitAboard => "Sitzt im Fahrzeug, erst absitzen",
+        RefusalReason.UnitInside => "Ist im Gebäude und kommt jetzt heraus",
+        RefusalReason.HosesConnected => "Schläuche angeschlossen, erst abbauen",
+        RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
+        RefusalReason.NotExplored => "Erst die Lage erkunden",
+        RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",
+        RefusalReason.NothingBurning => "Hier brennt nichts",
+        RefusalReason.NoBreathingApparatus => "Trupp ohne Atemschutz darf nicht hinein",
+        RefusalReason.SquadIncomplete => "Ins Gebäude geht nur der ganze Trupp",
+        RefusalReason.AirLow => "Zu wenig Atemluft, Flaschenwechsel läuft",
+        RefusalReason.NoPumpNearby => "Kein stehendes HLF in Schlauchreichweite",
+        RefusalReason.LadderNotReady => "Erst die Drehleiter aufbauen",
+        RefusalReason.LadderBusy => "Auf der Leiter läuft gerade die Rettung",
+        RefusalReason.PersonOutOfReach => "Die Leiter reicht nicht bis zur Person",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };
 }

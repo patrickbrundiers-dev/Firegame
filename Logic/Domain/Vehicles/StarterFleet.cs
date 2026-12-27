@@ -4,9 +4,9 @@ namespace FireCommand.Domain.Vehicles
     public static class StarterFleet
     {
         public static readonly Vehicle Engine = new Vehicle(
-            "vehicle.hlf-01", new VehicleType("HLF 20", seats: 9, maxSpeed: 14, length: 8.5, width: 2.5));
+            "vehicle.hlf-01", new VehicleType("HLF 20", seats: 9, maxSpeed: 14, length: 8.5, width: 2.5, tankLiters: 2000));
 
         public static readonly Vehicle Ladder = new Vehicle(
-            "vehicle.dlk-01", new VehicleType("DLK 23/12", seats: 3, maxSpeed: 12, length: 10, width: 2.5, ladderReach: 20));
+            "vehicle.dlk-01", new VehicleType("DLK 23/12", seats: 3, maxSpeed: 12, length: 10, width: 2.5, ladderReach: 23));
     }
 }

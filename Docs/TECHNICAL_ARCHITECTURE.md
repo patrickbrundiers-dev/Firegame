@@ -42,6 +42,8 @@ Modulare, testbare Singleplayer-Architektur. Keine Netzwerk- oder Multiplayer-Ab
 ## Datenfluss
 Input → Command Request → Validierung → Domain Command → Simulation Tick/Events → UI/Audio/Visualisierung.
 
+Umgesetzt in `Logic/Domain/Fire`, `Logic/Domain/Incidents` und `Logic/Application/Incidents`, Darstellung in `Game/Source/Incidents`.
+
 Visual Effects dürfen den Simulationszustand nicht bestimmen. Ein Feuer-Partikeleffekt ist Darstellung; Brandintensität ist Domain-Zustand.
 
 ## Simulationstakt

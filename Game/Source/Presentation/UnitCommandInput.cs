@@ -4,6 +4,8 @@ using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
 using FireCommand.Application.Selection;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.World;
 using FireCommand.Game.Units;
 using FireCommand.Game.Vehicles;
 using Godot;
@@ -26,18 +28,22 @@ public partial class UnitCommandInput : Control
     private IReadOnlyCollection<VehicleNode> _vehicles;
     private TacticalCommands _commands;
     private StrategyCamera _strategyCamera;
+    private CityLayout _layout;
+    private ContextMenu _menu;
     private Vector2? _dragStart;
     private Vector2 _dragEnd;
     private bool _dragging;
 
     public void Initialize(
         IReadOnlyCollection<FirefighterNode> units, IReadOnlyCollection<VehicleNode> vehicles,
-        TacticalCommands commands, StrategyCamera strategyCamera)
+        TacticalCommands commands, StrategyCamera strategyCamera, CityLayout layout, ContextMenu menu)
     {
         _units = units;
         _vehicles = vehicles;
         _commands = commands;
         _strategyCamera = strategyCamera;
+        _layout = layout;
+        _menu = menu;
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -47,6 +53,12 @@ public partial class UnitCommandInput : Control
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (_menu.Visible && input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Keycode: Key.Escape })
+        {
+            _menu.Close();
+            return;
+        }
+
         switch (input)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } left:
@@ -154,10 +166,43 @@ public partial class UnitCommandInput : Control
         if (Selection.UnitIds.Count == 0 || HitAt(screenPosition) is not { } hit)
             return;
 
+        Incident incident = _commands.Operations.Incident;
         if (hit.Vehicle != null)
             _commands.Board(hit.Vehicle.Vehicle.Id);
+        else if (HydrantAt(screenPosition) is { } hydrant && SelectedUnits.Any())
+            _commands.ToggleHydrant(hydrant);
+        else if (hit.BuildingId == incident.Building.Id && incident.Phase == IncidentPhase.Active)
+            OpenIncidentMenu(screenPosition);
         else
             _commands.Move(hit.Position.ToMap());
+    }
+
+    private IEnumerable<string> SelectedUnits => _units.Select(unit => unit.Unit.Id).Where(Selection.Contains);
+
+    private void OpenIncidentMenu(Vector2 position)
+    {
+        if (SelectedUnits.Any())
+        {
+            _menu.Open(position,
+                ("Lage erkunden", _commands.Explore),
+                ("Person retten (Atemschutz)", _commands.RescueInside),
+                ("Innenangriff (Atemschutz)", _commands.AttackInside),
+                ("Außenangriff", _commands.AttackOutside));
+        }
+        else
+        {
+            _menu.Open(position,
+                ("Drehleiter auf- oder abbauen", _commands.ToggleLadder),
+                ("Person über Drehleiter retten", _commands.RescueWithLadder));
+        }
+    }
+
+    private Hydrant HydrantAt(Vector2 position)
+    {
+        Camera3D camera = GetViewport().GetCamera3D();
+        return _layout.Hydrants
+            .Where(hydrant => !camera.IsPositionBehind(hydrant.Position.ToWorld()))
+            .FirstOrDefault(hydrant => camera.UnprojectPosition(hydrant.Position.ToWorld(0.5f)).DistanceTo(position) <= MinPickRadius);
     }
 
     private Node3D NodeAt(Vector2 position) => (Node3D)UnitAt(position) ?? HitAt(position)?.Vehicle;
@@ -190,7 +235,7 @@ public partial class UnitCommandInput : Control
         return camera.IsPositionBehind(center) ? null : camera.UnprojectPosition(center);
     }
 
-    private (Vector3 Position, VehicleNode Vehicle)? HitAt(Vector2 screenPosition)
+    private (Vector3 Position, VehicleNode Vehicle, string BuildingId)? HitAt(Vector2 screenPosition)
     {
         Camera3D camera = GetViewport().GetCamera3D();
         Vector3 from = camera.ProjectRayOrigin(screenPosition);
@@ -199,7 +244,9 @@ public partial class UnitCommandInput : Control
         if (hit.Count == 0)
             return null;
 
-        return (hit["position"].AsVector3(), hit["collider"].AsGodotObject() as VehicleNode);
+        GodotObject collider = hit["collider"].AsGodotObject();
+        string id = collider.HasMeta("id") ? collider.GetMeta("id").AsString() : null;
+        return (hit["position"].AsVector3(), collider as VehicleNode, id);
     }
 
     private static Rect2 FrameBetween(Vector2 a, Vector2 b) => new Rect2(a, b - a).Abs();
