@@ -18,6 +18,7 @@ namespace FireCommand.Application.Vehicles
         private const double SideMargin = 0.25;
         private const double StopMargin = 2.5;
         private const double ReverseMargin = 4;
+        private const double LaneWidth = 3;
 
         /// <summary>Danach fährt auch der Wartende weiter, damit sich nie zwei Fahrzeuge für immer blockieren.</summary>
         private const double MaxSecondsYielding = 15;
@@ -44,6 +45,11 @@ namespace FireCommand.Application.Vehicles
                         KeepDistance(a, b, gapToB.Value);
                     if (bFollows)
                         KeepDistance(b, a, gapToA.Value);
+                    if (!aFollows && !bFollows)
+                    {
+                        aFollows = WillReverseAhead(a, b, plans[b]);
+                        bFollows = !aFollows && WillReverseAhead(b, a, plans[a]);
+                    }
 
                     // Wer hinterherfährt, muss nur noch auf ein Zurücksetzen des Vorausfahrenden achten.
                     if (!(FindConflict(a, plans[a], b, plans[b], aFollows || bFollows) is Conflict conflict))
@@ -90,6 +96,22 @@ namespace FireCommand.Application.Vehicles
             return null;
         }
 
+        /// <summary>
+        /// Fährt ein anderes voraus und setzt gleich zurück? Dann hält der Nachfolgende so weit hinten,
+        /// dass der Bogen frei bleibt, auch wenn der eigene Weg vorher endet.
+        /// </summary>
+        private static bool WillReverseAhead(Driver driver, Driver ahead, List<Sample> planAhead)
+        {
+            VehiclePose own = driver.Pose;
+            double angle = own.HeadingDegrees * Math.PI / 180;
+            double x = ahead.Pose.Position.X - own.Position.X;
+            double z = ahead.Pose.Position.Z - own.Position.Z;
+            return x * Math.Sin(angle) + z * Math.Cos(angle) > 0
+                && Math.Abs(x * Math.Cos(angle) - z * Math.Sin(angle)) < LaneWidth
+                && Math.Cos(angle - ahead.Pose.HeadingDegrees * Math.PI / 180) > 0.25
+                && planAhead.Any(sample => sample.Reverse);
+        }
+
         private static void KeepDistance(Driver driver, Driver ahead, double gap)
         {
             double room = Math.Max(0, gap - StopMargin - 1);
@@ -129,7 +151,8 @@ namespace FireCommand.Application.Vehicles
             {
                 foreach (Sample sampleB in planB)
                 {
-                    bool sameTime = Math.Abs(sampleA.Seconds - sampleB.Seconds) < SecondsApart
+                    // Wer hinterherfährt, lässt dem Vorausfahrenden von Anfang an Platz zum Zurücksetzen.
+                    bool sameTime = onlyReversing || Math.Abs(sampleA.Seconds - sampleB.Seconds) < SecondsApart
                         || (sampleA.Meters == 0 && a.Speed < 0.3) || (sampleB.Meters == 0 && b.Speed < 0.3);
                     if (!sameTime || (onlyReversing && !sampleA.Reverse && !sampleB.Reverse) || !Overlap(a, sampleA.Pose, b, sampleB.Pose))
                         continue;

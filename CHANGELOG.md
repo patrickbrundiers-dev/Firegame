@@ -10,6 +10,7 @@
 - Vermisste liegen im Raum. Am Fenster steht eine Person erst, wenn die Drehleiter bis zu ihr reicht. Vorher hing sie am Giebel zwischen zwei Fenstern.
 - Der Strahl von außen trifft ein Fenster statt der Wand dazwischen.
 - Der Schlauch läuft im Innenangriff ohne Lücke durch die offene Haustür und über die Treppe. Das Treppenhaus ist bis zum Erdgeschoss zu sehen.
+- Wer hinter einem Fahrzeug fährt, das gleich rückwärts einparkt, hält von Anfang an genug Abstand. Vorher konnten sich beide vor der Halle blockieren.
 
 ## Innenangriff und Ablauf nach Vorschrift 1.5.0-rc1 (zur Abnahme)
 - Arbeiten Trupps in einem Gebäude, öffnet sich das Haus im Schnitt: Räume, Treppe, Rauch, Feuer, Schlauch und Trupp sind zu sehen. In den Einstellungen abschaltbar.
