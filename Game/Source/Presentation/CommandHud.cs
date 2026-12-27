@@ -62,7 +62,7 @@ public partial class CommandHud : CanvasLayer
     {
         string pause = GetTree().Paused ? "PAUSE" : "läuft";
         _header.Text =
-            $"FIRE COMMAND – Phase 4 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
+            $"FIRE COMMAND – Phase 5 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
             "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen, Haus oder Hydrant\n" +
             "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
             "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";
@@ -104,26 +104,26 @@ public partial class CommandHud : CanvasLayer
 
         foreach (Vehicle vehicle in _vehicles)
             AddEntry(list, vehicle.Id);
-        AddButton(list, "Absitzen (V)", _commands.Leave);
-        AddButton(list, "Drehleiter auf- oder abbauen (L)", _commands.ToggleLadder);
+        UiStyle.AddButton(list, "Absitzen (V)", _commands.Leave);
+        UiStyle.AddButton(list, "Drehleiter auf- oder abbauen (L)", _commands.ToggleLadder);
         list.AddChild(new HSeparator());
 
-        foreach (Squad squad in squads)
+        foreach (Squad squad in squads.Where(squad => _units.Any(unit => unit.SquadId == squad.Id)))
         {
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
-            Button squadButton = AddButton(list, squad.Name, () => Select(members));
+            Button squadButton = UiStyle.AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
             members.ForEach(id => AddEntry(list, id));
         }
 
-        AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
-        AddButton(list, "Auftrag abbrechen (X)", _commands.Cancel);
+        UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
+        UiStyle.AddButton(list, "Auftrag abbrechen (X)", _commands.Cancel);
         return panel;
     }
 
     private void AddEntry(Container list, string id)
     {
-        Button button = AddButton(list, string.Empty, () => Select(new[] { id }));
+        Button button = UiStyle.AddButton(list, string.Empty, () => Select(new[] { id }));
         button.ToggleMode = true;
         button.Alignment = HorizontalAlignment.Left;
         _buttons.Add(id, button);
@@ -135,15 +135,6 @@ public partial class CommandHud : CanvasLayer
             _commands.Selection.Add(ids);
         else
             _commands.Selection.Set(ids);
-    }
-
-    private static Button AddButton(Container parent, string text, Action onPressed)
-    {
-        // Ohne Tastaturfokus, sonst würde die Leertaste den zuletzt geklickten Knopf auslösen.
-        var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-        button.Pressed += onPressed;
-        parent.AddChild(button);
-        return button;
     }
 
     private Label AddLabel(Control.LayoutPreset corner)

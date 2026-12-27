@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
@@ -8,6 +9,7 @@ using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
@@ -20,15 +22,15 @@ using Godot;
 
 namespace FireCommand.Game;
 
-/// <summary>Setzt die spielbare Testszene zusammen: Stadtgebiet, Kamera, Einsatzkräfte, Fahrzeuge und Anzeige.</summary>
+/// <summary>
+/// Ein Einsatz im Stadtgebiet: setzt Kamera, Einsatzkräfte, Fahrzeuge und Anzeige zusammen.
+/// Ohne Wache gestartet, etwa in Tests, rückt die volle Startbesetzung aus.
+/// </summary>
 public partial class DistrictScene : Node3D
 {
     private const double SimulationStep = 0.1;
     private const int MaxStepsPerFrame = 10;
     private const double BayHeading = 90;
-
-    /// <summary>Jeder neue Einsatz verläuft etwas anders, der erste nach dem Start immer gleich.</summary>
-    private static ulong _nextSeed = 1;
 
     /// <summary>Aufstellplatz der Mannschaft zwischen den beiden Fahrzeugen vor der Wache.</summary>
     private static readonly MapPoint CrewStart = new(-70, -17);
@@ -36,6 +38,12 @@ public partial class DistrictScene : Node3D
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
     private readonly CommandFeedback _feedback = new();
     private List<string> _parkedVehicles = new();
+
+    /// <summary>Der Spieler verlässt den ausgewerteten Einsatz.</summary>
+    public event Action<IncidentReport> Left;
+
+    /// <summary>Ausrückende Kräfte. Vor dem Einhängen in den Szenenbaum festlegen.</summary>
+    public Deployment Deployment { get; set; } = Deployment.Starter();
 
     public CityLayout Layout { get; private set; }
     public Node3D City { get; private set; }
@@ -69,9 +77,6 @@ public partial class DistrictScene : Node3D
         Walkable.Build(City);
         UpdateObstacles();
         GD.Print("Testszene bereit");
-
-        if (ScreenshotTour.RequestedPath() is { } path)
-            AddChild(new ScreenshotTour(this, path));
     }
 
     public override void _Process(double delta)
@@ -102,7 +107,7 @@ public partial class DistrictScene : Node3D
 
     private void CreateUnits()
     {
-        IReadOnlyList<Firefighter> members = StarterCrew.Members;
+        IReadOnlyList<Firefighter> members = Deployment.Crew;
         IReadOnlyList<MapPoint> places = Formation.Around(CrewStart, members.Count);
         var units = new Dictionary<string, FirefighterNode>();
         for (int i = 0; i < members.Count; i++)
@@ -118,8 +123,8 @@ public partial class DistrictScene : Node3D
     private void CreateCommands()
     {
         var traffic = new RoadTraffic(Layout.Roads);
-        traffic.Add(StarterFleet.Engine, StarterDistrict.Bay1, BayHeading);
-        traffic.Add(StarterFleet.Ladder, StarterDistrict.Bay2, BayHeading);
+        foreach (Vehicle vehicle in Deployment.Vehicles)
+            traffic.Add(vehicle, vehicle.Type.HasLadder ? StarterDistrict.Bay2 : StarterDistrict.Bay1, BayHeading);
 
         Vehicles = traffic.Vehicles.ToDictionary(vehicle => vehicle.Id, VehicleNode.Create);
         foreach (VehicleNode node in Vehicles.Values)
@@ -132,9 +137,9 @@ public partial class DistrictScene : Node3D
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
         MapLocation site = Layout.IncidentSites[0];
         var incident = new Incident(
-            "incident.apartments", Layout.Buildings.Single(b => b.Id == site.BuildingId), new SeededRandom(_nextSeed++));
+            "incident.apartments", Layout.Buildings.Single(b => b.Id == site.BuildingId), new SeededRandom(Deployment.Seed));
         var operations = new IncidentOperations(
-            incident, StarterCrew.Members, crewOrders, world, traffic, crew, ladders, _feedback);
+            incident, Deployment.Crew, crewOrders, world, traffic, crew, ladders, _feedback);
         Commands = new TacticalCommands(
             selection, crewOrders, new OrderService(traffic), traffic, crew, ladders, operations, _feedback);
 
@@ -167,11 +172,11 @@ public partial class DistrictScene : Node3D
 
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StarterCrew.Squads, StarterCrew.Members, Commands, _feedback);
+        hud.Initialize(StarterCrew.Squads, Deployment.Crew, Commands, _feedback);
 
         var panel = new IncidentPanel { Name = "Lage" };
         AddChild(panel);
-        panel.Initialize(Commands, StrategyCamera);
+        panel.Initialize(Commands, StrategyCamera, () => Left?.Invoke(Commands.Operations.Incident.Report));
     }
 
     private IEnumerable<List<Vector3>> SelectedPaths()

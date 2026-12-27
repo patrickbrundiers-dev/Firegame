@@ -3,7 +3,7 @@ M0,Projektfundament,Repository und Architektur,Dokumentation und Testskelett,Pro
 M1,3D-Welt,Karte Kamera Navigation,Begehbare Greybox-Szene,Kamera und Navigation funktionieren,Abgeschlossen
 M2,Steuerung,Auswahl Gruppen Befehle,Direkt steuerbare Einsatzkräfte,Einheiten reagieren zuverlässig,Abgeschlossen
 M3,Fahrzeuge,HLF und DLK,Fahrzeuge mit Straßenrouting,Fahrzeuge erreichen Einsatzort,Abgeschlossen
-M4,Vertical Slice,Echter Brandeinsatz,Vollständiger Einsatzablauf,Einsatz ohne Debug-Eingriff spielbar,Zur Abnahme
-M5,Management,Wache Personal Finanzen,Management-Grundsystem,Save/Load und Verfügbarkeiten korrekt,Offen
+M4,Vertical Slice,Echter Brandeinsatz,Vollständiger Einsatzablauf,Einsatz ohne Debug-Eingriff spielbar,Abgeschlossen
+M5,Management,Wache Personal Finanzen,Management-Grundsystem,Save/Load und Verfügbarkeiten korrekt,Zur Abnahme
 M6,Weltwachstum,Weitere Stadtteile und Einsätze,Erweiterbares Gebiet,Neue Module integrierbar,Offen
 M7,Release,Polish Build Tests,Windows Release Candidate,Abnahme und Smoke-Test,Offen

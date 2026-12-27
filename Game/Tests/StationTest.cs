@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using FireCommand.Domain.Fire;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
+using FireCommand.Domain.Vehicles;
+using Godot;
+
+namespace FireCommand.Game.Tests;
+
+/// <summary>
+/// Prüft die Wache mit simulierten Mausklicks: Entscheidungen, Spielstand und Wirkung auf den nächsten Einsatz.
+/// </summary>
+public partial class StationTest : SceneTest
+{
+    private readonly string _saves = Path.Combine(Path.GetTempPath(), "firecommand-" + Guid.NewGuid());
+    private MainScene _main;
+
+    private FireDepartment Department => _main.Station.Department;
+
+    protected override async Task Prepare()
+    {
+        _main = new MainScene { SaveDirectory = _saves };
+        AddChild(_main);
+        await Frames(3);
+    }
+
+    protected override async Task Run()
+    {
+        try
+        {
+            await ManageStation();
+            await SaveAndLoad();
+            await RespondWithReadyCrew();
+            await ReturnToStation();
+        }
+        finally
+        {
+            if (Directory.Exists(_saves))
+                Directory.Delete(_saves, true);
+        }
+    }
+
+    private async Task ManageStation()
+    {
+        await ClickButton("Einstellen");
+        Check(Department.Members.Count == 7 && Department.Members[6].SquadId == null, "Neue Kraft ist eingestellt und in Reserve");
+
+        await ClickButton("Atemschutz (");
+        CrewMember trainee = Department.Members.Single(m => m.Course == Course.BreathingApparatus);
+        Check(!trainee.IsDeployable, "Wer im Lehrgang ist, rückt nicht aus");
+
+        var choice = (OptionButton)_main.FindChild("Trupp_unit_02", true, false);
+        choice.EmitSignal(OptionButton.SignalName.ItemSelected, 3);
+        await Frames(2);
+        Check(Department.Members.Single(m => m.Id == "unit.02").SquadId == null, "Truppauswahl schickt eine Kraft in Reserve");
+
+        int day = Department.Day;
+        await ClickButton("Tag ohne Einsatz beenden");
+        Check(Department.Day == day + 1, "Der Tag lässt sich ohne Einsatz beenden");
+    }
+
+    private async Task SaveAndLoad()
+    {
+        int budget = Department.Budget;
+        await Click(SlotButton("Speichern"));
+        await ClickButton("Tag ohne Einsatz beenden");
+        await ClickButton("Einstellen");
+        Check(Department.Budget != budget, "Nach dem Speichern geht das Spiel weiter");
+
+        await Click(SlotButton("Laden"));
+        Check(Department.Budget == budget && Department.Members.Count == 7, "Laden stellt den gespeicherten Stand her");
+        Check(Department.Members.Count(m => m.Course != Course.None) == 1, "Der laufende Lehrgang bleibt erhalten");
+    }
+
+    private async Task RespondWithReadyCrew()
+    {
+        string[] expected = Department.Members.Where(m => m.IsDeployable).Select(m => m.Id).ToArray();
+        await ClickButton("Zum nächsten Einsatz");
+        await _main.District.Walkable.WaitUntilReady();
+        Check(!_main.Station.Visible, "Die Wache macht dem Einsatz Platz");
+        Check(_main.District.Units.Keys.SequenceEqual(expected), "Nur einsatzbereite Kräfte rücken aus");
+        Check(_main.District.Vehicles.Count == 2, "Beide Fahrzeuge rücken aus");
+    }
+
+    private async Task ReturnToStation()
+    {
+        // Den Ablauf des Einsatzes prüft IncidentTest, hier zählt nur das Ergebnis.
+        Incident incident = _main.District.Commands.Operations.Incident;
+        incident.RaiseAlarm();
+        incident.Explore();
+        incident.Casualty.PickUp();
+        incident.Casualty.BringToSafety();
+        foreach (FireCell cell in incident.Fire.Cells)
+            incident.Fire.ApplyWater(cell, 1000);
+        Check(await Until(() => incident.Phase == IncidentPhase.Closed), "Der Einsatz wird ausgewertet");
+
+        int budget = Department.Budget;
+        await Frames(3);
+        await ClickButton("Zur Wache");
+        await Frames(3);
+        Check(_main.Station.Visible && _main.District == null, "Danach geht es zurück zur Wache");
+        Check(Department.Budget > budget, "Der Einsatz bringt Geld");
+        Check(Department.Vehicles.All(v => v.Condition < 1), "Der Einsatz nutzt die Fahrzeuge ab");
+
+        await ClickButton($"{StarterFleet.Engine.Type.Name} warten");
+        Button start = FindButton("Zum nächsten Einsatz");
+        Check(start.Disabled, "Ohne HLF kann die Wache nicht ausrücken");
+        await ClickButton("Tag ohne Einsatz beenden");
+        Check(!FindButton("Zum nächsten Einsatz").Disabled, "Nach der Werkstatt ist die Wache wieder bereit");
+    }
+
+    private Button SlotButton(string name) => _main.FindChild("Platz_1", true, false).GetNode<Button>(name);
+
+    private Button FindButton(string text)
+    {
+        return _main.FindChildren("*", nameof(Button), true, false).Cast<Button>()
+            .First(button => button.IsVisibleInTree() && button.Text.StartsWith(text, StringComparison.Ordinal));
+    }
+
+    private Task ClickButton(string text) => Click(FindButton(text));
+
+    private Task Click(Button button) => Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);
+}

@@ -41,6 +41,7 @@ namespace FireCommand.Application.Incidents
         private const double SecondsPerColumn = 3;
         private const double SecondsOfAirAtRest = 400;
         private const double SecondsOfAirInSmoke = 200;
+        private const double AirBonusPerLevel = 0.1;
         private const double SecondsToChangeBottle = 40;
         private const double MinAirToEnter = 0.5;
         private const double RetreatAir = 0.25;
@@ -491,7 +492,7 @@ namespace FireCommand.Application.Incidents
             {
                 CrewTask task = TaskOf(unitId);
                 double change = task?.IsInside == true
-                    ? -(task.Cell.Smoke > 0.3 ? 1 / SecondsOfAirInSmoke : 1 / SecondsOfAirAtRest)
+                    ? -1 / ((task.Cell.Smoke > 0.3 ? SecondsOfAirInSmoke : SecondsOfAirAtRest) * (1 + AirBonusPerLevel * _units[unitId].Level))
                     : 1 / SecondsToChangeBottle;
                 _air[unitId] = Math.Clamp(_air[unitId] + change * seconds, 0, 1);
             }

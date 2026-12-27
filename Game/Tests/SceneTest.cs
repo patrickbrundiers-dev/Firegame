@@ -19,9 +19,7 @@ public abstract partial class SceneTest : Node
         ProcessMode = ProcessModeEnum.Always;
         try
         {
-            Scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
-            AddChild(Scene);
-            await Scene.Walkable.WaitUntilReady();
+            await Prepare();
             await Run();
         }
         catch (Exception exception)
@@ -31,6 +29,14 @@ public abstract partial class SceneTest : Node
 
         GD.Print(_failures == 0 ? $"{GetType().Name}: bestanden" : $"{GetType().Name}: {_failures} Fehler");
         GetTree().Quit(_failures == 0 ? 0 : 1);
+    }
+
+    /// <summary>Startet den Einsatz mit voller Besetzung ohne Umweg über die Wache.</summary>
+    protected virtual async Task Prepare()
+    {
+        Scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
+        AddChild(Scene);
+        await Scene.Walkable.WaitUntilReady();
     }
 
     protected abstract Task Run();

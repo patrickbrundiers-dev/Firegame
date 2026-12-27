@@ -1,6 +1,14 @@
 # Changelog
 
-## Phase 4 – Erster Brandeinsatz (zur Abnahme)
+## Phase 5 – Management (zur Abnahme)
+- Wachenbildschirm als neuer Startpunkt des Spiels.
+- Personal einstellen, auf Trupps verteilen und ausbilden, mit Müdigkeit und Reserve.
+- Fahrzeuge nutzen sich ab und müssen in die Werkstatt.
+- Kasse mit Zuschuss, laufenden Kosten und Einnahmen aus Einsätzen.
+- Drei Spielstände mit Versionsnummer, Prüfung und Sicherungskopie.
+- Zum Einsatz rückt nur aus, wer und was gerade bereit ist.
+
+## Phase 4 – Erster Brandeinsatz
 - Vollständiger Wohnungsbrand vom Alarm bis zur Bewertung.
 - Feuer und Rauch breiten sich zwischen zwölf Wohnungen aus, Wasser löscht.
 - Erkundung, Innenangriff, Außenangriff, Rettung durch den Trupp oder über die Drehleiter.

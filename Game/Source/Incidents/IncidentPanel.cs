@@ -1,9 +1,11 @@
+using System;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Game.Presentation;
 using Godot;
 
 namespace FireCommand.Game.Incidents;
@@ -20,22 +22,24 @@ public partial class IncidentPanel : CanvasLayer
 
     private Incident Incident => _commands.Operations.Incident;
 
-    public void Initialize(TacticalCommands commands, StrategyCamera camera)
+    public void Initialize(TacticalCommands commands, StrategyCamera camera, Action onLeave)
     {
         _commands = commands;
         ProcessMode = ProcessModeEnum.Always;
 
-        var panel = new PanelContainer { Position = new Vector2(16, TopBelowHeader), CustomMinimumSize = new Vector2(400, 0) };
-        panel.AddThemeStyleboxOverride("panel", CreateBackground());
+        PanelContainer panel = UiStyle.CreatePanel();
+        panel.Position = new Vector2(16, TopBelowHeader);
+        panel.CustomMinimumSize = new Vector2(400, 0);
         AddChild(panel);
         var list = new VBoxContainer();
         panel.AddChild(list);
         _status = new Label();
         list.AddChild(_status);
-        AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
+        UiStyle.AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
 
-        _report = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(460, 0) };
-        _report.AddThemeStyleboxOverride("panel", CreateBackground());
+        _report = UiStyle.CreatePanel();
+        _report.Visible = false;
+        _report.CustomMinimumSize = new Vector2(460, 0);
         AddChild(_report);
         _report.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
         _report.GrowHorizontal = Control.GrowDirection.Both;
@@ -45,8 +49,8 @@ public partial class IncidentPanel : CanvasLayer
         _reportText = new Label();
         _reportText.AddThemeFontSizeOverride("font_size", 20);
         reportList.AddChild(_reportText);
-        AddButton(reportList, "Neuer Einsatz", () => GetTree().ReloadCurrentScene());
-        AddButton(reportList, "Einsatzort ansehen", () => _report.Visible = false);
+        UiStyle.AddButton(reportList, "Zur Wache", onLeave);
+        UiStyle.AddButton(reportList, "Einsatzort ansehen", () => _report.Visible = false);
     }
 
     public override void _Process(double delta)
@@ -118,19 +122,4 @@ public partial class IncidentPanel : CanvasLayer
     }
 
     private static string Clock(double seconds) => $"{(int)seconds / 60:00}:{(int)seconds % 60:00}";
-
-    private static StyleBoxFlat CreateBackground()
-    {
-        var box = new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.08f, 0.82f) };
-        box.SetContentMarginAll(12);
-        box.SetCornerRadiusAll(4);
-        return box;
-    }
-
-    private static void AddButton(Container parent, string text, System.Action onPressed)
-    {
-        var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-        button.Pressed += onPressed;
-        parent.AddChild(button);
-    }
 }

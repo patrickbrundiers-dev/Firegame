@@ -53,7 +53,7 @@ Zentrale, kontrollierte Simulationsuhr. Kritische Simulationen laufen in definie
 Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung. Umgesetzt in `Logic/Application/Vehicles/RoadTraffic.cs`; stehende Fahrzeuge sind Hindernisse im NavMesh der Personen.
 
 ## Persistenz
-Spielstände lokal und versioniert. Save DTOs getrennt von Godot-Knoten und Ressourcen. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern.
+Spielstände lokal und versioniert. Save DTOs getrennt von Godot-Knoten und Ressourcen. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern. Umgesetzt als versioniertes JSON in `Logic/Infrastructure`.
 
 ## Performance
 Früh Profiling auf repräsentativer Testszene. Keine vorschnelle ECS-Einführung. Objekt-Pooling für häufige VFX/temporäre Objekte, wenn Messungen es rechtfertigen. Sichtbarkeit und Simulationstakt für größere Weltbereiche später optimieren.

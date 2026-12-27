@@ -1,6 +1,6 @@
 # PHASE 4 – STATUS
 
-Stand: 27.12.2026, zur Abnahme.
+Stand: 27.12.2026, abgenommen.
 
 ![Lage nach der Erkundung](Images/phase-4-lage.png)
 ![Außenangriff und Rettung](Images/phase-4-angriff.png)
@@ -45,6 +45,5 @@ Ins Gebäude geht nur ein vollständiger Trupp mit Atemschutz, also Angriffs- od
 - Die Drehleiter löscht nicht, Rettungsdienst und Ton fehlen.
 - Einsatzkräfte können sich nicht verletzen, sie ziehen sich vorher zurück.
 - Der Schwierigkeitsgrad ist nur rechnerisch abgestimmt und noch von niemandem gespielt worden.
-- Speichern und Laden folgt laut Meilensteinplan mit Phase 5.
 - Bedienung mit echter Maus und Bildrate auf einem Windows-PC sind noch nicht geprüft.
 - Die unabhängige Prüfung durch Codex steht aus.

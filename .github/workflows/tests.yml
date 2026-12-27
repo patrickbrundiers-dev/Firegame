@@ -44,7 +44,7 @@ jobs:
       - run: '"$GODOT" --path Game --headless --import'
       - name: Integrationstests
         run: |
-          for test in WalkerTest ControlTest VehicleTest IncidentTest; do
+          for test in WalkerTest ControlTest VehicleTest IncidentTest StationTest; do
             timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn"
           done
       - name: Windows-Build
@@ -71,7 +71,7 @@ jobs:
       - name: Startet das Spiel unter Windows
         shell: pwsh
         run: |
-          $p = Start-Process game/FireCommand.exe -ArgumentList '--headless','--quit-after','300' -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          $p = Start-Process game/FireCommand.exe -ArgumentList '--headless','--quit-after','300','--','--start-incident' -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Das Spiel hat sich nicht beendet.' }
           Get-Content out.txt, err.txt
           if (-not (Select-String -Path out.txt -Pattern 'Testszene bereit' -Quiet)) { throw 'Die Testszene wurde nicht geladen.' }
