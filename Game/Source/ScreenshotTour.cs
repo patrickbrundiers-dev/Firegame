@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Navigation;
 using Godot;
@@ -38,23 +39,43 @@ public partial class ScreenshotTour : Node
 
     public override async void _Ready()
     {
-        await WalkableArea.WaitUntilReady(_scene);
+        await _scene.Walkable.WaitUntilReady();
 
-        _scene.Selection.Set(new[] { "unit.01", "unit.02" });
-        await Save("auswahl");
+        string engine = StarterFleet.Engine.Id;
+        string ladder = StarterFleet.Ladder.Id;
+        MapPoint incident = _scene.Layout.Roads.PositionOf(_scene.Layout.IncidentSites[0].RoadNodeId);
+        _scene.StrategyCamera.Zoom(3);
+        Board(engine, "unit.01", "unit.02", "unit.03", "unit.04");
+        Board(ladder, "unit.05", "unit.06");
+        _scene.Commands.Selection.Set(_scene.Units.Keys);
+        await Play(0.8);
+        await Save("aufsitzen");
 
-        _scene.Selection.Set(_scene.Units.Keys);
-        _scene.Orders.Move(_scene.Selection.UnitIds, new MapPoint(-35, 12));
-        _scene.StrategyCamera.LookAt(new MapPoint(-50, -4));
-        await Play(2.5);
-        await Save("unterwegs");
+        await Play(6);
+        _scene.Commands.Selection.Set(new[] { engine, ladder });
+        _scene.Commands.Move(incident);
+        await Play(6);
+        _scene.StrategyCamera.LookAt(_scene.Commands.Traffic.PoseOf(engine).Position);
+        await Save("anfahrt");
 
-        Building station = _scene.Layout.Buildings.Single(b => b.Id == _scene.Layout.Station.BuildingId);
-        _scene.Selection.Set(new[] { "unit.03", "unit.04" });
-        _scene.Orders.Move(_scene.Selection.UnitIds, station.Center);
-        await Play(1);
-        await Save("blockiert");
+        await Play(25);
+        _scene.Commands.Selection.Set(new[] { ladder });
+        _scene.Commands.ToggleLadder();
+        _scene.Commands.Selection.Set(new[] { engine });
+        _scene.Commands.Leave();
+        _scene.Commands.Move(new MapPoint(66, 62));
+        await Play(9);
+        _scene.StrategyCamera.Rotate(25);
+        _scene.StrategyCamera.Zoom(-2);
+        _scene.StrategyCamera.LookAt(new MapPoint(62, incident.Z));
+        await Save("einsatzort");
         GetTree().Quit();
+    }
+
+    private void Board(string vehicleId, params string[] units)
+    {
+        _scene.Commands.Selection.Set(units);
+        _scene.Commands.Board(vehicleId);
     }
 
     /// <summary>Lässt das Spiel ohne Zeichnen weiterlaufen, das spart ohne Grafikkarte viel Zeit.</summary>

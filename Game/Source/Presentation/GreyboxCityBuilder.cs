@@ -13,6 +13,7 @@ public static class GreyboxCityBuilder
 
     private static readonly Color Ground = new(0.24f, 0.33f, 0.22f);
     private static readonly Color Road = new(0.13f, 0.13f, 0.14f);
+    private static readonly Color Driveway = new(0.30f, 0.30f, 0.30f);
     private static readonly Color Marking = new(0.75f, 0.75f, 0.70f);
     private static readonly Color HydrantRed = new(0.75f, 0.08f, 0.06f);
     private static readonly Color RoofTile = new(0.33f, 0.13f, 0.09f);
@@ -41,7 +42,7 @@ public static class GreyboxCityBuilder
         Vector3 from = layout.Roads.PositionOf(segment.FromId).ToWorld();
         Vector3 to = layout.Roads.PositionOf(segment.ToId).ToWorld();
         Vector3 center = (from + to) / 2;
-        var width = (float)layout.RoadWidth;
+        var width = (float)(segment.IsDriveway ? layout.DrivewayWidth : layout.RoadWidth);
         float length = from.DistanceTo(to);
         bool alongX = Math.Abs(to.X - from.X) > Math.Abs(to.Z - from.Z);
 
@@ -50,7 +51,9 @@ public static class GreyboxCityBuilder
         Vector3 size = alongX
             ? new Vector3(length + width, top, width)
             : new Vector3(width, top, length + width);
-        AddMesh(root, new BoxMesh { Size = size }, center + Vector3.Up * (top / 2), Road);
+        AddMesh(root, new BoxMesh { Size = size }, center + Vector3.Up * (top / 2), segment.IsDriveway ? Driveway : Road);
+        if (segment.IsDriveway)
+            return;
 
         Vector3 direction = (to - from).Normalized();
         Vector3 dash = alongX ? new Vector3(DashLength, 0.02f, 0.15f) : new Vector3(0.15f, 0.02f, DashLength);

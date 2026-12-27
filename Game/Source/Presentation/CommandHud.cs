@@ -1,36 +1,43 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application;
 using FireCommand.Application.Orders;
-using FireCommand.Application.Selection;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
 
-/// <summary>Anzeige der Einsatzleitung: Trupps, Auftragsstatus, Meldungen und Bedienhinweise.</summary>
+/// <summary>Anzeige der Einsatzleitung: Fahrzeuge, Trupps, Auftragsstatus, Meldungen und Bedienhinweise.</summary>
 public partial class CommandHud : CanvasLayer
 {
-    private const int MaxMessages = 4;
-    private const int PanelWidth = 330;
+    private const int MaxMessages = 5;
+    private const int PanelWidth = 360;
 
-    private readonly Dictionary<string, Button> _unitButtons = new();
-    private readonly Dictionary<OrderStatus, List<string>> _newProblems = new();
+    private readonly Dictionary<string, Button> _buttons = new();
+    private readonly Dictionary<string, List<string>> _newMessages = new();
     private readonly List<string> _messages = new();
 
     private IReadOnlyList<Firefighter> _units;
-    private UnitSelection _selection;
-    private OrderService _orders;
+    private List<Vehicle> _vehicles;
+    private TacticalCommands _commands;
+    private CommandFeedback _feedback;
     private Label _header;
     private Label _messageLog;
 
     public void Initialize(
-        IReadOnlyList<Squad> squads, IReadOnlyList<Firefighter> units, UnitSelection selection, OrderService orders)
+        IReadOnlyList<Squad> squads, IReadOnlyList<Firefighter> units, TacticalCommands commands, CommandFeedback feedback)
     {
         _units = units;
-        _selection = selection;
-        _orders = orders;
-        _orders.StatusChanged += CollectProblem;
+        _vehicles = commands.Traffic.Vehicles.ToList();
+        _commands = commands;
+        _feedback = feedback;
+        _commands.CrewOrders.StatusChanged += ReportProblem;
+        _commands.VehicleOrders.StatusChanged += ReportProblem;
+        _feedback.Refused += ReportRefusal;
         ProcessMode = ProcessModeEnum.Always;
 
         _header = AddLabel(Control.LayoutPreset.TopLeft);
@@ -41,26 +48,43 @@ public partial class CommandHud : CanvasLayer
 
     public override void _ExitTree()
     {
-        _orders.StatusChanged -= CollectProblem;
+        _commands.CrewOrders.StatusChanged -= ReportProblem;
+        _commands.VehicleOrders.StatusChanged -= ReportProblem;
+        _feedback.Refused -= ReportRefusal;
     }
 
     public override void _Process(double delta)
     {
         string pause = GetTree().Paused ? "PAUSE" : "läuft";
         _header.Text =
-            $"FIRE COMMAND – Phase 2 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
-            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen\n" +
-            "Doppelklick: hinspringen | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
-            "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben";
+            $"FIRE COMMAND – Phase 3 ({pause}, {Engine.GetFramesPerSecond():0} Bilder/s)\n" +
+            "Linksklick oder Rahmen: auswählen | Strg: ergänzen | Rechtsklick: gehen, fahren, einsteigen\n" +
+            "V: absitzen | L: Drehleiter | X: abbrechen | Esc: abwählen | Leertaste: Pause\n" +
+            "Mausrad: Zoom | Mittlere Taste: drehen | Rand oder WASD: verschieben | Doppelklick: hinspringen";
+
+        foreach (Vehicle vehicle in _vehicles)
+        {
+            int crew = _commands.Crew.CrewOf(vehicle.Id).Count;
+            ShowEntry(vehicle.Id, $"{vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}] – {DescribeVehicle(vehicle.Id)}");
+        }
 
         foreach (Firefighter unit in _units)
         {
-            Button button = _unitButtons[unit.Id];
-            button.Text = $"{(_selection.Contains(unit.Id) ? "▶ " : "   ")}{unit.Name} – {Describe(_orders.LatestOrderOf(unit.Id))}";
-            button.SetPressedNoSignal(_selection.Contains(unit.Id));
+            string vehicleId = _commands.Crew.VehicleOf(unit.Id);
+            string state = vehicleId == null
+                ? Describe(_commands.CrewOrders.LatestOrderOf(unit.Id))
+                : $"im {NameOf(vehicleId)}";
+            ShowEntry(unit.Id, $"{unit.Name} – {state}");
         }
 
-        ShowNewProblems();
+        ShowNewMessages();
+    }
+
+    private void ShowEntry(string id, string text)
+    {
+        bool selected = _commands.Selection.Contains(id);
+        _buttons[id].Text = (selected ? "▶ " : "   ") + text;
+        _buttons[id].SetPressedNoSignal(selected);
     }
 
     private Control CreatePanel(IReadOnlyList<Squad> squads)
@@ -73,35 +97,42 @@ public partial class CommandHud : CanvasLayer
         panel.AddChild(list);
         list.AddChild(new Label { Text = "EINSATZLEITUNG", HorizontalAlignment = HorizontalAlignment.Center });
 
+        foreach (Vehicle vehicle in _vehicles)
+            AddEntry(list, vehicle.Id);
+        AddButton(list, "Absitzen (V)", _commands.Leave);
+        AddButton(list, "Drehleiter auf- oder abbauen (L)", _commands.ToggleLadder);
+        list.AddChild(new HSeparator());
+
         foreach (Squad squad in squads)
         {
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
             Button squadButton = AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
-
-            foreach (string unitId in members)
-            {
-                Button unitButton = AddButton(list, string.Empty, () => Select(new[] { unitId }));
-                unitButton.ToggleMode = true;
-                unitButton.Alignment = HorizontalAlignment.Left;
-                _unitButtons.Add(unitId, unitButton);
-            }
+            members.ForEach(id => AddEntry(list, id));
         }
 
-        AddButton(list, "Alle auswählen", () => _selection.Set(_units.Select(unit => unit.Id)));
-        AddButton(list, "Auftrag abbrechen (X)", () => _orders.Cancel(_selection.UnitIds));
+        AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
+        AddButton(list, "Auftrag abbrechen (X)", _commands.Cancel);
         return panel;
     }
 
-    private void Select(IReadOnlyCollection<string> unitIds)
+    private void AddEntry(Container list, string id)
     {
-        if (Input.IsKeyPressed(Key.Ctrl))
-            _selection.Add(unitIds);
-        else
-            _selection.Set(unitIds);
+        Button button = AddButton(list, string.Empty, () => Select(new[] { id }));
+        button.ToggleMode = true;
+        button.Alignment = HorizontalAlignment.Left;
+        _buttons.Add(id, button);
     }
 
-    private static Button AddButton(Container parent, string text, System.Action onPressed)
+    private void Select(IReadOnlyCollection<string> ids)
+    {
+        if (Input.IsKeyPressed(Key.Ctrl))
+            _commands.Selection.Add(ids);
+        else
+            _commands.Selection.Set(ids);
+    }
+
+    private static Button AddButton(Container parent, string text, Action onPressed)
     {
         // Ohne Tastaturfokus, sonst würde die Leertaste den zuletzt geklickten Knopf auslösen.
         var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
@@ -121,31 +152,47 @@ public partial class CommandHud : CanvasLayer
         return label;
     }
 
-    private void CollectProblem(MoveOrder order)
+    private void ReportProblem(MoveOrder order)
     {
-        if (order.Status != OrderStatus.Blocked && order.Status != OrderStatus.Failed)
-            return;
-
-        if (!_newProblems.TryGetValue(order.Status, out List<string> names))
-            _newProblems.Add(order.Status, names = new List<string>());
-        names.Add(_units.First(unit => unit.Id == order.UnitId).Name);
+        if (order.Status == OrderStatus.Blocked)
+            Report(order.UnitId, "! Weg blockiert, neuer Versuch läuft");
+        else if (order.Status == OrderStatus.Failed)
+            Report(order.UnitId, "✖ Ziel nicht erreichbar, Auftrag beendet");
     }
 
-    private void ShowNewProblems()
-    {
-        foreach ((OrderStatus status, List<string> names) in _newProblems)
-        {
-            string who = names.Count == 1 ? names[0] : $"{names.Count} Einsatzkräfte";
-            _messages.Add(status == OrderStatus.Blocked
-                ? $"! {who}: Weg blockiert, neuer Versuch läuft"
-                : $"✖ {who}: Ziel nicht erreichbar, Auftrag beendet");
-        }
+    private void ReportRefusal(string id, RefusalReason reason) => Report(id, "✖ " + Describe(reason));
 
-        _newProblems.Clear();
+    /// <summary>Sammelt gleiche Meldungen eines Bildes, damit eine Gruppe nur eine Zeile braucht.</summary>
+    private void Report(string id, string text)
+    {
+        if (!_newMessages.TryGetValue(text, out List<string> names))
+            _newMessages.Add(text, names = new List<string>());
+        names.Add(NameOf(id));
+    }
+
+    private void ShowNewMessages()
+    {
+        foreach ((string text, List<string> names) in _newMessages)
+            _messages.Add($"{text} ({(names.Count <= 2 ? string.Join(", ", names) : $"{names.Count} Einheiten")})");
+
+        _newMessages.Clear();
         if (_messages.Count > MaxMessages)
             _messages.RemoveRange(0, _messages.Count - MaxMessages);
         _messageLog.Text = string.Join('\n', _messages);
     }
+
+    private string NameOf(string id)
+    {
+        return _units.FirstOrDefault(unit => unit.Id == id)?.Name ?? _commands.Traffic.VehicleOf(id).Type.Name;
+    }
+
+    private string DescribeVehicle(string id) => _commands.Ladders.StateOf(id) switch
+    {
+        LadderState.Raising => "Leiter fährt aus",
+        LadderState.Raised => "Leiter in Stellung",
+        LadderState.Lowering => "Leiter fährt ein",
+        _ => Describe(_commands.VehicleOrders.LatestOrderOf(id))
+    };
 
     private static string Describe(MoveOrder order) => order?.Status switch
     {
@@ -155,5 +202,19 @@ public partial class CommandHud : CanvasLayer
         OrderStatus.Failed => "Ziel unerreichbar",
         OrderStatus.Cancelled => "abgebrochen",
         _ => "unterwegs"
+    };
+
+    private static string Describe(RefusalReason reason) => reason switch
+    {
+        RefusalReason.NoCrew => "Keine Besatzung an Bord",
+        RefusalReason.NoRoadNearby => "Kein freier Halteplatz in der Nähe",
+        RefusalReason.LadderRaised => "Erst die Drehleiter abbauen",
+        RefusalReason.VehicleMoving => "Das Fahrzeug fährt noch",
+        RefusalReason.VehicleFull => "Alle Plätze sind besetzt",
+        RefusalReason.VehicleLeft => "Das Fahrzeug ist schon abgefahren",
+        RefusalReason.NoLadder => "Dieses Fahrzeug hat keine Drehleiter",
+        RefusalReason.NoBuildingInReach => "Kein Gebäude in Reichweite der Leiter",
+        RefusalReason.UnitAboard => "Sitzt im Fahrzeug, erst absitzen",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };
 }

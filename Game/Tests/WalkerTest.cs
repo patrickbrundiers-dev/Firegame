@@ -36,14 +36,16 @@ public partial class WalkerTest : Node3D
         CityLayout layout = StarterDistrict.Create();
         Node3D city = GreyboxCityBuilder.Build(layout);
         AddChild(city);
-        WalkableArea.Bake(city);
+        var walkable = new WalkableArea();
+        AddChild(walkable);
+        walkable.Build(city);
         var walker = new PersonWalker
         {
             Position = layout.Roads.PositionOf(layout.Station.RoadNodeId).ToWorld(),
             MetersPerSecond = 40
         };
         AddChild(walker);
-        await WalkableArea.WaitUntilReady(this);
+        await walkable.WaitUntilReady();
 
         Building station = layout.Buildings.Single(b => b.Id == layout.Station.BuildingId);
         Vector3 behindStation = station.Center.ToWorld() + Vector3.Left * ((float)station.Width / 2 + 3);

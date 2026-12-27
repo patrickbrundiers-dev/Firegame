@@ -44,7 +44,7 @@ jobs:
       - run: '"$GODOT" --path Game --headless --import'
       - name: Integrationstests
         run: |
-          for test in WalkerTest ControlTest; do
+          for test in WalkerTest ControlTest VehicleTest; do
             timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn"
           done
       - name: Windows-Build

@@ -1,16 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application;
 using FireCommand.Application.CameraControl;
-using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Game.Units;
+using FireCommand.Game.Vehicles;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
 
 /// <summary>
-/// Übersetzt Mausklicks in Auswahl und Bewegungsaufträge und zeichnet den Auswahlrahmen.
+/// Übersetzt Mausklicks und Tasten in Auswahl und Befehle und zeichnet den Auswahlrahmen.
 /// Funktioniert auch während der Pause.
 /// </summary>
 public partial class UnitCommandInput : Control
@@ -22,25 +23,27 @@ public partial class UnitCommandInput : Control
     private static readonly Color FrameColor = new(0.15f, 1f, 0.25f);
 
     private IReadOnlyCollection<FirefighterNode> _units;
-    private UnitSelection _selection;
-    private OrderService _orders;
+    private IReadOnlyCollection<VehicleNode> _vehicles;
+    private TacticalCommands _commands;
     private StrategyCamera _strategyCamera;
     private Vector2? _dragStart;
     private Vector2 _dragEnd;
     private bool _dragging;
 
     public void Initialize(
-        IReadOnlyCollection<FirefighterNode> units, UnitSelection selection,
-        OrderService orders, StrategyCamera strategyCamera)
+        IReadOnlyCollection<FirefighterNode> units, IReadOnlyCollection<VehicleNode> vehicles,
+        TacticalCommands commands, StrategyCamera strategyCamera)
     {
         _units = units;
-        _selection = selection;
-        _orders = orders;
+        _vehicles = vehicles;
+        _commands = commands;
         _strategyCamera = strategyCamera;
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
+
+    private UnitSelection Selection => _commands.Selection;
 
     public override void _UnhandledInput(InputEvent input)
     {
@@ -50,7 +53,7 @@ public partial class UnitCommandInput : Control
                 HandleLeftButton(left);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } right:
-                IssueMove(right.Position);
+                CommandAt(right.Position);
                 break;
             case InputEventMouseMotion motion when _dragStart is { } start:
                 _dragEnd = motion.Position;
@@ -58,10 +61,16 @@ public partial class UnitCommandInput : Control
                 QueueRedraw();
                 break;
             case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }:
-                _selection.Set(Array.Empty<string>());
+                Selection.Set(Array.Empty<string>());
                 break;
             case InputEventKey { Pressed: true, Echo: false, Keycode: Key.X }:
-                _orders.Cancel(_selection.UnitIds);
+                _commands.Cancel();
+                break;
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.V }:
+                _commands.Leave();
+                break;
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.L }:
+                _commands.ToggleLadder();
                 break;
         }
     }
@@ -83,7 +92,7 @@ public partial class UnitCommandInput : Control
             _dragStart = button.Position;
             _dragEnd = button.Position;
             _dragging = false;
-            if (button.DoubleClick && UnitAt(button.Position) is { } focused)
+            if (button.DoubleClick && NodeAt(button.Position) is { } focused)
                 _strategyCamera.LookAt(focused.GlobalPosition.ToMap());
             return;
         }
@@ -103,33 +112,55 @@ public partial class UnitCommandInput : Control
 
     private void SelectAt(Vector2 position, bool extend)
     {
-        FirefighterNode unit = UnitAt(position);
+        string id = NodeAt(position) switch
+        {
+            FirefighterNode unit => unit.Unit.Id,
+            VehicleNode vehicle => vehicle.Vehicle.Id,
+            _ => null
+        };
         if (extend)
         {
-            if (unit != null)
-                _selection.Toggle(unit.Unit.Id);
+            if (id != null)
+                Selection.Toggle(id);
             return;
         }
 
-        _selection.Set(unit == null ? Array.Empty<string>() : new[] { unit.Unit.Id });
+        Selection.Set(id == null ? Array.Empty<string>() : new[] { id });
     }
 
     private void SelectInside(Rect2 frame, bool extend)
     {
-        IEnumerable<string> inside = _units
-            .Where(unit => ScreenPosition(unit) is { } position && frame.HasPoint(position))
-            .Select(unit => unit.Unit.Id);
+        // Fahrzeuge nur, wenn keine Einsatzkräfte im Rahmen sind. Sonst führe das Fahrzeug beim nächsten Klick mit.
+        List<string> inside = _units
+            .Where(unit => unit.Visible && ScreenPosition(unit) is { } position && frame.HasPoint(position))
+            .Select(unit => unit.Unit.Id)
+            .ToList();
+        if (inside.Count == 0)
+        {
+            inside = _vehicles
+                .Where(vehicle => ScreenPosition(vehicle) is { } position && frame.HasPoint(position))
+                .Select(vehicle => vehicle.Vehicle.Id)
+                .ToList();
+        }
+
         if (extend)
-            _selection.Add(inside);
+            Selection.Add(inside);
         else
-            _selection.Set(inside);
+            Selection.Set(inside);
     }
 
-    private void IssueMove(Vector2 screenPosition)
+    private void CommandAt(Vector2 screenPosition)
     {
-        if (_selection.UnitIds.Count > 0 && GroundPointAt(screenPosition) is { } target)
-            _orders.Move(_selection.UnitIds, target.ToMap());
+        if (Selection.UnitIds.Count == 0 || HitAt(screenPosition) is not { } hit)
+            return;
+
+        if (hit.Vehicle != null)
+            _commands.Board(hit.Vehicle.Vehicle.Id);
+        else
+            _commands.Move(hit.Position.ToMap());
     }
+
+    private Node3D NodeAt(Vector2 position) => (Node3D)UnitAt(position) ?? HitAt(position)?.Vehicle;
 
     private FirefighterNode UnitAt(Vector2 position)
     {
@@ -137,7 +168,7 @@ public partial class UnitCommandInput : Control
         float nearestDistance = float.MaxValue;
         foreach (FirefighterNode unit in _units)
         {
-            if (ScreenPosition(unit) is not { } center)
+            if (!unit.Visible || ScreenPosition(unit) is not { } center)
                 continue;
 
             float distance = center.DistanceTo(position);
@@ -152,20 +183,23 @@ public partial class UnitCommandInput : Control
         return nearest;
     }
 
-    private Vector2? ScreenPosition(FirefighterNode unit)
+    private Vector2? ScreenPosition(Node3D unit)
     {
         Camera3D camera = GetViewport().GetCamera3D();
         Vector3 center = unit.GlobalPosition + Vector3.Up * UnitCenterHeight;
         return camera.IsPositionBehind(center) ? null : camera.UnprojectPosition(center);
     }
 
-    private Vector3? GroundPointAt(Vector2 screenPosition)
+    private (Vector3 Position, VehicleNode Vehicle)? HitAt(Vector2 screenPosition)
     {
         Camera3D camera = GetViewport().GetCamera3D();
         Vector3 from = camera.ProjectRayOrigin(screenPosition);
         Vector3 to = from + camera.ProjectRayNormal(screenPosition) * camera.Far;
         var hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, to));
-        return hit.Count > 0 ? hit["position"].AsVector3() : null;
+        if (hit.Count == 0)
+            return null;
+
+        return (hit["position"].AsVector3(), hit["collider"].AsGodotObject() as VehicleNode);
     }
 
     private static Rect2 FrameBetween(Vector2 a, Vector2 b) => new Rect2(a, b - a).Abs();

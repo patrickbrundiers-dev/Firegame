@@ -27,7 +27,7 @@ public partial class ControlTest : Node
         {
             _scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
             AddChild(_scene);
-            await WalkableArea.WaitUntilReady(_scene);
+            await _scene.Walkable.WaitUntilReady();
             await Frames(2);
 
             await SelectWithMouse();
@@ -61,16 +61,16 @@ public partial class ControlTest : Node
         var topLeft = new Vector2(positions.Min(p => p.X) - 20, positions.Min(p => p.Y) - 20);
         var bottomRight = new Vector2(positions.Max(p => p.X) + 20, positions.Max(p => p.Y) + 20);
         await Drag(bottomRight, topLeft);
-        Check(_scene.Selection.UnitIds.Count == 6, "Rahmen wählt alle, auch rückwärts gezogen");
+        Check(_scene.Commands.Selection.UnitIds.Count == 6, "Rahmen wählt alle, auch rückwärts gezogen");
 
         _scene.StrategyCamera.Rotate(90);
         await Frames(2);
-        Check(_scene.Selection.UnitIds.Count == 6, "Auswahl bleibt bei Kamerabewegung erhalten");
+        Check(_scene.Commands.Selection.UnitIds.Count == 6, "Auswahl bleibt bei Kamerabewegung erhalten");
         _scene.StrategyCamera.Rotate(-90);
         await Frames(2);
 
         await Click(topLeft - new Vector2(60, 0));
-        Check(_scene.Selection.UnitIds.Count == 0, "Klick ins Leere hebt die Auswahl auf");
+        Check(_scene.Commands.Selection.UnitIds.Count == 0, "Klick ins Leere hebt die Auswahl auf");
 
         _scene.StrategyCamera.Pan(5, 5);
         await Frames(2);
@@ -88,7 +88,7 @@ public partial class ControlTest : Node
 
     private async Task MoveGroupAndPause()
     {
-        _scene.Selection.Set(_scene.Units.Keys);
+        _scene.Commands.Selection.Set(_scene.Units.Keys);
         MapPoint target = _scene.Units["unit.01"].GlobalPosition.ToMap();
         target = new MapPoint(target.X + 6, target.Z + 6);
 
@@ -111,8 +111,8 @@ public partial class ControlTest : Node
 
     private async Task CancelWithKey()
     {
-        _scene.Selection.Set(new[] { "unit.01" });
-        _scene.Orders.Move(_scene.Selection.UnitIds, new MapPoint(50, 67));
+        _scene.Commands.Selection.Set(new[] { "unit.01" });
+        _scene.Commands.CrewOrders.Move(_scene.Commands.Selection.UnitIds, new MapPoint(50, 67));
         await Frames(10);
         await Press(Key.X);
         Vector3 stopped = _scene.Units["unit.01"].GlobalPosition;
@@ -124,7 +124,7 @@ public partial class ControlTest : Node
     private async Task ReportUnreachableTarget()
     {
         Building station = _scene.Layout.Buildings.Single(b => b.Id == _scene.Layout.Station.BuildingId);
-        _scene.Orders.Move(new[] { "unit.02" }, station.Center);
+        _scene.Commands.CrewOrders.Move(new[] { "unit.02" }, station.Center);
         Check(Status("unit.02") == OrderStatus.Blocked, "Unerreichbares Ziel wird sofort gemeldet");
         Check(await Until(() => Status("unit.02") == OrderStatus.Failed), "Nach begrenzten Versuchen endet der Auftrag");
     }
@@ -134,7 +134,7 @@ public partial class ControlTest : Node
         FirefighterNode unit = _scene.Units["unit.03"];
         MapPoint start = unit.GlobalPosition.ToMap();
         var target = new MapPoint(start.X, start.Z - 25);
-        _scene.Orders.Move(new[] { "unit.03" }, target);
+        _scene.Commands.CrewOrders.Move(new[] { "unit.03" }, target);
         await Frames(10);
 
         Node3D fence = CreateFenceAround(target.ToWorld());
@@ -150,10 +150,11 @@ public partial class ControlTest : Node
 
     private async Task RebuildWalkableArea()
     {
-        _scene.City.RemoveChild(_scene.Walkable);
-        _scene.Walkable.Free();
-        _scene.Walkable = WalkableArea.Bake(_scene.City);
-        await Frames(1);
+        // Der Test läuft schneller als Echtzeit. Ohne Pause wäre die Figur vor dem Ende der Berechnung am Ziel.
+        GetTree().Paused = true;
+        _scene.Walkable.Build(_scene.City);
+        await _scene.Walkable.WaitUntilReady();
+        GetTree().Paused = false;
     }
 
     private static Node3D CreateFenceAround(Vector3 center)
@@ -170,9 +171,9 @@ public partial class ControlTest : Node
         return fence;
     }
 
-    private OrderStatus? Status(string unitId) => _scene.Orders.LatestOrderOf(unitId)?.Status;
+    private OrderStatus? Status(string unitId) => _scene.Commands.CrewOrders.LatestOrderOf(unitId)?.Status;
 
-    private bool IsSelected(params string[] unitIds) => _scene.Selection.UnitIds.SequenceEqual(unitIds);
+    private bool IsSelected(params string[] unitIds) => _scene.Commands.Selection.UnitIds.SequenceEqual(unitIds);
 
     private Vector2 ScreenOf(string unitId) => ScreenOf(_scene.Units[unitId].GlobalPosition + Vector3.Up * 0.9f);
 

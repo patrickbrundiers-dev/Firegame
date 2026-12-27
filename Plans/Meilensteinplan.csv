@@ -1,8 +1,8 @@
 ID,Phase,Schwerpunkt,Ergebnis,Abnahmekriterium,Status
 M0,Projektfundament,Repository und Architektur,Dokumentation und Testskelett,Projektbericht geprüft,Abgeschlossen
 M1,3D-Welt,Karte Kamera Navigation,Begehbare Greybox-Szene,Kamera und Navigation funktionieren,Abgeschlossen
-M2,Steuerung,Auswahl Gruppen Befehle,Direkt steuerbare Einsatzkräfte,Einheiten reagieren zuverlässig,Zur Abnahme
-M3,Fahrzeuge,HLF und DLK,Fahrzeuge mit Straßenrouting,Fahrzeuge erreichen Einsatzort,Offen
+M2,Steuerung,Auswahl Gruppen Befehle,Direkt steuerbare Einsatzkräfte,Einheiten reagieren zuverlässig,Abgeschlossen
+M3,Fahrzeuge,HLF und DLK,Fahrzeuge mit Straßenrouting,Fahrzeuge erreichen Einsatzort,Zur Abnahme
 M4,Vertical Slice,Echter Brandeinsatz,Vollständiger Einsatzablauf,Einsatz ohne Debug-Eingriff spielbar,Offen
 M5,Management,Wache Personal Finanzen,Management-Grundsystem,Save/Load und Verfügbarkeiten korrekt,Offen
 M6,Weltwachstum,Weitere Stadtteile und Einsätze,Erweiterbares Gebiet,Neue Module integrierbar,Offen

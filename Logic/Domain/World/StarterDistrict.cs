@@ -11,6 +11,10 @@ namespace FireCommand.Domain.World
         private const double NorthRoad = 22;
         private const double SouthRoad = -56;
 
+        /// <summary>Stellplätze vor der Wache.</summary>
+        public const string Bay1 = "road.station-bay-1";
+        public const string Bay2 = "road.station-bay-2";
+
         public static CityLayout Create()
         {
             var buildings = new[]
@@ -65,12 +69,20 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.edge-south-e", new MapPoint(EastRoad, -107));
 
             roads.AddNode("road.station-01", new MapPoint(WestRoad, -17));
+            roads.AddNode("road.station-exit-1", new MapPoint(WestRoad, -11));
+            roads.AddNode("road.station-exit-2", new MapPoint(WestRoad, -23));
+            roads.AddNode(Bay1, new MapPoint(-73, -11));
+            roads.AddNode(Bay2, new MapPoint(-73, -23));
             roads.AddNode("road.apartments-01", new MapPoint(EastRoad, 67));
             roads.AddNode("road.commercial-01", new MapPoint(EastRoad, -17));
 
             roads.Connect("road.edge-north-w", "road.crossing-nw");
-            roads.Connect("road.crossing-nw", "road.station-01");
-            roads.Connect("road.station-01", "road.crossing-sw");
+            roads.Connect("road.crossing-nw", "road.station-exit-1");
+            roads.Connect("road.station-exit-1", "road.station-01");
+            roads.Connect("road.station-01", "road.station-exit-2");
+            roads.Connect("road.station-exit-2", "road.crossing-sw");
+            roads.Connect("road.station-exit-1", Bay1, isDriveway: true);
+            roads.Connect("road.station-exit-2", Bay2, isDriveway: true);
             roads.Connect("road.crossing-sw", "road.edge-south-w");
 
             roads.Connect("road.edge-north-e", "road.apartments-01");

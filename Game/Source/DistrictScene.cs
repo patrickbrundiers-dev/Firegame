@@ -1,34 +1,43 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application;
 using FireCommand.Application.CameraControl;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
+using FireCommand.Application.Vehicles;
 using FireCommand.Core;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
+using FireCommand.Game.Vehicles;
 using Godot;
 
 namespace FireCommand.Game;
 
-/// <summary>Setzt die spielbare Testszene zusammen: Stadtgebiet, Kamera, Einsatzkräfte und Anzeige.</summary>
+/// <summary>Setzt die spielbare Testszene zusammen: Stadtgebiet, Kamera, Einsatzkräfte, Fahrzeuge und Anzeige.</summary>
 public partial class DistrictScene : Node3D
 {
     private const double SimulationStep = 0.1;
     private const int MaxStepsPerFrame = 10;
+    private const double BayHeading = 90;
+
+    /// <summary>Aufstellplatz der Mannschaft zwischen den beiden Fahrzeugen vor der Wache.</summary>
+    private static readonly MapPoint CrewStart = new(-70, -17);
 
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
+    private readonly CommandFeedback _feedback = new();
+    private List<string> _parkedVehicles = new();
 
     public CityLayout Layout { get; private set; }
     public Node3D City { get; private set; }
-    public NavigationRegion3D Walkable { get; set; }
+    public WalkableArea Walkable { get; private set; }
     public StrategyCamera StrategyCamera { get; private set; }
-    public UnitSelection Selection { get; private set; }
-    public OrderService Orders { get; private set; }
+    public TacticalCommands Commands { get; private set; }
     public IReadOnlyDictionary<string, FirefighterNode> Units { get; private set; }
+    public IReadOnlyDictionary<string, VehicleNode> Vehicles { get; private set; }
 
     public override void _Ready()
     {
@@ -36,19 +45,23 @@ public partial class DistrictScene : Node3D
         Layout = StarterDistrict.Create();
         City = GreyboxCityBuilder.Build(Layout);
         AddChild(City);
-        Walkable = WalkableArea.Bake(City);
         AddLight();
 
-        MapPoint start = Layout.Roads.PositionOf(Layout.Station.RoadNodeId);
         StrategyCamera = new StrategyCamera(Layout.Width, Layout.Depth, 15, 160);
-        StrategyCamera.LookAt(start);
+        StrategyCamera.LookAt(CrewStart);
         StrategyCamera.Zoom(14);
         var view = new StrategyCameraController { Name = "Kamera" };
         AddChild(view);
         view.Initialize(StrategyCamera);
 
-        CreateUnits(start);
+        CreateUnits();
+        CreateCommands();
         CreateInterface();
+
+        Walkable = new WalkableArea { Name = "BegehbareFlaeche" };
+        AddChild(Walkable);
+        Walkable.Build(City);
+        UpdateObstacles();
         GD.Print("Testszene bereit");
 
         if (ScreenshotTour.RequestedPath() is { } path)
@@ -57,8 +70,22 @@ public partial class DistrictScene : Node3D
 
     public override void _Process(double delta)
     {
+        // In der Pause ruht auch die Physik. Fahrzeugkörper dürfen dann nicht gesetzt werden.
         _clock.IsPaused = GetTree().Paused;
-        _clock.Advance(delta, _ => Orders.Tick(SimulationStep));
+        if (_clock.IsPaused)
+            return;
+
+        _clock.Advance(delta, _ => Commands.Tick(SimulationStep));
+
+        foreach ((string id, VehicleNode node) in Vehicles)
+        {
+            node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction);
+            node.ShowBeacons(Commands.Traffic.IsMoving(id), _clock.ElapsedSeconds);
+            double ladder = Commands.Ladders.ProgressOf(id);
+            node.ShowLadder(ladder, ladder > 0 ? Commands.Ladders.TargetOf(id) : default);
+        }
+
+        UpdateObstacles();
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -67,10 +94,10 @@ public partial class DistrictScene : Node3D
             GetTree().Paused = !GetTree().Paused;
     }
 
-    private void CreateUnits(MapPoint start)
+    private void CreateUnits()
     {
         IReadOnlyList<Firefighter> members = StarterCrew.Members;
-        IReadOnlyList<MapPoint> places = Formation.Around(start, members.Count);
+        IReadOnlyList<MapPoint> places = Formation.Around(CrewStart, members.Count);
         var units = new Dictionary<string, FirefighterNode>();
         for (int i = 0; i < members.Count; i++)
         {
@@ -80,31 +107,84 @@ public partial class DistrictScene : Node3D
         }
 
         Units = units;
-        Orders = new OrderService(new UnitNavigator(units));
-        Selection = new UnitSelection(units.Keys);
-        Selection.Changed += () =>
+    }
+
+    private void CreateCommands()
+    {
+        var traffic = new RoadTraffic(Layout.Roads);
+        traffic.Add(StarterFleet.Engine, StarterDistrict.Bay1, BayHeading);
+        traffic.Add(StarterFleet.Ladder, StarterDistrict.Bay2, BayHeading);
+
+        Vehicles = traffic.Vehicles.ToDictionary(vehicle => vehicle.Id, VehicleNode.Create);
+        foreach (VehicleNode node in Vehicles.Values)
+            AddChild(node);
+
+        var world = new CrewWorld(Units);
+        var crewOrders = new OrderService(world);
+        var crew = new CrewService(crewOrders, traffic, world, _feedback);
+        var ladders = new LadderService(Layout, traffic, crew, _feedback);
+        var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
+        Commands = new TacticalCommands(
+            selection, crewOrders, new OrderService(traffic), traffic, crew, ladders, _feedback);
+
+        selection.Changed += () =>
         {
-            foreach ((string id, FirefighterNode node) in units)
-                node.IsSelected = Selection.Contains(id);
+            foreach ((string id, FirefighterNode node) in Units)
+                node.IsSelected = selection.Contains(id);
+            foreach ((string id, VehicleNode node) in Vehicles)
+                node.IsSelected = selection.Contains(id);
         };
     }
 
     private void CreateInterface()
     {
-        List<FirefighterNode> nodes = Units.Values.ToList();
         var paths = new OrderPathView { Name = "Wege" };
         AddChild(paths);
-        paths.Initialize(nodes, Selection);
+        paths.Initialize(SelectedPaths);
 
         var inputLayer = new CanvasLayer { Layer = 0 };
         AddChild(inputLayer);
         var input = new UnitCommandInput { Name = "Eingabe" };
         inputLayer.AddChild(input);
-        input.Initialize(nodes, Selection, Orders, StrategyCamera);
+        input.Initialize(Units.Values.ToList(), Vehicles.Values.ToList(), Commands, StrategyCamera);
 
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StarterCrew.Squads, StarterCrew.Members, Selection, Orders);
+        hud.Initialize(StarterCrew.Squads, StarterCrew.Members, Commands, _feedback);
+    }
+
+    private IEnumerable<List<Vector3>> SelectedPaths()
+    {
+        foreach (string id in Commands.Selection.UnitIds)
+        {
+            yield return Units.TryGetValue(id, out FirefighterNode unit)
+                ? unit.RemainingPath.Prepend(unit.GlobalPosition).ToList()
+                : Commands.Traffic.RemainingPath(id).Select(p => p.ToWorld()).Prepend(Vehicles[id].GlobalPosition).ToList();
+        }
+    }
+
+    /// <summary>Stehende Fahrzeuge versperren Personen den Weg, fahrende nicht.</summary>
+    private void UpdateObstacles()
+    {
+        List<string> parked = Vehicles.Keys.Where(id => !Commands.Traffic.IsMoving(id)).ToList();
+        if (parked.SequenceEqual(_parkedVehicles))
+            return;
+
+        _parkedVehicles = parked;
+        Walkable.SetObstacles(parked.Select(OutlineOf));
+    }
+
+    private Vector3[] OutlineOf(string vehicleId)
+    {
+        VehicleType type = Commands.Traffic.VehicleOf(vehicleId).Type;
+        VehiclePose pose = Commands.Traffic.PoseOf(vehicleId);
+        double front = type.Length / 2;
+        double side = type.Width / 2;
+        return new[]
+        {
+            pose.Local(front, -side).ToWorld(), pose.Local(front, side).ToWorld(),
+            pose.Local(-front, side).ToWorld(), pose.Local(-front, -side).ToWorld()
+        };
     }
 
     private void AddLight()

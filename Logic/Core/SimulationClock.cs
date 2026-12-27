@@ -34,6 +34,9 @@ namespace FireCommand.Core
         /// <summary>Vergangene Simulationszeit in Sekunden.</summary>
         public double ElapsedSeconds => Tick * _stepSeconds;
 
+        /// <summary>Anteil des angebrochenen nächsten Schritts von 0 bis 1, zum Glätten der Darstellung.</summary>
+        public double StepFraction => Math.Min(1, _accumulatedSeconds / _stepSeconds);
+
         /// <summary>Während der Pause verstreicht keine Simulationszeit.</summary>
         public bool IsPaused { get; set; }
 

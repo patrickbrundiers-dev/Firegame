@@ -1,6 +1,13 @@
 # Changelog
 
-## Phase 2 – Auswahl und direkte Befehle (zur Abnahme)
+## Phase 3 – Fahrzeuge (zur Abnahme)
+- HLF 20 und DLK 23/12 fahren über das Straßennetz, halten Abstand und parken am rechten Rand.
+- Ein- und Absitzen der Einsatzkräfte mit begrenzten Sitzplätzen.
+- Drehleiter lässt sich am Gebäude auf- und abbauen.
+- Abgelehnte Befehle nennen dem Spieler den Grund.
+- Stehende Fahrzeuge versperren Einsatzkräften den Weg.
+
+## Phase 2 – Auswahl und direkte Befehle
 - Sechs steuerbare Einsatzkräfte in drei Trupps ersetzen die Testfigur.
 - Auswahl per Klick, Strg+Klick, Rahmen und Truppliste.
 - Bewegungsaufträge mit Status, Formation, Abbruch, Blockademeldung und begrenzten neuen Versuchen.

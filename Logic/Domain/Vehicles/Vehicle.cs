@@ -1,0 +1,39 @@
+namespace FireCommand.Domain.Vehicles
+{
+    /// <summary>Technische Daten eines Fahrzeugtyps. Maße in Metern, Geschwindigkeit in Metern pro Sekunde.</summary>
+    public sealed class VehicleType
+    {
+        public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0)
+        {
+            Name = name;
+            Seats = seats;
+            MaxSpeed = maxSpeed;
+            Length = length;
+            Width = width;
+            LadderReach = ladderReach;
+        }
+
+        public string Name { get; }
+        public int Seats { get; }
+        public double MaxSpeed { get; }
+        public double Length { get; }
+        public double Width { get; }
+
+        /// <summary>Waagerechte Reichweite der Drehleiter, 0 ohne Leiter.</summary>
+        public double LadderReach { get; }
+
+        public bool HasLadder => LadderReach > 0;
+    }
+
+    public sealed class Vehicle
+    {
+        public Vehicle(string id, VehicleType type)
+        {
+            Id = id;
+            Type = type;
+        }
+
+        public string Id { get; }
+        public VehicleType Type { get; }
+    }
+}

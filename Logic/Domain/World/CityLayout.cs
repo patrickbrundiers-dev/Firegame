@@ -79,6 +79,10 @@ namespace FireCommand.Domain.World
         public double Width { get; }
         public double Depth { get; }
         public double RoadWidth { get; }
+
+        /// <summary>Breite schmaler Zufahrten.</summary>
+        public double DrivewayWidth => 5;
+
         public RoadGraph Roads { get; }
         public IReadOnlyList<Building> Buildings { get; }
         public IReadOnlyList<Hydrant> Hydrants { get; }

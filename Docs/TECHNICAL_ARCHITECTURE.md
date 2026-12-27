@@ -48,7 +48,7 @@ Visual Effects dürfen den Simulationszustand nicht bestimmen. Ein Feuer-Partike
 Zentrale, kontrollierte Simulationsuhr. Kritische Simulationen laufen in definierten Intervallen und nicht abhängig von Framerate. Zufallsquellen seedbar für reproduzierbare Tests.
 
 ## Navigation
-Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung.
+Personen- und Fahrzeugnavigation getrennt behandeln. NavMesh ist nicht automatisch ein vollständiges Fahrzeugstraßennetz. Für Fahrzeuge zunächst Straßengraph/Waypoints mit Kreuzungs- und Abbiegelogik prüfen; keine unkontrollierte NavMesh-Fahrzeuglösung. Umgesetzt in `Logic/Application/Vehicles/RoadTraffic.cs`; stehende Fahrzeuge sind Hindernisse im NavMesh der Personen.
 
 ## Persistenz
 Spielstände lokal und versioniert. Save DTOs getrennt von Godot-Knoten und Ressourcen. Fehlerhafte/ältere Spielstände sicher erkennen; Migrationen dokumentieren. Autosave erst nach stabilem Save/Load-Kern.

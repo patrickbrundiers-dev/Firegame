@@ -41,8 +41,8 @@ namespace FireCommand.Domain.Tests
                     MapPoint a = _layout.Roads.PositionOf(segment.FromId);
                     MapPoint b = _layout.Roads.PositionOf(segment.ToId);
                     var center = new MapPoint((a.X + b.X) / 2, (a.Z + b.Z) / 2);
-                    bool overlaps = Overlaps(building, center,
-                        Math.Abs(a.X - b.X) + _layout.RoadWidth, Math.Abs(a.Z - b.Z) + _layout.RoadWidth);
+                    double width = segment.IsDriveway ? _layout.DrivewayWidth : _layout.RoadWidth;
+                    bool overlaps = Overlaps(building, center, Math.Abs(a.X - b.X) + width, Math.Abs(a.Z - b.Z) + width);
                     Assert.That(overlaps, Is.False, $"{building.Id} / {segment.FromId}");
                 }
 

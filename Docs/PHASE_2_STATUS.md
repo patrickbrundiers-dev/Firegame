@@ -1,6 +1,6 @@
 # PHASE 2 – STATUS
 
-Stand: 27.12.2026, zur Abnahme.
+Stand: 27.12.2026, abgenommen.
 
 ![Auswahl](Images/phase-2-auswahl.png)
 ![Gruppe unterwegs](Images/phase-2-unterwegs.png)

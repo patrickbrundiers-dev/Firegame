@@ -32,7 +32,8 @@ namespace FireCommand.Domain.World
             _neighbours.Add(id, new List<string>());
         }
 
-        public void Connect(string fromId, string toId)
+        /// <param name="isDriveway">Schmale Zufahrt statt zweispuriger Straße.</param>
+        public void Connect(string fromId, string toId, bool isDriveway = false)
         {
             RequireNode(fromId, nameof(fromId));
             RequireNode(toId, nameof(toId));
@@ -43,7 +44,7 @@ namespace FireCommand.Domain.World
 
             _neighbours[fromId].Add(toId);
             _neighbours[toId].Add(fromId);
-            _segments.Add(new RoadSegment(fromId, toId));
+            _segments.Add(new RoadSegment(fromId, toId, isDriveway));
         }
 
         /// <summary>
@@ -87,6 +88,87 @@ namespace FireCommand.Domain.World
             return NoRoute;
         }
 
+        public double LengthOf(RoadSegment segment) => _nodes[segment.FromId].DistanceTo(_nodes[segment.ToId]);
+
+        public MapPoint PointAt(RoadPosition position)
+        {
+            MapPoint from = _nodes[position.Segment.FromId];
+            MapPoint to = _nodes[position.Segment.ToId];
+            double share = position.Meters / LengthOf(position.Segment);
+            return new MapPoint(from.X + (to.X - from.X) * share, from.Z + (to.Z - from.Z) * share);
+        }
+
+        /// <summary>Stelle im Straßennetz, die dem Punkt am nächsten liegt.</summary>
+        public RoadPosition NearestTo(MapPoint point)
+        {
+            if (_segments.Count == 0)
+                throw new InvalidOperationException("Das Straßennetz ist leer.");
+
+            RoadPosition nearest = default;
+            double nearestDistance = double.MaxValue;
+            foreach (RoadSegment segment in _segments)
+            {
+                MapPoint from = _nodes[segment.FromId];
+                MapPoint to = _nodes[segment.ToId];
+                double length = LengthOf(segment);
+                double along = ((point.X - from.X) * (to.X - from.X) + (point.Z - from.Z) * (to.Z - from.Z)) / length;
+                var position = new RoadPosition(segment, Math.Clamp(along, 0, length));
+                double distance = PointAt(position).DistanceTo(point);
+                if (distance < nearestDistance)
+                {
+                    nearest = position;
+                    nearestDistance = distance;
+                }
+            }
+
+            return nearest;
+        }
+
+        /// <summary>Kürzeste Fahrstrecke zwischen zwei Stellen. Leer, wenn keine Verbindung besteht.</summary>
+        public IReadOnlyList<RoadLeg> FindPath(RoadPosition from, RoadPosition to)
+        {
+            MapPoint start = PointAt(from);
+            MapPoint end = PointAt(to);
+            if (from.Segment.Equals(to.Segment))
+                return new[] { new RoadLeg(start, end, from.Segment.IsDriveway) };
+
+            List<RoadLeg> shortest = null;
+            double shortestLength = double.MaxValue;
+            foreach (string first in new[] { from.Segment.FromId, from.Segment.ToId })
+            {
+                foreach (string last in new[] { to.Segment.FromId, to.Segment.ToId })
+                {
+                    IReadOnlyList<string> route = FindRoute(first, last);
+                    if (route.Count == 0)
+                        continue;
+
+                    var legs = new List<RoadLeg> { new RoadLeg(start, _nodes[first], from.Segment.IsDriveway) };
+                    for (int i = 1; i < route.Count; i++)
+                        legs.Add(new RoadLeg(_nodes[route[i - 1]], _nodes[route[i]], SegmentBetween(route[i - 1], route[i]).IsDriveway));
+                    legs.Add(new RoadLeg(_nodes[last], end, to.Segment.IsDriveway));
+
+                    double length = 0;
+                    foreach (RoadLeg leg in legs)
+                        length += leg.Length;
+                    if (length < shortestLength)
+                    {
+                        shortest = legs;
+                        shortestLength = length;
+                    }
+                }
+            }
+
+            if (shortest == null)
+                return Array.Empty<RoadLeg>();
+            shortest.RemoveAll(leg => leg.Length < 0.01);
+            return shortest;
+        }
+
+        private RoadSegment SegmentBetween(string a, string b)
+        {
+            return _segments.Find(s => (s.FromId == a && s.ToId == b) || (s.FromId == b && s.ToId == a));
+        }
+
         private static IReadOnlyList<string> BuildRoute(
             Dictionary<string, string> previous, string fromId, string toId)
         {
@@ -107,8 +189,9 @@ namespace FireCommand.Domain.World
     /// <summary>Gerader Straßenabschnitt zwischen zwei Knoten.</summary>
     public readonly struct RoadSegment
     {
-        public RoadSegment(string fromId, string toId)
+        public RoadSegment(string fromId, string toId, bool isDriveway)
         {
+            IsDriveway = isDriveway;
             FromId = fromId;
             ToId = toId;
         }
@@ -116,5 +199,40 @@ namespace FireCommand.Domain.World
         public string FromId { get; }
 
         public string ToId { get; }
+
+        public bool IsDriveway { get; }
+    }
+
+    /// <summary>Stelle auf der Mittellinie eines Abschnitts, gemessen in Metern ab dessen Anfang.</summary>
+    public readonly struct RoadPosition
+    {
+        public RoadPosition(RoadSegment segment, double meters)
+        {
+            Segment = segment;
+            Meters = meters;
+        }
+
+        public RoadSegment Segment { get; }
+
+        public double Meters { get; }
+    }
+
+    /// <summary>Gerades Teilstück einer Fahrstrecke in Fahrtrichtung.</summary>
+    public readonly struct RoadLeg
+    {
+        public RoadLeg(MapPoint from, MapPoint to, bool isDriveway)
+        {
+            From = from;
+            To = to;
+            IsDriveway = isDriveway;
+        }
+
+        public MapPoint From { get; }
+
+        public MapPoint To { get; }
+
+        public bool IsDriveway { get; }
+
+        public double Length => From.DistanceTo(To);
     }
 }

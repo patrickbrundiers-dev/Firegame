@@ -1,17 +1,65 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 
 namespace FireCommand.Game.Navigation;
 
-/// <summary>Berechnet die begehbare Fläche für Personen aus der Kollisionsgeometrie eines Objekts.</summary>
-public static class WalkableArea
+/// <summary>
+/// Begehbare Fläche für Personen, berechnet aus der Kollisionsgeometrie der Stadt und den stehenden Fahrzeugen.
+/// Die Berechnung läuft im Hintergrund. Bis sie fertig ist, gilt die vorherige Fläche.
+/// </summary>
+public partial class WalkableArea : NavigationRegion3D
 {
-    private const int MaxFramesUntilReady = 120;
+    private const int FramesUntilMapUpdated = 3;
+    private const ulong TimeoutMilliseconds = 20_000;
+    private const float ObstacleHeight = 3f;
 
-    /// <summary>Fügt die Fläche zu <paramref name="source"/> hinzu, das bereits im Szenenbaum sein muss.</summary>
-    public static NavigationRegion3D Bake(Node3D source)
+    private Node3D _source;
+    private List<Vector3[]> _obstacles = new();
+    private bool _isBaking;
+    private bool _isOutdated;
+
+    /// <summary>Berechnet die Fläche neu. <paramref name="source"/> muss bereits im Szenenbaum sein.</summary>
+    public void Build(Node3D source)
     {
+        _source = source;
+        _isOutdated = true;
+    }
+
+    /// <summary>Ersetzt die Hindernisse.</summary>
+    /// <param name="outlines">Grundflächen als Eckpunkte in Weltkoordinaten.</param>
+    public void SetObstacles(IEnumerable<Vector3[]> outlines)
+    {
+        _obstacles = new List<Vector3[]>(outlines);
+        _isOutdated = true;
+    }
+
+    /// <summary>Wartet, bis alle Änderungen berechnet und von der Wegsuche übernommen sind.</summary>
+    public async Task WaitUntilReady()
+    {
+        ulong start = Time.GetTicksMsec();
+        while (_isBaking || _isOutdated)
+        {
+            if (Time.GetTicksMsec() - start > TimeoutMilliseconds)
+                throw new TimeoutException("Die begehbare Fläche wurde nicht rechtzeitig bereit.");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        for (int i = 0; i < FramesUntilMapUpdated; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_isOutdated && !_isBaking && _source != null)
+            Bake();
+    }
+
+    private void Bake()
+    {
+        _isBaking = true;
+        _isOutdated = false;
         var mesh = new NavigationMesh
         {
             GeometryParsedGeometryType = NavigationMesh.ParsedGeometryType.StaticColliders,
@@ -23,28 +71,18 @@ public static class WalkableArea
         };
 
         var geometry = new NavigationMeshSourceGeometryData3D();
-        NavigationServer3D.ParseSourceGeometryData(mesh, geometry, source);
-        NavigationServer3D.BakeFromSourceGeometryData(mesh, geometry);
-
-        var region = new NavigationRegion3D { Name = "BegehbareFlaeche", NavigationMesh = mesh };
-        source.AddChild(region);
-        return region;
+        NavigationServer3D.ParseSourceGeometryData(mesh, geometry, _source);
+        foreach (Vector3[] outline in _obstacles)
+            geometry.AddProjectedObstruction(outline, 0, ObstacleHeight, false);
+        NavigationServer3D.BakeFromSourceGeometryDataAsync(mesh, geometry, Callable.From(() => OnBaked(mesh)));
     }
 
-    /// <summary>
-    /// Godot übernimmt eine neue Fläche erst einige Physikschritte später. Vorher gilt jedes Ziel als unerreichbar.
-    /// </summary>
-    public static async Task WaitUntilReady(Node3D node)
+    private void OnBaked(NavigationMesh mesh)
     {
-        Rid map = node.GetWorld3D().NavigationMap;
-        for (int i = 0; i < MaxFramesUntilReady; i++)
-        {
-            if (NavigationServer3D.MapGetIterationId(map) > 0
-                && NavigationServer3D.MapGetClosestPointOwner(map, Vector3.Zero).IsValid)
-                return;
-            await node.ToSignal(node.GetTree(), SceneTree.SignalName.PhysicsFrame);
-        }
+        if (!IsInstanceValid(this))
+            return;
 
-        throw new TimeoutException("Die begehbare Fläche wurde nicht rechtzeitig bereit.");
+        _isBaking = false;
+        NavigationMesh = mesh;
     }
 }

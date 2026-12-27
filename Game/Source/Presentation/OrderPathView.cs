@@ -1,12 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using FireCommand.Application.Selection;
-using FireCommand.Game.Units;
 using Godot;
 
 namespace FireCommand.Game.Presentation;
 
-/// <summary>Zeichnet Weg und Zielpunkt der ausgewählten Einsatzkräfte auf den Boden.</summary>
+/// <summary>Zeichnet Weg und Zielpunkt der Auswahl auf den Boden.</summary>
 public partial class OrderPathView : MeshInstance3D
 {
     private const float LineWidth = 0.18f;
@@ -14,13 +13,12 @@ public partial class OrderPathView : MeshInstance3D
     private const float HeightAboveGround = 0.12f;
 
     private readonly ImmediateMesh _lines = new();
-    private IReadOnlyCollection<FirefighterNode> _units;
-    private UnitSelection _selection;
+    private Func<IEnumerable<List<Vector3>>> _selectedPaths;
 
-    public void Initialize(IReadOnlyCollection<FirefighterNode> units, UnitSelection selection)
+    /// <param name="selectedPaths">Liefert je Auswahl die aktuelle Position und alle weiteren Wegpunkte.</param>
+    public void Initialize(Func<IEnumerable<List<Vector3>>> selectedPaths)
     {
-        _units = units;
-        _selection = selection;
+        _selectedPaths = selectedPaths;
         ProcessMode = ProcessModeEnum.Always;
         CastShadow = ShadowCastingSetting.Off;
         Mesh = _lines;
@@ -35,11 +33,7 @@ public partial class OrderPathView : MeshInstance3D
     public override void _Process(double delta)
     {
         _lines.ClearSurfaces();
-        List<List<Vector3>> paths = _units
-            .Where(unit => _selection.Contains(unit.Unit.Id))
-            .Select(unit => unit.RemainingPath.Prepend(unit.GlobalPosition).ToList())
-            .Where(path => path.Count > 1)
-            .ToList();
+        List<List<Vector3>> paths = _selectedPaths().Where(path => path.Count > 1).ToList();
         if (paths.Count == 0)
             return;
 

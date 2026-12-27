@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FireCommand.Application.Orders;
+using FireCommand.Domain.Vehicles;
+using FireCommand.Domain.World;
+
+namespace FireCommand.Application.Vehicles
+{
+    /// <summary>Lage eines Fahrzeugs. Richtung in Grad, 0 ist Norden, 90 ist Osten.</summary>
+    public readonly struct VehiclePose
+    {
+        public VehiclePose(MapPoint position, double headingDegrees)
+        {
+            Position = position;
+            HeadingDegrees = headingDegrees;
+        }
+
+        public MapPoint Position { get; }
+
+        public double HeadingDegrees { get; }
+
+        /// <summary>Punkt relativ zum Fahrzeug, in Metern nach vorn und nach rechts.</summary>
+        public MapPoint Local(double forward, double right)
+        {
+            double radians = HeadingDegrees * Math.PI / 180;
+            double sin = Math.Sin(radians);
+            double cos = Math.Cos(radians);
+            return new MapPoint(
+                Position.X + sin * forward + cos * right,
+                Position.Z + cos * forward - sin * right);
+        }
+    }
+
+    /// <summary>
+    /// Fährt Fahrzeuge über das Straßennetz zu freien Halteplätzen und hält Abstand zu Vorausfahrenden.
+    /// Unabhängig vom NavMesh der Personen.
+    /// </summary>
+    public sealed class RoadTraffic : IUnitNavigator
+    {
+        public const double MaxDistanceToRoad = 30;
+
+        private const double Acceleration = 3;
+        private const double TurnDegreesPerSecond = 80;
+        private const double SpotSpacing = 2;
+        private const double CrossingClearance = 14;
+        private const double DrivewayClearance = 9;
+        private const double GapBetweenVehicles = 3;
+        private const double SideBySideDistance = 5;
+
+        /// <summary>Lücke zwischen parkenden Fahrzeugen, groß genug zum Vorbeifahren und Einscheren.</summary>
+        private const double ParkingGap = 14;
+        private const double LookAheadMeters = 45;
+        private const double PullOverMeters = 45;
+
+        private readonly RoadGraph _roads;
+        private readonly List<RoadPosition> _spots;
+        private readonly Dictionary<string, Driver> _drivers = new Dictionary<string, Driver>();
+
+        public RoadTraffic(RoadGraph roads)
+        {
+            _roads = roads;
+            _spots = FindSpots(roads);
+        }
+
+        public IEnumerable<Vehicle> Vehicles => _drivers.Values.Select(d => d.Vehicle);
+
+        public void Add(Vehicle vehicle, string roadNodeId, double headingDegrees)
+        {
+            var pose = new VehiclePose(_roads.PositionOf(roadNodeId), headingDegrees);
+            _drivers.Add(vehicle.Id, new Driver(vehicle, pose, _roads.NearestTo(pose.Position).Segment.IsDriveway));
+        }
+
+        public Vehicle VehicleOf(string vehicleId) => _drivers[vehicleId].Vehicle;
+
+        public VehiclePose PoseOf(string vehicleId) => _drivers[vehicleId].Pose;
+
+        /// <summary>Lage vor dem letzten Schritt, zum Glätten der Darstellung.</summary>
+        public VehiclePose PreviousPoseOf(string vehicleId) => _drivers[vehicleId].PreviousPose;
+
+        public bool IsMoving(string vehicleId) => _drivers[vehicleId].IsMoving;
+
+        /// <summary>Noch zu fahrende Wegpunkte.</summary>
+        public IEnumerable<MapPoint> RemainingPath(string vehicleId)
+        {
+            Driver driver = _drivers[vehicleId];
+            return driver.Path.Skip(driver.NextPoint).Select(p => p.Position);
+        }
+
+        public MovementState StateOf(string vehicleId) => _drivers[vehicleId].State;
+
+        /// <summary>Gibt es nahe dem Ziel einen freien Halteplatz?</summary>
+        public bool CanReach(string vehicleId, MapPoint target) => FindSpot(_drivers[vehicleId], target, _ => true) != null;
+
+        /// <summary>Fährt zum freien Halteplatz, der dem Ziel am nächsten liegt.</summary>
+        public bool TryMove(string vehicleId, MapPoint target)
+        {
+            Driver driver = _drivers[vehicleId];
+            if (!(FindSpot(driver, target, _ => true) is RoadPosition spot))
+            {
+                driver.State = MovementState.Blocked;
+                return false;
+            }
+
+            Drive(driver, spot);
+            driver.State = MovementState.Moving;
+            return true;
+        }
+
+        /// <summary>Beendet den Auftrag. Ein fahrendes Fahrzeug hält am nächsten freien Platz voraus.</summary>
+        public void Stop(string vehicleId)
+        {
+            Driver driver = _drivers[vehicleId];
+            driver.State = MovementState.Idle;
+            if (!driver.IsMoving)
+                return;
+
+            double brakingDistance = driver.Speed * driver.Speed / (2 * Acceleration) + driver.Vehicle.Type.Length;
+            MapPoint ahead = driver.Pose.Local(brakingDistance + PullOverMeters / 2, 0);
+            RoadPosition? spot = FindSpot(driver, ahead, p =>
+            {
+                double forward = ForwardDistance(driver.Pose, p);
+                return forward > brakingDistance && forward < PullOverMeters + brakingDistance;
+            });
+
+            // Ohne freien Platz voraus rollt das Fahrzeug bis zum ursprünglichen Ziel.
+            if (spot != null)
+                Drive(driver, spot.Value);
+        }
+
+        public void Advance(double seconds)
+        {
+            foreach (Driver driver in _drivers.Values)
+            {
+                driver.PreviousPose = driver.Pose;
+                if (driver.IsMoving)
+                    Advance(driver, seconds);
+            }
+        }
+
+        private void Drive(Driver driver, RoadPosition spot)
+        {
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(_roads.NearestTo(driver.Pose.Position), spot);
+            driver.Goal = _roads.PointAt(spot);
+            driver.GoalOnDriveway = spot.Segment.IsDriveway;
+            bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
+            driver.Path = alreadyThere ? new List<DrivingPoint>() : DrivingPath.Build(driver.Pose.Position, legs);
+            driver.NextPoint = Math.Min(1, driver.Path.Count);
+        }
+
+        private void Advance(Driver driver, double seconds)
+        {
+            double allowed = Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver));
+            driver.Speed = driver.Speed < allowed
+                ? Math.Min(allowed, driver.Speed + Acceleration * seconds)
+                : allowed;
+
+            double remaining = driver.Speed * seconds;
+            MapPoint position = driver.Pose.Position;
+            double heading = driver.Pose.HeadingDegrees;
+            while (driver.IsMoving)
+            {
+                DrivingPoint next = driver.Path[driver.NextPoint];
+                double distance = position.DistanceTo(next.Position);
+                if (distance > 0.01)
+                {
+                    double course = Course(position, next.Position) + (next.Reverse ? 180 : 0);
+                    heading = TurnTowards(heading, course, TurnDegreesPerSecond * seconds);
+                }
+
+                if (distance > remaining)
+                {
+                    double share = remaining / distance;
+                    position = new MapPoint(
+                        position.X + (next.Position.X - position.X) * share,
+                        position.Z + (next.Position.Z - position.Z) * share);
+                    break;
+                }
+
+                position = next.Position;
+                remaining -= distance;
+                driver.NextPoint++;
+            }
+
+            driver.Pose = new VehiclePose(position, heading);
+            if (driver.IsMoving)
+                return;
+
+            driver.Speed = 0;
+            driver.Path = new List<DrivingPoint>();
+            driver.NextPoint = 0;
+            if (driver.State == MovementState.Moving)
+                driver.State = MovementState.Arrived;
+        }
+
+        /// <summary>Bremst rechtzeitig vor Kurven und dem Ziel, bleibt aber immer schnell genug, um anzukommen.</summary>
+        private static double AllowedSpeed(Driver driver)
+        {
+            double allowed = driver.Vehicle.Type.MaxSpeed;
+            double distance = 0;
+            MapPoint from = driver.Pose.Position;
+            for (int i = driver.NextPoint; i < driver.Path.Count && distance < LookAheadMeters; i++)
+            {
+                DrivingPoint point = driver.Path[i];
+                distance += from.DistanceTo(point.Position);
+                from = point.Position;
+                double limit = Math.Min(point.SpeedLimit, driver.Vehicle.Type.MaxSpeed);
+                allowed = Math.Min(allowed, Math.Sqrt(limit * limit + 2 * Acceleration * distance));
+            }
+
+            DrivingPoint next = driver.Path[driver.NextPoint];
+            if (next.Reverse)
+                allowed = Math.Min(allowed, next.SpeedLimit);
+
+            // Beim Wenden langsam fahren, bis das Fahrzeug in Fahrtrichtung zeigt.
+            double course = Course(driver.Pose.Position, next.Position) + (next.Reverse ? 180 : 0);
+            if (Math.Abs(AngleBetween(driver.Pose.HeadingDegrees, course)) > 45)
+                allowed = Math.Min(allowed, 2);
+            return Math.Max(allowed, 0.5);
+        }
+
+        private double SpeedBehindOthers(Driver driver)
+        {
+            double allowed = double.MaxValue;
+            foreach (Driver other in _drivers.Values)
+            {
+                if (other == driver || !other.IsMoving)
+                    continue;
+                if (Math.Abs(AngleBetween(driver.Pose.HeadingDegrees, other.Pose.HeadingDegrees)) > 60)
+                    continue;
+
+                double forward = ForwardDistance(driver.Pose, other.Pose.Position);
+                double sideways = Math.Sqrt(Math.Max(0,
+                    Math.Pow(driver.Pose.Position.DistanceTo(other.Pose.Position), 2) - forward * forward));
+                if (forward <= 0 || sideways > 2)
+                    continue;
+
+                double gap = forward - MinDistance(driver, other);
+                allowed = Math.Min(allowed, Math.Sqrt(other.Speed * other.Speed + 2 * Acceleration * Math.Max(0, gap)));
+                if (gap <= 0)
+                    allowed = Math.Min(allowed, other.Speed * 0.8);
+            }
+
+            return allowed;
+        }
+
+        private RoadPosition? FindSpot(Driver driver, MapPoint target, Func<MapPoint, bool> isSuitable)
+        {
+            RoadPosition? best = null;
+            double bestDistance = MaxDistanceToRoad;
+            foreach (RoadPosition spot in _spots)
+            {
+                MapPoint point = _roads.PointAt(spot);
+                double distance = point.DistanceTo(target);
+                if (distance >= bestDistance || !isSuitable(point) || IsTaken(driver, spot, point))
+                    continue;
+
+                best = spot;
+                bestDistance = distance;
+            }
+
+            return best;
+        }
+
+        private bool IsTaken(Driver driver, RoadPosition spot, MapPoint point)
+        {
+            foreach (Driver other in _drivers.Values)
+            {
+                // Stellplätze in Zufahrten liegen nebeneinander, am Straßenrand stehen Fahrzeuge hintereinander.
+                double needed = spot.Segment.IsDriveway || other.GoalOnDriveway
+                    ? SideBySideDistance
+                    : (driver.Vehicle.Type.Length + other.Vehicle.Type.Length) / 2 + ParkingGap;
+                if (other != driver && other.Goal.DistanceTo(point) < needed)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static double MinDistance(Driver a, Driver b)
+        {
+            return (a.Vehicle.Type.Length + b.Vehicle.Type.Length) / 2 + GapBetweenVehicles;
+        }
+
+        /// <summary>Halteplätze: überall am Straßenrand außer an Einmündungen, dazu das Ende jeder Zufahrt.</summary>
+        private static List<RoadPosition> FindSpots(RoadGraph roads)
+        {
+            var spots = new List<RoadPosition>();
+            var blocked = new List<(MapPoint Point, double Clearance)>();
+            foreach (RoadSegment segment in roads.Segments)
+            {
+                foreach (string node in new[] { segment.FromId, segment.ToId })
+                {
+                    List<RoadSegment> joining = roads.Segments.Where(s => s.FromId == node || s.ToId == node).ToList();
+                    if (joining.Any(s => s.IsDriveway) && joining.Count > 1)
+                        blocked.Add((roads.PositionOf(node), DrivewayClearance));
+                    else if (joining.Count > 2)
+                        blocked.Add((roads.PositionOf(node), CrossingClearance));
+                }
+            }
+
+            foreach (RoadSegment segment in roads.Segments)
+            {
+                double length = roads.LengthOf(segment);
+                if (segment.IsDriveway)
+                {
+                    spots.Add(new RoadPosition(segment, length));
+                    continue;
+                }
+
+                for (double at = 0; at <= length; at += SpotSpacing)
+                {
+                    var spot = new RoadPosition(segment, at);
+                    MapPoint point = roads.PointAt(spot);
+                    if (blocked.All(b => b.Point.DistanceTo(point) >= b.Clearance))
+                        spots.Add(spot);
+                }
+            }
+
+            return spots;
+        }
+
+        private static double ForwardDistance(VehiclePose pose, MapPoint point)
+        {
+            double radians = pose.HeadingDegrees * Math.PI / 180;
+            return (point.X - pose.Position.X) * Math.Sin(radians) + (point.Z - pose.Position.Z) * Math.Cos(radians);
+        }
+
+        private static double Course(MapPoint from, MapPoint to)
+        {
+            return Math.Atan2(to.X - from.X, to.Z - from.Z) * 180 / Math.PI;
+        }
+
+        private static double AngleBetween(double from, double to)
+        {
+            double angle = (to - from) % 360;
+            if (angle > 180) angle -= 360;
+            if (angle < -180) angle += 360;
+            return angle;
+        }
+
+        private static double TurnTowards(double from, double to, double maxChange)
+        {
+            double heading = from + Math.Clamp(AngleBetween(from, to), -maxChange, maxChange);
+            return (heading % 360 + 360) % 360;
+        }
+
+        private sealed class Driver
+        {
+            public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway)
+            {
+                Vehicle = vehicle;
+                Pose = pose;
+                PreviousPose = pose;
+                Goal = pose.Position;
+                GoalOnDriveway = onDriveway;
+            }
+
+            public Vehicle Vehicle { get; }
+            public VehiclePose Pose { get; set; }
+            public VehiclePose PreviousPose { get; set; }
+            public MapPoint Goal { get; set; }
+            public bool GoalOnDriveway { get; set; }
+            public double Speed { get; set; }
+            public MovementState State { get; set; }
+            public List<DrivingPoint> Path { get; set; } = new List<DrivingPoint>();
+            public int NextPoint { get; set; }
+            public bool IsMoving => NextPoint < Path.Count;
+        }
+    }
+}
