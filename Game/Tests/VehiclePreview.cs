@@ -1,5 +1,6 @@
 using System.Linq;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.City;
@@ -9,9 +10,15 @@ using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ und --hlf für das HLF allein.</summary>
+/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ und --nur=vehicle.hlf-01,vehicle.dlk-01 für eine Reihe aus bestimmten Fahrzeugen.</summary>
 public partial class VehiclePreview : Node3D
 {
+    private static readonly Vehicle[] All =
+    {
+        StarterFleet.Engine, StarterFleet.EastEngine, StarterFleet.Ladder, StarterFleet.Tanker, StarterFleet.RescueTruck,
+        StarterFleet.AirSupplyTruck, RescueService.Ambulance1, RescueService.Doctor, PoliceService.Patrol1
+    };
+
     private int _frame;
 
     public override void _Ready()
@@ -28,9 +35,16 @@ public partial class VehiclePreview : Node3D
             camera.LookAtFromPosition(new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]));
         }
 
-        if (OS.GetCmdlineUserArgs().Contains("--hlf"))
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--nur=")) is { } only)
         {
-            AddChild(VehicleNode.Create(StarterFleet.Engine));
+            string[] ids = only.Split('=')[1].Split(',');
+            for (int i = 0; i < ids.Length; i++)
+            {
+                VehicleNode single = VehicleNode.Create(All.First(vehicle => vehicle.Id == ids[i]));
+                AddChild(single);
+                single.Position = new Vector3((i - (ids.Length - 1) / 2f) * 4.5f, 0, 0);
+            }
+
             return;
         }
 
