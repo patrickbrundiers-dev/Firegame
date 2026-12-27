@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FireCommand.Application.Dispatch;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Game.Audio;
@@ -215,14 +216,19 @@ public partial class MainScene : Node
         AddChild(District);
     }
 
-    private void ReturnToStation(IncidentReport report)
+    private void ReturnToStation()
     {
         GetTree().Paused = false;
+        ControlCenter center = District.Commands.Center;
+        List<IncidentReport> reports = center.All.Select(operations => operations.Incident.Report).ToList();
         District.QueueFree();
         District = null;
-        IReadOnlyList<string> news = Station.Department.CompleteIncident(report, _deployment);
+        IReadOnlyList<string> news = Station.Department.CompleteShift(reports, _deployment, center.Heat.Of, center.UsedVehicles);
         Station.Visible = true;
-        Station.ShowNews(news.Prepend($"Einsatz mit {report.Points} von 100 Punkten beendet"));
+        double points = reports.Average(report => report.Points);
+        Station.ShowNews(news.Prepend(reports.Count == 1
+            ? $"Einsatz mit {points:0} von 100 Punkten beendet"
+            : $"Dienst mit {reports.Count} Einsätzen beendet, im Schnitt {points:0} von 100 Punkten"));
         SaveAutomatically();
     }
 }

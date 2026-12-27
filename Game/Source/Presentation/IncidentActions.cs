@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
+using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
 
 namespace FireCommand.Game.Presentation;
@@ -12,10 +13,13 @@ public static class IncidentActions
     public static IReadOnlyList<(string Text, Action Run)> For(TacticalCommands commands)
     {
         IncidentScenario scenario = commands.Operations.Incident.Scenario;
+        if (HasOnlyMedics(commands))
+            return ForMedics(commands);
         if (HasCrew(commands))
         {
             return scenario switch
             {
+                { IsMedical: true } => Array.Empty<(string, Action)>(),
                 { Kind: IncidentKind.TrafficAccident } => new (string, Action)[]
                 {
                     ("Lage erkunden", commands.Explore),
@@ -47,6 +51,27 @@ public static class IncidentActions
 
         return actions;
     }
+
+    private static IReadOnlyList<(string Text, Action Run)> ForMedics(TacticalCommands commands)
+    {
+        var actions = new List<(string, Action)>();
+        IncidentOperations operations = commands.Operations;
+        if (operations.IsPatientHere)
+        {
+            actions.Add(("Patient versorgen", commands.Treat));
+            actions.Add(("In den Rettungswagen bringen", commands.LoadPatient));
+        }
+
+        if (!HasCrew(commands))
+            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+        return actions;
+    }
+
+    /// <summary>Nur Rettungsdienst ausgewählt, Kräfte oder Fahrzeuge.</summary>
+    private static bool HasOnlyMedics(TacticalCommands commands) =>
+        commands.Selection.UnitIds.Count > 0 && commands.Selection.UnitIds.All(id =>
+            commands.Operations.Units.Any(unit => unit.Id == id && unit.IsMedical)
+            || commands.Traffic.Vehicles.Any(vehicle => vehicle.Id == id && vehicle.Type.IsMedical));
 
     public static bool HasCrew(TacticalCommands commands) =>
         commands.Selection.UnitIds.Any(id => commands.Operations.Units.Any(unit => unit.Id == id));

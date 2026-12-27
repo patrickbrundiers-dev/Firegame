@@ -24,7 +24,18 @@ namespace FireCommand.Domain.Incidents
         private const double SlowSeconds = 900;
 
         public IncidentReport(bool personRescued, double damage, int emergencyRetreats, double seconds, double liters, bool hadCasualty = true)
+            : this(personRescued, damage, emergencyRetreats, seconds, liters, hadCasualty, 1, isMedical: false, hasCollapsed: false)
         {
+        }
+
+        /// <param name="patientOutcome">Wie gut die Person versorgt in die Klinik kam, 0 bis 1.</param>
+        public IncidentReport(
+            bool personRescued, double damage, int emergencyRetreats, double seconds, double liters, bool hadCasualty,
+            double patientOutcome, bool isMedical, bool hasCollapsed)
+        {
+            PatientOutcome = patientOutcome;
+            IsMedical = isMedical;
+            HasCollapsed = hasCollapsed;
             HadCasualty = hadCasualty;
             PersonRescued = personRescued;
             Damage = damage;
@@ -34,21 +45,24 @@ namespace FireCommand.Domain.Incidents
         }
 
         public bool HadCasualty { get; }
+        public double PatientOutcome { get; }
+        public bool IsMedical { get; }
+        public bool HasCollapsed { get; }
         public bool PersonRescued { get; }
         public double Damage { get; }
         public int EmergencyRetreats { get; }
         public double Seconds { get; }
         public double Liters { get; }
 
-        public int MaxRescuePoints => HadCasualty ? 50 : 0;
+        public int MaxRescuePoints => IsMedical ? 75 : HadCasualty ? 50 : 0;
 
         /// <summary>War niemand in Gefahr, zählt der Schutz der Sachwerte entsprechend mehr.</summary>
-        public int MaxDamagePoints => HadCasualty ? 25 : 75;
+        public int MaxDamagePoints => IsMedical ? 0 : HadCasualty ? 25 : 75;
 
-        public int RescuePoints => PersonRescued ? MaxRescuePoints : 0;
+        public int RescuePoints => PersonRescued ? (int)Math.Round(MaxRescuePoints * (0.5 + PatientOutcome / 2)) : 0;
 
-        /// <summary>Ist die Hälfte zerstört, gibt es keine Punkte mehr.</summary>
-        public int DamagePoints => (int)Math.Round(MaxDamagePoints * Math.Clamp(1 - Damage * 2, 0, 1));
+        /// <summary>Ist die Hälfte zerstört, gibt es keine Punkte mehr. Ein eingestürztes Dach halbiert sie.</summary>
+        public int DamagePoints => (int)Math.Round(MaxDamagePoints * Math.Clamp(1 - Damage * 2, 0, 1) * (HasCollapsed ? 0.5 : 1));
 
         public int SafetyPoints => Math.Max(0, MaxSafetyPoints - EmergencyRetreats * PointsPerRetreat);
 
@@ -62,17 +76,28 @@ namespace FireCommand.Domain.Incidents
     /// <summary>Ein laufender Einsatz. Einsatzart, Ort und Ausgangslage kommen aus dem <see cref="IncidentScenario"/>.</summary>
     public sealed class Incident
     {
-        private const double SecondsBeforeAlarm = 8;
+        public const double DefaultSecondsBeforeAlarm = 8;
         private const double EntranceDistance = 1.5;
         private const double MinSecondsToIgnition = 150;
         private const double MaxSecondsToIgnition = 240;
         private const double IgnitionIntensity = 0.1;
 
+        private const double SecondsFromWarningToCollapse = 45;
+        private const double HealthWithoutSevereInjury = 0.6;
+
         private readonly double _ignitionAt;
+        private readonly double _secondsBeforeAlarm;
+        private readonly bool _withRescueService;
+        private double _unstableSeconds;
         private double _seconds;
 
-        public Incident(IncidentScenario scenario, MapLocation site, SeededRandom random)
+        /// <param name="withRescueService">Gerettete müssen vom Rettungsdienst versorgt und abgeholt werden.</param>
+        public Incident(
+            IncidentScenario scenario, MapLocation site, SeededRandom random,
+            double secondsBeforeAlarm = DefaultSecondsBeforeAlarm, bool withRescueService = false)
         {
+            _secondsBeforeAlarm = secondsBeforeAlarm;
+            _withRescueService = withRescueService;
             if (scenario.SiteId != site.Id)
                 throw new ArgumentException($"{scenario.Id} gehört nicht zu {site.Id}.", nameof(site));
 
@@ -93,6 +118,18 @@ namespace FireCommand.Domain.Incidents
         /// <summary>null, wenn niemand in Gefahr ist.</summary>
         public Casualty Casualty { get; }
 
+        /// <summary>Person für den Rettungsdienst, sobald er zu ihr kann. Sonst null.</summary>
+        public Patient Patient { get; private set; }
+
+        /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
+        public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
+
+        /// <summary>Das Gebäude droht einzustürzen, niemand darf mehr hinein.</summary>
+        public bool IsCollapseImminent => Scenario.HasInterior && !Fire.HasCollapsed && Fire.IsUnstable;
+
+        /// <summary>Einsturzgefahr oder schon eingestürzt.</summary>
+        public bool IsUnsafe => IsCollapseImminent || Fire.HasCollapsed;
+
         public IncidentPhase Phase { get; private set; }
         public bool IsExplored { get; private set; }
 
@@ -103,6 +140,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>null, solange der Einsatz läuft.</summary>
         public IncidentReport Report { get; private set; }
+
+        /// <summary>Zeit bis zum Alarm, 0 sobald er eingegangen ist.</summary>
+        public double SecondsToAlarm => Phase == IncidentPhase.Waiting ? Math.Max(0, _secondsBeforeAlarm - _seconds) : 0;
 
         /// <summary>Sekunden seit dem Alarm.</summary>
         public double Seconds => Phase == IncidentPhase.Waiting ? 0 : _seconds;
@@ -125,6 +165,8 @@ namespace FireCommand.Domain.Incidents
             _seconds = 0;
             if (Scenario.InitialIntensity > 0)
                 Ignite(Scenario.InitialIntensity);
+            if (Scenario.IsMedical)
+                Patient = new Patient(Scenario.IsSevere);
         }
 
         public void Explore()
@@ -139,12 +181,16 @@ namespace FireCommand.Domain.Incidents
         public void Tick(double seconds)
         {
             if (Phase == IncidentPhase.Closed)
+            {
+                // Der Rauch zieht auch nach dem Einsatz noch ab.
+                Fire.Tick(seconds);
                 return;
+            }
 
             _seconds += seconds;
             if (Phase == IncidentPhase.Waiting)
             {
-                if (_seconds >= SecondsBeforeAlarm)
+                if (_seconds >= _secondsBeforeAlarm)
                     RaiseAlarm();
                 return;
             }
@@ -156,20 +202,31 @@ namespace FireCommand.Domain.Incidents
             }
 
             Fire.Tick(seconds);
+            if (IsCollapseImminent && (_unstableSeconds += seconds) >= SecondsFromWarningToCollapse)
+                Fire.Collapse();
             Casualty?.Tick(seconds);
+            Patient?.Tick(seconds);
+            if (_withRescueService && Patient == null && Casualty?.State == CasualtyState.Rescued)
+                Patient = new Patient(Casualty.IsTrapped || Casualty.Health < HealthWithoutSevereInjury, Casualty.Health);
         }
 
         /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt oder ausläuft und niemand mehr in Gefahr ist.</summary>
         public bool TryClose(double litersUsed)
         {
-            if (Phase != IncidentPhase.Active || Fire.IsBurning || HasFuelLeak || Casualty?.IsResolved == false)
+            if (Phase != IncidentPhase.Active || Fire.IsBurning || HasFuelLeak || Casualty?.IsResolved == false || IsPatientWaiting)
                 return false;
 
             Phase = IncidentPhase.Closed;
+            bool rescued = Casualty == null ? Patient != null : Casualty.State == CasualtyState.Rescued;
             Report = new IncidentReport(
-                Casualty?.State == CasualtyState.Rescued, Fire.Damage, EmergencyRetreats, _seconds, litersUsed, Casualty != null);
+                rescued && Patient?.State != PatientState.Dead, Fire.Damage, EmergencyRetreats, _seconds, litersUsed,
+                Casualty != null || Patient != null, Patient?.Outcome ?? 1, Scenario.IsMedical, Fire.HasCollapsed);
             return true;
         }
+
+        private bool IsPatientWaiting => Patient != null
+            ? !Patient.IsResolved
+            : _withRescueService && Casualty?.State == CasualtyState.Rescued;
 
         private void Ignite(double intensity)
         {

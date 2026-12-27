@@ -25,11 +25,14 @@ public partial class HelpPanel : Control
 
     private static readonly string[] Rules =
     {
-        "Ein Einsatz läuft meist so ab: einsteigen, anfahren, absitzen, Lage erkunden, Menschen retten, löschen.",
+        "Notrufe nimmst du oben in der Mitte an und alarmierst dort die Fahrzeuge. Sie rücken von selbst aus und kehren nach dem Einsatz zurück.",
+        "Vor Ort läuft es meist so ab: absitzen, Lage erkunden, Menschen retten, löschen. Der Rettungsdienst versorgt Patienten selbstständig.",
+        "In die Klinik geht es erst auf deinen Befehl. Bei Lebensgefahr gehört ein Notarzt dazu.",
         "Ins Gebäude dürfen nur Trupps aus zwei Kräften mit Atemschutz. Bei wenig Luft kommen sie von selbst heraus.",
         "Der Tank des Löschfahrzeugs reicht nicht lange. Schließe früh einen Hydranten an, blaue Punkte auf der Karte.",
         "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",
-        "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit.",
+        "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit, 7 Patient an Bord.",
+        "Brennt es lange, stürzt das Dach ein. Fahrzeuge direkt am Feuer nehmen Schaden und müssen in die Werkstatt.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
 

@@ -32,5 +32,9 @@ Abnahme: modulare Erweiterung ohne grundlegenden Architekturumbau.
 Ergebnis: UI/UX, Audio, Performance, Balancing, Installer/Build, Fehlerbehebung.
 Abnahme: Release-Kandidat, Testbericht, bekannte Einschränkungen und Backup.
 
+## M8 – Leitstelle, Rettungsdienst und Schäden
+Ergebnis: Dienste mit mehreren, auch gleichzeitigen Notrufen, Alarmierung über die Leitstelle, Rettungswagen und Notarzt, Schäden an Häusern und Fahrzeugen.
+Abnahme: ein ganzer Dienst ist ohne Eingriffe von außen spielbar.
+
 ## Gate-Regel
 Jeder Meilenstein wird einzeln vorgelegt. Codex prüft unabhängig. Der Projektinhaber gibt den nächsten großen Meilenstein ausdrücklich frei.

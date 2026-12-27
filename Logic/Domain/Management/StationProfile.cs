@@ -52,10 +52,13 @@ namespace FireCommand.Domain.Management
 
         public static readonly IReadOnlyList<StationProfile> All = new[] { Main, East };
 
+        /// <summary>Alle Standorte in der Stadt, auch die Rettungswache des Landkreises.</summary>
+        public static IEnumerable<StationProfile> WithRescueService => All.Append(RescueService.Station);
+
         public static StationProfile OfSquad(string squadId) =>
-            All.Single(station => station.Squads.Any(squad => squad.Id == squadId));
+            WithRescueService.Single(station => station.Squads.Any(squad => squad.Id == squadId));
 
         public static StationProfile OfVehicle(string vehicleId) =>
-            All.Single(station => station.Vehicles.Any(vehicle => vehicle.Id == vehicleId));
+            WithRescueService.Single(station => station.Vehicles.Any(vehicle => vehicle.Id == vehicleId));
     }
 }

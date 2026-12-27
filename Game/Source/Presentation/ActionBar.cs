@@ -18,6 +18,7 @@ public partial class ActionBar : CanvasLayer
     private Label _title;
     private HFlowContainer _buttons;
     private IncidentPhase _shownPhase;
+    private bool _shownPatient;
 
     public void Initialize(TacticalCommands commands, Func<string, string> nameOf)
     {
@@ -36,20 +37,26 @@ public partial class ActionBar : CanvasLayer
         _buttons = new HFlowContainer { CustomMinimumSize = new Vector2(560, 0), Alignment = FlowContainer.AlignmentMode.Center };
         list.AddChild(_buttons);
         _commands.Selection.Changed += Rebuild;
+        _commands.Center.FocusChanged += Rebuild;
         Rebuild();
     }
 
-    public override void _ExitTree() => _commands.Selection.Changed -= Rebuild;
+    public override void _ExitTree()
+    {
+        _commands.Selection.Changed -= Rebuild;
+        _commands.Center.FocusChanged -= Rebuild;
+    }
 
     public override void _Process(double delta)
     {
-        if (_shownPhase != _commands.Operations.Incident.Phase)
+        if (_shownPhase != _commands.Operations.Incident.Phase || _shownPatient != _commands.Operations.IsPatientHere)
             Rebuild();
     }
 
     private void Rebuild()
     {
         _shownPhase = _commands.Operations.Incident.Phase;
+        _shownPatient = _commands.Operations.IsPatientHere;
         IReadOnlyList<string> selected = _commands.Selection.UnitIds;
         _panel.Visible = selected.Count > 0;
         UiStyle.Clear(_buttons);
@@ -66,6 +73,8 @@ public partial class ActionBar : CanvasLayer
 
         if (!crew)
         {
+            if (_commands.Center.HasCalls)
+                UiStyle.AddButton(_buttons, "Zur Wache fahren", _commands.ReturnToStation);
             UiStyle.AddButton(_buttons, "Absitzen (V)", _commands.Leave);
             if (IncidentActions.HasLadder(_commands) && _shownPhase != IncidentPhase.Active)
                 UiStyle.AddButton(_buttons, "Drehleiter auf- oder abbauen", _commands.ToggleLadder);

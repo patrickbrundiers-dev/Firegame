@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using FireCommand.Application;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Vehicles;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Application.CameraControl;
@@ -24,7 +28,7 @@ public partial class ScreenshotTour : Node
     private const string Argument = "--screenshot=";
     private const string OnlyArgument = "--only=";
 
-    private const int MaxWaitSeconds = 150;
+    private const int MaxWaitSeconds = 700;
 
     private readonly MainScene _main;
     private readonly string _path;
@@ -54,7 +58,7 @@ public partial class ScreenshotTour : Node
         FireDepartment department = _main.Station.Department;
         while (department.Budget < StationCatalog.East.Price + 4 * FireDepartment.HiringCost || department.Vehicles.Any(vehicle => !vehicle.IsDeployable))
         {
-            department.CompleteIncident(new IncidentReport(true, 0.08, 1, 340, 1200), Deployment.Starter());
+            department.CompleteShift(new[] { new IncidentReport(true, 0.08, 1, 340, 1200) }, Deployment.Starter());
             foreach (VehicleRecord vehicle in department.Vehicles.Where(vehicle => vehicle.Condition < 0.5).ToList())
                 department.Repair(vehicle);
         }
@@ -81,6 +85,10 @@ public partial class ScreenshotTour : Node
             await ShowAccident(ready);
         if (IsWanted("lagerhalle"))
             await ShowWarehouse(ready);
+        if (IsWanted("leitstelle"))
+            await ShowControlCenter(ready);
+        if (IsWanted("schaden"))
+            await ShowDamage();
         GetTree().Quit();
     }
 
@@ -110,11 +118,17 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
         commands.Selection.Set(vehicles);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
-        await Play(1);
+        await Play(3);
+        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Position);
+        Zoom(17);
+        await Save("blaulicht");
         await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
         commands.Selection.Set(new[] { StarterFleet.Ladder.Id });
         commands.ToggleLadder();
         await PlayUntil(() => commands.Ladders.StateOf(StarterFleet.Ladder.Id) == LadderState.Raised);
+        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(StarterFleet.Ladder.Id).Local(5, 0));
+        Zoom(22);
+        await Save("drehleiter");
         commands.Selection.Set(new[] { StarterFleet.Engine.Id });
         commands.Leave();
         await Play(1.5);
@@ -222,12 +236,84 @@ public partial class ScreenshotTour : Node
         await Save("oststadt");
     }
 
-    private async Task Load(Deployment ready, string scenarioId)
+    /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
+    private async Task ShowControlCenter(Deployment ready)
+    {
+        IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");
+        IncidentScenario emergency = IncidentCatalog.Medical.Single(s => s.Id == "incident.medical-02");
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(2, fire), new PlannedCall(4, emergency) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        _district.StrategyCamera.LookAt(new MapPoint(62, -17));
+        _district.StrategyCamera.Rotate(60);
+        Zoom(34);
+        await PlayUntil(() => center.Reported.Count() == 2);
+        await Save("klinik");
+        Press("Annehmen");
+        await Play(0.3);
+        await Save("notruf");
+        Press("Alarmieren");
+        await Play(0.3);
+        Press("Annehmen");
+        await Play(0.3);
+        Press("Alarmieren");
+
+        IncidentOperations patient = center.All[1];
+        await PlayUntil(() => patient.Tasks.Any(task => task.Kind == CrewTaskKind.Treat && task.Phase == CrewTaskPhase.Working));
+        await Play(3);
+        MapPoint place = patient.Incident.PatientPlace;
+        MapPoint ambulance = commands.Traffic.PoseOf(center.VehiclesAt(patient).First(vehicle => vehicle.Type.CarriesPatients).Id).Position;
+        _district.StrategyCamera.Rotate(-35);
+        _district.StrategyCamera.LookAt(new MapPoint((place.X + ambulance.X) / 2, (place.Z + ambulance.Z) / 2));
+        Zoom(18);
+        await Save("rettungsdienst");
+        await PlayUntil(() => patient.Incident.Patient.Care >= 1);
+        center.Focus(patient);
+        commands.Selection.Set(center.VehiclesAt(patient).Where(vehicle => vehicle.Type.CarriesPatients).Select(vehicle => vehicle.Id));
+        commands.LoadPatient();
+        await PlayUntil(() => patient.Tasks.Any(task => task.CarriesStretcher), step: 0.25);
+        await Play(1);
+        await Save("trage");
+    }
+
+    /// <summary>Ein Hausbrand, um den sich niemand kümmert, und ein Fahrzeug, das zu nah steht.</summary>
+    private async Task ShowDamage()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.house-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.DriveToIncident();
+        await PlayUntil(() => commands.Operations.Incident.Fire.HasCollapsed);
+        await Play(1);
+        LookAtIncident(zoom: 19);
+        await Save("einsturz");
+        foreach (FireCell cell in commands.Operations.Incident.Fire.Cells)
+            commands.Operations.Incident.Fire.ApplyWater(cell, 100000);
+        await Play(75);
+        Press("Einsatzort ansehen");
+        await Save("ruine");
+
+        await Load(starter, "incident.parking-01");
+        await PlayUntil(() => _district.Commands.Operations.Incident.Fire.Cells.Any(cell => cell.Damage == DamageLevel.Gutted));
+        LookAtIncident(zoom: 16);
+        await Save("autowracks");
+    }
+
+    private void Press(string text) => _district.FindChildren("*", nameof(Button), true, false).Cast<Button>()
+        .First(button => button.IsVisibleInTree() && button.Text == text).EmitSignal(BaseButton.SignalName.Pressed);
+
+    private Task Load(Deployment ready, string scenarioId) => Load(new Deployment(
+        ready.Crew, ready.Vehicles, ready.Seed, IncidentCatalog.All.Single(s => s.Id == scenarioId)));
+
+    private async Task Load(Deployment deployment)
     {
         _district?.QueueFree();
         _district = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
-        IncidentScenario scenario = IncidentCatalog.All.Single(s => s.Id == scenarioId);
-        _district.Deployment = new Deployment(ready.Crew, ready.Vehicles, ready.Seed, scenario);
+        _district.Deployment = deployment;
         AddChild(_district);
         await _district.Walkable.WaitUntilReady();
     }
@@ -236,7 +322,7 @@ public partial class ScreenshotTour : Node
     {
         TacticalCommands commands = _district.Commands;
         await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
-        foreach (StationProfile station in StationCatalog.All)
+        foreach (StationProfile station in FireStations)
         {
             commands.Selection.Set(_district.Deployment.Crew
                 .Where(unit => StationCatalog.OfSquad(unit.SquadId) == station).Select(unit => unit.Id));
@@ -244,7 +330,7 @@ public partial class ScreenshotTour : Node
         }
 
         await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
-        string[] engines = StationCatalog.All.Select(station => station.Vehicles[0].Id).ToArray();
+        string[] engines = FireStations.Select(station => station.Vehicles[0].Id).ToArray();
         commands.Selection.Set(engines);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
         await Play(1);
@@ -253,6 +339,8 @@ public partial class ScreenshotTour : Node
         await Play(1);
         await _district.Walkable.WaitUntilReady();
     }
+
+    private static IEnumerable<StationProfile> FireStations => StationCatalog.All.Where(station => station != RescueService.Station);
 
     private void LookAtIncident(double zoom)
     {

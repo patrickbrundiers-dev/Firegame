@@ -15,6 +15,7 @@ public static class IncidentTexts
         IncidentKind.CommercialFire => "Gewerbebrand",
         IncidentKind.VehicleFire => "Fahrzeugbrand",
         IncidentKind.TrafficAccident => "Verkehrsunfall",
+        IncidentKind.MedicalEmergency => "Medizinischer Notfall",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -22,6 +23,7 @@ public static class IncidentTexts
     {
         string danger = scenario switch
         {
+            { IsMedical: true } => scenario.Complaint,
             { IsCasualtyTrapped: true } => "eine Person ist eingeklemmt",
             { CasualtyAt: not null } => "eine Person wird vermisst",
             _ => "keine Person gemeldet"
@@ -29,11 +31,30 @@ public static class IncidentTexts
         return $"! ALARM: {NameOf(scenario.Kind)}, {scenario.Place}, {danger}";
     }
 
+    /// <summary>Was der Anrufer der Leitstelle sagt.</summary>
+    public static string CallOf(IncidentScenario scenario)
+    {
+        string person = scenario.CasualtyAt != null ? " Da ist noch jemand drin!" : " Es sind wohl alle draußen.";
+        return scenario.Kind switch
+        {
+            IncidentKind.ApartmentFire => "„Bei uns im Haus brennt eine Wohnung! Aus dem Fenster kommt dichter Rauch." + person + "“",
+            IncidentKind.HouseFire => "„Hier brennt ein Einfamilienhaus, man sieht schon Flammen." + person + "“",
+            IncidentKind.CommercialFire => "„Aus der Halle kommt schwarzer Qualm, drinnen brennt es." + person + "“",
+            IncidentKind.VehicleFire => "„Auf dem Parkplatz brennt ein Auto, die Wagen daneben werden schon heiß.“",
+            IncidentKind.TrafficAccident => "„Zwei Autos sind zusammengestoßen, eine Person ist eingeklemmt! Es riecht nach Benzin.“",
+            _ => $"„Bitte schnell einen Rettungswagen! {scenario.Complaint}.“"
+        };
+    }
+
     /// <summary>Hinweis für neue Spieler mit der nötigen Bedienung.</summary>
     public static string HintFor(GuideStep step, IncidentScenario scenario) => step switch
     {
         GuideStep.None => string.Empty,
         GuideStep.WaitForAlarm => "Warte auf den Alarm. Du kannst die Trupps schon einsteigen lassen.",
+        GuideStep.AnswerCall => "Es klingelt in der Leitstelle. Nimm den Notruf oben in der Mitte an.",
+        GuideStep.DispatchVehicles => "Oben sind passende Fahrzeuge vorgeschlagen. Mit „Alarmieren“ rücken sie aus.",
+        GuideStep.DispatchAmbulance => "Eine Person ist verletzt. Alarmiere über „Kräfte nachalarmieren“ einen Rettungswagen.",
+        GuideStep.LoadPatient => "Der Patient ist versorgt. Rettungswagen auswählen und „In den Rettungswagen bringen“ wählen.",
         GuideStep.BoardCrew => "Trupps auswählen und mit Rechtsklick auf ein Löschfahrzeug einsteigen lassen.",
         GuideStep.DriveToIncident => "Fahrzeug auswählen und unten „Zum Einsatzort fahren“ wählen. Auf der Karte pulsiert der Ort orange.",
         GuideStep.WaitForArrival => "Die Fahrzeuge sind unterwegs.",
@@ -47,6 +68,7 @@ public static class IncidentTexts
             ? "Einen Trupp löschen lassen. Der Innenangriff wirkt stärker, braucht aber Atemschutz."
             : "Einen Trupp das Feuer löschen lassen.",
         GuideStep.ReinforceAttack => "Das Feuer breitet sich aus. Setze einen weiteren Trupp zum Löschen ein.",
+        GuideStep.WaitForCrews when scenario.IsMedical => "Der Rettungsdienst versorgt den Patienten. Danach entscheidest du über den Transport.",
         GuideStep.WaitForCrews => "Die Trupps arbeiten. Behalte Feuer und Atemluft im Blick.",
         _ => throw new ArgumentOutOfRangeException(nameof(step))
     };

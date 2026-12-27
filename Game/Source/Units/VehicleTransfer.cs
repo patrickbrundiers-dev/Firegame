@@ -14,7 +14,6 @@ public sealed class VehicleTransfer
     private const float ClimbSeconds = 0.9f;
     private const float WalkSpeed = 2.6f;
     private const float SecondsBetweenPeople = 0.75f;
-    private const float FloorHeight = 1.05f;
     private const float StepDistance = 0.45f;
     private const float SeatDistance = 0.55f;
 
@@ -31,7 +30,7 @@ public sealed class VehicleTransfer
         Vehicle = vehicle;
         _isBoarding = isBoarding;
         _beside = door + Vector3.Right * StepDistance;
-        _seat = door + new Vector3(-SeatDistance, FloorHeight, 0);
+        _seat = door + new Vector3(-SeatDistance, vehicle.FloorHeight, 0);
         _start = start;
         _delay = delay;
         _walkSeconds = walkSeconds;

@@ -11,7 +11,12 @@ public sealed class BuildingBuilder
     private const float RoofOverhang = 0.55f;
     private const float ParapetHeight = 0.45f;
 
-    private readonly SurfaceBuilder _surfaces = new();
+    /// <summary>Knoten des Dachs unter der Hülle. Beim Einsturz tritt <see cref="RoofWreck"/> an seine Stelle.</summary>
+    public const string Roof = "Dach";
+
+    private readonly SurfaceBuilder _shell = new();
+    private readonly SurfaceBuilder _roof = new();
+    private SurfaceBuilder _surfaces;
     private readonly Node3D _signs = new() { Name = "Schilder" };
     private readonly Building _building;
     private readonly FacadePlan _plan;
@@ -23,6 +28,7 @@ public sealed class BuildingBuilder
 
     private BuildingBuilder(CityLayout layout, Building building)
     {
+        _surfaces = _shell;
         _building = building;
         _plan = FacadePlan.Of(layout, building);
         _width = (float)building.Width;
@@ -50,6 +56,9 @@ public sealed class BuildingBuilder
             case BuildingKind.FireStation:
                 builder.BuildStation();
                 break;
+            case BuildingKind.Clinic:
+                builder.BuildClinic();
+                break;
             case BuildingKind.Industrial:
                 builder.BuildHall();
                 break;
@@ -62,6 +71,7 @@ public sealed class BuildingBuilder
         }
 
         MeshInstance3D shell = builder._surfaces.Build("Huelle");
+        shell.AddChild(builder._roof.Build(Roof));
         shell.AddChild(builder._signs);
         return shell;
     }
@@ -208,6 +218,54 @@ public sealed class BuildingBuilder
                     Corner(place + side + 0.07f, 0.05f, hallDepth - 2), Corner(place + side - 0.07f, 0.05f, hallDepth - 2));
             Box(front, CityMaterials.Lamp, place, hallHeight - 0.08f, -hallDepth / 2, 0.3f, 0.08f, 7);
         }
+    }
+
+    private void BuildClinic()
+    {
+        AddWalls(CityMaterials.ClinicWall);
+        AddPlinth(0.6f);
+        AddFlatRoof(CityMaterials.ClinicAccent);
+        foreach (Facade side in new[] { South, North, East, West })
+        {
+            int panes = Mathf.RoundToInt(side.Width / 3.4f) - 1;
+            for (int floor = 0; floor < _plan.Floors; floor++)
+            {
+                float y = (floor + FacadePlan.WindowShare) * _plan.FloorHeight;
+                if (floor > 0)
+                    Box(side, CityMaterials.ClinicAccent, 0, floor * _plan.FloorHeight + 0.12f, 0.04f, side.Width, 0.30f, 0.08f);
+                for (int i = 0; i < panes; i++)
+                {
+                    float x = (i - (panes - 1) / 2f) * 3.4f;
+                    bool behindBay = floor == 0 && side.Normal.X < 0;
+                    if (!behindBay && (floor > 0 || side.Normal.Z == 0 || Mathf.Abs(x) > 2.4f))
+                        AddWindow(side, x, y, new Vector2(2.3f, 1.7f), CityMaterials.White, 0, true);
+                }
+            }
+        }
+
+        AddDoor(South, 0, 3.2f, 2.6f, CityMaterials.Anthracite, canopy: true);
+        AddDoor(North, 0, 1.6f, 2.4f, CityMaterials.Anthracite, canopy: true);
+        AddSign(South, "KLINIK", 0, _walls - 1.0f, 1.7f, new Color(0.05f, 0.42f, 0.46f), 0.10f);
+
+        // Anfahrt des Rettungsdienstes mit Vordach
+        Facade front = West;
+        const float canopyDepth = 6;
+        Box(front, CityMaterials.White, 0, 4.15f, canopyDepth / 2, 32, 0.45f, canopyDepth);
+        Box(front, CityMaterials.ClinicAccent, 0, 4.15f, canopyDepth, 32.1f, 0.62f, 0.12f);
+        foreach (float x in new[] { -15.5f, -6f, 6f, 15.5f })
+            Box(front, CityMaterials.Metal, x, 1.95f, canopyDepth - 0.4f, 0.28f, 3.9f, 0.28f);
+        foreach (float x in new[] { -12f, 0, 12f })
+        {
+            AddDoor(front, x, 2.8f, 2.6f, CityMaterials.Anthracite, canopy: false);
+            Box(front, CityMaterials.Lamp, x, 3.88f, canopyDepth / 2, 2.4f, 0.06f, 0.3f);
+        }
+
+        AddSign(front, "NOTAUFNAHME", 0, 5.05f, 1.0f, new Color(0.78f, 0.09f, 0.07f), canopyDepth - 0.3f);
+        AddSign(front, "KLINIK", 0, _walls - 0.9f, 1.8f, new Color(0.05f, 0.42f, 0.46f), 0.10f);
+        AddVent(new Vector3(-_width * 0.25f, 0, -_depth * 0.2f), 3.4f);
+        AddVent(new Vector3(_width * 0.22f, 0, _depth * 0.18f), 2.8f);
+        AddVent(new Vector3(_width * 0.30f, 0, -_depth * 0.28f), 1.8f);
+        AddSkylights(2, 8);
     }
 
     private void BuildHall()
@@ -403,6 +461,7 @@ public sealed class BuildingBuilder
 
     private void AddPitchedRoof(Material gable, Material tiles)
     {
+        _surfaces = _roof;
         float rise = (float)_building.Height - _walls;
         float half = _depth / 2;
         float slope = rise / half;
@@ -434,19 +493,23 @@ public sealed class BuildingBuilder
         }
 
         _surfaces.Box(tiles, new Vector3(0, _walls + rise + thickness, 0), new Vector3(x * 2, 0.14f, 0.34f));
+        _surfaces = _shell;
     }
 
     private void AddChimney(float x, float size)
     {
+        _surfaces = _roof;
         float top = (float)_building.Height + 0.9f;
         var place = new Vector3(x, top - 1.1f, -_depth * 0.10f);
         _surfaces.Box(CityMaterials.Brick, place, new Vector3(size, 2.2f, size * 0.8f));
         _surfaces.Box(CityMaterials.Curb, place + Vector3.Up * 1.14f, new Vector3(size + 0.16f, 0.10f, size * 0.8f + 0.16f));
         _surfaces.Box(CityMaterials.Dark, place + Vector3.Up * 1.25f, new Vector3(size * 0.4f, 0.2f, size * 0.4f));
+        _surfaces = _shell;
     }
 
     private void AddRoofWindow(float x)
     {
+        _surfaces = _roof;
         float rise = (float)_building.Height - _walls;
         float half = _depth / 2;
         var along = new Vector3(0, rise, -half);
@@ -457,20 +520,24 @@ public sealed class BuildingBuilder
         Vector3 right = Vector3.Right * 0.42f;
         Vector3 rising = up * 0.56f;
         _surfaces.Quad(CityMaterials.Glass, face - right - rising, face + right - rising, face + right + rising, face - right + rising, true, new Color(0.31f, 0, 0));
+        _surfaces = _shell;
     }
 
     private void AddFlatRoof(Material trim)
     {
+        _surfaces = _roof;
         _surfaces.Floor(CityMaterials.Gravel, new Vector3(0, _walls, 0), _width, _depth);
         foreach (Facade side in new[] { South, North, East, West })
         {
             Box(side, CityMaterials.Curb, 0, _walls + ParapetHeight / 2 - 0.1f, -0.13f, side.Width, ParapetHeight + 0.2f, 0.30f);
             Box(side, trim, 0, _walls + ParapetHeight, -0.11f, side.Width + 0.1f, 0.14f, 0.40f);
         }
+        _surfaces = _shell;
     }
 
     private void AddSkylights(int rows, float length)
     {
+        _surfaces = _roof;
         for (int i = 0; i < rows; i++)
         {
             var place = new Vector3((i - (rows - 1) / 2f) * _width / (rows + 0.5f), _walls + 0.3f, 0);
@@ -489,14 +556,17 @@ public sealed class BuildingBuilder
                 }
             }
         }
+        _surfaces = _shell;
     }
 
     private void AddVent(Vector3 place, float size)
     {
+        _surfaces = _roof;
         place.Y = _walls + size * 0.3f;
         _surfaces.Box(CityMaterials.Metal, place, new Vector3(size, size * 0.6f, size * 0.7f));
         _surfaces.Box(CityMaterials.Dark, place + Vector3.Back * (size * 0.36f), new Vector3(size * 0.8f, size * 0.4f, 0.04f));
         _surfaces.Box(CityMaterials.Anthracite, place + Vector3.Up * (size * 0.33f), new Vector3(size * 0.45f, size * 0.10f, size * 0.45f));
+        _surfaces = _shell;
     }
 
     private void AddBalconies()

@@ -12,18 +12,21 @@ namespace FireCommand.Game.Incidents;
 public partial class CarBody : StaticBody3D
 {
     private const float WreckAngle = 0.28f;
+    private const float BurntTyres = 0.09f;
 
     private static readonly Color Soot = new(0.05f, 0.05f, 0.05f);
     private static readonly Color[] Paints = { new(0.16f, 0.30f, 0.55f), new(0.72f, 0.72f, 0.70f), new(0.55f, 0.12f, 0.10f) };
 
     private StandardMaterial3D _paint;
+    private ShaderMaterial _soot;
+    private Node3D _model;
     private Color _color;
 
-    /// <summary>Ein Auto je Einheit des Einsatzes. Leer, wenn der Einsatz in einem Gebäude liegt.</summary>
+    /// <summary>Ein Auto je Einheit des Einsatzes. Leer bei Gebäuden und medizinischen Notfällen.</summary>
     public static List<CarBody> CreateFor(Incident incident)
     {
         var cars = new List<CarBody>();
-        if (incident.Scenario.HasInterior)
+        if (incident.Scenario.HasInterior || incident.Scenario.IsMedical)
             return cars;
 
         bool crashed = incident.Scenario.Kind == IncidentKind.TrafficAccident;
@@ -31,16 +34,27 @@ public partial class CarBody : StaticBody3D
         {
             var position = new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z);
             float angle = !crashed ? 0 : cell.Column % 2 == 0 ? -WreckAngle : Mathf.Pi + WreckAngle * 2;
-            cars.Add(Create(incident.Site.Id, position.ToWorld(), angle, cell.Column));
+            cars.Add(Create(incident.Site.Id, position.ToWorld(), angle, cell.Column, crashed));
         }
 
         return cars;
     }
 
-    /// <summary>Verrußt den Lack mit fortschreitendem Brand.</summary>
-    public void ShowDamage(FireCell cell) => _paint.AlbedoColor = _color.Lerp(Soot, Mathf.Min(1, (float)(1 - cell.Fuel) * 3));
+    /// <summary>Verrußt das Auto mit fortschreitendem Brand. Ausgebrannt sinkt es auf die Felgen.</summary>
+    public void ShowDamage(FireCell cell)
+    {
+        if (cell.Damage == DamageLevel.None)
+            return;
 
-    private static CarBody Create(string siteId, Vector3 position, float angle, int index)
+        float burnt = Mathf.Min(1, (float)(1 - cell.Fuel) * 1.5f);
+        _paint.AlbedoColor = _color.Lerp(Soot, burnt);
+        _soot ??= SootOverlay.Cover(_model);
+        SootOverlay.SetStrength(_soot, burnt);
+        if (cell.Damage == DamageLevel.Gutted)
+            _model.Position = Vector3.Down * BurntTyres;
+    }
+
+    private static CarBody Create(string siteId, Vector3 position, float angle, int index, bool crashed)
     {
         Color color = Paints[index % Paints.Length];
         var car = new CarBody
@@ -57,7 +71,8 @@ public partial class CarBody : StaticBody3D
             Position = Vector3.Up * (CarModel.Height / 2)
         });
 
-        car.AddChild(CarModel.Create(car._paint, index));
+        car._model = crashed ? CarModel.CreateWreck(car._paint, index) : CarModel.Create(car._paint, index);
+        car.AddChild(car._model);
         return car;
     }
 }

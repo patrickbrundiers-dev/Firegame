@@ -190,6 +190,21 @@ def horns(M,y,z,x=0):
     for i,l in enumerate((.42,.36,.46,.32)):
         X=x-.18+i*.12; M.lathe((X,y-.1,z+.075),'y',[(.014,-l*.35),(.018,l*.25),(.032,l*.5),(.058,l*.62),(.060,l*.63),(.02,l*.55)],'Chrom',12); M.box((X,y,z+.03),(.03,.05,.06),'Schwarz')
 
+def chevrons(M,cx,y,z0,z1,w,s):
+    """Schräge Warnstreifen am Heck in Leuchtgelb und Leuchtrot."""
+    st=.17; n=int((z1-z0+w)/st)+2; M.box((cx,y+.004,(z0+z1)/2),(w,.008,z1-z0),'Leuchtgelb')
+    for i in range(0,n,2):
+        b=z0-w+i*st; P=[(-w/2,b if s>0 else b+w),(w/2,b+w if s>0 else b),(w/2,(b+w if s>0 else b)+st),(-w/2,(b if s>0 else b+w)+st)]
+        for ax_,lim,sg in((1,z0,1),(1,z1,-1)):
+            Q=[]
+            for p,q in zip(P,P[1:]+P[:1]):
+                ip,iq=sg*(p[1]-lim)>=0,sg*(q[1]-lim)>=0
+                if ip: Q.append(p)
+                if ip!=iq: k=(lim-p[1])/(q[1]-p[1]); Q.append((p[0]+k*(q[0]-p[0]),lim))
+            P=Q
+            if not P: break
+        if len(P)>2: M.raw([(cx+p,y-.003,z) for p,z in P],[tuple(range(len(P)))],'Leuchtrot')
+
 def finish(name,path,out,separate=(),wheels=(),size=2048):
     """Gemeinsame Verschattungskarte über alle Teile, danach Ausgabe."""
     objs=[o for o in bpy.data.objects if o.type=='MESH']; sc=bpy.context.scene

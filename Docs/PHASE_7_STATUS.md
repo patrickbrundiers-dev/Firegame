@@ -1,6 +1,6 @@
 # PHASE 7 – STATUS
 
-Stand: 27.12.2026, Release-Kandidat 1.0.0-rc1, zur Abnahme.
+Stand: 27.12.2026, Release-Kandidat 1.0.0-rc1, am 27.12.2026 vom Projektinhaber abgenommen.
 
 ![Startmenü](Images/phase-7-startmenue.png)
 ![Ausrücken](Images/phase-7-ausruecken.png)

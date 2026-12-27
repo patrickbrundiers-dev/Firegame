@@ -1,6 +1,16 @@
 # Changelog
 
-## Phase 7 – Release-Kandidat 1.0.0-rc1 (zur Abnahme)
+## Phase 8 – Leitstelle, Rettungsdienst und Schäden 1.1.0-rc1 (zur Abnahme)
+- Ein Dienst besteht aus mehreren Notrufen, die sich überschneiden können.
+- Leitstelle mit Notrufannahme, Alarmierung nach Vorschlag und Nachalarmierung.
+- Rettungswagen, Notarzteinsatzfahrzeug und Rettungskräfte mit Trage, dazu eine Klinik in der Stadt.
+- Sechs medizinische Notfälle. Gerettete Personen aus Bränden und Unfällen brauchen einen Rettungswagen.
+- Häuser verrußen und verkohlen, bei großem Schaden stürzt das Dach nach einer Warnung ein.
+- Autos brennen bis zum Wrack aus, Unfallwagen sind verformt.
+- Einsatzfahrzeuge nehmen Schaden, wenn sie zu nah am Feuer stehen, und fallen im schlimmsten Fall aus.
+- Rauch zieht nach dem Löschen ab, ohne Dach deutlich schneller.
+
+## Phase 7 – Release-Kandidat 1.0.0-rc1
 - Startmenü, Pausemenü, Einstellungen, Hilfe und automatischer Spielstand.
 - Übersichtskarte, Befehlsleiste und Vorschlag für den nächsten Schritt im Einsatz.
 - Funkrufname und Funkstatus für jedes Fahrzeug.

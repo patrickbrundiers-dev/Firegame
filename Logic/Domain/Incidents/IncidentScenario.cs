@@ -10,7 +10,9 @@ namespace FireCommand.Domain.Incidents
         HouseFire,
         CommercialFire,
         VehicleFire,
-        TrafficAccident
+        TrafficAccident,
+        /// <summary>Erkrankte oder verletzte Person ohne Feuer und Technik.</summary>
+        MedicalEmergency
     }
 
     /// <summary>Beschreibung einer Einsatzlage. Den Verlauf bestimmen dieselben Regeln für alle Einsatzarten.</summary>
@@ -39,7 +41,15 @@ namespace FireCommand.Domain.Incidents
         public (int Floor, int Column)? CasualtyAt { get; init; }
 
         /// <summary>Ein Gebäude lässt sich betreten, ein Auto nicht.</summary>
-        public bool HasInterior => Kind != IncidentKind.VehicleFire && Kind != IncidentKind.TrafficAccident;
+        public bool HasInterior => Kind != IncidentKind.VehicleFire && Kind != IncidentKind.TrafficAccident && !IsMedical;
+
+        public bool IsMedical => Kind == IncidentKind.MedicalEmergency;
+
+        /// <summary>Beschwerden bei einem medizinischen Notfall, wie sie der Anrufer schildert.</summary>
+        public string Complaint { get; init; }
+
+        /// <summary>Lebensbedrohlich, hier sollte ein Notarzt dabei sein.</summary>
+        public bool IsSevere { get; init; }
 
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
         public bool IsCasualtyTrapped => Kind == IncidentKind.TrafficAccident;
@@ -79,6 +89,17 @@ namespace FireCommand.Domain.Incidents
             }
         };
 
+        /// <summary>Notfälle allein für den Rettungsdienst.</summary>
+        public static readonly IReadOnlyList<IncidentScenario> Medical = new[]
+        {
+            Emergency("incident.medical-01", "location.medical-01", "Gehweg am Möbelhaus, Weststadt", "Sturz vom Fahrrad, der Arm ist gebrochen", false),
+            Emergency("incident.medical-02", "location.medical-02", "Wohnstraße, Weststadt", "Starke Schmerzen in der Brust", true),
+            Emergency("incident.medical-03", "location.medical-03", "Nordstraße, Weststadt", "Kreislaufkollaps, die Person ist wieder wach", false),
+            Emergency("incident.medical-04", "location.medical-04", "Einkaufsmarkt, Oststadt", "Bewusstlos zusammengebrochen", true),
+            Emergency("incident.medical-05", "location.medical-05", "Gewerbegebiet, Oststadt", "Schnittwunde, die Blutung ist stark", true),
+            Emergency("incident.medical-06", "location.medical-06", "Südstraße, Oststadt", "Allergische Reaktion mit Atemnot", false)
+        };
+
         public static bool Contains(string id) => All.Any(scenario => scenario.Id == id);
 
         /// <summary>Wählt eine Lage, die sich vom letzten Einsatz unterscheidet.</summary>
@@ -90,6 +111,12 @@ namespace FireCommand.Domain.Incidents
             List<IncidentScenario> others = All.Where(scenario => scenario.Id != lastId).ToList();
             return others[(int)(seed % (ulong)others.Count)];
         }
+
+        private static IncidentScenario Emergency(string id, string siteId, string place, string complaint, bool isSevere) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.MedicalEmergency, SiteId = siteId, Place = place, InitialIntensity = 0,
+            Complaint = complaint, IsSevere = isSevere
+        };
 
         private static IncidentScenario Apartments(string id, string siteId, string district) => new IncidentScenario
         {

@@ -118,7 +118,7 @@ public partial class StationScreen : CanvasLayer
         if (problem != ManagementProblem.None)
             UiStyle.AddLabel(row, Describe(problem), 18, UiStyle.Warning);
         UiStyle.AddButton(row, "Tag ohne Einsatz beenden", EndDay);
-        Button start = UiStyle.AddButton(row, "Zum nächsten Einsatz", () => IncidentRequested?.Invoke());
+        Button start = UiStyle.AddButton(row, "Dienst beginnen", () => IncidentRequested?.Invoke());
         start.Disabled = problem != ManagementProblem.None;
         start.AddThemeFontSizeOverride("font_size", 20);
         UiStyle.Highlight(start);

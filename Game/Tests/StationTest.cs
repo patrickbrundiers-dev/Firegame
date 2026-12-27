@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using FireCommand.Domain.Units;
+using FireCommand.Application.Incidents;
+using FireCommand.Application.Dispatch;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
@@ -83,25 +86,45 @@ public partial class StationTest : SceneTest
 
     private async Task RespondWithReadyCrew()
     {
-        string[] expected = Department.Members.Where(m => m.IsDeployable).Select(m => m.Id).ToArray();
-        await ClickButton("Zum nächsten Einsatz");
+        string[] expected = Department.Members.Where(m => m.IsDeployable).Select(m => m.Id)
+            .Concat(RescueService.Crew.Select(unit => unit.Id)).ToArray();
+        await ClickButton("Dienst beginnen");
         await _main.District.Walkable.WaitUntilReady();
         Check(!_main.Station.Visible, "Die Wache macht dem Einsatz Platz");
         Check(_main.District.Units.Keys.SequenceEqual(expected), "Nur einsatzbereite Kräfte rücken aus");
-        Check(_main.District.Vehicles.Count == 2, "Beide Fahrzeuge rücken aus");
+        Check(_main.District.Vehicles.Count == 2 + RescueService.Station.Vehicles.Count, "Alle Fahrzeuge stehen bereit");
     }
 
     private async Task ReturnToStation()
     {
         // Den Ablauf des Einsatzes prüft IncidentTest, hier zählt nur das Ergebnis.
-        Incident incident = _main.District.Commands.Operations.Incident;
-        incident.RaiseAlarm();
-        incident.Explore();
-        incident.Casualty.PickUp();
-        incident.Casualty.BringToSafety();
-        foreach (FireCell cell in incident.Fire.Cells)
-            incident.Fire.ApplyWater(cell, 1000);
-        Check(await Until(() => incident.Phase == IncidentPhase.Closed), "Der Einsatz wird ausgewertet");
+        ControlCenter center = _main.District.Commands.Center;
+        string engine = StarterFleet.Engine.Id;
+        foreach (IncidentOperations operations in center.All)
+        {
+            Incident incident = operations.Incident;
+            incident.RaiseAlarm();
+            center.Answer(operations);
+            if (operations == center.All[0])
+            {
+                center.Dispatch(new[] { engine }, operations);
+                Check(await Until(() => center.UsedVehicles.Contains(engine)), "Das HLF rückt aus");
+            }
+
+            if (!incident.Scenario.IsMedical)
+            {
+                incident.Explore();
+                incident.Casualty.PickUp();
+                incident.Casualty.BringToSafety();
+                foreach (FireCell cell in incident.Fire.Cells)
+                    incident.Fire.ApplyWater(cell, 1000);
+            }
+
+            await Until(() => incident.Patient != null);
+            incident.Patient.Load();
+        }
+
+        Check(await Until(() => center.IsOver), "Der Dienst wird ausgewertet");
 
         int budget = Department.Budget;
         await Frames(3);
@@ -109,20 +132,20 @@ public partial class StationTest : SceneTest
         await Frames(3);
         Check(_main.Station.Visible && _main.District == null, "Danach geht es zurück zur Wache");
         Check(Department.Budget > budget, "Der Einsatz bringt Geld");
-        Check(Department.Vehicles.All(v => v.Condition < 1), "Der Einsatz nutzt die Fahrzeuge ab");
+        Check(Department.Vehicles.All(v => v.Condition < 1 == (v.Vehicle.Id == engine)), "Nur das ausgerückte Fahrzeug nutzt sich ab");
 
         await ClickButton($"{StarterFleet.Engine.Type.Name} warten");
-        Button start = FindButton("Zum nächsten Einsatz");
+        Button start = FindButton("Dienst beginnen");
         Check(start.Disabled, "Ohne HLF kann die Wache nicht ausrücken");
         await ClickButton("Tag ohne Einsatz beenden");
-        Check(!FindButton("Zum nächsten Einsatz").Disabled, "Nach der Werkstatt ist die Wache wieder bereit");
+        Check(!FindButton("Dienst beginnen").Disabled, "Nach der Werkstatt ist die Wache wieder bereit");
     }
 
     private async Task OpenSecondStation()
     {
         // Geld aus weiteren Einsätzen, ohne sie einzeln zu spielen.
         while (Department.Budget < StationCatalog.East.Price)
-            Department.CompleteIncident(new IncidentReport(true, 0, 0, 200, 500), Deployment.Starter());
+            Department.CompleteShift(new[] { new IncidentReport(true, 0, 0, 200, 500) }, Deployment.Starter());
         await ClickButton("Feuerwache Ost eröffnen");
         Check(Department.Stations.Contains(StationCatalog.East) && Department.Vehicles.Count == 3, "Die zweite Wache bringt ein Löschfahrzeug");
         while (Department.Members.Any(m => m.IsExhausted))
@@ -134,8 +157,8 @@ public partial class StationTest : SceneTest
         CrewMember member = Department.Members.Single(m => m.Id == "unit.03");
         Check(member.SquadId == "squad.east-attack", "Kräfte lassen sich der zweiten Wache zuteilen");
 
-        await ClickButton("Zum nächsten Einsatz");
-        Check(_main.District.Deployment.Scenario != IncidentCatalog.First, "Es folgt eine andere Einsatzlage");
+        await ClickButton("Dienst beginnen");
+        Check(_main.District.Deployment.Calls[0].Scenario != IncidentCatalog.First, "Es folgt eine andere Einsatzlage");
         StationSite east = _main.District.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
         Check(_main.District.Units["unit.03"].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 5, "Zugeteilte Kräfte starten an der Ostwache");
     }

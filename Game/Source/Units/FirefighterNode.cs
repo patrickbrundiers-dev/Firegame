@@ -35,7 +35,9 @@ public partial class FirefighterNode : PersonWalker
             Name = unit.Id.Replace('.', '_'),
             Position = position,
             ProcessMode = ProcessModeEnum.Pausable,
-            _figure = FigureModel.CreateFirefighter(unit.HasBreathingApparatus, phase),
+            _figure = unit.IsMedical
+                ? FigureModel.CreateMedic(unit.Id[^1], phase)
+                : FigureModel.CreateFirefighter(unit.HasBreathingApparatus, phase),
             _heading = Mathf.Pi / 2
         };
         node.AddChild(node._figure);

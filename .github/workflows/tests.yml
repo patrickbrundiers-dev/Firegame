@@ -45,7 +45,7 @@ jobs:
       - name: Integrationstests
         shell: bash
         run: |
-          for test in WalkerTest ControlTest VehicleTest IncidentTest StationTest CityTest MenuTest; do
+          for test in WalkerTest ControlTest VehicleTest IncidentTest DispatchTest StationTest CityTest MenuTest; do
             timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn" 2>&1 | tee test.log
             if grep -q 'ERROR: System\.' test.log; then echo "Ausnahme in $test"; exit 1; fi
           done

@@ -13,6 +13,18 @@ namespace FireCommand.Domain.Fire
         BurntOut
     }
 
+    /// <summary>Schadensstufen einer Wohnung, eines Hallenabschnitts oder eines Autos.</summary>
+    public enum DamageLevel
+    {
+        None,
+        /// <summary>Verrußt, die Scheiben sind geplatzt.</summary>
+        Sooted,
+        /// <summary>Einrichtung zerstört, Fenster und Türen verbrannt.</summary>
+        Burnt,
+        /// <summary>Ausgebrannt, tragende Teile sind geschwächt.</summary>
+        Gutted
+    }
+
     /// <summary>Wohnung als kleinste Einheit des Brandes. Alle Werte liegen zwischen 0 und 1.</summary>
     public sealed class FireCell
     {
@@ -34,6 +46,15 @@ namespace FireCommand.Domain.Fire
         public double Fuel { get; internal set; } = 1;
         public double Smoke { get; internal set; }
 
+        /// <summary>Sichtbarer Schaden, den auch gelöschte Einheiten behalten.</summary>
+        public DamageLevel Damage => Fuel switch
+        {
+            > 0.97 => DamageLevel.None,
+            > 0.75 => DamageLevel.Sooted,
+            > 0.35 => DamageLevel.Burnt,
+            _ => DamageLevel.Gutted
+        };
+
         internal double Heat { get; set; }
         internal double HeatResistance { get; }
     }
@@ -51,6 +72,7 @@ namespace FireCommand.Domain.Fire
         private const double SmokePerSecond = 0.02;
         private const double SmokeExchangePerSecond = 0.008;
         private const double SmokeClearingPerSecond = 0.004;
+        private const double SmokeClearingWithoutRoof = 0.03;
 
         private const double SecondsToIgniteAbove = 85;
         private const double SecondsToIgniteBeside = 140;
@@ -71,6 +93,22 @@ namespace FireCommand.Domain.Fire
         public int Columns { get; }
         public IReadOnlyList<FireCell> Cells => _cells;
         public bool IsBurning => _cells.Any(cell => cell.State == FireCellState.Burning);
+
+        /// <summary>Das Dach ist eingestürzt.</summary>
+        public bool HasCollapsed { get; private set; }
+
+        /// <summary>
+        /// Ausgebrannte Einheiten tragen das Dach nicht mehr. Ab einem Drittel ohne Halt droht der Einsturz.
+        /// </summary>
+        public bool IsUnstable => Columns > 1 && _cells.Count(cell => cell.Floor == Floors - 1 && cell.Damage >= DamageLevel.Gutted) * 3 >= Columns;
+
+        /// <summary>Lässt das Dach einstürzen. Was darunter noch brennt, wird teilweise erstickt.</summary>
+        public void Collapse()
+        {
+            HasCollapsed = true;
+            foreach (FireCell cell in _cells.Where(cell => cell.Floor == Floors - 1))
+                cell.Intensity *= 0.5;
+        }
 
         /// <summary>Anteil des zerstörten Inventars, 0 bis 1.</summary>
         public double Damage => _cells.Average(cell => 1 - cell.Fuel);
@@ -143,7 +181,7 @@ namespace FireCommand.Domain.Fire
             for (int i = 0; i < _cells.Length; i++)
             {
                 FireCell cell = _cells[i];
-                double change = cell.Intensity * SmokePerSecond - before[i] * SmokeClearingPerSecond;
+                double change = cell.Intensity * SmokePerSecond - before[i] * (HasCollapsed ? SmokeClearingWithoutRoof : SmokeClearingPerSecond);
                 // Rauch steigt auf: Von unten kommt mehr als von der Seite, nach unten zieht nichts.
                 change += Inflow(before, i, cell.Floor - 1, cell.Column, 2);
                 change += Inflow(before, i, cell.Floor, cell.Column - 1, 1);

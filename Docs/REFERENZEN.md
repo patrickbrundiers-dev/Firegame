@@ -34,8 +34,8 @@ Der Projektinhaber wünscht sich die Mod als Vorbild für das ganze Spiel. Anges
 | Funkstatus und Rufnamen | Phase 7, eigene Rufnamen ohne Ortsnamen |
 | Sammelbefehl zum Abbauen und Aufsitzen | Phase 7 |
 | Status 6 in der Werkstatt | Phase 7 |
-| Leitstelle mit laufend neuen, auch gleichzeitigen Einsätzen | Ausbau nach dem Release |
-| Rettungsdienst mit Sichtung und Transport | Ausbau nach dem Release |
+| Leitstelle mit laufend neuen, auch gleichzeitigen Einsätzen | Phase 8 |
+| Rettungsdienst mit Sichtung und Transport | Phase 8, eigene Fahrzeugentwürfe |
 | Polizei, Hubschrauber, Sonderfahrzeuge | Ausbau, Umfang noch offen |
 | Tag, Nacht, Wetter, Verkehr | Ausbau, Umfang noch offen |
 

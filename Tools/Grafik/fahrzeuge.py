@@ -32,21 +32,6 @@ def shell(M,W,ya,r,roof,rx,floor,niches,skirt=.52,arch=.66):
     # Aluminiumprofile an den senkrechten Kanten
     return o
 
-def chevrons(M,cx,y,z0,z1,w,s):
-    """Schräge Warnstreifen am Heck in Leuchtgelb und Leuchtrot."""
-    st=.17; n=int((z1-z0+w)/st)+2; M.box((cx,y+.004,(z0+z1)/2),(w,.008,z1-z0),'Leuchtgelb')
-    for i in range(0,n,2):
-        b=z0-w+i*st; P=[(-w/2,b if s>0 else b+w),(w/2,b+w if s>0 else b),(w/2,(b+w if s>0 else b)+st),(-w/2,(b if s>0 else b+w)+st)]
-        for ax_,lim,sg in((1,z0,1),(1,z1,-1)):
-            Q=[]
-            for p,q in zip(P,P[1:]+P[:1]):
-                ip,iq=sg*(p[1]-lim)>=0,sg*(q[1]-lim)>=0
-                if ip: Q.append(p)
-                if ip!=iq: k=(lim-p[1])/(q[1]-p[1]); Q.append((p[0]+k*(q[0]-p[0]),lim))
-            P=Q
-            if not P: break
-        if len(P)>2: M.raw([(cx+p,y-.003,z) for p,z in P],[tuple(range(len(P)))],'Leuchtrot')
-
 def rear_lights(M,W,r,z):
     for s in(-1,1):
         M.box((s*(W/2-.20),r-.030,z),(.36,.05,.15),'Schwarz',.012)

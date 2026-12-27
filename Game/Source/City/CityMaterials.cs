@@ -38,6 +38,10 @@ public static class CityMaterials
     public static Material StationWall => Surface("wache", Pattern.Plaster, new Color(0.70f, 0.69f, 0.67f));
     public static Material BlockWall => Surface("wohnblock", Pattern.Plaster, new Color(0.68f, 0.62f, 0.51f));
     public static Material BlockAccent => Surface("wohnblock-akzent", Pattern.Plaster, new Color(0.50f, 0.35f, 0.26f));
+    public static Material ClinicWall => Surface("klinik", Pattern.Plaster, new Color(0.80f, 0.80f, 0.77f));
+    public static Material ClinicAccent => Plain("klinik-akzent", new Color(0.05f, 0.33f, 0.36f), 0.5f);
+    public static Material Char => Plain("kohle", new Color(0.022f, 0.020f, 0.019f), 0.95f);
+    public static Material Ash => Surface("asche", Pattern.Gravel, new Color(0.085f, 0.08f, 0.078f));
     public static Material OfficeWall => Surface("buero", Pattern.Plaster, new Color(0.66f, 0.68f, 0.69f));
     public static Material HallSheet => Surface("halle", Pattern.Sheet, new Color(0.60f, 0.65f, 0.69f));
     public static Material MarketSheet => Surface("markt", Pattern.Sheet, new Color(0.68f, 0.67f, 0.65f));
@@ -83,7 +87,7 @@ public static class CityMaterials
         return material;
     });
 
-    private static Material Plain(string name, Color color, float roughness, float metallic = 0) =>
+    public static Material Plain(string name, Color color, float roughness, float metallic = 0) =>
         Cached(name, () => new StandardMaterial3D { AlbedoColor = color, Roughness = roughness, Metallic = metallic });
 
     private static Material Cached(string name, System.Func<Material> create)

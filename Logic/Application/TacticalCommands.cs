@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
@@ -20,7 +21,7 @@ namespace FireCommand.Application
         public TacticalCommands(
             UnitSelection selection, OrderService crewOrders, OrderService vehicleOrders,
             RoadTraffic traffic, CrewService crew, LadderService ladders,
-            IncidentOperations operations, CommandFeedback feedback)
+            ControlCenter center, CommandFeedback feedback)
         {
             Selection = selection;
             CrewOrders = crewOrders;
@@ -28,10 +29,11 @@ namespace FireCommand.Application
             Traffic = traffic;
             Crew = crew;
             Ladders = ladders;
-            Operations = operations;
+            Center = center;
             _feedback = feedback;
             _vehicleIds = new HashSet<string>(traffic.Vehicles.Select(v => v.Id));
             Crew.Changed += DeselectWhenAboard;
+            Selection.Changed += FocusOnSelection;
         }
 
         public UnitSelection Selection { get; }
@@ -40,7 +42,10 @@ namespace FireCommand.Application
         public RoadTraffic Traffic { get; }
         public CrewService Crew { get; }
         public LadderService Ladders { get; }
-        public IncidentOperations Operations { get; }
+        public ControlCenter Center { get; }
+
+        /// <summary>Einsatz, auf den sich Anzeige und Befehle gerade beziehen.</summary>
+        public IncidentOperations Operations => Center.Focused;
 
         private List<string> SelectedVehicles => Selection.UnitIds.Where(_vehicleIds.Contains).ToList();
 
@@ -48,6 +53,7 @@ namespace FireCommand.Application
 
         public void Move(MapPoint target)
         {
+            Center.TakeOver(Selection.UnitIds);
             List<string> walking = SelectedUnits.Where(id => !RefuseIf(Crew.VehicleOf(id) != null, id, RefusalReason.UnitAboard)).ToList();
             walking = Operations.Release(walking);
             if (walking.Count > 0)
@@ -56,7 +62,19 @@ namespace FireCommand.Application
         }
 
         /// <summary>Schickt die ausgewählten Fahrzeuge auf die Straße am Einsatzort, egal wie weit das Objekt davon entfernt liegt.</summary>
-        public void DriveToIncident() => Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
+        public void DriveToIncident()
+        {
+            foreach (string id in SelectedVehicles.Where(id => Center.PatientIn(id) == null))
+                Center.Assign(id, Operations);
+            Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
+        }
+
+        /// <summary>Schickt die ausgewählten Fahrzeuge samt Besatzung zurück zur Wache.</summary>
+        public void ReturnToStation() => Center.SendHome(SelectedVehicles);
+
+        public void Treat() => Operations.Treat(TakeOverMedics());
+
+        public void LoadPatient() => Operations.LoadPatient(TakeOverMedics());
 
         private void Drive(MapPoint target)
         {
@@ -64,6 +82,8 @@ namespace FireCommand.Application
             foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder))
             {
                 bool refused = RefuseIf(Crew.CrewOf(id).Count == 0, id, RefusalReason.NoCrew)
+                    || RefuseIf(Center.PatientIn(id) != null, id, RefusalReason.PatientAboard)
+                    || RefuseIf(Center.Heat.IsWrecked(id), id, RefusalReason.VehicleWrecked)
                     || RefuseIf(Operations.Water.HasHoses(id), id, RefusalReason.HosesConnected)
                     || RefuseIf(Ladders.StateOf(id) != LadderState.Stowed, id, RefusalReason.LadderRaised)
                     || RefuseIf(!Traffic.CanReach(id, target), id, RefusalReason.NoRoadNearby);
@@ -72,7 +92,7 @@ namespace FireCommand.Application
             }
         }
 
-        public void Board(string vehicleId) => Crew.Board(Operations.Release(SelectedUnits), vehicleId);
+        public void Board(string vehicleId) => Crew.Board(Operations.Release(TakeOverUnits()), vehicleId);
 
         /// <summary>
         /// Beendet alle Aufträge, baut die Leitungen ab und schickt jeden zu dem Fahrzeug, mit dem er gekommen ist.
@@ -81,25 +101,28 @@ namespace FireCommand.Application
         public void RecallAll()
         {
             List<string> outside = Operations.Units.Select(unit => unit.Id)
-                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null).ToList();
+                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null)
+                .Where(id => !Center.HasCalls || Center.AssignmentOfUnit(id) == Operations).ToList();
+            Center.TakeOver(outside);
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
                 Crew.Board(crew, crew.Key);
-            Operations.Water.DisconnectAllHydrants();
+            foreach (string id in _vehicleIds.Where(id => !Center.HasCalls || Center.AssignmentOf(id) == Operations))
+                Operations.Water.DisconnectHydrantOf(id);
         }
 
-        public void Explore() => Operations.Explore(SelectedUnits);
+        public void Explore() => Operations.Explore(TakeOverUnits());
 
-        public void AttackOutside() => Operations.AttackOutside(SelectedUnits);
+        public void AttackOutside() => Operations.AttackOutside(TakeOverUnits());
 
-        public void AttackInside() => Operations.AttackInside(SelectedUnits);
+        public void AttackInside() => Operations.AttackInside(TakeOverUnits());
 
-        public void RescueInside() => Operations.RescueInside(SelectedUnits);
+        public void RescueInside() => Operations.RescueInside(TakeOverUnits());
 
-        public void Secure() => Operations.Secure(SelectedUnits);
+        public void Secure() => Operations.Secure(TakeOverUnits());
 
-        public void FreeTrapped() => Operations.FreeTrapped(SelectedUnits);
+        public void FreeTrapped() => Operations.FreeTrapped(TakeOverUnits());
 
-        public void ToggleHydrant(Hydrant hydrant) => Operations.ToggleHydrant(SelectedUnits, hydrant);
+        public void ToggleHydrant(Hydrant hydrant) => Operations.ToggleHydrant(TakeOverUnits(), hydrant);
 
         public void RescueWithLadder()
         {
@@ -111,6 +134,7 @@ namespace FireCommand.Application
         /// <summary>Lässt die Besatzung der ausgewählten Fahrzeuge aussteigen und wählt sie aus.</summary>
         public void Leave()
         {
+            Center.TakeOver(SelectedVehicles.Where(id => Center.MissionOf(id) != VehicleMission.OnScene));
             List<string> crew = SelectedVehicles.SelectMany(Crew.CrewOf).ToList();
             foreach (string id in SelectedVehicles)
             {
@@ -134,6 +158,7 @@ namespace FireCommand.Application
 
         public void Cancel()
         {
+            Center.TakeOver(Selection.UnitIds);
             CrewOrders.Cancel(Operations.Release(SelectedUnits));
             VehicleOrders.Cancel(SelectedVehicles);
         }
@@ -144,7 +169,36 @@ namespace FireCommand.Application
             CrewOrders.Tick(seconds);
             VehicleOrders.Tick(seconds);
             Ladders.Tick(seconds);
-            Operations.Tick(seconds);
+            Center.Tick(seconds);
+        }
+
+        private List<string> TakeOverUnits()
+        {
+            List<string> units = SelectedUnits;
+            Center.TakeOver(units);
+            return units;
+        }
+
+        /// <summary>Beim Rettungsdienst genügt es, das Fahrzeug auszuwählen, dann ist seine Besatzung gemeint.</summary>
+        private List<string> TakeOverMedics()
+        {
+            IEnumerable<string> crews = SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsMedical)
+                .SelectMany(Center.MembersOf).Where(id => Crew.VehicleOf(id) == null);
+            List<string> units = SelectedUnits.Union(crews).ToList();
+            Center.TakeOver(units);
+            return units;
+        }
+
+        /// <summary>Wer Einheiten auswählt, will deren Einsatz sehen.</summary>
+        private void FocusOnSelection()
+        {
+            string first = Selection.UnitIds.FirstOrDefault();
+            if (first == null)
+                return;
+
+            string vehicleId = _vehicleIds.Contains(first) ? first : Crew.VehicleOf(first) ?? Crew.LastVehicleOf(first);
+            if (vehicleId != null && Center.AssignmentOf(vehicleId) is { } operations)
+                Center.Focus(operations);
         }
 
         private void DeselectWhenAboard(string unitId)

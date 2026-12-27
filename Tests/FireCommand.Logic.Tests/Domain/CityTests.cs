@@ -74,7 +74,7 @@ namespace FireCommand.Domain.Tests
         public void Scenarios_FitTheirSites()
         {
             Assert.That(IncidentCatalog.All.Select(s => s.Id), Is.Unique);
-            foreach (IncidentScenario scenario in IncidentCatalog.All)
+            foreach (IncidentScenario scenario in IncidentCatalog.All.Concat(IncidentCatalog.Medical))
             {
                 MapLocation site = _layout.IncidentSites.Single(s => s.Id == scenario.SiteId);
                 Assert.That(site.BuildingId != null, Is.EqualTo(scenario.HasInterior), scenario.Id);
@@ -85,15 +85,15 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void Stations_MatchTheirProfiles()
         {
-            Assert.That(_layout.Stations.Select(s => s.Id), Is.EquivalentTo(StationCatalog.All.Select(s => s.Id)));
-            foreach (StationProfile profile in StationCatalog.All)
+            Assert.That(_layout.Stations.Select(s => s.Id), Is.EquivalentTo(StationCatalog.WithRescueService.Select(s => s.Id)));
+            foreach (StationProfile profile in StationCatalog.WithRescueService)
             {
                 StationSite site = _layout.Stations.Single(s => s.Id == profile.Id);
                 Assert.That(site.Bays.All(_layout.Roads.Contains), Is.True);
                 Assert.That(profile.Vehicles.Count, Is.LessThanOrEqualTo(site.Bays.Count));
             }
 
-            Assert.That(StationCatalog.All.SelectMany(s => s.Squads).Select(s => s.Id), Is.Unique);
+            Assert.That(StationCatalog.WithRescueService.SelectMany(s => s.Squads).Select(s => s.Id), Is.Unique);
         }
 
         [Test]

@@ -86,7 +86,10 @@ public sealed class GroundPlan
     {
         Building building = _layout.Buildings.Single(b => b.Id == station.BuildingId);
         double road = _layout.Roads.PositionOf(station.RoadNodeId).X;
-        return Between(building.Area.East, road - _layout.RoadWidth / 2 + 0.5, building.Area.South, building.Area.North);
+        double edge = _layout.RoadWidth / 2 - 0.5;
+        return road > building.Center.X
+            ? Between(building.Area.East, road - edge, building.Area.South, building.Area.North)
+            : Between(road + edge, building.Area.West, building.Area.South, building.Area.North);
     }
 
     private MapArea PathOf(Building house)

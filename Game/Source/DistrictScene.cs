@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
@@ -26,7 +27,7 @@ using Godot;
 namespace FireCommand.Game;
 
 /// <summary>
-/// Ein Einsatz in der Stadt: setzt Kamera, Einsatzkräfte, Fahrzeuge und Anzeige zusammen.
+/// Ein Dienst in der Stadt: setzt Kamera, Einsatzkräfte, Fahrzeuge und Anzeige zusammen.
 /// Ohne Wache gestartet, etwa in Tests, rückt die volle Startbesetzung aus.
 /// </summary>
 public partial class DistrictScene : Node3D
@@ -41,11 +42,11 @@ public partial class DistrictScene : Node3D
     private List<string> _parkedVehicles = new();
     private readonly Dictionary<string, string> _aboard = new();
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
-    private List<CarBody> _cars;
+    private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
     private Daylight _daylight;
 
-    /// <summary>Der Spieler verlässt den ausgewerteten Einsatz.</summary>
-    public event Action<IncidentReport> Left;
+    /// <summary>Der Spieler verlässt den ausgewerteten Dienst.</summary>
+    public event Action Left;
 
     /// <summary>Der Spieler möchte das Pausemenü oder die Hilfe sehen.</summary>
     public event Action MenuRequested;
@@ -78,7 +79,11 @@ public partial class DistrictScene : Node3D
         Settings.Changed += ApplySettings;
         foreach (StationSite site in Layout.Stations)
         {
-            StationGates gates = StationGates.Create(Layout.Buildings.Single(building => building.Id == site.BuildingId));
+            Building building = Layout.Buildings.Single(b => b.Id == site.BuildingId);
+            if (building.Kind != BuildingKind.FireStation)
+                continue;
+
+            StationGates gates = StationGates.Create(building);
             _gates.Add((site, gates));
             AddChild(gates);
         }
@@ -113,7 +118,8 @@ public partial class DistrictScene : Node3D
         foreach ((string id, VehicleNode node) in Vehicles)
         {
             node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction, delta);
-            node.ShowBeacons(Commands.Traffic.IsMoving(id), _clock.ElapsedSeconds);
+            node.ShowBeacons(Commands.Center.IsOnEmergencyRun(id), _clock.ElapsedSeconds);
+            node.ShowDamage(Commands.Center.Heat.Of(id));
             double ladder = Commands.Ladders.ProgressOf(id);
             node.ShowLadder(ladder, ladder > 0 ? Commands.Ladders.TargetOf(id) : default);
         }
@@ -188,15 +194,16 @@ public partial class DistrictScene : Node3D
         crew.Changed += unitId => ShowTransfer(crew, unitId);
         var ladders = new LadderService(Layout, traffic, crew, _feedback);
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
-        MapLocation site = Layout.IncidentSites.Single(s => s.Id == Deployment.Scenario.SiteId);
-        var incident = new Incident(Deployment.Scenario, site, new SeededRandom(Deployment.Seed));
-        // Autos gehören zur Stadt, damit Personen um sie herumgehen.
-        _cars = CarBody.CreateFor(incident);
-        _cars.ForEach(car => City.AddChild(car));
-        var operations = new IncidentOperations(
-            incident, Deployment.Crew, crewOrders, world, traffic, crew, ladders, _feedback);
-        Commands = new TacticalCommands(
-            selection, crewOrders, new OrderService(traffic), traffic, crew, ladders, operations, _feedback);
+        var vehicleOrders = new OrderService(traffic);
+        var center = new ControlCenter(Layout, Deployment, crewOrders, vehicleOrders, world, traffic, crew, ladders, _feedback);
+        foreach (IncidentOperations operations in center.All)
+        {
+            // Autos gehören zur Stadt, damit Personen um sie herumgehen.
+            _cars[operations] = CarBody.CreateFor(operations.Incident);
+            _cars[operations].ForEach(car => City.AddChild(car));
+        }
+
+        Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
 
         selection.Changed += () =>
         {
@@ -223,15 +230,17 @@ public partial class DistrictScene : Node3D
         }
     }
 
-    /// <summary>Die Ausfahrten stehen vom Alarm bis zur Rückkehr aller Fahrzeuge offen.</summary>
+    /// <summary>Die Ausfahrten stehen von der Alarmierung bis zur Rückkehr aller Fahrzeuge offen.</summary>
     private void MoveGates(double delta)
     {
-        IncidentPhase phase = Commands.Operations.Incident.Phase;
+        ControlCenter center = Commands.Center;
+        bool alarmed = !center.HasCalls && center.Focused.Incident.Phase == IncidentPhase.Active;
         foreach ((StationSite site, StationGates gates) in _gates)
         {
-            bool away = StationCatalog.All.Single(station => station.Id == site.Id).Vehicles.Any(vehicle => Vehicles.ContainsKey(vehicle.Id)
-                && site.Bays.All(bay => Layout.Roads.PositionOf(bay).DistanceTo(Commands.Traffic.PoseOf(vehicle.Id).Position) > 1));
-            gates.ShouldOpen = phase == IncidentPhase.Active || away;
+            bool away = StationCatalog.WithRescueService.Single(station => station.Id == site.Id).Vehicles.Any(vehicle => Vehicles.ContainsKey(vehicle.Id)
+                && (center.MissionOf(vehicle.Id) != VehicleMission.None
+                    || site.Bays.All(bay => Layout.Roads.PositionOf(bay).DistanceTo(Commands.Traffic.PoseOf(vehicle.Id).Position) > 1)));
+            gates.ShouldOpen = alarmed || away;
             gates.Move(delta);
         }
     }
@@ -242,9 +251,12 @@ public partial class DistrictScene : Node3D
         AddChild(paths);
         paths.Initialize(SelectedPaths, new Color(1f, 0.75f, 0.1f), 0.18f, markEnd: true);
 
-        var incidentView = new IncidentView { Name = "Einsatz" };
-        AddChild(incidentView);
-        incidentView.Initialize(Commands, Units, Vehicles, Layout, _cars);
+        foreach ((IncidentOperations operations, List<CarBody> cars) in _cars)
+        {
+            var incidentView = new IncidentView { Name = "Einsatz" };
+            AddChild(incidentView);
+            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars);
+        }
 
         var inputLayer = new CanvasLayer { Layer = 0 };
         AddChild(inputLayer);
@@ -258,17 +270,24 @@ public partial class DistrictScene : Node3D
         map.Initialize(Layout, Commands, StrategyCamera, Units, CommandHud.MapWidth);
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StationCatalog.All.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
+        hud.Initialize(StationCatalog.WithRescueService.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
         var bar = new ActionBar { Name = "Befehle" };
         AddChild(bar);
         bar.Initialize(Commands, hud.NameOf);
 
         var panel = new IncidentPanel { Name = "Lage" };
         AddChild(panel);
-        panel.Initialize(Commands, StrategyCamera, Settings, () => Left?.Invoke(Commands.Operations.Incident.Report));
+        panel.Initialize(Commands, StrategyCamera, Settings, () => Left?.Invoke());
 
         var interfaceSound = new InterfaceSound { Name = "Meldetoene" };
         AddChild(interfaceSound);
+        if (Commands.Center.HasCalls)
+        {
+            var center = new ControlCenterPanel { Name = "Leitstelle" };
+            AddChild(center);
+            center.Initialize(Commands, StrategyCamera, hud.NameOf, interfaceSound);
+        }
+
         Sound = new DistrictSound { Name = "Geraeusche" };
         AddChild(Sound);
         Sound.Initialize(Commands, _feedback, Vehicles, _gates.Select(gate => gate.Gates), StrategyCamera, interfaceSound);

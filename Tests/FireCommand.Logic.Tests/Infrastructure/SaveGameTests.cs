@@ -20,7 +20,7 @@ namespace FireCommand.Infrastructure.Tests
             _store = new SaveGameStore(_directory);
             _department = FireDepartment.CreateNew(7);
             _department.Hire(_department.Applicants[0]);
-            _department.CompleteIncident(new IncidentReport(true, 0.1, 1, 400, 900), _department.CreateDeployment());
+            _department.CompleteShift(new[] { new IncidentReport(true, 0.1, 1, 400, 900) }, _department.CreateDeployment());
             _department.StartCourse(_department.Members.Single(m => m.Id == "unit.05"));
             _department.Repair(_department.Vehicles[1]);
         }
@@ -39,7 +39,7 @@ namespace FireCommand.Infrastructure.Tests
             LoadedGame loaded = _store.Load(1);
             Assert.That(loaded.FromBackup, Is.False);
             AssertSame(loaded.Department, _department);
-            Assert.That(loaded.Department.CreateDeployment().Vehicles, Has.Count.EqualTo(1), "Die DLK bleibt in der Werkstatt");
+            Assert.That(loaded.Department.CreateDeployment().Vehicles.Count(v => !v.Type.IsMedical), Is.EqualTo(1), "Die DLK bleibt in der Werkstatt");
 
             _department.CreateDeployment();
             _department.EndDay();
@@ -120,7 +120,7 @@ namespace FireCommand.Infrastructure.Tests
         public void SecondStation_IsRestored()
         {
             while (_department.Budget < StationCatalog.East.Price)
-                _department.CompleteIncident(new IncidentReport(true, 0, 0, 100, 0), Deployment.Starter());
+                _department.CompleteShift(new[] { new IncidentReport(true, 0, 0, 100, 0) }, Deployment.Starter());
             _department.OpenStation(StationCatalog.East);
             _department.Assign(_department.Members[0], "squad.east-attack");
             AssertSame(SaveGameSerializer.Deserialize(SaveGameSerializer.Serialize(_department)), _department);

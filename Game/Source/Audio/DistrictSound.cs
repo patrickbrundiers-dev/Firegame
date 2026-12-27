@@ -59,20 +59,19 @@ public partial class DistrictSound : Node3D
         _listener.MakeCurrent();
         AddChild(_city);
         _city.Play();
-        Vector3 center = Incident.Area.Center.ToWorld(3);
         foreach (AudioStreamPlayer3D player in new[] { _fire, _water, _tools })
-        {
             AddChild(player);
-            player.Position = center;
-        }
 
-        _commands.Operations.Notified += OnNotified;
+        _commands.Center.Notified += OnNotified;
         _commands.Crew.Changed += OnCrewChanged;
         _commands.Selection.Changed += OnSelectionChanged;
         _feedback.Refused += OnRefused;
     }
 
-    private Incident Incident => _commands.Operations.Incident;
+    /// <summary>Hörbar ist der Einsatzort, der der Kamera am nächsten liegt.</summary>
+    private IncidentOperations Nearest => _commands.Center.Reported
+        .Where(operations => operations.Incident.Phase == IncidentPhase.Active)
+        .MinBy(operations => operations.Incident.Entrance.DistanceTo(_camera.Focus)) ?? _commands.Operations;
 
     /// <summary>Fahrzeug, das gerade mit Martinhorn fährt, sonst null.</summary>
     public string SirenVehicle { get; private set; }
@@ -83,7 +82,7 @@ public partial class DistrictSound : Node3D
 
     public override void _ExitTree()
     {
-        _commands.Operations.Notified -= OnNotified;
+        _commands.Center.Notified -= OnNotified;
         _commands.Crew.Changed -= OnCrewChanged;
         _commands.Selection.Changed -= OnSelectionChanged;
         _feedback.Refused -= OnRefused;
@@ -101,9 +100,8 @@ public partial class DistrictSound : Node3D
             _listener.GlobalTransform = new Transform3D(view.GlobalBasis, _camera.Focus.ToWorld().Lerp(view.GlobalPosition, ListenerShare));
 
         // Mehrere Martinhörner gleichzeitig wären nur Lärm, das vorderste genügt.
-        SirenVehicle = Incident.Phase == IncidentPhase.Active
-            ? _vehicles.Keys.FirstOrDefault(_commands.Traffic.IsMoving)
-            : null;
+        SirenVehicle = _vehicles.Keys.Where(_commands.Center.IsOnEmergencyRun)
+            .MinBy(id => _commands.Traffic.PoseOf(id).Position.DistanceTo(_camera.Focus));
         foreach ((string id, VehicleSound vehicle) in _vehicles)
         {
             bool running = _commands.Crew.CrewOf(id).Count > 0 || _commands.Traffic.IsMoving(id) || _commands.Operations.Water.HasHoses(id);
@@ -114,19 +112,23 @@ public partial class DistrictSound : Node3D
         foreach ((StationGates gate, AudioStreamPlayer3D player) in _gates)
             Sound.Keep(player, gate.IsMoving);
 
-        double heat = Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning).Sum(cell => cell.Intensity);
+        IncidentOperations nearest = Nearest;
+        foreach (AudioStreamPlayer3D player in new[] { _fire, _water, _tools })
+            player.Position = nearest.Incident.Area.Center.ToWorld(3);
+        double heat = nearest.Incident.Phase == IncidentPhase.Waiting ? 0 : nearest.Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning).Sum(cell => cell.Intensity);
         Sound.Keep(_fire, heat > 0);
         _fire.VolumeDb = Mathf.LinearToDb(Mathf.Clamp(0.25f + (float)heat * 0.35f, 0, 1.3f));
-        Sound.Keep(_water, _commands.Operations.Tasks.Any(task => task.IsSpraying));
-        Sound.Keep(_tools, _commands.Operations.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
+        Sound.Keep(_water, nearest.Tasks.Any(task => task.IsSpraying));
+        Sound.Keep(_tools, nearest.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
     }
 
-    private void OnNotified(IncidentNotice notice, string id) => _interface.Play(notice switch
+    private void OnNotified(IncidentOperations operations, IncidentNotice notice, string id) => _interface.Play(notice switch
     {
-        IncidentNotice.Alarm => "alarm",
-        IncidentNotice.PersonRescued or IncidentNotice.FireOut => "erfolg",
-        IncidentNotice.PersonLost => "verlust",
-        IncidentNotice.FuelIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir => "warnung",
+        // Notrufe klingeln erst in der Leitstelle, der Gong folgt mit der Alarmierung.
+        IncidentNotice.Alarm => _commands.Center.HasCalls ? "notruf" : "alarm",
+        IncidentNotice.PersonRescued or IncidentNotice.FireOut or IncidentNotice.PatientLoaded => "erfolg",
+        IncidentNotice.PersonLost or IncidentNotice.PatientDied => "verlust",
+        IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir => "warnung",
         _ => "funk"
     });
 

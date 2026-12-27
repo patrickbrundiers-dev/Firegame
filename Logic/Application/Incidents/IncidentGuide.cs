@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.Fire;
+using FireCommand.Application.Dispatch;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Application.Incidents
 {
@@ -11,6 +13,11 @@ namespace FireCommand.Application.Incidents
         /// <summary>Kein Einsatz oder schon ausgewertet.</summary>
         None,
         WaitForAlarm,
+        AnswerCall,
+        DispatchVehicles,
+        /// <summary>Es fehlt noch ein Rettungswagen.</summary>
+        DispatchAmbulance,
+        LoadPatient,
         BoardCrew,
         DriveToIncident,
         WaitForArrival,
@@ -43,6 +50,19 @@ namespace FireCommand.Application.Incidents
             if (incident.Phase == IncidentPhase.Closed)
                 return GuideStep.None;
 
+            ControlCenter center = commands.Center;
+            if (!center.IsAnswered(operations))
+                return GuideStep.AnswerCall;
+            if (center.HasCalls)
+            {
+                List<Vehicle> sent = center.VehiclesAt(operations).ToList();
+                if (sent.Count == 0)
+                    return GuideStep.DispatchVehicles;
+                GuideStep step = StepForPatient(commands, operations, sent);
+                if (step != GuideStep.None)
+                    return step;
+            }
+
             string pump = operations.Water.NearestPump(incident.Entrance);
             if (pump == null)
                 return StepToIncident(commands);
@@ -55,10 +75,34 @@ namespace FireCommand.Application.Incidents
 
         private static GuideStep StepToIncident(TacticalCommands commands)
         {
+            if (commands.Center.HasCalls)
+                return commands.Center.VehiclesAt(commands.Operations).Any(vehicle => vehicle.Type.TankLiters > 0)
+                    ? GuideStep.WaitForArrival
+                    : GuideStep.DispatchVehicles;
+
             var engines = commands.Traffic.Vehicles.Where(vehicle => vehicle.Type.TankLiters > 0).Select(vehicle => vehicle.Id).ToList();
             if (engines.Any(commands.Traffic.IsMoving))
                 return GuideStep.WaitForArrival;
             return engines.Any(id => commands.Crew.CrewOf(id).Count >= 2) ? GuideStep.DriveToIncident : GuideStep.BoardCrew;
+        }
+
+        private static GuideStep StepForPatient(TacticalCommands commands, IncidentOperations operations, List<Vehicle> sent)
+        {
+            ControlCenter center = commands.Center;
+            Patient patient = operations.Incident.Patient;
+            if (patient?.State != PatientState.OnScene)
+                return GuideStep.None;
+
+            Vehicle ambulance = sent.Find(vehicle => vehicle.Type.CarriesPatients);
+            if (ambulance == null)
+                return GuideStep.DispatchAmbulance;
+
+            bool doctorIsComing = patient.NeedsDoctor && sent.Any(vehicle => vehicle.Type.CarriesDoctor);
+            bool isThere = center.MissionOf(ambulance.Id) != VehicleMission.Turnout && center.MissionOf(ambulance.Id) != VehicleMission.Driving;
+            bool isOut = commands.Crew.CrewOf(ambulance.Id).Count == 0;
+            if (patient.IsReadyForTransport && isThere && isOut && !doctorIsComing && !IsRunning(operations, CrewTaskKind.LoadPatient))
+                return GuideStep.LoadPatient;
+            return operations.Incident.Scenario.IsMedical ? isThere ? GuideStep.WaitForCrews : GuideStep.WaitForArrival : GuideStep.None;
         }
 
         private static GuideStep StepAtIncident(TacticalCommands commands)
@@ -77,7 +121,7 @@ namespace FireCommand.Application.Incidents
                 if (!IsRunning(operations, CrewTaskKind.FreeTrapped))
                     return GuideStep.FreeTrapped;
             }
-            else if (person?.State == CasualtyState.Located && !IsRunning(operations, CrewTaskKind.RescueInside))
+            else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !IsRunning(operations, CrewTaskKind.RescueInside))
             {
                 return GuideStep.RescuePerson;
             }
@@ -102,7 +146,9 @@ namespace FireCommand.Application.Incidents
         public static IEnumerable<string> FreeSquads(TacticalCommands commands)
         {
             return commands.Operations.Units.GroupBy(unit => unit.SquadId)
-                .Where(squad => squad.All(unit => commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null))
+                .Where(squad => squad.All(unit => !unit.IsMedical
+                    && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
+                    && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null))
                 .Select(squad => squad.Key);
         }
 

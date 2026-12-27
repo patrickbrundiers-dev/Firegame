@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
@@ -29,6 +30,7 @@ public partial class IncidentPanel : CanvasLayer
     private Label _reportPoints;
     private GridContainer _reportTable;
     private Button _reopen;
+    private Button _jump;
 
     private Incident Incident => _commands.Operations.Incident;
 
@@ -46,7 +48,7 @@ public partial class IncidentPanel : CanvasLayer
         panel.AddChild(list);
         _title = UiStyle.AddLabel(list, string.Empty, 22);
         _status = UiStyle.AddLabel(list, string.Empty);
-        UiStyle.AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
+        _jump = UiStyle.AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
         _hintBox = new VBoxContainer();
         list.AddChild(_hintBox);
         _hintBox.AddChild(new HSeparator());
@@ -58,7 +60,7 @@ public partial class IncidentPanel : CanvasLayer
         var center = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         AddChild(center);
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        VBoxContainer reportList = UiStyle.AddDialog(center, "Einsatz beendet", out _report);
+        VBoxContainer reportList = UiStyle.AddDialog(center, commands.Center.HasCalls ? "Dienst beendet" : "Einsatz beendet", out _report);
         _report.Visible = false;
         _reportPoints = UiStyle.AddLabel(reportList, string.Empty, 44, UiStyle.Good);
         _reportPoints.HorizontalAlignment = HorizontalAlignment.Center;
@@ -81,28 +83,34 @@ public partial class IncidentPanel : CanvasLayer
 
     public override void _Process(double delta)
     {
+        bool answered = _commands.Center.IsAnswered(_commands.Operations);
+        _jump.Visible = answered && Incident.Phase != IncidentPhase.Waiting;
         _title.Text = Incident.Phase == IncidentPhase.Active
-            ? $"{IncidentTexts.NameOf(Incident.Scenario.Kind)}   {Clock(Incident.Seconds)}"
+            ? !answered ? "Notruf" : $"{IncidentTexts.NameOf(Incident.Scenario.Kind)}   {Clock(Incident.Seconds)}"
             : Incident.Phase == IncidentPhase.Waiting ? "Bereitschaft" : "Einsatz beendet";
         GuideStep step = IncidentGuide.NextStep(_commands);
         _hintBox.Visible = _settings.ShowHints && step != GuideStep.None;
         _hint.Text = IncidentTexts.HintFor(step, Incident.Scenario);
         _status.Text = Incident.Phase switch
         {
-            IncidentPhase.Waiting => "Die Feuerwehr ist bereit.",
+            IncidentPhase.Waiting => _commands.Center.HasCalls ? "Alle Wachen sind bereit." : "Die Feuerwehr ist bereit.",
+            IncidentPhase.Active when !answered => "Die Leitstelle hat noch nicht abgenommen.",
             IncidentPhase.Active => DescribeSituation(),
             _ => $"{Incident.Report.Points} von 100 Punkten"
         };
 
-        if (Incident.Report != null && _reportPoints.Text.Length == 0)
+        if (_commands.Center.IsOver && _reportPoints.Text.Length == 0)
         {
-            Show(Incident.Report);
+            Show(_commands.Center.All.Select(operations => operations.Incident).ToList());
             _report.Visible = true;
         }
     }
 
     private string DescribeSituation()
     {
+        if (Incident.Scenario.IsMedical)
+            return $"{Incident.Scenario.Place}\n{Incident.Scenario.Complaint}\n{DescribePatient()}";
+
         int burning = Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning);
         IncidentScenario scenario = Incident.Scenario;
         var lines = new List<string>
@@ -117,6 +125,14 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add("○ Brandschutz sicherstellen: Kraftstoff läuft aus");
         else
             lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : "✓ Feuer gelöscht");
+        if (Incident.Patient != null)
+            lines.Add(DescribePatient());
+        if (Incident.Fire.HasCollapsed)
+            lines.Add("✖ Das Dach ist eingestürzt, Betreten verboten");
+        else if (Incident.IsCollapseImminent)
+            lines.Add("! Einsturzgefahr, Betreten verboten");
+        if (Incident.Scenario.HasInterior && Incident.Fire.Damage > 0.01)
+            lines.Add($"Gebäudeschaden: {Incident.Fire.Damage * 100:0} %");
         lines.AddRange(DescribeWater());
         return string.Join('\n', lines);
     }
@@ -138,6 +154,19 @@ public partial class IncidentPanel : CanvasLayer
         };
     }
 
+    private string DescribePatient()
+    {
+        Patient patient = Incident.Patient;
+        return patient.State switch
+        {
+            PatientState.OnScene when patient.Care >= 1 => "○ Patient versorgt, Transport in die Klinik fehlt",
+            PatientState.OnScene when patient.NeedsDoctor && patient.IsReadyForTransport => "○ Patient wartet auf den Notarzt",
+            PatientState.OnScene => $"○ Patient versorgen: {patient.Care * 100:0} %, {DescribeHealth(patient.Health)}",
+            PatientState.Dead => "✖ Patient verstorben",
+            _ => "✓ Patient auf dem Weg in die Klinik"
+        };
+    }
+
     private static string DescribeHealth(double health) => health switch
     {
         > 0.7 => "ansprechbar",
@@ -148,20 +177,56 @@ public partial class IncidentPanel : CanvasLayer
     private IEnumerable<string> DescribeWater()
     {
         WaterSupply water = _commands.Operations.Water;
-        foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0))
+        foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
+            .Where(v => !_commands.Center.HasCalls || _commands.Center.AssignmentOf(v.Id) == _commands.Operations))
         {
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
         }
     }
 
-    private void Show(IncidentReport report)
+    /// <summary>Ein Einsatz mit allen Einzelheiten, mehrere als Liste mit dem Schnitt darüber.</summary>
+    private void Show(IReadOnlyList<Incident> incidents)
     {
-        _reportPoints.Text = $"{report.Points} von 100";
-        _reportPoints.AddThemeColorOverride("font_color", report.Points >= 75 ? UiStyle.Good : report.Points >= 50 ? UiStyle.Warning : UiStyle.Bad);
-        if (report.HadCasualty)
+        double points = incidents.Average(incident => incident.Report.Points);
+        _reportPoints.Text = $"{points:0} von 100";
+        _reportPoints.AddThemeColorOverride("font_color", points >= 75 ? UiStyle.Good : points >= 50 ? UiStyle.Warning : UiStyle.Bad);
+        if (incidents.Count == 1)
+        {
+            ShowDetails(incidents[0].Report);
+        }
+        else
+        {
+            foreach (Incident incident in incidents)
+                AddLine($"{IncidentTexts.NameOf(incident.Scenario.Kind)}, {incident.Scenario.Place}\n{Summarize(incident.Report)}", incident.Report.Points, 100);
+        }
+
+        foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => _commands.Center.Heat.Of(v.Id) >= 0.01))
+        {
+            UiStyle.AddLabel(_reportTable, $"Hitzeschaden am {vehicle.Type.Name}", 19);
+            UiStyle.AddLabel(_reportTable, $"{_commands.Center.Heat.Of(vehicle.Id) * 100:0} %", 19, UiStyle.Bad).HorizontalAlignment = HorizontalAlignment.Right;
+        }
+    }
+
+    private static string Summarize(IncidentReport report)
+    {
+        var parts = new List<string>();
+        if (report.HadCasualty || report.IsMedical)
+            parts.Add(report.PersonRescued ? "Person gerettet" : "Person nicht gerettet");
+        if (!report.IsMedical)
+            parts.Add($"Sachschaden {report.Damage * 100:0} %");
+        if (report.HasCollapsed)
+            parts.Add("Dach eingestürzt");
+        parts.Add($"Dauer {Clock(report.Seconds)}");
+        return string.Join(", ", parts);
+    }
+
+    private void ShowDetails(IncidentReport report)
+    {
+        if (report.HadCasualty || report.IsMedical)
             AddLine(report.PersonRescued ? "Person gerettet" : "Person nicht gerettet", report.RescuePoints, report.MaxRescuePoints);
-        AddLine($"Brandschaden {report.Damage * 100:0} %", report.DamagePoints, report.MaxDamagePoints);
+        if (!report.IsMedical)
+            AddLine($"Sachschaden {report.Damage * 100:0} %{(report.HasCollapsed ? ", Dach eingestürzt" : string.Empty)}", report.DamagePoints, report.MaxDamagePoints);
         AddLine($"Notrückzüge: {report.EmergencyRetreats}", report.SafetyPoints, IncidentReport.MaxSafetyPoints);
         AddLine($"Dauer {Clock(report.Seconds)}", report.TimePoints, IncidentReport.MaxTimePoints);
         UiStyle.AddLabel(_reportTable, "Wasserverbrauch", 19);

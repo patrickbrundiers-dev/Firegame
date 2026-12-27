@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
@@ -8,6 +9,7 @@ using FireCommand.Application.Vehicles;
 using FireCommand.Core;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
@@ -46,18 +48,17 @@ namespace FireCommand.Application.Tests
             var orders = new OrderService(World);
             var crew = new CrewService(orders, traffic, World, feedback);
             var ladders = new LadderService(_layout, traffic, crew, feedback);
-            MapLocation site = _layout.IncidentSites.Single(s => s.Id == scenario.SiteId);
-            var operations = new IncidentOperations(
-                new Incident(scenario, site, new SeededRandom(seed)), StarterCrew.Members,
-                orders, World, traffic, crew, ladders, feedback);
+            var vehicleOrders = new OrderService(traffic);
+            var deployment = new Deployment(StarterCrew.Members, new[] { StarterFleet.Engine, StarterFleet.Ladder }, seed, scenario);
+            var center = new ControlCenter(_layout, deployment, orders, vehicleOrders, World, traffic, crew, ladders, feedback);
             Commands = new TacticalCommands(
                 new UnitSelection(StarterCrew.Members.Select(m => m.Id).Append(Engine).Append(Ladder)), orders,
-                new OrderService(traffic), traffic, crew, ladders, operations, feedback);
+                vehicleOrders, traffic, crew, ladders, center, feedback);
 
             Refusals = new List<RefusalReason>();
             feedback.Refused += (_, reason) => Refusals.Add(reason);
             Notices = new List<IncidentNotice>();
-            operations.Notified += (notice, _) => Notices.Add(notice);
+            center.Notified += (_, notice, _) => Notices.Add(notice);
         }
 
         protected Hydrant Hydrant(string id) => _layout.Hydrants.Single(h => h.Id == id);

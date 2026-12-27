@@ -23,6 +23,8 @@ public partial class CellEffects : Node3D
         Roughness = 1
     };
 
+    private readonly List<Node3D> _marks = new();
+    private readonly List<Node3D> _charredFrames = new();
     private readonly List<CpuParticles3D> _flames = new();
     private readonly List<CpuParticles3D> _smoke = new();
     private readonly List<CpuParticles3D> _sparks = new();
@@ -60,11 +62,17 @@ public partial class CellEffects : Node3D
     {
         var intensity = (float)cell.Intensity;
         bool burning = cell.State == FireCellState.Burning;
-        bool sooty = cell.State is FireCellState.Extinguished or FireCellState.BurntOut;
+        // Geplatzte Scheiben und Ruß bleiben auch nach dem Löschen.
+        bool sooty = !burning && cell.Damage != DamageLevel.None;
         _window.SetShaderParameter("brand", burning ? 0.2f + intensity * 0.8f : 0);
         _window.SetShaderParameter("russ", sooty ? 0.95f : 0);
-        float marks = sooty ? 0.85f : burning ? Mathf.Min(0.75f, (float)(1 - cell.Fuel) * 3) : 0;
+        float burnt = (float)(1 - cell.Fuel);
+        float marks = Mathf.Min(0.92f, burnt * 4);
         _soot.AlbedoColor = new Color(0.02f, 0.02f, 0.02f, marks);
+        foreach (Node3D mark in _marks)
+            mark.Scale = new Vector3(1 + burnt * 0.7f, 0.7f + burnt * 1.1f, 1);
+        foreach (Node3D frame in _charredFrames)
+            frame.Visible = cell.Damage >= DamageLevel.Burnt;
 
         foreach (CpuParticles3D flames in _flames)
         {
@@ -101,16 +109,40 @@ public partial class CellEffects : Node3D
             MaterialOverride = _window,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
-        AddChild(new MeshInstance3D
+        // Die Fahne wächst von der Fensterkante nach oben, deshalb liegt ihr Ursprung unten.
+        var mark = new Node3D { Transform = outward.TranslatedLocal(new Vector3(0, size.Y / 2 - 0.6f, 0.10f)) };
+        AddChild(mark);
+        _marks.Add(mark);
+        mark.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(size.X * 1.7f, 2.6f) },
-            Transform = outward.TranslatedLocal(new Vector3(0, size.Y / 2 + 0.7f, 0.10f)),
+            Position = Vector3.Up * 1.3f,
             MaterialOverride = _soot,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        MeshInstance3D frame = CreateCharredFrame(size);
+        frame.Transform = outward;
+        frame.Visible = false;
+        _charredFrames.Add(frame);
+        AddChild(frame);
 
         Vector3 top = place.Origin + Vector3.Up * size.Y * 0.3f;
         AddFire(place.Origin + Vector3.Down * 0.25f - place.Basis.Z * FlameDistance, top - place.Basis.Z * SmokeDistance);
+    }
+
+    /// <summary>Verkohlte Leibung mit schiefen Resten der Sprossen.</summary>
+    private static MeshInstance3D CreateCharredFrame(Vector2 size)
+    {
+        var surfaces = new SurfaceBuilder();
+        foreach (float side in new[] { -1f, 1f })
+        {
+            surfaces.Box(CityMaterials.Char, new Vector3(side * size.X / 2, 0, 0.05f), new Vector3(0.12f, size.Y + 0.12f, 0.12f));
+            surfaces.Box(CityMaterials.Char, new Vector3(0, side * size.Y / 2, 0.05f), new Vector3(size.X + 0.12f, 0.12f, 0.12f));
+        }
+
+        Vector3 tilted = new Vector3(0.25f, 1, 0).Normalized();
+        surfaces.Box(CityMaterials.Char, new Vector3(0.08f, -size.Y * 0.18f, 0.07f), tilted.Cross(Vector3.Back), tilted, new Vector3(0.07f, size.Y * 0.62f, 0.06f));
+        return surfaces.Build("Rahmen");
     }
 
     private void AddFire(Vector3 flamePlace, Vector3 smokePlace)

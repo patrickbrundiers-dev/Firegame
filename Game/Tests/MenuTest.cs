@@ -86,7 +86,7 @@ public partial class MenuTest : SceneTest
         await ClickButton("Tag ohne Einsatz beenden");
         Check(new SaveGameStore(_folder).Load(SaveGameStore.AutomaticSlot).Department.Day == 2, "Jeder Tag wird automatisch gespeichert");
 
-        await ClickButton("Zum nächsten Einsatz");
+        await ClickButton("Dienst beginnen");
         await _main.District.Walkable.WaitUntilReady();
         Check(GetViewport().Scaling3DScale < 1 && GetViewport().Msaa3D == Viewport.Msaa.Disabled, "Niedrige Grafik gilt auch im Einsatz");
         _main.District.Commands.Selection.Set(new[] { "unit.01" });
@@ -118,12 +118,16 @@ public partial class MenuTest : SceneTest
         string engine = district.Vehicles.Keys.First();
         await Until(() => district.Commands.Operations.Incident.Phase == IncidentPhase.Active, 20);
         await Frames(2);
-        Check(((InterfaceSound)district.FindChild("Meldetoene", true, false)).LastPlayed == "alarm", "Der Alarm ist zu hören");
-        district.Commands.Selection.Set(district.Units.Keys);
+        Check(((InterfaceSound)district.FindChild("Meldetoene", true, false)).LastPlayed == "notruf", "Der Notruf klingelt");
+        await ClickButton("Annehmen");
+        Check(district.Commands.Center.IsAnswered(district.Commands.Operations), "Die Leitstelle nimmt den Notruf an");
+        await ClickButton("Schließen");
+        string[] crew = district.Units.Values.Where(unit => !unit.Unit.IsMedical).Select(unit => unit.Unit.Id).ToArray();
+        district.Commands.Selection.Set(crew);
         await Frames(2);
         Check(FindButton("Lage erkunden") != null, "Die Befehlsleiste zeigt Aufträge für Einsatzkräfte");
         district.Commands.Board(engine);
-        Check(await Until(() => district.Commands.Crew.CrewOf(engine).Count == district.Units.Count, 60), "Alle steigen ein");
+        Check(await Until(() => district.Commands.Crew.CrewOf(engine).Count == crew.Length, 60), "Alle steigen ein");
         district.Commands.Selection.Set(new[] { engine });
         await Frames(2);
         await ClickButton("Zum Einsatzort fahren");

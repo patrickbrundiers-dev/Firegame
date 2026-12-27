@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
 using FireCommand.Game.Units;
@@ -18,7 +19,9 @@ public partial class MiniMap : Control
     private static readonly Color Road = new(0.47f, 0.49f, 0.52f);
     private static readonly Color BuildingColor = new(0.72f, 0.70f, 0.66f);
     private static readonly Color StationColor = new(0.82f, 0.22f, 0.17f);
+    private static readonly Color ClinicColor = new(0.20f, 0.68f, 0.70f);
     private static readonly Color VehicleColor = new(1f, 0.32f, 0.24f);
+    private static readonly Color MedicalColor = new(0.96f, 0.96f, 1f);
     private static readonly Color CrewColor = new(1f, 0.93f, 0.42f);
     private static readonly Color HydrantColor = new(0.35f, 0.62f, 1f);
     private static readonly Color SelectedColor = new(0.30f, 1f, 0.40f);
@@ -88,14 +91,20 @@ public partial class MiniMap : Control
         foreach (Building building in _layout.Buildings)
         {
             var size = new Vector2((float)building.Width, (float)building.Depth) * scale;
-            DrawRect(new Rect2(PlaceOf(building.Center) - size / 2, size), building.Kind == BuildingKind.FireStation ? StationColor : BuildingColor);
+            DrawRect(new Rect2(PlaceOf(building.Center) - size / 2, size), building.Kind switch
+            {
+                BuildingKind.FireStation => StationColor,
+                BuildingKind.Clinic => ClinicColor,
+                _ => BuildingColor
+            });
         }
 
         foreach (Hydrant hydrant in _layout.Hydrants)
             DrawCircle(PlaceOf(hydrant.Position), 1.6f, HydrantColor);
 
         DrawView();
-        DrawIncident();
+        foreach (IncidentOperations operations in _commands.Center.Reported)
+            DrawIncident(operations);
         foreach ((string id, FirefighterNode unit) in _units)
         {
             if (unit.Visible)
@@ -103,7 +112,7 @@ public partial class MiniMap : Control
         }
 
         foreach (var vehicle in _commands.Traffic.Vehicles)
-            DrawMarker(PlaceOf(_commands.Traffic.PoseOf(vehicle.Id).Position), 4f, vehicle.Id, VehicleColor);
+            DrawMarker(PlaceOf(_commands.Traffic.PoseOf(vehicle.Id).Position), 4f, vehicle.Id, vehicle.Type.IsMedical ? MedicalColor : VehicleColor);
     }
 
     private void DrawMarker(Vector2 place, float radius, string id, Color color)
@@ -112,16 +121,18 @@ public partial class MiniMap : Control
         DrawCircle(place, radius, color);
     }
 
-    private void DrawIncident()
+    /// <summary>Orange pulsierend, ein noch nicht angenommener Notruf blinkt rot.</summary>
+    private void DrawIncident(IncidentOperations operations)
     {
-        Incident incident = _commands.Operations.Incident;
+        Incident incident = operations.Incident;
         if (incident.Phase != IncidentPhase.Active)
             return;
 
         float pulse = 0.5f + 0.5f * Mathf.Sin((float)_seconds * 5);
         Vector2 place = PlaceOf(incident.Area.Center);
-        DrawCircle(place, 5 + pulse * 5, new Color(1, 0.5f, 0.1f, 0.35f));
-        DrawArc(place, 5 + pulse * 5, 0, Mathf.Tau, 24, new Color(1, 0.6f, 0.15f), 1.5f, true);
+        Color color = _commands.Center.IsAnswered(operations) ? new Color(1, 0.55f, 0.12f) : new Color(1, 0.12f, 0.1f);
+        DrawCircle(place, 5 + pulse * 5, new Color(color, 0.35f));
+        DrawArc(place, 5 + pulse * 5, 0, Mathf.Tau, 24, color, operations == _commands.Operations ? 2.5f : 1.2f, true);
     }
 
     /// <summary>Ungefährer Bildausschnitt der Kamera.</summary>

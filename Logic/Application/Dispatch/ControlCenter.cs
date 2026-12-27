@@ -1,0 +1,469 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FireCommand.Application.Incidents;
+using FireCommand.Application.Orders;
+using FireCommand.Application.Vehicles;
+using FireCommand.Core;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
+using FireCommand.Domain.Orders;
+using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
+using FireCommand.Domain.World;
+
+namespace FireCommand.Application.Dispatch
+{
+    /// <summary>Was ein Fahrzeug gerade auf Anweisung der Leitstelle tut.</summary>
+    public enum VehicleMission
+    {
+        /// <summary>Frei oder vom Spieler von Hand geführt.</summary>
+        None,
+        /// <summary>Die Besatzung sitzt auf, dann geht es los.</summary>
+        Turnout,
+        Driving,
+        /// <summary>Am Einsatzort. Der Rettungsdienst versorgt Patienten hier selbstständig.</summary>
+        OnScene,
+        /// <summary>Abbauen, aufsitzen und zurück zur Wache oder mit Patient in die Klinik.</summary>
+        Returning
+    }
+
+    /// <summary>
+    /// Leitstelle eines Dienstes: nimmt Notrufe an, alarmiert Fahrzeuge und behält alle Einsatzorte im Blick.
+    /// An- und Rückfahrt laufen selbstständig, die Arbeit am Einsatzort führt der Spieler.
+    /// </summary>
+    public sealed class ControlCenter
+    {
+        private const double SecondsBetweenAttempts = 3;
+        private const double SiteRadius = 80;
+
+        /// <summary>Länger soll niemand warten, wenn alle Fahrzeuge zurück sind und nichts zu tun ist.</summary>
+        private const double MaxQuietSeconds = 20;
+
+        private readonly List<IncidentOperations> _operations = new List<IncidentOperations>();
+        private readonly HashSet<IncidentOperations> _answered = new HashSet<IncidentOperations>();
+        private readonly Dictionary<string, Assignment> _assignments = new Dictionary<string, Assignment>();
+        private readonly Dictionary<string, Patient> _aboard = new Dictionary<string, Patient>();
+        private readonly HashSet<string> _used = new HashSet<string>();
+        private readonly Dictionary<string, string> _homeVehicle;
+        private readonly OrderService _crewOrders;
+        private readonly OrderService _vehicleOrders;
+        private readonly RoadTraffic _traffic;
+        private readonly CrewService _crew;
+        private readonly LadderService _ladders;
+        private readonly CommandFeedback _feedback;
+
+        /// <param name="crewOrders">Aufträge an Personen.</param>
+        /// <param name="vehicleOrders">Fahraufträge.</param>
+        public ControlCenter(
+            CityLayout layout, Deployment deployment, OrderService crewOrders, OrderService vehicleOrders, ICrewPlacement placement,
+            RoadTraffic traffic, CrewService crew, LadderService ladders, CommandFeedback feedback)
+        {
+            _crewOrders = crewOrders;
+            _vehicleOrders = vehicleOrders;
+            _traffic = traffic;
+            _crew = crew;
+            _ladders = ladders;
+            _feedback = feedback;
+            Roster = new CrewRoster(deployment.Crew);
+            Water = new WaterSupply(traffic);
+            Heat = new HeatDamage(traffic);
+            _homeVehicle = AssignHomeVehicles(deployment);
+            foreach (Vehicle vehicle in deployment.Vehicles)
+                _assignments.Add(vehicle.Id, new Assignment());
+
+            bool withRescueService = deployment.Vehicles.Any(vehicle => vehicle.Type.CarriesPatients);
+            ulong seed = deployment.Seed;
+            foreach (PlannedCall call in deployment.Calls)
+            {
+                MapLocation site = layout.IncidentSites.Single(s => s.Id == call.Scenario.SiteId);
+                var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService);
+                var operations = new IncidentOperations(
+                    incident, Roster, Water, crewOrders, placement, traffic, crew, ladders, feedback)
+                {
+                    CanTakePatient = id => !_aboard.ContainsKey(id)
+                };
+                operations.Notified += (notice, id) => Notified?.Invoke(operations, notice, id);
+                operations.Closed += () => OnClosed(operations);
+                operations.PatientLoaded += vehicleId => OnPatientLoaded(operations, vehicleId);
+                if (!call.ViaControlCenter)
+                    _answered.Add(operations);
+                HasCalls |= call.ViaControlCenter;
+                _operations.Add(operations);
+            }
+
+            Focused = _operations[0];
+        }
+
+        /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>
+        public event Action<IncidentOperations, IncidentNotice, string> Notified;
+
+        /// <summary>Anzeige und Befehle beziehen sich ab jetzt auf einen anderen Einsatz.</summary>
+        public event Action FocusChanged;
+
+        public CrewRoster Roster { get; }
+        public WaterSupply Water { get; }
+        public HeatDamage Heat { get; }
+
+        /// <summary>Notrufe laufen über die Leitstelle. Ohne sie rückt der Spieler wie in einem Einzeleinsatz selbst aus.</summary>
+        public bool HasCalls { get; }
+
+        /// <summary>Alle Einsätze des Dienstes, auch noch nicht gemeldete.</summary>
+        public IReadOnlyList<IncidentOperations> All => _operations;
+
+        /// <summary>Gemeldete Einsätze, der älteste zuerst.</summary>
+        public IEnumerable<IncidentOperations> Reported => _operations.Where(o => o.Incident.Phase != IncidentPhase.Waiting);
+
+        /// <summary>Einsatz, auf den sich Befehle ohne eigenes Ziel beziehen.</summary>
+        public IncidentOperations Focused { get; private set; }
+
+        public bool IsOver => _operations.All(o => o.Incident.Phase == IncidentPhase.Closed);
+
+        /// <summary>Fahrzeuge, die in diesem Dienst ausgerückt sind.</summary>
+        public IReadOnlyCollection<string> UsedVehicles => _used;
+
+        public IEnumerable<Vehicle> FreeVehicles => _traffic.Vehicles.Where(vehicle => IsFree(vehicle.Id));
+
+        public void Focus(IncidentOperations operations)
+        {
+            if (operations == Focused)
+                return;
+
+            Focused = operations;
+            FocusChanged?.Invoke();
+        }
+
+        public bool IsAnswered(IncidentOperations operations) => _answered.Contains(operations);
+
+        public void Answer(IncidentOperations operations)
+        {
+            if (operations.Incident.Phase == IncidentPhase.Waiting)
+                throw new InvalidOperationException("Dieser Notruf ist noch nicht eingegangen.");
+            _answered.Add(operations);
+            Focus(operations);
+        }
+
+        /// <summary>Einsatz, dem das Fahrzeug zugeteilt ist, sonst null.</summary>
+        public IncidentOperations AssignmentOf(string vehicleId) => _assignments[vehicleId].Operations;
+
+        public VehicleMission MissionOf(string vehicleId) => _assignments[vehicleId].Mission;
+
+        public Patient PatientIn(string vehicleId) => _aboard.TryGetValue(vehicleId, out Patient patient) ? patient : null;
+
+        /// <summary>Ohne laufenden Einsatz, ohne Patient und fahrbereit, auch auf der Rückfahrt.</summary>
+        public bool IsFree(string vehicleId)
+        {
+            Assignment assignment = _assignments[vehicleId];
+            return !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && MembersOf(vehicleId).Any()
+                && (assignment.Operations == null || assignment.Mission == VehicleMission.Returning);
+        }
+
+        public double DistanceTo(string vehicleId, IncidentScenario scenario) =>
+            _traffic.PoseOf(vehicleId).Position.DistanceTo(_operations.First(o => o.Incident.Scenario == scenario).Incident.Entrance);
+
+        /// <summary>Besatzung eines Fahrzeugs: wer drin sitzt, damit gekommen ist oder von der Wache dafür eingeteilt ist.</summary>
+        public IEnumerable<string> MembersOf(string vehicleId) =>
+            _homeVehicle.Where(entry => entry.Value == vehicleId).Select(entry => entry.Key);
+
+        /// <summary>Einsatz, für den eine Einsatzkraft mit ihrem Fahrzeug eingeteilt ist, sonst null.</summary>
+        public IncidentOperations AssignmentOfUnit(string unitId) =>
+            _homeVehicle.TryGetValue(unitId, out string vehicleId) ? AssignmentOf(vehicleId) : null;
+
+        /// <summary>Fahrzeuge, die für den Einsatz eingeteilt sind.</summary>
+        public IEnumerable<Vehicle> VehiclesAt(IncidentOperations operations) =>
+            _traffic.Vehicles.Where(vehicle => AssignmentOf(vehicle.Id) == operations);
+
+        /// <summary>Alarmiert Fahrzeuge zu einem Einsatz. Sie rücken aus, sobald die Besatzung aufgesessen ist.</summary>
+        public void Dispatch(IEnumerable<string> vehicleIds, IncidentOperations operations)
+        {
+            foreach (string id in vehicleIds)
+            {
+                if (_aboard.ContainsKey(id))
+                    _feedback.Refuse(id, RefusalReason.PatientAboard);
+                else if (Heat.IsWrecked(id))
+                    _feedback.Refuse(id, RefusalReason.VehicleWrecked);
+                else if (!MembersOf(id).Any())
+                    _feedback.Refuse(id, RefusalReason.NoCrew);
+                else if (!IsFree(id))
+                    _feedback.Refuse(id, RefusalReason.VehicleBusy);
+                else
+                    _assignments[id].Begin(VehicleMission.Turnout, operations);
+            }
+        }
+
+        /// <summary>Lässt Besatzungen abbauen, aufsitzen und zur Wache zurückfahren.</summary>
+        public void SendHome(IEnumerable<string> vehicleIds)
+        {
+            foreach (string id in vehicleIds)
+            {
+                ReleaseCrew(id);
+                _assignments[id].Begin(VehicleMission.Returning, null);
+            }
+        }
+
+        /// <summary>Der Spieler führt diese Einheiten ab jetzt von Hand.</summary>
+        internal void TakeOver(IEnumerable<string> ids)
+        {
+            foreach (string id in ids)
+            {
+                string vehicleId = _assignments.ContainsKey(id) ? id : _homeVehicle.TryGetValue(id, out string home) ? home : null;
+                bool isPassenger = vehicleId != id && _crew.VehicleOf(id) != null;
+                if (vehicleId == null || isPassenger || _aboard.ContainsKey(vehicleId))
+                    continue;
+
+                Assignment assignment = _assignments[vehicleId];
+                if (assignment.Mission != VehicleMission.None)
+                    assignment.Begin(VehicleMission.None, assignment.Operations);
+            }
+        }
+
+        /// <summary>Ordnet ein von Hand geschicktes Fahrzeug dem Einsatz zu.</summary>
+        internal void Assign(string vehicleId, IncidentOperations operations)
+        {
+            _used.Add(vehicleId);
+            _assignments[vehicleId].Begin(VehicleMission.None, operations);
+        }
+
+        /// <summary>Fährt das Fahrzeug mit Sondersignal?</summary>
+        public bool IsOnEmergencyRun(string vehicleId)
+        {
+            if (!_traffic.IsMoving(vehicleId))
+                return false;
+            if (_aboard.TryGetValue(vehicleId, out Patient patient))
+                return patient.IsSevere;
+            Assignment assignment = _assignments[vehicleId];
+            return assignment.Mission != VehicleMission.Returning && (assignment.Operations ?? Focused).Incident.Phase == IncidentPhase.Active;
+        }
+
+        public void Tick(double seconds)
+        {
+            SkipQuietTime();
+            Water.Tick(seconds);
+            foreach (IncidentOperations operations in _operations)
+            {
+                bool wasWaiting = operations.Incident.Phase == IncidentPhase.Waiting;
+                operations.Tick(seconds);
+                if (wasWaiting && operations.Incident.Phase == IncidentPhase.Active && Focused.Incident.Phase != IncidentPhase.Active)
+                    Focus(operations);
+                foreach (string vehicleId in Heat.Tick(operations.Incident, seconds))
+                    Notified?.Invoke(operations, IncidentNotice.VehicleTooClose, vehicleId);
+            }
+
+            Roster.Breathe(seconds);
+            foreach ((string id, Assignment assignment) in _assignments)
+                Advance(id, assignment, seconds);
+        }
+
+        /// <summary>Zieht die nächsten Notrufe vor, sobald wieder alle auf der Wache sind.</summary>
+        private void SkipQuietTime()
+        {
+            if (!HasCalls || _operations.Any(o => o.Incident.Phase == IncidentPhase.Active)
+                || _operations.All(o => o.Incident.Phase == IncidentPhase.Closed)
+                || _assignments.Any(entry => entry.Value.Mission != VehicleMission.None || !_traffic.IsAtStation(entry.Key)))
+                return;
+
+            List<Incident> waiting = _operations.Select(o => o.Incident).Where(i => i.Phase == IncidentPhase.Waiting).ToList();
+            double quiet = waiting.Min(incident => incident.SecondsToAlarm) - MaxQuietSeconds;
+            if (quiet > 0)
+                waiting.ForEach(incident => incident.Tick(quiet));
+        }
+
+        private void Advance(string id, Assignment assignment, double seconds)
+        {
+            assignment.SecondsToNextAttempt -= seconds;
+            if (assignment.Mission == VehicleMission.None || assignment.SecondsToNextAttempt > 0)
+                return;
+
+            assignment.SecondsToNextAttempt = SecondsBetweenAttempts;
+            switch (assignment.Mission)
+            {
+                case VehicleMission.Turnout:
+                    if (IsReadyToDrive(id))
+                    {
+                        _used.Add(id);
+                        _vehicleOrders.Move(new[] { id }, StopFor(id, assignment.Operations.Incident));
+                        assignment.Mission = VehicleMission.Driving;
+                    }
+
+                    break;
+                case VehicleMission.Driving:
+                    OrderStatus? status = _vehicleOrders.LatestOrderOf(id)?.Status;
+                    if (status == OrderStatus.Completed)
+                        assignment.Mission = VehicleMission.OnScene;
+                    else if (status == OrderStatus.Failed || status == OrderStatus.Cancelled)
+                        assignment.Mission = VehicleMission.Turnout;
+                    break;
+                case VehicleMission.OnScene:
+                    if (_traffic.VehicleOf(id).Type.IsMedical)
+                        CareForPatient(id, assignment.Operations);
+                    break;
+                case VehicleMission.Returning:
+                    Return(id, assignment);
+                    break;
+            }
+        }
+
+        private void CareForPatient(string vehicleId, IncidentOperations operations)
+        {
+            Patient patient = operations.Incident.Patient;
+            if (!operations.IsPatientHere)
+                return;
+
+            if (_crew.CrewOf(vehicleId).Count > 0)
+            {
+                _crew.Leave(vehicleId);
+                return;
+            }
+
+            if (patient.IsReadyForTransport && !(patient.NeedsDoctor && HasDoctor(vehicleId)))
+                return;
+
+            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
+            if (idle.Count > 0)
+                operations.Treat(idle);
+        }
+
+        private bool HasDoctor(string vehicleId) => MembersOf(vehicleId).Any(id => Roster[id].Role == CrewRole.Doctor);
+
+        private void Return(string id, Assignment assignment)
+        {
+            if (assignment.IsHeadingHome && _vehicleOrders.LatestOrderOf(id)?.IsFinished == false)
+                return;
+
+            assignment.IsHeadingHome = false;
+            if (_traffic.IsAtStation(id))
+            {
+                if (_aboard.Remove(id, out Patient patient))
+                    patient.Deliver();
+                if (_crew.CrewOf(id).Count > 0)
+                    _crew.Leave(id);
+                Water.Refill(id);
+                assignment.Begin(VehicleMission.None, null);
+            }
+            else if (IsReadyToDrive(id))
+            {
+                _vehicleOrders.Move(new[] { id }, _traffic.HomeOf(id));
+                assignment.IsHeadingHome = true;
+            }
+        }
+
+        /// <summary>Holt fehlende Kräfte an Bord und macht das Fahrzeug fahrbereit.</summary>
+        private bool IsReadyToDrive(string vehicleId)
+        {
+            if (Heat.IsWrecked(vehicleId))
+                return false;
+
+            List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null).ToList();
+            if (missing.Count > 0 && _traffic.IsMoving(vehicleId))
+                return false;
+            if (missing.Count > 0)
+            {
+                List<string> idle = ReleaseCrew(missing).Where(id => _crewOrders.LatestOrderOf(id)?.IsFinished != false).ToList();
+                if (idle.Count > 0)
+                    _crew.Board(idle, vehicleId);
+                return false;
+            }
+
+            Water.DisconnectHydrantOf(vehicleId);
+            LadderState ladder = _ladders.StateOf(vehicleId);
+            if (ladder == LadderState.Raised || ladder == LadderState.Raising)
+                _ladders.Toggle(vehicleId);
+            return ladder == LadderState.Stowed && !Water.HasHoses(vehicleId) && _crew.CrewOf(vehicleId).Count > 0;
+        }
+
+        private void ReleaseCrew(string vehicleId) =>
+            ReleaseCrew(MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null).ToList());
+
+        /// <summary>Beendet nur wirklich laufende Aufträge, damit der Weg zum Fahrzeug nicht abbricht.</summary>
+        private List<string> ReleaseCrew(List<string> unitIds) => Focused.Release(unitIds);
+
+        private void OnClosed(IncidentOperations operations)
+        {
+            MapPoint entrance = operations.Incident.Entrance;
+            List<string> returning = _assignments
+                .Where(entry => entry.Value.Operations == operations
+                    || (entry.Value.Operations == null && !_traffic.IsAtStation(entry.Key)
+                        && _traffic.PoseOf(entry.Key).Position.DistanceTo(entrance) < SiteRadius))
+                .Where(entry => entry.Value.Mission != VehicleMission.Returning)
+                .Select(entry => entry.Key).ToList();
+            foreach (Vehicle vehicle in _traffic.Vehicles)
+            {
+                if (returning.Contains(vehicle.Id) || _traffic.PoseOf(vehicle.Id).Position.DistanceTo(entrance) < SiteRadius)
+                    Water.DisconnectHydrantOf(vehicle.Id);
+            }
+
+            if (HasCalls)
+                SendHome(returning);
+
+            IncidentOperations next = Reported.FirstOrDefault(o => o.Incident.Phase == IncidentPhase.Active);
+            if (Focused == operations && next != null)
+                Focus(next);
+        }
+
+        private void OnPatientLoaded(IncidentOperations operations, string vehicleId)
+        {
+            _aboard.Add(vehicleId, operations.Incident.Patient);
+            _used.Add(vehicleId);
+            _assignments[vehicleId].Begin(VehicleMission.Returning, null);
+        }
+
+        private MapPoint StopFor(string vehicleId, Incident incident)
+        {
+            MapPoint near = incident.Scenario.IsMedical ? incident.Entrance : _traffic.PositionOfNode(incident.Site.RoadNodeId);
+            return _traffic.CanReach(vehicleId, near) ? near : _traffic.PositionOfNode(incident.Site.RoadNodeId);
+        }
+
+        /// <summary>
+        /// Verteilt die Trupps einer Wache auf ihre Fahrzeuge: der letzte auf die Drehleiter, die übrigen auf das
+        /// Löschfahrzeug. Fehlt ein Fahrzeug, rücken seine Leute mit dem anderen aus, soweit Platz ist.
+        /// </summary>
+        private static Dictionary<string, string> AssignHomeVehicles(Deployment deployment)
+        {
+            var home = new Dictionary<string, string>();
+            foreach (var crew in deployment.Crew.GroupBy(unit => StationCatalog.OfSquad(unit.SquadId)))
+            {
+                List<Vehicle> vehicles = deployment.Vehicles.Where(crew.Key.Vehicles.Contains).ToList();
+                foreach (var squad in crew.GroupBy(unit => unit.SquadId))
+                {
+                    Vehicle preferred = PreferredVehicle(crew.Key, vehicles, squad.Key);
+                    foreach (Firefighter unit in squad)
+                    {
+                        Vehicle place = new[] { preferred }.Concat(vehicles).FirstOrDefault(
+                            vehicle => vehicle != null && home.Values.Count(id => id == vehicle.Id) < vehicle.Type.Seats);
+                        if (place != null)
+                            home[unit.Id] = place.Id;
+                    }
+                }
+            }
+
+            return home;
+        }
+
+        private static Vehicle PreferredVehicle(StationProfile station, List<Vehicle> vehicles, string squadId)
+        {
+            int squad = station.Squads.ToList().FindIndex(s => s.Id == squadId);
+            if (station == RescueService.Station)
+                return vehicles.Find(vehicle => vehicle == station.Vehicles[squad]);
+            bool isLast = squad == station.Squads.Count - 1;
+            return vehicles.Find(vehicle => vehicle.Type.HasLadder == (isLast && station.Vehicles.Any(v => v.Type.HasLadder)));
+        }
+
+        private sealed class Assignment
+        {
+            public VehicleMission Mission { get; set; }
+            public IncidentOperations Operations { get; private set; }
+            public double SecondsToNextAttempt { get; set; }
+
+            /// <summary>Die Fahrt zur Wache ist schon beauftragt.</summary>
+            public bool IsHeadingHome { get; set; }
+
+            public void Begin(VehicleMission mission, IncidentOperations operations)
+            {
+                Mission = mission;
+                Operations = operations;
+                IsHeadingHome = false;
+                SecondsToNextAttempt = 0;
+            }
+        }
+    }
+}

@@ -9,7 +9,8 @@ namespace FireCommand.Domain.World
         ApartmentBlock,
         House,
         Commercial,
-        Industrial
+        Industrial,
+        Clinic
     }
 
     /// <summary>Rechteckige, an den Achsen ausgerichtete Grundfläche. Alle Maße in Metern.</summary>

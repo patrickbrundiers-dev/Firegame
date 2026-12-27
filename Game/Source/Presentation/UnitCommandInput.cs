@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.CameraControl;
+using FireCommand.Application.Incidents;
 using FireCommand.Application.Selection;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
@@ -22,6 +23,7 @@ public partial class UnitCommandInput : Control
     private const float DragThreshold = 6;
     private const float MinPickRadius = 18;
     private const float UnitCenterHeight = 0.9f;
+    private const double PatientRadius = 3;
 
     private static readonly Color FrameColor = new(0.15f, 1f, 0.25f);
 
@@ -170,16 +172,29 @@ public partial class UnitCommandInput : Control
         if (Selection.UnitIds.Count == 0 || HitAt(screenPosition) is not { } hit)
             return;
 
-        Incident incident = _commands.Operations.Incident;
         if (hit.Vehicle != null)
             _commands.Board(hit.Vehicle.Vehicle.Id);
         else if (HydrantAt(screenPosition) is { } hydrant && SelectedUnits.Any())
             _commands.ToggleHydrant(hydrant);
-        else if (hit.PlaceId == (incident.Site.BuildingId ?? incident.Site.Id) && incident.Phase == IncidentPhase.Active)
-            _menu.Open(screenPosition, IncidentActions.For(_commands));
+        else if (OperationsAt(hit.Position.ToMap(), hit.PlaceId) is { } operations)
+            OpenMenu(screenPosition, operations);
         else
             _commands.Move(hit.Position.ToMap());
     }
+
+    /// <summary>Befehle gelten ab jetzt für den angeklickten Einsatzort.</summary>
+    private void OpenMenu(Vector2 screenPosition, IncidentOperations operations)
+    {
+        _commands.Center.Focus(operations);
+        IReadOnlyList<(string Text, Action Run)> actions = IncidentActions.For(_commands);
+        if (actions.Count > 0)
+            _menu.Open(screenPosition, actions);
+    }
+
+    private IncidentOperations OperationsAt(MapPoint point, string placeId) => _commands.Center.Reported
+        .Where(operations => operations.Incident.Phase == IncidentPhase.Active)
+        .FirstOrDefault(operations => (placeId != null && placeId == (operations.Incident.Site.BuildingId ?? operations.Incident.Site.Id))
+            || (operations.IsPatientHere && operations.Incident.PatientPlace.DistanceTo(point) < PatientRadius));
 
     private IEnumerable<string> SelectedUnits => _units.Select(unit => unit.Unit.Id).Where(Selection.Contains);
 

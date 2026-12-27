@@ -1,3 +1,4 @@
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
 
@@ -10,14 +11,22 @@ namespace FireCommand.Application.Vehicles
         ReadyAtStation = 2,
         OnTheWay = 3,
         AtIncident = 4,
-        NotReady = 6
+        NotReady = 6,
+        PatientAboard = 7
     }
 
     public static class RadioStatusReport
     {
-        public static RadioStatus Of(string vehicleId, RoadTraffic traffic, Incident incident)
+        public static RadioStatus Of(string vehicleId, RoadTraffic traffic, ControlCenter center)
         {
-            bool active = incident.Phase == IncidentPhase.Active;
+            if (center.Heat.IsWrecked(vehicleId))
+                return RadioStatus.NotReady;
+            if (center.PatientIn(vehicleId) != null)
+                return RadioStatus.PatientAboard;
+
+            // Ohne Leitstelle gibt es nur einen Einsatz, für den alle Fahrzeuge da sind.
+            Incident incident = (center.AssignmentOf(vehicleId) ?? (center.HasCalls ? null : center.Focused))?.Incident;
+            bool active = incident?.Phase == IncidentPhase.Active;
             if (active && traffic.IsMoving(vehicleId))
                 return RadioStatus.OnTheWay;
             if (active && traffic.PoseOf(vehicleId).Position.DistanceTo(incident.Entrance) <= WaterSupply.MaxHoseLength)

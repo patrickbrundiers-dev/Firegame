@@ -4,6 +4,7 @@ using System.Linq;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
+using FireCommand.Game.City;
 using FireCommand.Game.Presentation;
 using Godot;
 
@@ -24,7 +25,6 @@ public partial class VehicleNode : AnimatableBody3D
     private const float NestingStep = 0.03f;
     private const float BeaconEnergy = 9f;
     private const float BeaconLightEnergy = 2.5f;
-    private const float WheelRadius = 0.5f;
     private const float MaxSteering = 0.6f;
     private const float SteeringPerSecond = 1.6f;
     private const float DoorAngle = 1.2f;
@@ -46,12 +46,20 @@ public partial class VehicleNode : AnimatableBody3D
     private readonly List<Node3D> _doors = new();
     private float _length;
     private float _wheelbase;
+    private float _wheelRadius;
+    private ShaderMaterial _soot;
     private float _steering;
     private float _roll;
     private float _doorOpening;
     private double _doorSeconds;
 
     public Vehicle Vehicle { get; private set; }
+
+    /// <summary>Ungefähre Höhe des Aufbaus.</summary>
+    private float Height => Vehicle.Type.CarriesDoctor ? 1.9f : 3;
+
+    /// <summary>Höhe des Kabinenbodens über der Straße.</summary>
+    public float FloorHeight => Vehicle.Type.IsMedical ? 0.45f : 1.05f;
 
     /// <summary>Länge eines Leiterteils, vom Drehkranz bis zur Fahrzeugfront.</summary>
     private float LadderLength => _length - 1.5f;
@@ -104,6 +112,17 @@ public partial class VehicleNode : AnimatableBody3D
         MoveDoors(delta);
     }
 
+    /// <summary>Verrußt das Fahrzeug, je länger es in der Hitze stand.</summary>
+    /// <param name="damage">0 unbeschädigt, 1 ausgebrannt.</param>
+    public void ShowDamage(double damage)
+    {
+        if (damage < 0.01)
+            return;
+
+        _soot ??= SootOverlay.Cover(this);
+        SootOverlay.SetStrength(_soot, (float)damage);
+    }
+
     public void ShowBeacons(bool on, double time)
     {
         for (int i = 0; i < _beacons.Length; i++)
@@ -154,7 +173,7 @@ public partial class VehicleNode : AnimatableBody3D
         float distance = travel.Dot(-Basis.Z);
         float wanted = Mathf.Abs(distance) < 0.001f ? _steering : Mathf.Clamp(Mathf.Atan(_wheelbase * turned / distance), -MaxSteering, MaxSteering);
         _steering = Mathf.MoveToward(_steering, wanted, SteeringPerSecond * delta);
-        _roll = Mathf.PosMod(_roll + distance / WheelRadius, Mathf.Tau);
+        _roll = Mathf.PosMod(_roll + distance / _wheelRadius, Mathf.Tau);
         foreach (Node3D wheel in _steeredWheels)
             wheel.Rotation = new Vector3(0, -_steering, 0);
         foreach ((Node3D wheel, float direction) in _wheels)
@@ -197,7 +216,7 @@ public partial class VehicleNode : AnimatableBody3D
 
         _beaconLight = new OmniLight3D
         {
-            Position = new Vector3(0, 3.6f, -_length / 2 + 0.6f), LightColor = Blue, OmniRange = 14, Visible = false
+            Position = new Vector3(0, Height + 0.5f, -_length / 2 + 0.6f), LightColor = Blue, OmniRange = 14, Visible = false
         };
         AddChild(_beaconLight);
 
@@ -207,14 +226,14 @@ public partial class VehicleNode : AnimatableBody3D
 
         AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(width, 3, _length) },
-            Position = Vector3.Up * 1.5f
+            Shape = new BoxShape3D { Size = new Vector3(width, Height, _length) },
+            Position = Vector3.Up * (Height / 2)
         });
     }
 
     private static string ModelOf(VehicleType type)
     {
-        string name = type.HasLadder ? "dlk" : type.HasRescueTools ? "hlf20" : "lf10";
+        string name = type.CarriesPatients ? "rtw" : type.CarriesDoctor ? "nef" : type.HasLadder ? "dlk" : type.HasRescueTools ? "hlf20" : "lf10";
         return $"res://Assets/Fahrzeuge/{name}";
     }
 
@@ -236,6 +255,7 @@ public partial class VehicleNode : AnimatableBody3D
                 if (axle == "RadVorn")
                     _steeredWheels.Add(hub);
                 places.Add(hub.Position.Z);
+                _wheelRadius = hub.Position.Y;
             }
         }
 

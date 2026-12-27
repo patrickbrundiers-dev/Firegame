@@ -67,6 +67,11 @@ namespace FireCommand.Domain.Management
         public const int IncidentBasePay = 600;
         public const int IncidentPayPerPoint = 30;
 
+        public const int PayPerExtraIncident = 150;
+
+        /// <summary>So viele Einsätze gelten als ein geleisteter Dienst, danach wird es mehr.</summary>
+        private const int IncidentsPerLevel = 2;
+
         private const int BreathingCourseDays = 2;
         private const int AdvancedCourseDays = 1;
         private const int ApplicantCount = 3;
@@ -251,18 +256,24 @@ namespace FireCommand.Domain.Management
 
             ulong seed = _random.NextUInt64();
             return new Deployment(
-                _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).ToList(),
-                _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).ToList(),
-                seed, IncidentCatalog.Next(LastScenarioId, seed));
+                _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).Concat(RescueService.Crew).ToList(),
+                _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).Concat(RescueService.Station.Vehicles).ToList(),
+                seed, ShiftPlan.Create(IncidentCount / IncidentsPerLevel, _stations.Count, LastScenarioId, seed));
         }
 
-        /// <summary>Verbucht einen beendeten Einsatz und beendet den Tag.</summary>
+        /// <summary>Verbucht einen beendeten Dienst und beendet den Tag. Bezahlt wird nach dem Durchschnitt aller Einsätze.</summary>
+        /// <param name="vehicleDamage">Hitzeschäden je Fahrzeug, 0 bis 1.</param>
+        /// <param name="usedVehicles">Ausgerückte Fahrzeuge, null für alle.</param>
         /// <returns>Meldungen für den Spieler.</returns>
-        public IReadOnlyList<string> CompleteIncident(IncidentReport report, Deployment deployment)
+        public IReadOnlyList<string> CompleteShift(
+            IReadOnlyList<IncidentReport> reports, Deployment deployment,
+            Func<string, double> vehicleDamage = null, IReadOnlyCollection<string> usedVehicles = null)
         {
-            IncidentCount++;
-            LastScenarioId = deployment.Scenario.Id;
-            Book($"Einsatz mit {report.Points} Punkten", IncidentBasePay + report.Points * IncidentPayPerPoint);
+            IncidentCount += reports.Count;
+            LastScenarioId = deployment.Calls.Select(call => call.Scenario).LastOrDefault(scenario => !scenario.IsMedical)?.Id ?? LastScenarioId;
+            int points = (int)Math.Round(reports.Average(report => report.Points));
+            Book(reports.Count == 1 ? $"Einsatz mit {points} Punkten" : $"{reports.Count} Einsätze, im Schnitt {points} Punkte",
+                IncidentBasePay + points * IncidentPayPerPoint + (reports.Count - 1) * PayPerExtraIncident);
             foreach (CrewMember member in _members.Where(m => deployment.Crew.Any(unit => unit.Id == m.Id)))
             {
                 member.IncidentCount++;
@@ -270,7 +281,12 @@ namespace FireCommand.Domain.Management
             }
 
             foreach (VehicleRecord vehicle in _vehicles.Where(v => deployment.Vehicles.Contains(v.Vehicle)))
-                vehicle.Wear(WearPerIncident);
+            {
+                if (usedVehicles == null || usedVehicles.Contains(vehicle.Vehicle.Id))
+                    vehicle.Wear(WearPerIncident);
+                vehicle.Wear(vehicleDamage?.Invoke(vehicle.Vehicle.Id) ?? 0);
+            }
+
             return EndDay();
         }
 

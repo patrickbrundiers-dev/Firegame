@@ -20,7 +20,9 @@ public enum FigureActivity
     /// <summary>Wird getragen, der Rücken liegt auf fremden Armen.</summary>
     BeCarried,
     /// <summary>Sitzt mit angezogenen Beinen am Boden.</summary>
-    Sit
+    Sit,
+    /// <summary>Liegt ausgestreckt auf dem Rücken.</summary>
+    Lie
 }
 
 /// <summary>
@@ -113,6 +115,13 @@ public struct FigurePose
                     UpperArmLeft = new Vector3(-0.95f, 0, 0.1f), LowerArmLeft = new Vector3(-0.45f, -0.2f, 0), UpperArmRight = new Vector3(-0.95f, 0, -0.1f), LowerArmRight = new Vector3(-0.45f, 0.2f, 0),
                     ThighLeft = new Vector3(-2.2f, 0, 0.1f), ShinLeft = new Vector3(1.38f, 0, 0), FootLeft = new Vector3(0.75f, 0, 0),
                     ThighRight = new Vector3(-2.1f, 0, -0.1f), ShinRight = new Vector3(1.28f, 0, 0), FootRight = new Vector3(0.75f, 0, 0)
+                };
+            case FigureActivity.Lie:
+                return new FigurePose
+                {
+                    Chest = new Vector3(breath * 2, 0, 0), Head = new Vector3(0, sway * 2, 0),
+                    UpperArmLeft = new Vector3(-0.15f, 0, 0), LowerArmLeft = new Vector3(-0.5f, -0.6f, 0), UpperArmRight = new Vector3(0.02f, 0, -0.05f),
+                    ThighLeft = new Vector3(0, 0, 0.06f), ThighRight = new Vector3(-0.12f, 0, -0.08f), ShinRight = new Vector3(0.22f, 0, 0)
                 };
             default:
                 return new FigurePose

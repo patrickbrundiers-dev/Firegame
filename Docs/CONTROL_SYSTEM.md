@@ -16,6 +16,12 @@ Direkte Steuerung ist verbindlich. Der Spieler kann Einzelpersonen oder Gruppen 
 - V: Absitzen, L: Drehleiter, X: Auftrag abbrechen
 - F1: Hilfe
 
+## Leitstelle
+- Ein Notruf klingelt oben in der Mitte. „Annehmen“ zeigt Meldung, Ort und Vorschlag für die Fahrzeuge.
+- „Alarmieren“ schickt die gewählten Fahrzeuge selbstständig los. „Kräfte nachalarmieren“ schickt weitere.
+- Laufende Einsätze stehen in der Leiste oben, ein Klick wechselt dorthin.
+- Rettungswagen: „Patient versorgen“ und „In den Rettungswagen bringen“, danach fährt er zur Klinik.
+
 ## Auswahlregeln
 - Nur auswählbare, aktive Einheiten erhalten Selection State.
 - Gruppen können mehrere Einheitstypen enthalten, sofern Befehle kompatibel sind.

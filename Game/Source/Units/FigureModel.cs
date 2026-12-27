@@ -64,13 +64,18 @@ public partial class FigureModel : Node3D
     }
 
     /// <param name="variant">Wählt eine der vorhandenen Zivilpersonen.</param>
-    public static FigureModel CreateCivilian(int variant)
+    public static FigureModel CreateCivilian(int variant) => CreatePerson(variant, "person", 0);
+
+    /// <summary>Rettungskraft in Schutzkleidung ohne Helm.</summary>
+    public static FigureModel CreateMedic(int variant, double phase) => CreatePerson(variant, "rettungskraft", phase);
+
+    private static FigureModel CreatePerson(int variant, string clothing, double phase)
     {
-        string name = Math.Abs(variant) % 2 == 0 ? "person_a" : "person_b";
-        FigureModel figure = Load(name, 0);
+        string build = Math.Abs(variant) % 2 == 0 ? "a" : "b";
+        FigureModel figure = Load($"person_{build}", phase);
         var material = new StandardMaterial3D
         {
-            AlbedoTexture = GD.Load<Texture2D>($"{Folder}{name}.png"),
+            AlbedoTexture = GD.Load<Texture2D>($"{Folder}{clothing}_{build}.png"),
             Roughness = 0.8f,
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
             AlphaScissorThreshold = 0.35f,
@@ -101,7 +106,7 @@ public partial class FigureModel : Node3D
         // Im Lauf muss die Haltung den Schritten rasch folgen, sonst schleifen die Füße.
         float rate = metersPerSecond > 0.2f ? BlendPerSecond * 3 : BlendPerSecond;
         _pose = _pose.Lerp(target, 1 - Mathf.Exp(-rate * delta));
-        Apply(touchesGround: activity != FigureActivity.BeCarried);
+        Apply(touchesGround: activity is not (FigureActivity.BeCarried or FigureActivity.Lie));
     }
 
     private static FigureModel Load(string name, double phase)

@@ -42,6 +42,9 @@ namespace FireCommand.Application.Vehicles
 
         private const double StationRadius = 8;
 
+        /// <summary>Stellplätze anderer Wachen bleiben frei.</summary>
+        private const double StationSize = 30;
+
         private const double Acceleration = 3;
         private const double TurnDegreesPerSecond = 80;
         private const double SpotSpacing = 2;
@@ -49,6 +52,9 @@ namespace FireCommand.Application.Vehicles
         private const double DrivewayClearance = 9;
         private const double GapBetweenVehicles = 3;
         private const double SideBySideDistance = 5;
+
+        /// <summary>So lange lässt ein Fahrzeug am Stellplatz den Nachbarn erst hinaus- oder hineinfahren.</summary>
+        private const double YardClearance = 16;
 
         /// <summary>Lücke zwischen parkenden Fahrzeugen, groß genug zum Vorbeifahren und Einscheren.</summary>
         private const double ParkingGap = 14;
@@ -83,6 +89,9 @@ namespace FireCommand.Application.Vehicles
         public MapPoint PositionOfNode(string roadNodeId) => _roads.PositionOf(roadNodeId);
 
         public bool IsMoving(string vehicleId) => _drivers[vehicleId].IsMoving;
+
+        /// <summary>Stellplatz des Fahrzeugs an seiner Wache.</summary>
+        public MapPoint HomeOf(string vehicleId) => _drivers[vehicleId].Home;
 
         /// <summary>Steht das Fahrzeug an seiner Wache, auch auf dem Stellplatz daneben?</summary>
         public bool IsAtStation(string vehicleId)
@@ -144,7 +153,7 @@ namespace FireCommand.Application.Vehicles
             foreach (Driver driver in _drivers.Values)
             {
                 driver.PreviousPose = driver.Pose;
-                if (driver.IsMoving)
+                if (driver.IsMoving && !MustWaitInYard(driver))
                     Advance(driver, seconds);
             }
         }
@@ -157,6 +166,14 @@ namespace FireCommand.Application.Vehicles
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
             driver.Path = alreadyThere ? new List<DrivingPoint>() : DrivingPath.Build(driver.Pose.Position, legs);
             driver.NextPoint = Math.Min(1, driver.Path.Count);
+        }
+
+        /// <summary>Aus nebeneinander liegenden Toren fährt nur einer zugleich, auch wenn die Wege auseinandergehen.</summary>
+        private bool MustWaitInYard(Driver driver)
+        {
+            return driver.Speed == 0 && driver.HomeOnDriveway && driver.Pose.Position.DistanceTo(driver.Home) < 1
+                && _drivers.Values.Any(other => other != driver && other.IsMoving && other.Speed > 0
+                    && other.Pose.Position.DistanceTo(driver.Pose.Position) < YardClearance);
         }
 
         private void Advance(Driver driver, double seconds)
@@ -263,7 +280,8 @@ namespace FireCommand.Application.Vehicles
             {
                 MapPoint point = _roads.PointAt(spot);
                 double distance = point.DistanceTo(target);
-                if (distance >= bestDistance || !isSuitable(point) || IsTaken(driver, spot, point))
+                bool foreignBay = spot.Segment.IsDriveway && point.DistanceTo(driver.Home) > StationSize;
+                if (distance >= bestDistance || foreignBay || !isSuitable(point) || IsTaken(driver, spot, point))
                     continue;
 
                 best = spot;
@@ -366,6 +384,7 @@ namespace FireCommand.Application.Vehicles
                 PreviousPose = pose;
                 Goal = pose.Position;
                 GoalOnDriveway = onDriveway;
+                HomeOnDriveway = onDriveway;
             }
 
             public Vehicle Vehicle { get; }
@@ -374,6 +393,7 @@ namespace FireCommand.Application.Vehicles
             public VehiclePose PreviousPose { get; set; }
             public MapPoint Goal { get; set; }
             public bool GoalOnDriveway { get; set; }
+            public bool HomeOnDriveway { get; }
             public double Speed { get; set; }
             public MovementState State { get; set; }
             public List<DrivingPoint> Path { get; set; } = new List<DrivingPoint>();

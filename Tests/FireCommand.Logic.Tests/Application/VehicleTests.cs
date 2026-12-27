@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
@@ -45,19 +47,19 @@ namespace FireCommand.Application.Tests
             var crewOrders = new OrderService(_world);
             var crew = new CrewService(crewOrders, _traffic, _world, feedback);
             var ladders = new LadderService(_layout, _traffic, crew, feedback);
-            var operations = new IncidentOperations(
-                new Incident(IncidentCatalog.First, _layout.IncidentSites[0], new SeededRandom(1)), new Firefighter[0],
-                crewOrders, _world, _traffic, crew, ladders, feedback);
+            var vehicleOrders = new OrderService(_traffic);
+            var deployment = new Deployment(new Firefighter[0], new[] { StarterFleet.Engine, StarterFleet.Ladder }, 1, IncidentCatalog.First);
+            var center = new ControlCenter(_layout, deployment, crewOrders, vehicleOrders, _world, _traffic, crew, ladders, feedback);
             _commands = new TacticalCommands(
-                new UnitSelection(units.Append(Engine).Append(Ladder)), crewOrders, new OrderService(_traffic),
-                _traffic, crew, ladders, operations, feedback);
+                new UnitSelection(units.Append(Engine).Append(Ladder)), crewOrders, vehicleOrders,
+                _traffic, crew, ladders, center, feedback);
         }
 
         [Test]
         public void RadioStatus_FollowsTheVehicle()
         {
             var incident = _commands.Operations.Incident;
-            RadioStatus Status() => RadioStatusReport.Of(Engine, _traffic, incident);
+            RadioStatus Status() => RadioStatusReport.Of(Engine, _traffic, _commands.Center);
             Board(Engine, "a");
             Assert.That(Status(), Is.EqualTo(RadioStatus.ReadyAtStation));
 

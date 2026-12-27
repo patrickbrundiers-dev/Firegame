@@ -28,8 +28,6 @@ namespace FireCommand.Application.Incidents
             }
         }
 
-        public double LitersUsed { get; private set; }
-
         /// <summary>Verlegte Leitungen vom Hydranten zum Fahrzeug.</summary>
         public IReadOnlyDictionary<string, Hydrant> Hydrants => _hydrants;
 
@@ -67,7 +65,14 @@ namespace FireCommand.Application.Incidents
             return vehicleId != null && _hydrants.Remove(vehicleId);
         }
 
-        public void DisconnectAllHydrants() => _hydrants.Clear();
+        public void DisconnectHydrantOf(string vehicleId) => _hydrants.Remove(vehicleId);
+
+        /// <summary>Füllt den Tank an der Wache wieder auf.</summary>
+        public void Refill(string vehicleId)
+        {
+            if (_tanks.ContainsKey(vehicleId))
+                _tanks[vehicleId] = _traffic.VehicleOf(vehicleId).Type.TankLiters;
+        }
 
         public void ConnectNozzle(string vehicleId) => _nozzles[vehicleId]++;
 
@@ -78,7 +83,6 @@ namespace FireCommand.Application.Incidents
         {
             double drawn = Math.Min(liters, _tanks[vehicleId]);
             _tanks[vehicleId] -= drawn;
-            LitersUsed += drawn;
             return drawn;
         }
 

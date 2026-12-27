@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
+using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Vehicles;
@@ -41,7 +42,6 @@ public partial class CommandHud : CanvasLayer
     private Control _list;
     private CommandFeedback _feedback;
     private Label _frameRate;
-    private Control _pause;
     private VBoxContainer _messageLog;
     private PanelContainer _messagePanel;
     private Control _panel;
@@ -62,11 +62,17 @@ public partial class CommandHud : CanvasLayer
         _commands.CrewOrders.StatusChanged += ReportProblem;
         _commands.VehicleOrders.StatusChanged += ReportProblem;
         _feedback.Refused += ReportRefusal;
-        _commands.Operations.Notified += ReportNotice;
+        _commands.Center.Notified += ReportNotice;
         ProcessMode = ProcessModeEnum.Always;
 
-        _pause = CreatePauseSign();
-        AddChild(_pause);
+        if (!commands.Center.HasCalls)
+        {
+            Control pause = CreatePauseSign();
+            pause.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop, Control.LayoutPresetMode.Minsize, Margin);
+            pause.GrowHorizontal = Control.GrowDirection.Both;
+            AddChild(pause);
+        }
+
         _messagePanel = UiStyle.CreatePanel();
         AddChild(_messagePanel);
         _messagePanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, Margin);
@@ -86,23 +92,22 @@ public partial class CommandHud : CanvasLayer
         _commands.CrewOrders.StatusChanged -= ReportProblem;
         _commands.VehicleOrders.StatusChanged -= ReportProblem;
         _feedback.Refused -= ReportRefusal;
-        _commands.Operations.Notified -= ReportNotice;
+        _commands.Center.Notified -= ReportNotice;
     }
 
     public override void _Process(double delta)
     {
-        _pause.Visible = GetTree().Paused;
         _frameRate.Visible = _settings.ShowFrameRate;
         _frameRate.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
 
         foreach (Vehicle vehicle in _vehicles)
         {
             int crew = _commands.Crew.CrewOf(vehicle.Id).Count;
-            int status = (int)RadioStatusReport.Of(vehicle.Id, _commands.Traffic, Incident);
-            ShowEntry(vehicle.Id, $"{vehicle.CallSign} · {vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}]\nStatus {status} – {DescribeVehicle(vehicle.Id)}");
+            int status = (int)RadioStatusReport.Of(vehicle.Id, _commands.Traffic, _commands.Center);
+            ShowEntry(vehicle.Id, $"{vehicle.CallSign} · {vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}]\nStatus {status} – {DescribeVehicle(vehicle.Id)}{DescribeDamage(vehicle.Id)}");
         }
 
-        foreach (Firefighter unit in _units)
+        foreach (Firefighter unit in _units.Where(unit => _buttons.ContainsKey(unit.Id)))
         {
             string vehicleId = _commands.Crew.VehicleOf(unit.Id);
             string state = vehicleId == null
@@ -117,8 +122,6 @@ public partial class CommandHud : CanvasLayer
         ShowNewMessages();
     }
 
-    private Incident Incident => _commands.Operations.Incident;
-
     private void ShowEntry(string id, string text)
     {
         bool selected = _commands.Selection.Contains(id);
@@ -126,11 +129,14 @@ public partial class CommandHud : CanvasLayer
         _buttons[id].SetPressedNoSignal(selected);
     }
 
-    private static Control CreatePauseSign()
+    /// <summary>Tafel, die nur während der Pause zu sehen ist.</summary>
+    public static Control CreatePauseSign()
     {
         PanelContainer sign = UiStyle.CreatePanel();
-        sign.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop, Control.LayoutPresetMode.Minsize, Margin);
-        sign.GrowHorizontal = Control.GrowDirection.Both;
+        sign.Visible = false;
+        sign.TreeEntered += () => sign.GetTree().ProcessFrame += Update;
+        sign.TreeExiting += () => sign.GetTree().ProcessFrame -= Update;
+        void Update() => sign.Visible = sign.GetTree().Paused;
         sign.MouseFilter = Control.MouseFilterEnum.Ignore;
         var list = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         sign.AddChild(list);
@@ -177,7 +183,9 @@ public partial class CommandHud : CanvasLayer
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
             Button squadButton = UiStyle.AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
-            members.ForEach(id => AddEntry(list, id));
+            // Der Rettungsdienst arbeitet selbstständig, ein Knopf je Besatzung genügt.
+            if (!_units.First(unit => unit.SquadId == squad.Id).IsMedical)
+                members.ForEach(id => AddEntry(list, id));
         }
 
         UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
@@ -257,25 +265,30 @@ public partial class CommandHud : CanvasLayer
     /// <summary>Anzeigename einer Einsatzkraft, eines Trupps oder eines Fahrzeugs.</summary>
     public string NameOf(string id)
     {
+        if (_vehicles.Find(vehicle => vehicle.Id == id) is { Type.IsMedical: true } medical)
+            return $"{medical.Type.Name} {medical.CallSign}";
         return _units.FirstOrDefault(unit => unit.Id == id)?.Name 
             ?? _squads.FirstOrDefault(squad => squad.Id == id)?.Name
             ?? _commands.Traffic.VehicleOf(id).Type.Name;
     }
 
-    private void ReportNotice(IncidentNotice notice, string id)
+    private void ReportNotice(IncidentOperations operations, IncidentNotice notice, string id)
     {
+        Incident incident = operations.Incident;
         string text = notice switch
         {
-            IncidentNotice.Alarm => IncidentTexts.AlarmOf(Incident.Scenario),
-            IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(Incident.Casualty.Cell, Incident)}",
+            IncidentNotice.Alarm => _commands.Center.HasCalls ? $"! Notruf aus: {incident.Scenario.Place}" : IncidentTexts.AlarmOf(incident.Scenario),
+            IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             _ => Describe(notice)
         };
+        if (notice != IncidentNotice.Alarm && operations != _commands.Operations)
+            text += $", {incident.Scenario.Place}";
         _messages.Add(id == null ? text : $"{text} ({NameOf(id)})");
     }
 
     private string DescribeUnit(string id)
     {
-        CrewTask task = _commands.Operations.TaskOf(id);
+        CrewTask task = _commands.Center.Roster.TaskOf(id);
         if (task == null)
             return Describe(_commands.CrewOrders.LatestOrderOf(id));
 
@@ -287,16 +300,28 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.AttackInside => "Innenangriff",
             CrewTaskKind.Secure => "Brandschutz",
             CrewTaskKind.FreeTrapped => "befreit Person",
+            CrewTaskKind.Treat => "versorgt Patient",
+            CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             _ => "Rettung"
         };
         if (task.IsInside)
-            text += $", Luft {_commands.Operations.AirOf(id) * 100:0} %";
+            text += $", Luft {_commands.Center.Roster.AirOf(id) * 100:0} %";
         return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
+    }
+
+    private string DescribeDamage(string id)
+    {
+        double damage = _commands.Center.Heat.Of(id);
+        return damage < 0.03 ? string.Empty : $", Schaden {damage * 100:0} %";
     }
 
     private string DescribeVehicle(string id) => _commands.Ladders.StateOf(id) switch
     {
-        _ when _commands.Operations.RescueLadder == id => "rettet Person",
+        _ when _commands.Center.Heat.IsWrecked(id) => "ausgebrannt",
+        _ when _commands.Center.All.Any(operations => operations.RescueLadder == id) => "rettet Person",
+        _ when _commands.Center.PatientIn(id) != null => "Fahrt in die Klinik",
+        _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => "rückt aus",
+        _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
         LadderState.Lowering => "Leiter fährt ein",
@@ -325,6 +350,13 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
         IncidentNotice.FireOut => "Feuer aus",
+        IncidentNotice.CollapseImminent => "! Einsturzgefahr, alle Trupps kommen heraus",
+        IncidentNotice.RoofCollapsed => "✖ Das Dach ist eingestürzt",
+        IncidentNotice.PatientTreated => "Patient ist versorgt und transportbereit",
+        IncidentNotice.DoctorNeeded => "! Ohne Notarzt lässt sich nicht mehr tun",
+        IncidentNotice.PatientLoaded => "Patient ist an Bord, Fahrt in die Klinik",
+        IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
+        IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
 
@@ -355,6 +387,15 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NobodyTrapped => "Es ist niemand mehr eingeklemmt",
         RefusalReason.NoRescueToolsNearby => "Das HLF mit dem Rettungsgerät steht nicht in der Nähe",
         RefusalReason.BurningAtPerson => "Erst das Feuer an der Person löschen",
+        RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
+        RefusalReason.NotFireCrew => "Das ist keine Aufgabe für den Rettungsdienst",
+        RefusalReason.NotMedicalCrew => "Das kann nur der Rettungsdienst",
+        RefusalReason.NoPatient => "Hier ist kein Patient",
+        RefusalReason.PatientNotReady => "Der Patient muss erst versorgt werden",
+        RefusalReason.NoAmbulanceNearby => "Kein freier Rettungswagen in der Nähe",
+        RefusalReason.PatientAboard => "Ein Patient ist an Bord, die Fahrt geht in die Klinik",
+        RefusalReason.VehicleBusy => "Das Fahrzeug ist schon im Einsatz",
+        RefusalReason.VehicleWrecked => "Das Fahrzeug ist ausgebrannt",
         RefusalReason.PersonOutOfReach => "Die Leiter reicht nicht bis zur Person",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };

@@ -26,7 +26,7 @@ namespace FireCommand.Domain.Tests
                 foreach (VehicleRecord vehicle in department.Vehicles.Where(v => v.Condition < 0.5))
                     department.Repair(vehicle);
                 if (department.CheckReadiness() == ManagementProblem.None)
-                    department.CompleteIncident(report, department.CreateDeployment());
+                    department.CompleteShift(new[] { report }, department.CreateDeployment());
                 else
                     department.EndDay();
                 lowest = System.Math.Min(lowest, department.Budget);
@@ -51,8 +51,9 @@ namespace FireCommand.Domain.Tests
         public void NewDepartment_CanRespondWithEveryone()
         {
             Deployment deployment = _department.CreateDeployment();
-            Assert.That(deployment.Crew.Count, Is.EqualTo(6));
-            Assert.That(deployment.Vehicles, Is.EqualTo(new[] { StarterFleet.Engine, StarterFleet.Ladder }));
+            Assert.That(deployment.Crew.Count(unit => !unit.IsMedical), Is.EqualTo(6));
+            Assert.That(deployment.Vehicles.Where(v => !v.Type.IsMedical), Is.EqualTo(new[] { StarterFleet.Engine, StarterFleet.Ladder }));
+            Assert.That(deployment.Vehicles.Count(v => v.Type.CarriesPatients), Is.EqualTo(2), "Der Rettungsdienst ist immer dabei");
         }
 
         [Test]
@@ -88,7 +89,7 @@ namespace FireCommand.Domain.Tests
         public void Incident_Pays_TiresCrew_AndWearsVehicles()
         {
             Deployment deployment = _department.CreateDeployment();
-            _department.CompleteIncident(GoodReport, deployment);
+            _department.CompleteShift(new[] { GoodReport }, deployment);
 
             int pay = FireDepartment.IncidentBasePay + 100 * FireDepartment.IncidentPayPerPoint;
             Assert.That(_department.Budget, Is.EqualTo(FireDepartment.StartBudget + pay + _department.DailyBalance));
@@ -103,7 +104,7 @@ namespace FireCommand.Domain.Tests
             int incidents = 0;
             while (_department.CheckReadiness() == ManagementProblem.None && incidents < 20)
             {
-                _department.CompleteIncident(GoodReport, _department.CreateDeployment());
+                _department.CompleteShift(new[] { GoodReport }, _department.CreateDeployment());
                 incidents++;
             }
 
@@ -126,7 +127,7 @@ namespace FireCommand.Domain.Tests
         {
             VehicleRecord engine = _department.Vehicles[0];
             Assert.That(_department.Repair(engine), Is.EqualTo(ManagementProblem.NothingToRepair));
-            _department.CompleteIncident(GoodReport, _department.CreateDeployment());
+            _department.CompleteShift(new[] { GoodReport }, _department.CreateDeployment());
 
             Assert.That(_department.Repair(engine), Is.EqualTo(ManagementProblem.None));
             Assert.That(_department.CheckReadiness(), Is.EqualTo(ManagementProblem.EngineMissing));
@@ -140,9 +141,9 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void MissingLadder_DoesNotStopResponse()
         {
-            _department.CompleteIncident(GoodReport, _department.CreateDeployment());
+            _department.CompleteShift(new[] { GoodReport }, _department.CreateDeployment());
             _department.Repair(_department.Vehicles[1]);
-            Assert.That(_department.CreateDeployment().Vehicles, Is.EqualTo(new[] { StarterFleet.Engine }));
+            Assert.That(_department.CreateDeployment().Vehicles.Where(v => !v.Type.IsMedical), Is.EqualTo(new[] { StarterFleet.Engine }));
         }
 
         [Test]
@@ -163,7 +164,7 @@ namespace FireCommand.Domain.Tests
         public void EmptyBudget_RefusesSpending_ButAllowsRepair()
         {
             Deployment deployment = _department.CreateDeployment();
-            _department.CompleteIncident(GoodReport, deployment);
+            _department.CompleteShift(new[] { GoodReport }, deployment);
             while (_department.Budget >= FireDepartment.HiringCost)
             {
                 CrewMember next = _department.Members.FirstOrDefault(m => _department.StartCourse(m) == ManagementProblem.None);
@@ -201,16 +202,16 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void Incidents_StartWithApartmentFire_ThenNeverRepeatDirectly_AndCoverAllKinds()
         {
-            IncidentScenario last = _department.CreateDeployment().Scenario;
+            IncidentScenario last = FirstFireOf(_department.CreateDeployment());
             Assert.That(last, Is.SameAs(IncidentCatalog.First));
             var kinds = new HashSet<IncidentKind>();
             for (int i = 0; i < 200; i++)
             {
-                _department.CompleteIncident(GoodReport, new Deployment(new Firefighter[0], new Vehicle[0], 1, last));
+                _department.CompleteShift(new[] { GoodReport }, new Deployment(new Firefighter[0], new Vehicle[0], 1, last));
                 Deployment deployment = _department.CreateDeployment();
-                Assert.That(deployment.Scenario.Id, Is.Not.EqualTo(last.Id));
-                last = deployment.Scenario;
-                kinds.Add(deployment.Scenario.Kind);
+                Assert.That(FirstFireOf(deployment).Id, Is.Not.EqualTo(last.Id));
+                last = FirstFireOf(deployment);
+                kinds.UnionWith(deployment.Calls.Select(call => call.Scenario.Kind));
             }
 
             Assert.That(kinds, Is.EquivalentTo(Enum.GetValues<IncidentKind>()));
@@ -224,10 +225,12 @@ namespace FireCommand.Domain.Tests
             Assert.That(new IncidentReport(false, 0.5, 0, 200, 500, hadCasualty: false).Points, Is.EqualTo(25));
         }
 
+        private static IncidentScenario FirstFireOf(Deployment deployment) => deployment.Calls.First(call => !call.Scenario.IsMedical).Scenario;
+
         private void RespondOrRest()
         {
             if (_department.CheckReadiness() == ManagementProblem.None)
-                _department.CompleteIncident(GoodReport, _department.CreateDeployment());
+                _department.CompleteShift(new[] { GoodReport }, _department.CreateDeployment());
             else
                 _department.EndDay();
             foreach (VehicleRecord vehicle in _department.Vehicles.Where(v => v.Condition < 0.5))

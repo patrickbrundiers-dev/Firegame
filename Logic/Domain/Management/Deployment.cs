@@ -5,18 +5,23 @@ using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Domain.Management
 {
-    /// <summary>Kräfte und Fahrzeuge, die zu einem Einsatz ausrücken.</summary>
+    /// <summary>Kräfte und Fahrzeuge eines Dienstes und die Einsätze, die auf sie warten.</summary>
     public sealed class Deployment
     {
         /// <summary>Ohne eigenen Trupp geht niemand in ein Gebäude, darunter rückt die Wache nicht aus.</summary>
         public const int MinCrew = 2;
 
         public Deployment(IReadOnlyList<Firefighter> crew, IReadOnlyList<Vehicle> vehicles, ulong seed, IncidentScenario scenario)
+            : this(crew, vehicles, seed, ShiftPlan.Single(scenario))
+        {
+        }
+
+        public Deployment(IReadOnlyList<Firefighter> crew, IReadOnlyList<Vehicle> vehicles, ulong seed, IReadOnlyList<PlannedCall> calls)
         {
             Crew = crew;
             Vehicles = vehicles;
             Seed = seed;
-            Scenario = scenario;
+            Calls = calls;
         }
 
         public IReadOnlyList<Firefighter> Crew { get; }
@@ -25,7 +30,8 @@ namespace FireCommand.Domain.Management
         /// <summary>Startwert für den Verlauf des Einsatzes.</summary>
         public ulong Seed { get; }
 
-        public IncidentScenario Scenario { get; }
+        /// <summary>Einsätze des Dienstes in der Reihenfolge ihrer Meldung.</summary>
+        public IReadOnlyList<PlannedCall> Calls { get; }
 
         /// <summary>Volle Startbesetzung, unabhängig von einem Spielstand.</summary>
         public static Deployment Starter(IncidentScenario scenario = null) =>

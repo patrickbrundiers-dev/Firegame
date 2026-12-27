@@ -5,6 +5,9 @@
 # .NET
 bin/
 obj/
+
+# Python
+__pycache__/
 TestResults/
 
 # IDE / Betriebssystem

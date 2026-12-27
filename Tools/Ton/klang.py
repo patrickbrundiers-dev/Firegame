@@ -154,6 +154,14 @@ def klick():
     return np.sin(2 * np.pi * 950 * t) * np.exp(-t / 0.007) * np.minimum(t / 0.001, 1)
 
 
+def notruf():
+    # Telefon der Leitstelle: zweimal kurz klingeln.
+    t = zeit(1.5)
+    an = ((t < 0.42) | ((t > 0.62) & (t < 1.04))) * np.minimum(1, 8 * np.exp(-((t % 0.62) / 0.3)))
+    ton = np.sin(2 * np.pi * 940 * t) * (np.sin(2 * np.pi * 22 * t) > 0) + 0.8 * np.sin(2 * np.pi * 1180 * t) * (np.sin(2 * np.pi * 22 * t) <= 0)
+    return np.convolve(ton * an, np.ones(24) / 24, "same")
+
+
 KLAENGE = {
     # Name: (Klang, Spitzenpegel)
     "motor": (motor, 0.80),
@@ -167,6 +175,7 @@ KLAENGE = {
     "klick": (klick, 0.35),
     "funk": (funk, 0.40),
     "alarm": (lambda: glocke((523.3, 659.3, 784.0, 659.3, 784.0), 0.42, 0.7, 3.4), 0.70),
+    "notruf": (notruf, 0.45),
     "warnung": (lambda: glocke((880, 660), 0.16, 0.18, 0.75, (1, 0.6, 0.4)), 0.50),
     "abgelehnt": (lambda: glocke((220, 185), 0.11, 0.09, 0.4, (1, 0.5, 0.35)), 0.50),
     "erfolg": (lambda: glocke((523.3, 659.3, 784.0, 1046.5), 0.13, 0.5, 1.8), 0.50),

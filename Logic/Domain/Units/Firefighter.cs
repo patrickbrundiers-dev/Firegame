@@ -1,10 +1,19 @@
 namespace FireCommand.Domain.Units
 {
+    public enum CrewRole
+    {
+        Firefighter,
+        Paramedic,
+        Doctor
+    }
+
     /// <summary>Feste Angaben zu einer Einsatzkraft. Ihr Auftrag wird getrennt verwaltet.</summary>
     public sealed class Firefighter
     {
-        public Firefighter(string id, string name, string squadId, bool hasBreathingApparatus, int level = 0)
+        public Firefighter(string id, string name, string squadId, bool hasBreathingApparatus, int level = 0,
+            CrewRole role = CrewRole.Firefighter)
         {
+            Role = role;
             Level = level;
             HasBreathingApparatus = hasBreathingApparatus;
             Id = id;
@@ -15,6 +24,8 @@ namespace FireCommand.Domain.Units
         public string Id { get; }
         public string Name { get; }
         public string SquadId { get; }
+        public CrewRole Role { get; }
+        public bool IsMedical => Role != CrewRole.Firefighter;
 
         /// <summary>Ausgebildet und ausgerüstet für den Einsatz unter Atemschutz.</summary>
         public bool HasBreathingApparatus { get; }

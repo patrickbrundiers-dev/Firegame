@@ -4,7 +4,7 @@ namespace FireCommand.Domain.Vehicles
     public sealed class VehicleType
     {
         public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0, double tankLiters = 0,
-            bool hasRescueTools = false)
+            bool hasRescueTools = false, bool carriesPatients = false, bool carriesDoctor = false)
         {
             Name = name;
             Seats = seats;
@@ -14,6 +14,8 @@ namespace FireCommand.Domain.Vehicles
             LadderReach = ladderReach;
             TankLiters = tankLiters;
             HasRescueTools = hasRescueTools;
+            CarriesPatients = carriesPatients;
+            CarriesDoctor = carriesDoctor;
         }
 
         public string Name { get; }
@@ -30,6 +32,14 @@ namespace FireCommand.Domain.Vehicles
 
         /// <summary>Hydraulisches Rettungsgerät für eingeklemmte Personen.</summary>
         public bool HasRescueTools { get; }
+
+        /// <summary>Rettungswagen mit Platz für einen Patienten.</summary>
+        public bool CarriesPatients { get; }
+
+        /// <summary>Bringt den Notarzt zum Einsatzort.</summary>
+        public bool CarriesDoctor { get; }
+
+        public bool IsMedical => CarriesPatients || CarriesDoctor;
 
         public bool HasLadder => LadderReach > 0;
     }
