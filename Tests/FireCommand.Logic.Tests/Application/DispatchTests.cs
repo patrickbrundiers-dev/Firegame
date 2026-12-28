@@ -335,6 +335,21 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void EveryAdvisedVehicle_CanTurnOut()
+        {
+            foreach (IncidentScenario scenario in IncidentCatalog.All.Concat(IncidentCatalog.Technical).Concat(IncidentCatalog.Medical))
+            {
+                Begin(new PlannedCall(1, scenario));
+                Run(2);
+                IncidentOperations call = Center.Reported.Single();
+                Center.Answer(call);
+                IReadOnlyList<string> advice = DispatchAdvice.For(scenario, Center);
+                Center.Dispatch(advice, call);
+                Assert.That(advice.Where(id => Center.AssignmentOf(id) != call), Is.Empty, scenario.Id);
+            }
+        }
+
+        [Test]
         public void ReserveVehicle_TakesTheLadderCrew_AndGivesItBack()
         {
             Begin(new PlannedCall(1, Accident), new PlannedCall(900, IncidentCatalog.First));

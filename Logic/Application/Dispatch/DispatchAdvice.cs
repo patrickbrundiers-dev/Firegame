@@ -16,13 +16,13 @@ namespace FireCommand.Application.Dispatch
         public static IReadOnlyList<string> For(IncidentScenario scenario, ControlCenter center) =>
             For(scenario, EmergencyCall.Accurate(scenario), center);
 
-        /// <returns>Freie Fahrzeuge, je Aufgabe das nächste.</returns>
+        /// <returns>Freie Fahrzeuge, je Aufgabe das nächste. Alle zusammen lassen sich besetzen.</returns>
         private static IReadOnlyList<string> For(IncidentScenario scenario, EmergencyCall call, ControlCenter center)
         {
             var chosen = new List<string>();
             foreach (var isSuitable in NeedsOf(scenario, call))
             {
-                string best = center.FreeVehicles.Where(vehicle => isSuitable(vehicle) && !chosen.Contains(vehicle.Id))
+                string best = center.FreeVehicles.Where(vehicle => isSuitable(vehicle) && !chosen.Contains(vehicle.Id) && center.CanCrewTogether(chosen.Append(vehicle.Id)))
                     .OrderBy(vehicle => center.DistanceTo(vehicle.Id, scenario)).Select(vehicle => vehicle.Id).FirstOrDefault();
                 if (best != null)
                     chosen.Add(best);

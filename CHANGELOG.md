@@ -6,6 +6,7 @@
 - An der brennenden Lok gibt es kein Wasser, solange die Oberleitung unter Spannung steht.
 - Im Wald ist um den Einsatzort eine Lichtung mit einzelnen Bäumen, durch die Trupps gehen können. Der übrige Wald bleibt undurchdringlich.
 - Behoben: Fahrzeuge standen nach dem Abbiegen manchmal quer, wenn die Straße kurz danach leicht abknickte.
+- Behoben: Die Leitstelle schlug manchmal zwei Reservefahrzeuge vor, obwohl nur für eines eine Besatzung da war. Das zweite blieb in der Halle.
 - Nicht dabei: ein abgestürztes Verkehrsflugzeug. Dafür fehlen Platz auf der Karte und Reserve bei der Bildrate.
 
 ## Acht neue Einsätze und Leitkegel (zur Abnahme)

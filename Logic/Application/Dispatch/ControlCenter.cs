@@ -239,6 +239,22 @@ namespace FireCommand.Application.Dispatch
                 && (assignment.Operations == null || assignment.Mission == VehicleMission.Returning);
         }
 
+        /// <summary>Reicht das Personal, wenn diese freien Fahrzeuge gemeinsam ausrücken? Mehrere Reservefahrzeuge können auf denselben Trupp warten.</summary>
+        public bool CanCrewTogether(IEnumerable<string> vehicleIds)
+        {
+            List<string> all = vehicleIds.ToList();
+            var taken = new HashSet<string>();
+            foreach (string id in all.Where(id => !IsManned(id)))
+            {
+                List<string> squad = SquadFor(id, unitId => taken.Contains(unitId) || all.Contains(_homeVehicle[unitId]));
+                if (squad.Count == 0)
+                    return false;
+                taken.UnionWith(squad);
+            }
+
+            return true;
+        }
+
         /// <summary>Fahrzeug, dessen Trupp beim Ausrücken herüberwechselt. null, wenn eine Besatzung da ist oder niemand wechseln kann.</summary>
         public string DonorOf(string vehicleId) =>
             IsManned(vehicleId) ? null : SquadFor(vehicleId).Select(unitId => _homeVehicle[unitId]).FirstOrDefault();
@@ -494,7 +510,8 @@ namespace FireCommand.Application.Dispatch
         /// anderen Fahrzeug zugeteilt ist. Auf die Reserve wechseln auch andere Trupps der Wache, zuerst der von der
         /// Drehleiter, dann einer von einem Fahrzeug mit mehreren Trupps.
         /// </summary>
-        private List<string> SquadFor(string vehicleId)
+        /// <param name="isTaken">Wer schon anders verplant ist, null für niemanden.</param>
+        private List<string> SquadFor(string vehicleId, Func<string, bool> isTaken = null)
         {
             Vehicle vehicle = _traffic.VehicleOf(vehicleId);
             StationProfile station = StationCatalog.OfVehicle(vehicleId);
@@ -502,6 +519,7 @@ namespace FireCommand.Application.Dispatch
                 .Where(squad => squad.Count() <= vehicle.Type.Seats && squad.All(entry => entry.Value == squad.First().Value))
                 .Select(squad => (Donor: squad.First().Value, Units: squad.Select(entry => entry.Key).ToList()))
                 .Where(squad => squad.Donor != vehicleId && station.AllVehicles.Any(v => v.Id == squad.Donor) && CanSwitch(squad.Donor, squad.Units))
+                .Where(squad => isTaken == null || !squad.Units.Any(isTaken))
                 .Where(squad => station.Reserve.Contains(vehicle) || squad.Units.All(id => _regularVehicle[id] == vehicleId))
                 .OrderByDescending(squad => squad.Units.All(id => _regularVehicle[id] == vehicleId))
                 .ThenByDescending(squad => _traffic.VehicleOf(squad.Donor).Type.HasLadder)
