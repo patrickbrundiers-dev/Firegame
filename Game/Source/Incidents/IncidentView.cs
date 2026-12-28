@@ -151,7 +151,7 @@ public partial class IncidentView : Node3D
         {
             Position = new MapPoint(entrance.X, entrance.Z - 4).ToWorld() + Vector3.Up * 9,
             LightColor = new Color(0.95f, 0.97f, 1f),
-            LightEnergy = 5,
+            LightEnergy = 1.5f,
             OmniRange = 30,
             OmniAttenuation = 0.8f,
             ShadowEnabled = true,

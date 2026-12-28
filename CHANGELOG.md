@@ -1,6 +1,17 @@
 # Changelog
 
-## Ausrüstung, Rettung, Umgebung und Wasser (in Arbeit)
+## Neue Einsätze, Tag und Nacht, Wetter 1.10.0-rc1 (zur Abnahme)
+- 35 neue Einsätze: Brandmeldeanlage, Rauchmelder, Mülltonnen, Container, Stoppelfeld, Dachstuhl, Kamin, Gasgeruch, Türöffnung, Aufzug, Keller unter Wasser, loses Dachteil, Ölspur, umgestürzter Baum, Tierrettung, Gefahrstoff, Person im Wasser, Person unter Last, Auffahrunfall und Reisebus. Dazu Krankentransporte und weitere Notfälle.
+- Notrufe kommen nach Belastung. Anrufer irren sich teilweise, das erste Fahrzeug stellt die Meldung richtig.
+- Uhrzeit mit Tag und Nacht: Straßenlaternen, erleuchtete Fenster, Scheinwerfer und Flutlicht an der Einsatzstelle.
+- Wetter mit Wind, Regen und Sturm. Es wirkt auf Feuer, Rauch, Straßen und darauf, welche Einsätze kommen.
+- Der zweite Rettungswagen und die zweite Streife haben Dienstzeiten. Bei großen Lagen lässt sich die Alarmstufe erhöhen, dann kommen alle.
+- Besondere Tage: Hitzewelle, Volksfest, Fußballspiel, Feuerwerk und Unwetter.
+- Nach Arbeit mit Gefahrstoff müssen Trupps vor dem Einsteigen dekontaminiert werden.
+- Die Hilfe „Nächster Schritt“ erinnert auch dann ans Absitzen, wenn der Gruppenführer schon führt.
+- Regeln: `Docs/LEITSTELLE_UND_EINSAETZE.md`.
+
+## Ausrüstung, Rettung, Umgebung und Wasser (enthalten in 1.10.0-rc1)
 - Trupps holen jedes Gerät am Fahrzeug, das es geladen hat, und tragen es sichtbar: Rucksack, Trage, Spreizer, Lüfter, Leitern und mehr.
 - Atemschutz mit Flaschendruck. Gerät ein Trupp in Not, holt ihn der Sicherheitstrupp heraus.
 - Unfälle laufen in fester Reihenfolge ab: Brandschutz, Unterbauen, Zugang, Dach abnehmen, befreien. Bei Lebensgefahr geht die Sofortrettung schneller, verletzt aber zusätzlich.

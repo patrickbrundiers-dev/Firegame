@@ -924,7 +924,9 @@ public partial class ScreenshotTour : Node
             ? new Deployment(deployment.Crew, deployment.Vehicles, deployment.Seed, deployment.Calls, conditions)
             : deployment;
         AddChild(_district);
+        SetDrawing(false);
         await _district.Walkable.WaitUntilReady();
+        SetDrawing(true);
     }
 
     private async Task DriveEveryoneToIncident()
@@ -972,13 +974,17 @@ public partial class ScreenshotTour : Node
     /// <summary>Lässt das Spiel ohne Stadtansicht weiterlaufen, das spart ohne Grafikkarte viel Zeit.</summary>
     private async Task Play(double seconds)
     {
+        SetDrawing(false);
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        SetDrawing(true);
+    }
+
+    private void SetDrawing(bool isOn)
+    {
         // Mit OpenGL lässt sich das Zeichnen ganz abschalten. Mit Vulkan bleibt das Spiel dabei stehen.
         bool openGl = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
-        RenderingServer.RenderLoopEnabled = !openGl;
-        GetViewport().Disable3D = !openGl;
-        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
-        GetViewport().Disable3D = false;
-        RenderingServer.RenderLoopEnabled = true;
+        RenderingServer.RenderLoopEnabled = isOn || !openGl;
+        GetViewport().Disable3D = !isOn && !openGl;
     }
 
     private async Task Save(string name)

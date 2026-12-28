@@ -13,7 +13,7 @@ Eigenständiges 3D-Feuerwehr-Echtzeitstrategiespiel für Windows-PC.
 - Godot 4.8 (.NET), C#, Windows x64 (ersetzt Unity seit dem 27.12.2026)
 
 ## Aktueller Stand
-Fassung 1.9.0-rc1 mit neuer Stadt, Dorf und Freiwilliger Feuerwehr liegt zur Abnahme vor, siehe [Docs/WORLD_DESIGN.md](Docs/WORLD_DESIGN.md) und [CHANGELOG.md](CHANGELOG.md). Schon enthalten ist die Fassung 1.6.0-rc1 mit berechnetem Raumbrand, sichtbarem Innenangriff, Ablauf nach FwDV 3 und 7, selbstständigem Löschangriff, Fahrzeughalle, Reservefahrzeugen und Polizei, ebenfalls noch nicht abgenommen: [Docs/PHASE_9_STATUS.md](Docs/PHASE_9_STATUS.md). Phase 8 mit Leitstelle, Rettungsdienst und Schadensmodell ist abgenommen. Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
+Fassung 1.10.0-rc1 mit neuer Stadt, Dorf, Freiwilliger Feuerwehr, 35 neuen Einsätzen, Tag und Nacht und Wetter liegt zur Abnahme vor, siehe [Docs/WORLD_DESIGN.md](Docs/WORLD_DESIGN.md), [Docs/LEITSTELLE_UND_EINSAETZE.md](Docs/LEITSTELLE_UND_EINSAETZE.md) und [CHANGELOG.md](CHANGELOG.md). Schon enthalten ist die Fassung 1.6.0-rc1 mit berechnetem Raumbrand, sichtbarem Innenangriff, Ablauf nach FwDV 3 und 7, selbstständigem Löschangriff, Fahrzeughalle, Reservefahrzeugen und Polizei, ebenfalls noch nicht abgenommen: [Docs/PHASE_9_STATUS.md](Docs/PHASE_9_STATUS.md). Phase 8 mit Leitstelle, Rettungsdienst und Schadensmodell ist abgenommen. Grundlage ist der [Phase-0-Bericht](Docs/PHASE_0_BERICHT.md).
 
 Voraussetzungen: .NET 10 SDK und [Godot 4.8, Ausgabe „.NET“](https://godotengine.org/download/archive/4.8-stable/).
 

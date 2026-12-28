@@ -17,6 +17,7 @@ public sealed class CityDecoration
     private const float TreeSpacing = 15;
     private const float LampSpacing = 34;
     private const float ForestDepth = 190;
+    private static readonly (float Side, float Shift)[] LampPlaces = { (1, 0), (1, 5), (1, -5), (-1, 0), (-1, 5), (-1, -5), (1, 10), (-1, 10) };
     private static readonly string[] Trees = { "Linde", "Ahorn", "Birke" };
 
     private readonly Random _random = new(Seed);
@@ -102,12 +103,17 @@ public sealed class CityDecoration
             int lamp = 0;
             for (float at = 12; at < length - 9; at += LampSpacing)
             {
-                float side = lamp++ % 2 == 0 ? 1 : -1;
-                Vector3 place = from + along * at + across * side * (half + 0.55f);
-                if (_plan.IsFree(place.ToMap(), half + 0.3f, 1))
+                float first = lamp++ % 2 == 0 ? 1 : -1;
+                // Vor Einfahrten und Parkbuchten rückt die Laterne ein Stück weiter, notfalls auf die andere Seite.
+                foreach ((float side, float shift) in LampPlaces)
                 {
-                    AddLamp(place, Mathf.Atan2(across.X * side, across.Z * side));
+                    Vector3 place = from + along * Mathf.Min(at + shift, length - 9) + across * first * side * (half + 0.55f);
+                    if (!_plan.IsFree(place.ToMap(), half + 0.3f, 1))
+                        continue;
+
+                    AddLamp(place, Mathf.Atan2(across.X * first * side, across.Z * first * side));
                     Block(place, 0.2f, 0.2f);
+                    break;
                 }
             }
         }

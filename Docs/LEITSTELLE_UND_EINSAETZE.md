@@ -1,0 +1,43 @@
+# Leitstelle, Einsatzarten, Uhrzeit und Wetter
+
+Vorbild sind Ideen aus Mods für „Emergency“ und „911: First Responders“. Regeln, Zahlen, Texte und Modelle sind eigene.
+
+## Wann der nächste Notruf kommt
+Jeder offene Einsatz, jedes gebundene Fahrzeug, jeder brennende Raum und jede Person in Not zählt zur Belastung (`Workload`). Unter 150 Punkten kommt der nächste geplante Notruf, frühestens 30 Sekunden nach dem letzten. Darüber wartet er.
+
+## Ungenaue Meldungen
+Anrufer irren sich teilweise (`EmergencyCall`): Das Stichwort bleibt unklar, eine Person wird übersehen oder fälschlich gemeldet. Das erste Fahrzeug am Einsatzort stellt die Meldung richtig. Einzeleinsätze melden immer richtig.
+
+## Neue Einsätze
+| Einsatz | Arbeit vor Ort | Besonderheit |
+|---|---|---|
+| Brandmeldeanlage | prüfen, zurückstellen | in jedem fünften Fall brennt es |
+| Rauchmelder | abschalten | in jedem zweiten Fall brennt es wirklich |
+| Mülltonnen, Container, Stoppelfeld | löschen | springt auf Nachbarn über |
+| Dachstuhl | wie Gebäudebrand | beginnt im obersten Geschoss |
+| Kaminbrand, Gasgeruch | kehren; absperren und messen | entzündet sich, wenn der erste Schritt zu lange dauert |
+| Tür öffnen, Aufzug | öffnen, befreien | dahinter kann ein Patient sein |
+| Keller unter Wasser | auspumpen | häufig bei Regen und Sturm |
+| Loses Dachteil, Tier im Baum | sichern, retten | Drehleiter ist schneller |
+| Ölspur, Baum auf Straße | abstreuen und aufkehren; sägen und räumen | Rüstwagen ist schneller |
+| Gefahrstoff | abdichten, aufnehmen | Trupps müssen danach dekontaminiert werden |
+| Person im Wasser, Person unter Last | retten, befreien | Rettungsdienst nötig |
+| Auffahrunfall, Reisebus | Brandschutz, Fahrzeug sichern | im Bus sechs Verletzte mit Sichtung |
+| Krankentransport, weitere Notfälle | Rettungsdienst | Transport verschlechtert sich nicht |
+
+Alle liegen in `IncidentCatalog.Technical` und `IncidentCatalog.Medical`. Arbeitsschritte sind `SiteWork`, der Befehl „Work“ arbeitet sie der Reihe nach ab. Polizeieinsätze sind vorgesehen, aber noch nicht gebaut.
+
+## Uhrzeit und Dienstplan
+Eine Stunde dauert zwei Minuten. Dienste beginnen zu verschiedenen Zeiten, der erste am frühen Abend. RTW 2 hat von 7 bis 19 Uhr Dienst, Streife 2 von 8 bis 21 Uhr (`DutyHours`). Nachts sind mehr Freiwillige zu Hause als tagsüber.
+
+## Wetter
+Klar, bewölkt, Regen, Sturm. Alle fünf Minuten kann es eine Stufe besser oder schlechter werden (`Weather`). Der Wind treibt Feuer im Gebäude nach Osten oder Westen und nimmt den Rauch mit. Regen bremst offene Feuer und macht Straßen glatt: Fahrzeuge fahren bis zu 15 % langsamer.
+
+## Besondere Tage
+Ab dem vierten Dienst ist jeder dritte Tag besonders: Hitzewelle, Volksfest, Fußballspiel, Feuerwerk oder Unwetter. Jeder verschiebt, welche Einsätze häufig sind, und bringt eigene Notfälle mit. Gezeigt wird das als Meldung, Festplatz und Feuerwerk selbst sind nicht zu sehen.
+
+## Alarmstufe
+Bei mindestens vier Einsätzen, vier brennenden Räumen, vier Verletzten oder einem Einsturz lässt sich die Alarmstufe erhöhen, sobald eine Führungskraft vor Ort führt. Dann kommen auch dienstfreie Besatzungen und alle Freiwilligen, kleine Notrufe warten. Sie endet, wenn alle Einsätze abgeschlossen sind, die beim Erhöhen liefen.
+
+## Dekontamination
+Wer mit Gefahrstoff gearbeitet hat, steigt erst nach 15 Sekunden Reinigung wieder ein. Mit dem GW-Atemschutz geht es dreimal so schnell.

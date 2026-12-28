@@ -8,7 +8,7 @@ namespace FireCommand.Game.City;
 public partial class StreetLamps : Node3D
 {
     private const string NodeName = "Laternenlicht";
-    private const float FullEnergy = 5.5f;
+    private const float FullEnergy = 9;
     private const float VisibleDistance = 190;
 
     private static readonly Color Warm = new(1f, 0.74f, 0.46f);
@@ -30,8 +30,8 @@ public partial class StreetLamps : Node3D
             {
                 Transform = new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2), place * Head),
                 LightColor = Warm,
-                SpotRange = 17,
-                SpotAngle = 66,
+                SpotRange = 22,
+                SpotAngle = 70,
                 SpotAngleAttenuation = 0.7f,
                 SpotAttenuation = 0.8f,
                 LightSpecular = 0.5f,

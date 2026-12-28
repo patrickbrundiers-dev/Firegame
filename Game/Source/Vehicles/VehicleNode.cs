@@ -239,7 +239,7 @@ public partial class VehicleNode : AnimatableBody3D
         AddChild(_headlights = Headlights.Create(_length / 2, IsVan || !Vehicle.Type.IsFireService ? 0.75f : 0.95f));
         AddChild(_floodlight = new OmniLight3D
         {
-            Position = Vector3.Up * (Height + 2.2f), LightColor = new Color(0.92f, 0.95f, 1f), LightEnergy = 3, OmniRange = 19, OmniAttenuation = 0.9f, Visible = false
+            Position = Vector3.Up * (Height + 2.2f), LightColor = new Color(0.92f, 0.95f, 1f), LightEnergy = 1.6f, OmniRange = 19, OmniAttenuation = 0.9f, Visible = false
         });
 
         if (Vehicle.Type.HasLadder)

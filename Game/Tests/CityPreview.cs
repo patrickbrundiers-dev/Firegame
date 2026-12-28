@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Linq;
+using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Management;
 using FireCommand.Domain.World;
 using FireCommand.Game.Settings;
 using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbilder und Messwerte der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...], wahlweise --grafik=Low.</summary>
+/// <summary>Kontrollbilder und Messwerte der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...], wahlweise --grafik=Low und --hour=22.</summary>
 public partial class CityPreview : Node3D
 {
     private const int FramesPerView = 3;
@@ -26,6 +28,14 @@ public partial class CityPreview : Node3D
         string quality = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--grafik="))?.Split('=')[1];
         if (quality != null)
             _district.Settings.Quality = System.Enum.Parse<GraphicsQuality>(quality);
+        string hour = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--hour="))?.Split('=')[1];
+        if (hour != null)
+        {
+            Deployment starter = _district.Deployment;
+            _district.Deployment = new Deployment(starter.Crew, starter.Vehicles, starter.Seed, starter.Calls,
+                new ShiftConditions(hour.ToFloat(), WeatherKind.Clear, 0, CityEvent.None, 1));
+        }
+
         AddChild(_district);
         // Nur die Stadt ist gefragt: ohne Spielablauf entsteht jedes Bild deutlich schneller.
         ProcessMode = ProcessModeEnum.Always;

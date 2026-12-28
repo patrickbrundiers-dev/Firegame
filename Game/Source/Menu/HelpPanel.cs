@@ -51,6 +51,10 @@ public partial class HelpPanel : Control
         "Bei der Riegelstellung kühlt ein Trupp, was neben dem Brand noch heil ist. „Rückzug“ holt alle rechtzeitig heraus und kostet anders als ein Notrückzug keine Punkte.",
         "Gruppenführer (GF, blaue Weste) und Einsatzleiter (EL, gelbe Weste, kommt mit dem ELW) erkunden und führen von selbst. Unter Führung arbeiten die Trupps schneller, mit Führungsstelle am ELW siehst du Gefahren früher. Hast du sie weggeschickt, holt „Einsatz führen“ sie zurück.",
         "Das Tanklöschfahrzeug hat einen Wasserwerfer für 55 Meter. Er leert den Tank schnell und ruht, solange ein Trupp im Gebäude ist.",
+        "Bei technischer Hilfe erst die Lage erkunden, dann den angezeigten Arbeitsschritt wählen. Die Trupps machen mit dem nächsten Schritt von selbst weiter. Rüstwagen oder Drehleiter beschleunigen manche Arbeiten.",
+        "Oben stehen Uhrzeit und Wetter. Wind treibt Feuer und Rauch, Regen macht Straßen glatt. Der zweite Rettungswagen und die zweite Streife haben nur tagsüber Dienst.",
+        "Bei großen Lagen erscheint oben „Alarmstufe erhöhen“, sobald vor Ort jemand führt. Dann kommen auch dienstfreie Besatzungen und alle Freiwilligen, kleine Notrufe warten.",
+        "Wer mit Gefahrstoff gearbeitet hat, steigt erst nach der Dekontamination wieder ein.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
 

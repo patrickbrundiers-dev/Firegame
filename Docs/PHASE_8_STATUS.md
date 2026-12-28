@@ -35,7 +35,7 @@ Stand: 27.12.2026, Fassung 1.1.0-rc1, abgenommen.
 - Ein laufender Dienst lässt sich nicht speichern.
 - Die Rettungskräfte stellt die Klinik, sie lassen sich nicht einstellen oder ausbilden.
 - Beschädigte Häuser stehen im nächsten Dienst wieder unversehrt da.
-- Polizei, Verkehr, Tag und Nacht sowie Wetter fehlen noch.
+- Polizei, Verkehr, Tag und Nacht sowie Wetter fehlten in dieser Phase, sie kamen später dazu (siehe CHANGELOG).
 - Die unabhängige Prüfung durch Codex steht aus.
 
 ## Backup
