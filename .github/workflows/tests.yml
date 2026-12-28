@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           # Der Stadttest läuft in drei Teilen, zusammen dauern sie länger als die zwei Minuten je Lauf.
-          for run in WalkerTest ControlTest VehicleTest IncidentTest TacticsTest CommandTest DispatchTest StationTest "CityTest fahrten" "CityTest lagen-1" "CityTest lagen-2" MenuTest; do
+          for run in WalkerTest ControlTest VehicleTest IncidentTest TacticsTest CommandTest DispatchTest StationTest "CityTest fahrten" "CityTest lagen-1" "CityTest lagen-2" "CityTest wege-1" "CityTest wege-2" "CityTest wege-3" "CityTest wege-4" MenuTest; do
             read -r test part <<< "$run"
             timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn" -- $part 2>&1 | tee test.log
             if grep -q 'ERROR: System\.' test.log; then echo "Ausnahme in $run"; exit 1; fi

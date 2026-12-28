@@ -32,7 +32,7 @@ public partial class CityTest : SceneTest
 
     protected override async Task Run()
     {
-        // Ohne Angabe läuft alles. „-- fahrten“, „-- lagen-1“ und „-- lagen-2“ laufen nebeneinander in weniger Zeit.
+        // Ohne Angabe läuft alles. „-- fahrten“, „-- lagen-1“, „-- lagen-2“, „-- wege-1“ bis „-- wege-4“ laufen nebeneinander in weniger Zeit.
         string part = OS.GetCmdlineUserArgs().FirstOrDefault();
         if (part is null or "fahrten")
         {
@@ -45,6 +45,15 @@ public partial class CityTest : SceneTest
             await StartEach(IncidentCatalog.All.Take(half));
         if (part is null or "lagen-2")
             await StartEach(IncidentCatalog.All.Skip(half));
+
+        List<IncidentScenario> others = IncidentCatalog.Technical.Concat(IncidentCatalog.Medical).ToList();
+        const int parts = 4;
+        for (int i = 0; i < parts; i++)
+        {
+            int rest = i;
+            if (part is null || part == $"wege-{i + 1}")
+                await ReachEach(others.Where((_, index) => index % parts == rest));
+        }
     }
 
     private async Task RescueFromAccident()
@@ -88,7 +97,7 @@ public partial class CityTest : SceneTest
     {
         foreach (IncidentScenario scenario in scenarios)
         {
-            await Load(TwoStations(scenario.Id));
+            await Load(TwoStations(scenario));
             Incident.RaiseAlarm();
             Select(Attack);
             Building building = Scene.Layout.Buildings.SingleOrDefault(b => b.Id == Incident.Site.BuildingId);
@@ -99,11 +108,29 @@ public partial class CityTest : SceneTest
             bool walking = Scene.Commands.Operations.TaskOf("unit.01") != null
                 && Scene.Commands.CrewOrders.LatestOrderOf("unit.01").Status is not (OrderStatus.Blocked or OrderStatus.Failed);
             Check(walking, $"{scenario.Id}: Zu Fuß erreichbar und bedienbar");
-
-            // Der Weg endet am nächstgelegenen Punkt, wenn etwas dazwischen steht. Das fällt erst am Ziel auf.
-            MapPoint end = WalkableArea.PathBetween(Scene.GetWorld3D().NavigationMap, Scene.Units["unit.01"].GlobalPosition, Incident.Entrance.ToWorld()).Last().ToMap();
-            Check(end.DistanceTo(Incident.Entrance) < 4, $"{scenario.Id}: Weg führt bis zum Einsatzort (Rest {end.DistanceTo(Incident.Entrance):0.0} m)");
+            CheckWayTo(scenario);
         }
+    }
+
+    /// <summary>Alle übrigen Lagen: Führt der Weg wirklich bis zum Einsatzort?</summary>
+    private async Task ReachEach(IEnumerable<IncidentScenario> scenarios)
+    {
+        foreach (IncidentScenario scenario in scenarios)
+        {
+            await Load(TwoStations(scenario));
+            Incident.RaiseAlarm();
+            await Scene.Walkable.WaitUntilReady();
+            CheckWayTo(scenario);
+        }
+    }
+
+    /// <summary>Ein Weg endet am nächstgelegenen Punkt, wenn etwas dazwischen steht. Das fällt sonst erst am Ziel auf.</summary>
+    private void CheckWayTo(IncidentScenario scenario)
+    {
+        MapPoint goal = Incident.Entrance;
+        Vector3[] way = WalkableArea.PathBetween(Scene.GetWorld3D().NavigationMap, Scene.Units["unit.01"].GlobalPosition, goal.ToWorld());
+        double rest = way.Length == 0 ? double.PositiveInfinity : way[^1].ToMap().DistanceTo(goal);
+        Check(rest < 4, $"{scenario.Id}: Weg führt bis zum Einsatzort (Rest {rest:0.0} m)");
     }
 
     private async Task DriveToIncident(string vehicle, string[] crew)
@@ -139,12 +166,14 @@ public partial class CityTest : SceneTest
         GD.Print($"       {report.Points} Punkte, {report.Seconds:0} s, Schaden {report.Damage:P0}, {report.Liters:0} l");
     }
 
-    private static Deployment TwoStations(string scenarioId)
+    private static Deployment TwoStations(string scenarioId) => TwoStations(IncidentCatalog.All.Single(s => s.Id == scenarioId));
+
+    private static Deployment TwoStations(IncidentScenario scenario)
     {
         List<Firefighter> crew = StarterCrew.Members.ToList();
         crew.Add(new Firefighter("unit.11", "Ida Lorenz", "squad.east-attack", true));
         crew.Add(new Firefighter("unit.12", "Paul Graf", "squad.east-attack", true));
         return new Deployment(
-            crew, StationCatalog.All.SelectMany(s => s.Vehicles).ToList(), 1, IncidentCatalog.All.Single(s => s.Id == scenarioId));
+            crew, StationCatalog.All.SelectMany(s => s.Vehicles).ToList(), 1, scenario);
     }
 }
