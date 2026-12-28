@@ -23,6 +23,8 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Brand auf einem Feld.</summary>
         FieldFire,
         ContainerFire,
+        /// <summary>Reihe verschlossener Garagen.</summary>
+        GarageFire,
         RoofFire,
         ChimneyFire,
         OilSpill,
@@ -74,11 +76,14 @@ namespace FireCommand.Domain.Incidents
             or IncidentKind.ChimneyFire or IncidentKind.AutomaticAlarm or IncidentKind.SmokeDetector or IncidentKind.DoorOpening or IncidentKind.GasLeak
             or IncidentKind.StuckLift or IncidentKind.FloodedCellar or IncidentKind.LooseRoofPart;
 
+        /// <summary>Verschlossene Tore: Gelöscht wird erst, wenn ein Trupp das Tor aufgeschnitten hat.</summary>
+        public bool HasGates => Kind == IncidentKind.GarageFire;
+
         public bool IsMedical => Kind is IncidentKind.MedicalEmergency or IncidentKind.PatientTransfer;
 
         /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
         public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.BinFire
-            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.PersonUnderLoad || IsCrash;
+            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad || IsCrash;
 
         /// <summary>In Wohnhäusern kennt jemand die Nachbarn und wartet vor der Tür auf die Feuerwehr.</summary>
         public bool CanHaveWitness => Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.RoofFire;

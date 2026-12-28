@@ -96,6 +96,7 @@ namespace FireCommand.Application.Tests
             Water.Draw(Engine, 1500);
             RunUntil(() => Water.Feeds.ContainsKey(Tanker), 10);
             Assert.That(Water.IsFed(Engine), Is.True);
+            RunUntil(() => Water.PumpOf(Tanker) == PumpStage.Running, 10);
             double both = Water.LitersIn(Engine) + Water.LitersIn(Tanker);
             double before = Water.LitersIn(Engine);
             RunFor(20);

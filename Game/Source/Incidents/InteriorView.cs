@@ -289,7 +289,7 @@ public partial class InteriorView : Node3D
             List<Vector3> way = _plan.HoseWay(floor, first.Place, task.Cell.Column, reserve).Select(point => point + GlobalPosition).ToList();
             var start = new HosePort(way[0] + Vector3.Up * HoseGround, Vector3.Forward);
             if (InteriorPlan.LengthOf(way) > 1)
-                lines.Add(new HoseLine(task.SquadId, HosePath.Create(start, way, new HosePort(rear, (rear - tip).Normalized()), HoseGround, 1, climbs: true), false, true));
+                lines.Add(new HoseLine(task.SquadId, HosePath.Create(start, way, new HosePort(rear, (rear - tip).Normalized()), HoseGround, 1, climbs: true), false, _operations.Water.HasPressure(task.SupplierId)));
 
             if (!task.IsSpraying)
                 continue;

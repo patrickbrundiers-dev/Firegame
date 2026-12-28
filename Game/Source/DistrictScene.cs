@@ -171,6 +171,7 @@ public partial class DistrictScene : Node3D
             node.ShowMotion(Commands.Traffic.MotionOf(id), SimulationStep, isDark, delta);
             node.ShowBeacons(Commands.Center.IsOnEmergencyRun(id), _clock.ElapsedSeconds);
             node.ShowDamage(Commands.Center.Heat.Of(id));
+            node.ShowWater(Commands.Center.Water.LitersIn(id), Commands.Center.Water.PumpOf(id) != PumpStage.Off);
             ShowLadder(id, node, delta);
         }
 
@@ -196,7 +197,7 @@ public partial class DistrictScene : Node3D
     private void ShowConditions(double delta)
     {
         ControlCenter center = Commands.Center;
-        _rain.Show(center.Weather, _view);
+        _rain.Show(center.Weather, _view, _daylight.Night);
         if (_daylight.Show(center.Hour, center.Weather))
             _streetLamps.Show(_daylight.Night);
 

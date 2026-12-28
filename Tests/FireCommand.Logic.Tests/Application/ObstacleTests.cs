@@ -16,7 +16,7 @@ namespace FireCommand.Application.Tests
         {
             SiteCommand.StartFireAttack, SiteCommand.QuickAttack, SiteCommand.AttackInside, SiteCommand.AttackOutside, SiteCommand.Shield,
             SiteCommand.StandBy, SiteCommand.HelpSquad, SiteCommand.Ventilate, SiteCommand.MopUp, SiteCommand.RescueInside,
-            SiteCommand.RescueByLadder, SiteCommand.RescueByCushion, SiteCommand.Secure, SiteCommand.FreeTrapped, SiteCommand.Work, SiteCommand.CordonOff
+            SiteCommand.RescueByLadder, SiteCommand.RescueByCushion, SiteCommand.Secure, SiteCommand.FreeTrapped, SiteCommand.OpenGate, SiteCommand.Work, SiteCommand.CordonOff
         };
 
         public enum Situation { Arrived, Explored, SingleMember, PumpFarAway, Extinguished, Defensive }
@@ -95,7 +95,7 @@ namespace FireCommand.Application.Tests
                 [SiteCommand.Shield] = Commands.Shield, [SiteCommand.StandBy] = Commands.StandBy, [SiteCommand.HelpSquad] = Commands.HelpSquad,
                 [SiteCommand.Ventilate] = Commands.Ventilate, [SiteCommand.MopUp] = Commands.MopUp, [SiteCommand.RescueInside] = Commands.RescueInside,
                 [SiteCommand.RescueByLadder] = Commands.RescueByLadder, [SiteCommand.RescueByCushion] = Commands.RescueByCushion,
-                [SiteCommand.Secure] = Commands.Secure, [SiteCommand.FreeTrapped] = Commands.FreeTrapped, [SiteCommand.Work] = Commands.Work,
+                [SiteCommand.Secure] = Commands.Secure, [SiteCommand.FreeTrapped] = Commands.FreeTrapped, [SiteCommand.OpenGate] = Commands.OpenGate, [SiteCommand.Work] = Commands.Work,
                 [SiteCommand.CordonOff] = Commands.CordonOff
             };
             actions[command]();

@@ -55,6 +55,7 @@ public sealed class HandTool
         {
             Tool.EntryTools => isSecond ? new HandTool(ThermalCamera(), 0.2f, false) : new HandTool(Axe(), 0.1f, true),
             Tool.RescueTools => isSecond ? new HandTool(Cutter(), 0.2f, false) : new HandTool(Spreader(), 0.2f, false),
+            Tool.CutOffSaw => isSecond ? null : new HandTool(CutOffSaw(), 0.2f, false),
             Tool.SafetyBag => isSecond ? null : new HandTool(SafetyBag(), 0.40f, false),
             Tool.EmergencyBag => isSecond ? new HandTool(Monitor(), 0.32f, false) : new HandTool(Backpack(), 0.56f, false),
             Tool.DoctorCase => isSecond ? new HandTool(Monitor(), 0.32f, false) : new HandTool(DoctorCase(), 0.40f, false),
@@ -183,6 +184,20 @@ public sealed class HandTool
             Arm(body, elbow, new Vector3(side * 0.07f, -0.07f, 0.52f), 0.045f);
         }
 
+        return body.BuildMesh();
+    }
+
+    /// <summary>Trennschleifer mit Verbrennungsmotor: Motorblock, Bügelgriff, vorn die Scheibe unter ihrer Schutzhaube.</summary>
+    private static ArrayMesh CutOffSaw()
+    {
+        var body = new SurfaceBuilder();
+        body.Box(Orange, new Vector3(0, -0.10f, -0.05f), new Vector3(0.20f, 0.20f, 0.30f));
+        body.Box(CityMaterials.Dark, new Vector3(0, -0.06f, -0.27f), new Vector3(0.05f, 0.13f, 0.16f));
+        body.Box(CityMaterials.Dark, new Vector3(0, 0.02f, 0.03f), new Vector3(0.24f, 0.03f, 0.03f));
+        body.Box(Steel, new Vector3(0.09f, -0.10f, 0.25f), new Vector3(0.03f, 0.07f, 0.34f));
+        Vector3 hub = new(0.05f, -0.10f, 0.42f);
+        body.Lathe(Steel, hub, Vector3.Right, 24, true, new(0.001f, 0), new(0.17f, 0), new(0.17f, 0.008f), new(0.001f, 0.008f));
+        body.Box(CityMaterials.Dark, hub + new Vector3(0, 0.13f, -0.06f), new Vector3(0.05f, 0.10f, 0.26f));
         return body.BuildMesh();
     }
 

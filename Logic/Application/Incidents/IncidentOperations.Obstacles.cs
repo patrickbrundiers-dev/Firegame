@@ -25,6 +25,8 @@ namespace FireCommand.Application.Incidents
         RescueByCushion,
         Secure,
         FreeTrapped,
+        /// <summary>Verschlossenes Tor aufschneiden.</summary>
+        OpenGate,
         Work,
         Triage,
         Treat,
@@ -81,7 +83,7 @@ namespace FireCommand.Application.Incidents
                 SiteCommand.QuickAttack when PumpForQuickAttack == null => RefusalReason.TooFarForQuickAttack,
                 SiteCommand.AttackOutside when !burning && !Incident.Surroundings.IsBurning => RefusalReason.NothingBurning,
                 SiteCommand.AttackInside or SiteCommand.RescueInside or SiteCommand.RescueByLadder or SiteCommand.RescueByCushion
-                    or SiteCommand.FreeTrapped or SiteCommand.Work when !Incident.IsExplored => RefusalReason.NotExplored,
+                    or SiteCommand.FreeTrapped or SiteCommand.OpenGate or SiteCommand.Work when !Incident.IsExplored => RefusalReason.NotExplored,
                 SiteCommand.RescueInside when !missing => RefusalReason.NobodyMissing,
                 SiteCommand.RescueByLadder or SiteCommand.RescueByCushion when !NeedsDistributor || !missing => RefusalReason.NobodyMissing,
                 SiteCommand.AttackInside or SiteCommand.RescueInside when Incident.IsUnsafe => RefusalReason.CollapseDanger,
@@ -97,6 +99,7 @@ namespace FireCommand.Application.Incidents
                 SiteCommand.Secure when !Incident.HasFuelLeak => RefusalReason.NothingLeaking,
                 SiteCommand.FreeTrapped when !IsSomeoneTrapped => RefusalReason.NobodyTrapped,
                 SiteCommand.FreeTrapped when IsBurningAtCasualty => RefusalReason.BurningAtPerson,
+                SiteCommand.OpenGate when GateToOpen == null => RefusalReason.NothingToDo,
                 SiteCommand.Work when burning || Incident.Fire.HasEmbers => RefusalReason.StillBurning,
                 SiteCommand.Work when ReadyWork == null => RefusalReason.NothingToDo,
                 SiteCommand.Triage when !NeedsTriage => RefusalReason.NoPatient,
@@ -122,7 +125,7 @@ namespace FireCommand.Application.Incidents
             {
                 case SiteCommand.StandBy or SiteCommand.RescueInside or SiteCommand.HelpSquad:
                     return ObstacleToEnter(squad);
-                case SiteCommand.MopUp when !Incident.IsUnsafe:
+                case SiteCommand.MopUp when !Incident.IsUnsafe && !Incident.Scenario.HasGates:
                     return !IsAirClear ? ObstacleToEnter(squad) : squad.Count < MinSquadSize ? RefusalReason.SquadIncomplete : null;
                 case SiteCommand.AttackInside when ObstacleToEnter(squad) is { } reason:
                     return reason;

@@ -126,7 +126,7 @@ public partial class CommandHud : CanvasLayer
                 : $"im {NameOf(vehicleId)}";
             ShowEntry(unit.Id, $"{RankOf(unit)}{unit.Name} – {state}");
             _buttons[unit.Id].Visible = !IsOffDuty(unit.Id);
-            _buttons[unit.Id].Disabled = Volunteers.IsAway(unit.Id);
+            _buttons[unit.Id].Disabled = _commands.Center.IsAway(unit.Id);
         }
 
         foreach ((Button button, List<string> members) in _squadButtons)
@@ -234,7 +234,7 @@ public partial class CommandHud : CanvasLayer
                 members.ForEach(id => AddEntry(list, id));
         }
 
-        UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id).Where(id => !Volunteers.IsAway(id))));
+        UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id).Where(id => !_commands.Center.IsAway(id))));
         UiStyle.AddButton(list, "Alle abbauen und aufsitzen", _commands.RecallAll);
         return panel;
     }
@@ -250,7 +250,7 @@ public partial class CommandHud : CanvasLayer
 
     private void Select(IReadOnlyCollection<string> all)
     {
-        List<string> ids = all.Where(id => !Volunteers.IsAway(id)).ToList();
+        List<string> ids = all.Where(id => !_commands.Center.IsAway(id)).ToList();
         if (Input.IsKeyPressed(Key.Ctrl))
             _commands.Selection.Add(ids);
         else
@@ -345,7 +345,7 @@ public partial class CommandHud : CanvasLayer
     private string DescribeTurnout(string vehicleId)
     {
         List<string> coming = _commands.Center.MembersOf(vehicleId).Where(id => !IsOffDuty(id)).ToList();
-        int ready = coming.Count(id => !Volunteers.IsAway(id));
+        int ready = coming.Count(id => !_commands.Center.IsAway(id));
         return ready < coming.Count ? $"alarmiert, {ready} von {coming.Count} da" : "rückt aus";
     }
 
@@ -360,6 +360,8 @@ public partial class CommandHud : CanvasLayer
         }
 
         CrewTask task = _commands.Center.Roster.TaskOf(id);
+        if (_commands.Center.Roster.IsHurt(id))
+            return "verletzt, fällt für diesen Dienst aus";
         if (task == null)
         {
             if (_commands.Center.Roster.IsContaminated(id))
@@ -382,6 +384,9 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.LayMainLine => "legt Leitung zum Verteiler",
             CrewTaskKind.LayAttackLines => "legt Schläuche für die Rohre",
             _ when task.IsHeldAtDoor => $"an der Tür, drinnen {task.Cell.Temperature:0} °C",
+            CrewTaskKind.OpenGate => "schneidet das Tor auf",
+            _ when task.IsWithoutWater => "wartet auf Wasser",
+            CrewTaskKind.AttackOutside when task.Phase == CrewTaskPhase.Working && task.Cell?.HasLockedGate == true => "kühlt das Tor",
             CrewTaskKind.AttackOutside when task.HoldsWater => "wartet, eigener Trupp im Raum",
             CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside when task.IsQuick && !task.IsMoppingUp => "Schnellangriff",
             CrewTaskKind.AttackOutside => "Außenangriff",
@@ -506,12 +511,18 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.DistributorPlaced => "Verteiler steht",
         IncidentNotice.MainLineLaid => "Wasser am Verteiler",
         IncidentNotice.AttackLinesLaid => "Leitung für ein Strahlrohr liegt",
+        IncidentNotice.TankLow => "! Maschinist: Nur noch ein Viertel im Tank, Hydrant anschließen",
+        IncidentNotice.RetreatNoWater => "! Kein Wasser am Rohr, Trupp kommt heraus",
+        IncidentNotice.GateOpened => "Tor ist offen, jetzt lässt sich löschen",
+        IncidentNotice.GateFlash => "Stichflamme beim Öffnen, das Rohr hält sie zurück",
+        IncidentNotice.GateFlashUnprotected => "! Stichflamme beim Öffnen, der Trupp war nicht geschützt",
+        IncidentNotice.FirefighterHurt => "! Einsatzkraft verletzt, ein Kollege bringt sie weg. Rettungswagen nötig",
         IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
         IncidentNotice.RetreatLowAir => "Luft reicht noch für den Rückweg, Trupp kommt heraus",
         IncidentNotice.RetreatHeat => "! Rückzug: zu heiß",
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
-        IncidentNotice.FireOut => "Feuer aus",
+        IncidentNotice.FireOut => "Keine Flammen mehr, die Trupps löschen die Glut ab",
         IncidentNotice.FanRunning => "Lüfter läuft, der Rauch zieht ab",
         IncidentNotice.Rekindled => "! Ein Glutnest ist wieder aufgeflammt",
         IncidentNotice.EmbersOut => "Alle Glutnester sind abgelöscht",

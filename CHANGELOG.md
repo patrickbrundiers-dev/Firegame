@@ -7,6 +7,17 @@
 - Behoben: Fahrzeuge setzten etwa alle 20 Sekunden grundlos einige Meter zurück.
 - Regeln und Vereinfachungen: `Docs/FAHRVERHALTEN.md`.
 
+## Pumpe, Garagenbrand und Nachlöschen von außen (zur Abnahme)
+- Behoben: Im Außenangriff sprangen die Rohre ständig zwischen den Räumen hin und her. Alle Räume wurden erst ganz am Ende aus, die Glut flammte vorher wieder auf, und der Wasserstrahl zerfiel in einzelne Striche. Jetzt bleibt jedes Rohr an seinem Raum, bis er aus ist.
+- Solange es noch glüht, steht „Keine Flammen mehr, Glut ablöschen“ auf der Einsatztafel statt „Feuer gelöscht“.
+- Stark beschädigte Häuser verrußen an der ganzen Fassade, hinter ihren Fenstern geht das Licht aus.
+- Regentropfen sind dünner und nachts dunkler.
+- Ein Maschinist steht an der Pumpe. Ist der Tank leer, reißt der Strahl ab, bis Hydrant oder Tankwagen liefern. Am ausgewählten Löschfahrzeug zeigt ein Balken den Wasserstand.
+- Neuer Einsatz „Garagenbrand“ mit verschlossenen Toren, Trennschleifer und Stichflamme.
+- Einsatzkräfte können sich verletzen. Ein Kollege bringt sie weg, der Rettungsdienst übernimmt.
+- Trupps ohne Aufgabe warten am Fahrzeug.
+- Regeln und Annahmen: `Docs/EINSATZTAKTIKEN.md`.
+
 ## Weitere Ideen aus Emergency 4 (zur Abnahme)
 - Im Dunkeln stellt das nächste Löschfahrzeug seinen Lichtmast auf: Der Stromerzeuger läuft an, der Mast fährt aus, dann geht das Licht an. Beim Losfahren ist er wieder unten. Das unsichtbare Flutlicht über der Einsatzstelle entfällt.
 - Löschfahrzeuge an der Einsatzstelle warnen mit einem gelben Lauflicht am Heck.

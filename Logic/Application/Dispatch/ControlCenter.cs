@@ -583,13 +583,16 @@ namespace FireCommand.Application.Dispatch
             Life.StandDown(new[] { unitId });
         }
 
+        /// <summary>Steht für Befehle nicht bereit: als Freiwillige noch nicht im Dienst oder verletzt auf dem Weg in die Klinik.</summary>
+        public bool IsAway(string unitId) => Volunteers.IsAway(unitId) || Roster.IsHurt(unitId);
+
         /// <summary>Holt fehlende Kräfte an Bord und macht das Fahrzeug fahrbereit.</summary>
         private bool IsReadyToDrive(string vehicleId)
         {
             if (Heat.IsWrecked(vehicleId))
                 return false;
 
-            List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !Volunteers.IsAway(id)).ToList();
+            List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !IsAway(id)).ToList();
             if (missing.Count > 0 && _traffic.IsMoving(vehicleId))
                 return false;
             // Wer mit Gefahrstoff gearbeitet hat, steigt erst nach der Dekontamination ein.
@@ -609,7 +612,7 @@ namespace FireCommand.Application.Dispatch
             }
 
             if (_traffic.IsAtStation(vehicleId)
-                && Volunteers.MustWait(vehicleId, MembersOf(vehicleId).ToList(), _crew.CrewOf(vehicleId).Count, SecondsBetweenAttempts))
+                && Volunteers.MustWait(vehicleId, MembersOf(vehicleId).Where(id => !Roster.IsHurt(id)).ToList(), _crew.CrewOf(vehicleId).Count, SecondsBetweenAttempts))
                 return false;
 
             foreach (IncidentOperations operations in All)
@@ -638,7 +641,7 @@ namespace FireCommand.Application.Dispatch
         }
 
         private void ReleaseCrew(string vehicleId) =>
-            ReleaseCrew(MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !Volunteers.IsAway(id)).ToList());
+            ReleaseCrew(MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !IsAway(id)).ToList());
 
         /// <summary>Beendet nur wirklich laufende Aufträge, damit der Weg zum Fahrzeug nicht abbricht.</summary>
         private List<string> ReleaseCrew(List<string> unitIds) => Focused.Release(unitIds);

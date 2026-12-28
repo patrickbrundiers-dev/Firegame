@@ -199,6 +199,9 @@ namespace FireCommand.Application.Vehicles
             return true;
         }
 
+        /// <summary>Warteplatz neben einem stehenden Fahrzeug, von vorn gezählt.</summary>
+        internal MapPoint PlaceBeside(string vehicleId, int index) => PlaceFor(vehicleId, index);
+
         /// <summary>Neben dem Fahrzeug. Steht es in einer Halle ohne eigenes Personal, treffen sich alle vor dem Tor.</summary>
         private MapPoint PlaceFor(string vehicleId, int index)
         {
