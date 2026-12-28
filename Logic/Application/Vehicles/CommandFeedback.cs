@@ -28,6 +28,8 @@ namespace FireCommand.Application.Vehicles
         HosesConnected,
         NoIncident,
         NotExplored,
+        /// <summary>Die Oberleitung über dem Brand ist noch nicht geerdet.</summary>
+        LineLive,
         AlreadyExplored,
         NobodyMissing,
         NobodyInTrouble,

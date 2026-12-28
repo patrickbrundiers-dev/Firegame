@@ -121,6 +121,11 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.sidewalk-02", new MapArea(new MapPoint(-12, 179.2), 4.5, 4.5), "road.quay-old"),
                     new MapLocation("location.child-01", new MapArea(new MapPoint(309, 206), 4.6, 3.4), "road.school"),
                     new MapLocation("location.branch-01", new MapArea(new MapPoint(-86, 317.5), 3, 3), "road.city-park"),
+                    new MapLocation("location.search-01", new MapArea(new MapPoint(-155, 309), 24, 12), "road.city-park"),
+                    // Die Straßenbahn fährt weiter westlich, hier ist sie stehen geblieben.
+                    new MapLocation("location.tram-01", new MapArea(new MapPoint(270, 159.1), 4.5, 4.2), "road.school"),
+                    // Bis an den Rand der Bahnanlage, das Gleisbett selbst betritt niemand.
+                    new MapLocation("location.train-01", new MapArea(new MapPoint(398, 372.5), 26, 16.6), "road.goods-yard"),
                     new MapLocation("location.medical-07", new MapArea(new MapPoint(88, 192), 2, 2), "road.market-square"),
                     new MapLocation("location.medical-08", new MapArea(new MapPoint(66, 351), 2, 2), "road.railway-station"),
                     new MapLocation("location.medical-09", new MapArea(new MapPoint(-108, 312), 2, 2), "road.city-park"),
@@ -161,7 +166,7 @@ namespace FireCommand.Domain.World
                 ("road.market-east", East), ("road.market-harbour", Harbour), ("road.industrial-03", 455), ("road.market-edge", 499));
             Street(roads, Station, ("road.station-edge-west", -169), ("road.city-park", -108), ("road.station-west", West), ("road.parking-03", -5),
                 ("road.station-old", Old), ("road.railway-station", 102), ("road.station-middle", Middle), ("road.station-east", East),
-                ("road.station-harbour", Harbour), ("road.station-edge-east", 499));
+                ("road.station-harbour", Harbour), ("road.goods-yard", 420), ("road.station-edge-east", 499));
             foreach (string street in new[] { "west", "old", "middle", "east", "harbour" })
             {
                 roads.Connect("road.quay-" + street, "road.market-" + street);
@@ -171,7 +176,7 @@ namespace FireCommand.Domain.World
             roads.SetKind(RoadKind.Main, "road.quay-west", "road.quay-old", "road.market-square", "road.quay-middle", "road.quay-east", "road.school",
                 "road.quay-harbour", "road.quay-edge");
             roads.SetKind(RoadKind.Main, "road.quay-old", "road.market-old", "road.station-old", "road.railway-station", "road.station-middle", "road.station-east");
-            roads.SetKind(RoadKind.Main, "road.quay-east", "road.market-east", "road.station-east", "road.station-harbour", "road.station-edge-east");
+            roads.SetKind(RoadKind.Main, "road.quay-east", "road.market-east", "road.station-east", "road.station-harbour", "road.goods-yard", "road.station-edge-east");
             roads.SetKind(RoadKind.OldTown, "road.market-west", "road.townhouse-01", "road.market-old");
             roads.SetKind(RoadKind.Pedestrian, "road.market-old", "road.market-middle");
             roads.SetKind(RoadKind.OldTown, "road.market-middle", "road.market-east");

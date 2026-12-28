@@ -378,12 +378,17 @@ public partial class DistrictScene : Node3D
         };
     }
 
+    private const int TreesAroundForestFire = 3;
+
     /// <summary>Bäume und geparkte Autos am Einsatzort können Feuer fangen. Die Häuser kennt die Logik schon.</summary>
     private void AddSurroundings(Incident incident)
     {
+        // Im Wald stehen ringsum Bäume. Nur die nächsten fangen Feuer, sonst brennt der ganze Wald, bevor der erste Trupp Wasser hat.
+        int free = incident.Scenario.Kind == IncidentKind.ForestFire ? TreesAroundForestFire : int.MaxValue;
         foreach (string field in new[] { "Ausstattung", "ParkendeAutos" })
         {
-            foreach (ScatteredThing thing in ((ScatterField)City.FindChild(field, true, false)).Things)
+            foreach (ScatteredThing thing in ((ScatterField)City.FindChild(field, true, false)).Things
+                .OrderBy(thing => thing.Place.Origin.DistanceSquaredTo(incident.Area.Center.ToWorld())))
             {
                 bool isCar = thing.Model.StartsWith("Auto", StringComparison.Ordinal);
                 if (!isCar && !CityDecoration.IsTree(thing.Model))
@@ -391,8 +396,10 @@ public partial class DistrictScene : Node3D
 
                 MapPoint place = thing.Place.Origin.ToMap();
                 var exposure = new Exposure($"{thing.Model} {place.X:0}/{place.Z:0}", isCar ? ExposureKind.Car : ExposureKind.Tree, new MapArea(place, WidthOfExposure, WidthOfExposure));
-                if (incident.Surroundings.Add(incident.Area, exposure))
-                    _exposed.Add(exposure, thing);
+                if (free <= 0 || !incident.Surroundings.Add(incident.Area, exposure))
+                    continue;
+                _exposed.Add(exposure, thing);
+                free--;
             }
         }
     }

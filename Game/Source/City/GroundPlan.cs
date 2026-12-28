@@ -78,7 +78,8 @@ public sealed class GroundPlan
     /// <summary>Kennung der Einsatzorte auf einem Gehweg.</summary>
     private const string SidewalkSite = "location.sidewalk";
 
-    private static readonly string[] GrassSites = { "location.animal", "location.branch", "location.deer", "location.pipe" };
+    private static readonly string[] GrassSites = { "location.animal", "location.branch", "location.deer", "location.pipe", "location.forest", "location.search",
+        "location.plane", "location.shore", "location.quay", "location.tram", "location.train" };
 
     /// <summary>Liegt der Einsatzort auf einem Gehweg, Platz oder Parkplatz, der ohnehin befestigt ist?</summary>
     public bool IsPaved(MapLocation site) =>
@@ -86,6 +87,14 @@ public sealed class GroundPlan
 
     /// <summary>Im Park, am Feldrand und an der Baugrube bleibt die Wiese, wie sie ist.</summary>
     public static bool KeepsGrass(MapLocation site) => GrassSites.Any(start => site.Id.StartsWith(start, StringComparison.Ordinal));
+
+    /// <summary>Lichter Wald um einen Einsatzort, bis zum Ostrand an der Straße. Dort kommen die Trupps hinein. null, wenn der Wald keinen Einsatzort hat.</summary>
+    public MapArea? ClearingIn(MapArea forest)
+    {
+        const double around = 4;
+        MapLocation site = _layout.IncidentSites.FirstOrDefault(site => Contains(forest, site.Area.Center, 0) && site.Area.North < forest.North);
+        return site == null ? null : Between(site.Area.West - around, forest.East, Math.Max(forest.South, site.Area.South - WorkingSpace), Math.Min(forest.North, site.Area.North + around));
+    }
 
     /// <summary>Ist der Punkt frei von Straßen, Gebäuden, Wegen und den Arbeitsflächen vor Einsatzorten?</summary>
     public bool IsFree(MapPoint point, float roadDistance, float buildingDistance)

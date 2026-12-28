@@ -60,7 +60,9 @@ namespace FireCommand.Application.Dispatch
             IncidentKind.PatientTransfer => 10,
             IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.RearEndCollision or IncidentKind.WildlifeCrash or IncidentKind.ElectricCarFire => 40,
             IncidentKind.TrafficAccident or IncidentKind.SidewalkCrash or IncidentKind.PersonUnderLoad or IncidentKind.HazmatLeak
-                or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse or IncidentKind.BrokenGasPipe => 80,
+                or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse or IncidentKind.BrokenGasPipe
+                or IncidentKind.RiverRescue or IncidentKind.CarInWater or IncidentKind.TruckFire => 80,
+            IncidentKind.TramCrash or IncidentKind.PlaneCrash => 120,
             IncidentKind.BusAccident => 150,
             _ => scenario.IsTechnical ? 30 : 100
         };

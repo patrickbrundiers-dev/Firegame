@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.World;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using Godot;
 
@@ -13,6 +14,7 @@ namespace FireCommand.Game.City;
 public sealed partial class Tram : Node3D
 {
     private const double Length = 27;
+    internal const float HalfLength = (float)Length / 2;
     private const double Width = 2.4;
     private const double Speed = 9;
     private const double Acceleration = 1.1;
@@ -99,7 +101,7 @@ public sealed partial class Tram : Node3D
     }
 
     /// <summary>Niederflurwagen aus drei Teilen, dessen Enden schräg zulaufen.</summary>
-    private static MeshInstance3D BuildModel()
+    internal static MeshInstance3D BuildModel()
     {
         var surfaces = new SurfaceBuilder();
         void Part(Material material, double x, double y, double z, double sizeX, double sizeY, double sizeZ) =>
@@ -139,7 +141,17 @@ public sealed partial class Tram : Node3D
             var b = new Vector3(tip, 1.4f, -i * half);
             var c = new Vector3(foot + i * 0.35f, 2.95f, -i * half);
             var d = new Vector3(foot + i * 0.35f, 2.95f, i * half);
-            surfaces.Quad(CityMaterials.Dark, a, b, c, d);
+            surfaces.Quad(SiteModels.Pane, a, b, c, d);
+            // Dachkante über der Scheibe und die Säulen an ihren Seiten
+            Part(CityMaterials.White, foot + i * 0.16, 2.9, 0, 0.6, 0.22, Width - 0.16);
+            foreach (float side in new[] { -half, half })
+            {
+                var from = new Vector3(tip, 1.35f, side);
+                var to = new Vector3(foot + i * 0.35f, 2.95f, side);
+                Vector3 way = (to - from).Normalized();
+                surfaces.Box(CityMaterials.White, (from + to) / 2, way, way.Cross(Vector3.Back), new Vector3(from.DistanceTo(to), 0.09f, 0.09f));
+            }
+
             foreach (float side in new[] { -1f, 1f })
             {
                 var low = new Vector3(tip, 1.4f, side * half);
@@ -147,9 +159,9 @@ public sealed partial class Tram : Node3D
                 var top = new Vector3(foot, 2.95f, side * half);
                 var front = new Vector3(foot + i * 0.35f, 2.95f, side * half);
                 if (side * i > 0)
-                    surfaces.Quad(CityMaterials.Dark, back, low, front, top);
+                    surfaces.Quad(SiteModels.Pane, back, low, front, top);
                 else
-                    surfaces.Quad(CityMaterials.Dark, low, back, top, front);
+                    surfaces.Quad(SiteModels.Pane, low, back, top, front);
                 Part(CityMaterials.Lamp, tip + i * 0.01, 1.05, side * 0.8, 0.04, 0.16, 0.3);
             }
         }

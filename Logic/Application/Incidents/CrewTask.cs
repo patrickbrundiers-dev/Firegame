@@ -133,6 +133,9 @@ namespace FireCommand.Application.Incidents
         /// <summary>Der Weg an die Fahrzeugseite war versperrt, der Trupp versucht es am Heck.</summary>
         internal bool TriesRear { get; set; }
 
+        /// <summary>Teilstück des Suchgebiets, in dem der Trupp gerade geht.</summary>
+        internal int LegOfSearch { get; set; } = -1;
+
         /// <summary>Das Ziel war nicht zu erreichen.</summary>
         internal bool HasFailed { get; set; }
 

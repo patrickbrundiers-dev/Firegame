@@ -37,7 +37,16 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Verstopfte Gullys öffnen, damit das Wasser abläuft.</summary>
         ClearDrains,
         /// <summary>Beschädigte Gasleitung abquetschen.</summary>
-        SqueezePipe
+        SqueezePipe,
+        /// <summary>Bahnstrecke sperren lassen und die Oberleitung erden.</summary>
+        EarthLine,
+        /// <summary>Gelände in Suchkette abgehen.</summary>
+        SearchArea,
+        LaunchBoat,
+        /// <summary>Ein Taucher holt den Fahrer aus dem Auto.</summary>
+        DiveForPerson,
+        /// <summary>Auto mit der Seilwinde ans Ufer ziehen.</summary>
+        PullOutCar
     }
 
     /// <summary>Ein Arbeitsschritt am Einsatzort. Mehrere Trupps können zugleich daran arbeiten.</summary>
@@ -79,6 +88,11 @@ namespace FireCommand.Domain.Incidents
             WorkKind.SawBranch => 50,
             WorkKind.ClearDrains => 70,
             WorkKind.SqueezePipe => 60,
+            WorkKind.EarthLine => 25,
+            WorkKind.SearchArea => 100,
+            WorkKind.LaunchBoat => 30,
+            WorkKind.DiveForPerson => 55,
+            WorkKind.PullOutCar => 60,
             _ => throw new InvalidOperationException($"Keine Dauer für {Kind}.")
         };
 

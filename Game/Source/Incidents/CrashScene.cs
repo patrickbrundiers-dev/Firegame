@@ -37,6 +37,8 @@ public static class CrashScene
         (IncidentKind.WildlifeCrash, _) => (new Vector3(0, 0, 0.9f), Mathf.Pi / 2 - 0.22f, CrashSide.Front),
         // Quer über den Gehweg in die Hauswand.
         (IncidentKind.WallCrash, _) => (new Vector3(0.1f, 0, 0.12f), 0.10f, CrashSide.Front),
+        // Die Straßenbahn hat die Fahrerseite getroffen und den Wagen quer gedreht.
+        (IncidentKind.TramCrash, _) => (new Vector3(-0.1f, 0, 0), Mathf.Pi - 0.22f, CrashSide.Left),
         // Beide fahren nach Westen, das hintere Auto ist aufgefahren.
         (_, 0) => (new Vector3(-1.85f, 0, -0.1f), Mathf.Pi / 2 - 0.05f, CrashSide.Rear),
         _ => (new Vector3(1.75f, 0, 0.25f), Mathf.Pi / 2 + 0.09f, CrashSide.Front)
@@ -90,6 +92,13 @@ public static class CrashScene
                 AddParts(surfaces, new Vector3(0.1f, 0, -1.2f), 1.7f, random);
                 SiteProps.AddBlot(surfaces, Coolant, new Vector3(0.4f, GroundTop + 0.002f, -0.9f), 0.8f, 0.55f, 4);
                 AddTracks(surfaces, CarOf(kind, 0), 7.5f, 0.12f);
+                break;
+            case IncidentKind.TramCrash:
+                AddShards(surfaces, new Vector3(0.6f, 0, -0.6f), 2.2f);
+                AddShards(surfaces, new Vector3(-1.2f, 0, -1.6f), 1.4f);
+                AddParts(surfaces, new Vector3(0.3f, 0, -1.4f), 2.0f, random);
+                AddBumper(surfaces, new Vector3(-1.8f, GroundTop, -1.9f), 0.7f);
+                SiteProps.AddBlot(surfaces, Coolant, new Vector3(-0.9f, GroundTop + 0.002f, -1.5f), 0.9f, 0.55f, 4);
                 break;
             case IncidentKind.BusAccident:
                 const float front = -SiteModels.BusLength / 2;

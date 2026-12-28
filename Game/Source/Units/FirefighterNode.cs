@@ -250,6 +250,7 @@ public partial class FirefighterNode : PersonWalker
             return;
         }
 
+        _figure.Visible = !IsOnWater;
         bool moving = State == MovementState.Moving;
         Vector3 direction = moving ? GlobalPosition - before : (_focus ?? GlobalPosition) - GlobalPosition;
         if (new Vector2(direction.X, direction.Z).LengthSquared() > 0.0001f)
@@ -265,6 +266,9 @@ public partial class FirefighterNode : PersonWalker
 
         _figure.Animate(Activity, moving ? MetersPerSecond : 0, (float)delta);
     }
+
+    /// <summary>Sitzt im Boot oder taucht, dort steht dann eine eigene Figur.</summary>
+    public bool IsOnWater { get; set; }
 
     private void ShowTransfer(float delta)
     {

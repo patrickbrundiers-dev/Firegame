@@ -130,7 +130,7 @@ namespace FireCommand.Domain.Incidents
 
             Scenario = scenario;
             Site = site;
-            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, isEnclosed: scenario.HasInterior || scenario.HasGates, hasGates: scenario.HasGates);
+            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, isEnclosed: scenario.HasInterior || scenario.HasGates, hasGates: scenario.HasGates) { GrowthFactor = scenario.FireGrowth };
             if (scenario.CasualtyAt is { } place)
                 Casualty = new Casualty(Fire.CellAt(place.Floor, place.Column), scenario.IsCasualtyTrapped);
             HasFuelLeak = scenario.HasFuelLeak;
@@ -189,7 +189,7 @@ namespace FireCommand.Domain.Incidents
         public MapPoint PlaceOf(Patient patient)
         {
             int index = Math.Max(0, _patients.IndexOf(patient));
-            return new MapPoint(PatientPlace.X + index % PatientsPerRow * PatientSpacing, PatientPlace.Z - index / PatientsPerRow * PatientSpacing);
+            return new MapPoint(PatientPlace.X + index % PatientsPerRow * PatientSpacing, PatientPlace.Z + (Scenario.IsReachedFromNorth ? 1 : -1) * (index / PatientsPerRow) * PatientSpacing);
         }
 
         /// <summary>Arbeitsschritte der technischen Hilfe.</summary>
@@ -197,6 +197,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Nächster offener Arbeitsschritt oder null. In einem einsturzgefährdeten Haus gibt es nichts mehr zu richten.</summary>
         public SiteWork OpenWork => IsUnsafe && Scenario.HasInterior ? null : Works.FirstOrDefault(work => !work.IsDone);
+
+        /// <summary>Die Oberleitung über dem Brand steht noch unter Spannung, niemand darf Wasser geben.</summary>
+        public bool IsLineLive => Phase == IncidentPhase.Active && OpenWork?.Kind == WorkKind.EarthLine;
 
         /// <summary>Gas oder Ruß kann sich noch entzünden.</summary>
         public bool CanFlash => Scenario.SecondsToIgnition > 0 && !_hasFlashed && !Works[0].IsDone;
@@ -207,10 +210,12 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
         public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center
             : Scenario.IsOnSidewalk ? new MapPoint(Area.East + BesideCar, Area.Center.Z)
-            : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
+            // Gefunden wird die Person am Ende des abgesuchten Geländes.
+            : Scenario.Kind == IncidentKind.MissingPerson ? new MapPoint(Area.East - 2, Area.Center.Z)
+            : Before(5, Scenario.IsReachedFromNorth ? 1.5 : 3);
 
         /// <summary>Platz, von dem aus die Polizei absperrt.</summary>
-        public MapPoint CordonPlace => Scenario.IsOnSidewalk ? new MapPoint(Area.West - BesideCar, Area.Center.Z) : new MapPoint(Entrance.X - 6, Entrance.Z - 3);
+        public MapPoint CordonPlace => Scenario.IsOnSidewalk ? new MapPoint(Area.West - BesideCar, Area.Center.Z) : Before(-6, 3);
 
         /// <summary>Die Polizei hat den Einsatzort abgesperrt.</summary>
         public bool IsCordoned { get; private set; }
@@ -250,8 +255,12 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Sekunden seit dem Alarm.</summary>
         public double Seconds => Phase == IncidentPhase.Waiting ? 0 : _seconds;
 
-        /// <summary>Zugang in der Mitte der Südseite.</summary>
-        public MapPoint Entrance => new MapPoint(Area.Center.X, Area.South - EntranceDistance);
+        /// <summary>Zugang in der Mitte der Südseite, bei Einsatzorten südlich der Straße auf der Nordseite.</summary>
+        public MapPoint Entrance => new MapPoint(Area.Center.X, Scenario.IsReachedFromNorth ? Area.North + EntranceDistance : Area.South - EntranceDistance);
+
+        /// <summary>Punkt vor dem Zugang, vom Einsatzort weg.</summary>
+        public MapPoint Before(double beside, double distance) =>
+            new MapPoint(Entrance.X + beside, Entrance.Z + (Scenario.IsReachedFromNorth ? distance : -distance));
 
         /// <summary>Südseite einer Einheit, bei Gebäuden das Fenster.</summary>
         public MapPoint SouthSideOf(FireCell cell)
@@ -335,7 +344,7 @@ namespace FireCommand.Domain.Incidents
                 _patients.Add(PatientOfCasualty);
             }
 
-            if (_withRescueService && _patientAfterWork && OpenWork == null)
+            if (_withRescueService && _patientAfterWork && (OpenWork == null || (Scenario.WorksUntilPatient > 0 && Works.Count(work => work.IsDone) >= Scenario.WorksUntilPatient)))
             {
                 _patientAfterWork = false;
                 AddPatients(new[] { new Injury(Scenario.IsSevere, 1) });

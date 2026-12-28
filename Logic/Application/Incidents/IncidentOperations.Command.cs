@@ -71,9 +71,8 @@ namespace FireCommand.Application.Incidents
                 StartPerSquad(CrewTaskKind.Lead, unitIds, PlaceForLeader);
         }
 
-        private MapPoint PlaceForLeader => new MapPoint(
-            Incident.Entrance.X + LeaderBesideEntrance + SpaceBetweenLeaders * _tasks.Count(task => task.Kind == CrewTaskKind.Lead),
-            Incident.Entrance.Z - LeaderBeforeEntrance);
+        private MapPoint PlaceForLeader =>
+            Incident.Before(LeaderBesideEntrance + SpaceBetweenLeaders * _tasks.Count(task => task.Kind == CrewTaskKind.Lead), LeaderBeforeEntrance);
 
         private MapPoint PlaceAtCommandCar(string vehicleId) =>
             _traffic.PoseOf(vehicleId).Local(0, _traffic.VehicleOf(vehicleId).Type.Width / 2 + BesideVehicle);

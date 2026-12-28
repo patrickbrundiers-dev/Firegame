@@ -35,7 +35,7 @@ public partial class IncidentView : Node3D
     private readonly Label3D _casualtyLabel = ParticleFactory.CreateLabel("Person", new Color(1f, 0.9f, 0.3f));
 
     /// <summary>Lage der getragenen Person vor der Einsatzkraft: Kopf nach links, Gesicht nach oben.</summary>
-    private static readonly Transform3D InArms = new(new Basis(Vector3.Back, Vector3.Right, Vector3.Up), new Vector3(-0.95f, 1.12f, 0.36f));
+    internal static readonly Transform3D InArms = new(new Basis(Vector3.Back, Vector3.Right, Vector3.Up), new Vector3(-0.95f, 1.12f, 0.36f));
 
     private const double SecondsToCarry = 5;
     private const float WalkingSpeed = 1.3f;
@@ -98,6 +98,7 @@ public partial class IncidentView : Node3D
     private IReadOnlyDictionary<string, VehicleNode> _vehicles;
     private IReadOnlyList<SiteObject> _objects;
     private FacadePlan _plan;
+    private List<string> _onWater = new();
 
     private IncidentOperations _operations;
 
@@ -658,6 +659,19 @@ public partial class IncidentView : Node3D
         // Andere Einsatzorte zeigen ihre Kräfte selbst.
         foreach (string id in before.Where(id => !_busy.Contains(id)))
             _units[id].ShowActivity(FigureActivity.Idle, null);
+        ShowCrewOnWater();
+    }
+
+    /// <summary>Wer im Boot sitzt oder taucht, steht nicht zugleich am Ufer. Boot und Taucher zeigt <see cref="SiteProps"/>.</summary>
+    private void ShowCrewOnWater()
+    {
+        List<string> away = _operations.Tasks.Where(task => task.Kind == CrewTaskKind.Work && task.Phase == CrewTaskPhase.Working)
+            .Take(1).SelectMany(task => task.UnitIds).Take(SiteProps.CrewOnWater(Incident)).ToList();
+        foreach (string id in _onWater.Except(away))
+            _units[id].IsOnWater = false;
+        foreach (string id in away)
+            _units[id].IsOnWater = true;
+        _onWater = away;
     }
 
     private (FigureActivity First, FigureActivity Second, Vector3 Focus) ActivityOf(CrewTask task) => task.Kind switch
@@ -696,7 +710,7 @@ public partial class IncidentView : Node3D
     /// <summary>Sägen, Kehren und Hebeln geht im Stehen, Messen und Abdichten im Knien.</summary>
     private bool IsHeavyWork => Incident.OpenWork?.Kind is WorkKind.OpenDoor or WorkKind.SpreadBinder or WorkKind.SweepBinder or WorkKind.SawTree
         or WorkKind.ClearRoad or WorkKind.FreeLift or WorkKind.RescueFromWater or WorkKind.CoolBattery or WorkKind.PropWall or WorkKind.FreeChild or WorkKind.SawBranch
-        or WorkKind.ClearDrains;
+        or WorkKind.ClearDrains or WorkKind.EarthLine or WorkKind.LaunchBoat or WorkKind.PullOutCar;
 
     /// <summary>Der Lüfter wird vor dem Trupp hergeschoben und läuft dann vor der Tür.</summary>
     private void ShowBlower()
@@ -921,6 +935,9 @@ public partial class IncidentView : Node3D
     private Vector3 WindowFor(FireCell cell, Vector3 from)
     {
         Vector3 middle = SouthSideOf(cell);
+        // Der Einsatzort reicht bei Lok und Waldrand weit vor den brennenden Gegenstand.
+        if (Incident.Scenario.Kind is IncidentKind.TrainFire or IncidentKind.ForestFire)
+            return _objects[cell.Column].ToGlobal(_objects[cell.Column].FirePlaces[0]);
         if (!Incident.Scenario.HasInterior)
             return middle;
         return middle + Vector3.Right * _plan.Spacing / 2 * (from.X < middle.X ? -1 : 1);

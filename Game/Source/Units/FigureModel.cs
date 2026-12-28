@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Game.City;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -139,6 +140,14 @@ public partial class FigureModel : Node3D
         figure._person = material;
         figure._skeleton.GetNode<MeshInstance3D>("Person").MaterialOverride = material;
         return figure;
+    }
+
+    /// <summary>Taucher im schwarzen Anzug.</summary>
+    public static FigureModel CreateDiver()
+    {
+        FigureModel diver = CreateFirefighter(withApparatus: false, phase: 0);
+        diver._skeleton.GetNode<MeshInstance3D>("Einsatzkraft").MaterialOverride = CityMaterials.Plain("neopren", new Color(0.035f, 0.04f, 0.045f), 0.55f);
+        return diver;
     }
 
     /// <summary>Verdeckt eine Zivilperson unterhalb einer Höhe in der Welt, etwa hinter der Brüstung eines Fensters.</summary>

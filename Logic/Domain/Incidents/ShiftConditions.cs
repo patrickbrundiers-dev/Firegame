@@ -92,11 +92,13 @@ namespace FireCommand.Domain.Incidents
             double factor = scenario.Kind switch
             {
                 // Nasses Stroh brennt nicht.
-                IncidentKind.FieldFire => isWet ? 0 : Event == CityEvent.HeatWave ? 6 : 1,
+                IncidentKind.FieldFire or IncidentKind.ForestFire => isWet ? 0 : Event == CityEvent.HeatWave ? 6 : 1,
                 IncidentKind.FloodedCellar or IncidentKind.FloodedStreet => isStormy ? 5 : isWet ? 3 : 0.3,
                 IncidentKind.FallenTree or IncidentKind.LooseRoofPart or IncidentKind.HangingBranch => isStormy ? 6 : isWet ? 1 : 0.4,
-                IncidentKind.WaterRescue => Event == CityEvent.HeatWave ? 6 : isWet ? 0 : 1,
-                IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.WallCrash or IncidentKind.OilSpill => isWet ? 2 : 1,
+                IncidentKind.WaterRescue or IncidentKind.RiverRescue => Event == CityEvent.HeatWave ? 6 : isWet ? 0 : 1,
+                IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.WallCrash or IncidentKind.OilSpill or IncidentKind.CarInWater => isWet ? 2 : 1,
+                // Bei Sturm bleibt das Sportflugzeug am Boden.
+                IncidentKind.PlaneCrash => isStormy ? 0 : 1,
                 // Auf den Spielplatz geht bei Regen niemand.
                 IncidentKind.TrappedChild => isWet ? 0 : 1,
                 _ => 1

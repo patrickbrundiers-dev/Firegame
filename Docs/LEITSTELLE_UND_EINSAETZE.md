@@ -32,6 +32,14 @@ Anrufer irren sich teilweise (`EmergencyCall`): Das Stichwort bleibt unklar, ein
 | Straße unter Wasser | Gullys öffnen, Straße räumen | häufig bei Regen und Sturm |
 | Gasleitung im Bauloch | Rohr abquetschen | entzündet sich nach sechs Minuten |
 | Baugerüst eingestürzt | abstützen, befreien | Rettungsdienst nötig |
+| LKW-Brand | löschen | auf der Landstraße, die Plane verbrennt sichtbar |
+| Waldbrand | löschen | springt auf die nächsten Bäume über |
+| Brennende Lok | Oberleitung erden, löschen | kein Wasser unter Spannung |
+| Vermisste Person | Gelände absuchen | mehr Trupps suchen schneller, danach Rettungsdienst |
+| Person im Fluss | Boot zu Wasser lassen, retten | Boot startet am Steg |
+| Auto im Wasser | tauchen, Auto herausziehen | der Fahrer zuerst |
+| Unfall mit der Straßenbahn | Fahrzeug sichern, befreien | weitere Verletzte in der Bahn |
+| Sportflugzeug abgestürzt | Brandschutz, sichern, befreien | auf dem Feld, Zufahrt von Norden |
 | Krankentransport, weitere Notfälle | Rettungsdienst | Transport verschlechtert sich nicht |
 
 Alle liegen in `IncidentCatalog.Technical` und `IncidentCatalog.Medical`. Arbeitsschritte sind `SiteWork`, der Befehl „Work“ arbeitet sie der Reihe nach ab. Polizeieinsätze sind vorgesehen, aber noch nicht gebaut.

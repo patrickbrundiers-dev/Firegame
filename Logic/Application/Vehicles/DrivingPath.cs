@@ -190,7 +190,11 @@ namespace FireCommand.Application.Vehicles
                 double reach = Math.Min(3, Math.Min(before.Length, after.Length) / 3);
                 double turn = Math.Abs(cross) / GentleBend;
                 double speed = BendSpeed - (BendSpeed - CornerSpeed) * turn;
-                result.Add(new DrivingPoint(Offset(before, before.To, -reach, LaneOf(before)), speed, false));
+                MapPoint bend = Offset(before, before.To, -reach, LaneOf(before));
+                MapPoint reached = result[result.Count - 1].Position;
+                // Nach einer Wende gleich vor der Biegung ist das Fahrzeug schon an ihr vorbei.
+                if ((bend.X - reached.X) * x1 + (bend.Z - reached.Z) * z1 > 0)
+                    result.Add(new DrivingPoint(bend, speed, false));
                 result.Add(new DrivingPoint(Offset(after, after.From, laneAfter > LaneOffset ? after.Length * 0.8 : reach, laneAfter), speed, false));
                 return;
             }

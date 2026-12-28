@@ -58,3 +58,11 @@ Bewusst nicht übernommen: Einsätze, die offen bleiben, weil ein Zeuge überseh
 Die Ampel vor der Wache (`StationSignal`) kam dazu, sobald es zivilen Verkehr gab.
 
 Noch offen: Wärmebild als Ansicht, Polizei.
+
+## Brände unter der Oberleitung (28.12.2026)
+Quelle: [Fachempfehlung Bahnerden im Gleisbereich der DB](https://www.feuerwehrverband.de/app/uploads/2026/08/DFV-AGBF-FE_Bahnerden_Gleisbereich_DB_Aug_26.pdf) von DFV und AGBF, August 2026.
+
+- Erden ist Aufgabe des Bahnbetreibers. Eine Feuerwehr darf es nur mit Vereinbarung und ausgebildeten Kräften selbst tun.
+- Löschen unter Spannung ist mit den Mindestabständen nach DIN VDE 0132 möglich. Unter 1,50 m Abstand oder bei beschädigter Leitung muss geerdet sein.
+
+Vereinfacht im Spiel: Ein ausgebildeter Trupp erdet selbst, und vorher gibt es kein Wasser. Dadurch entfällt die Wartezeit auf die Bahn, die Reihenfolge bleibt erkennbar.

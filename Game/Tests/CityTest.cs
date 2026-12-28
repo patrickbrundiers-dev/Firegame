@@ -8,6 +8,7 @@ using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Incidents;
+using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
 using Godot;
@@ -98,6 +99,10 @@ public partial class CityTest : SceneTest
             bool walking = Scene.Commands.Operations.TaskOf("unit.01") != null
                 && Scene.Commands.CrewOrders.LatestOrderOf("unit.01").Status is not (OrderStatus.Blocked or OrderStatus.Failed);
             Check(walking, $"{scenario.Id}: Zu Fuß erreichbar und bedienbar");
+
+            // Der Weg endet am nächstgelegenen Punkt, wenn etwas dazwischen steht. Das fällt erst am Ziel auf.
+            MapPoint end = WalkableArea.PathBetween(Scene.GetWorld3D().NavigationMap, Scene.Units["unit.01"].GlobalPosition, Incident.Entrance.ToWorld()).Last().ToMap();
+            Check(end.DistanceTo(Incident.Entrance) < 4, $"{scenario.Id}: Weg führt bis zum Einsatzort (Rest {end.DistanceTo(Incident.Entrance):0.0} m)");
         }
     }
 

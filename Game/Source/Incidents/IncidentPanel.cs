@@ -251,7 +251,9 @@ public partial class IncidentPanel : CanvasLayer
         {
             return Incident.Scenario.Kind switch
             {
-                IncidentKind.WaterRescue => "! Eine Person ist im Wasser",
+                IncidentKind.WaterRescue or IncidentKind.RiverRescue => "! Eine Person ist im Wasser",
+                IncidentKind.CarInWater => "! Eine Person ist im versunkenen Auto",
+                IncidentKind.MissingPerson => "! Eine Person wird vermisst",
                 IncidentKind.TrappedChild => "! Ein Kind steckt fest",
                 _ => "– Hinter der Tür antwortet niemand"
             };
@@ -273,10 +275,14 @@ public partial class IncidentPanel : CanvasLayer
         };
     }
 
+    private bool IsPlane => Incident.Scenario.Kind == IncidentKind.PlaneCrash;
+
     private string NameOf(RescueStage stage) => stage switch
     {
+        RescueStage.Stabilise when IsPlane => "Flugzeug sichern und abstützen",
         RescueStage.Stabilise => Incident.Scenario.IsCrash ? "Auto sichern und unterbauen" : "Last sichern und unterbauen",
         RescueStage.Access => "Zugang zur Person schaffen",
+        _ when IsPlane => "Kabine öffnen und befreien",
         _ => Incident.Scenario.IsCrash ? "Dach abnehmen und befreien" : "Last anheben und befreien"
     };
 

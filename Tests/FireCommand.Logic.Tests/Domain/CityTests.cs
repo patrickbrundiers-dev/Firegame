@@ -68,7 +68,7 @@ namespace FireCommand.Domain.Tests
             void AssertClear(MapLocation site)
             {
                 // Ölspur, Baum, Wasser und Wild liegen auf oder an der Straße, der Krankentransport wartet vor der Praxis. Am Gehweg arbeiten die Trupps vom Fahrbahnrand aus.
-                bool isOnRoad = new[] { "location.oil", "location.tree", "location.transfer", "location.sidewalk", "location.deer", "location.flood" }.Any(start => site.Id.StartsWith(start, StringComparison.Ordinal));
+                bool isOnRoad = new[] { "location.oil", "location.tree", "location.transfer", "location.sidewalk", "location.deer", "location.flood", "location.quay" }.Any(start => site.Id.StartsWith(start, StringComparison.Ordinal));
                 MapArea area = site.Area;
                 foreach (Building building in _layout.Buildings)
                     Assert.That(Overlaps(building, area.Center, area.Width, area.Depth), Is.False, $"{site.Id} / {building.Id}");

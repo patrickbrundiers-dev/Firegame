@@ -100,7 +100,8 @@ namespace FireCommand.Application.Incidents
                 SiteCommand.FreeTrapped when !IsSomeoneTrapped => RefusalReason.NobodyTrapped,
                 SiteCommand.FreeTrapped when IsBurningAtCasualty => RefusalReason.BurningAtPerson,
                 SiteCommand.OpenGate when GateToOpen == null => RefusalReason.NothingToDo,
-                SiteCommand.Work when burning || Incident.Fire.HasEmbers => RefusalReason.StillBurning,
+                SiteCommand.QuickAttack or SiteCommand.AttackOutside or SiteCommand.Shield when Incident.IsLineLive => RefusalReason.LineLive,
+                SiteCommand.Work when !Incident.IsLineLive && (burning || Incident.Fire.HasEmbers) => RefusalReason.StillBurning,
                 SiteCommand.Work when ReadyWork == null => RefusalReason.NothingToDo,
                 SiteCommand.Triage when !NeedsTriage => RefusalReason.NoPatient,
                 SiteCommand.Treat or SiteCommand.LoadPatient when !IsPatientHere => RefusalReason.NoPatient,
@@ -202,6 +203,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Warum sich der Wasserwerfer gerade nicht einschalten lässt, oder null. Ausschalten geht immer.</summary>
         public RefusalReason? ObstacleToMonitor(string vehicleId) =>
             _monitors.Any(monitor => monitor.VehicleId == vehicleId) ? (RefusalReason?)null
+            : Incident.IsLineLive ? RefusalReason.LineLive
             : Incident.Phase != IncidentPhase.Active ? RefusalReason.NoIncident
             : !_traffic.VehicleOf(vehicleId).Type.IsTanker ? RefusalReason.NoMonitor
             : !NeedsWater ? RefusalReason.NothingBurning

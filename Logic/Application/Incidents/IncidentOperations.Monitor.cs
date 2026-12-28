@@ -56,7 +56,7 @@ namespace FireCommand.Application.Incidents
 
         private void AdvanceMonitors(double seconds)
         {
-            _monitors.RemoveAll(monitor => !NeedsWater || Incident.Phase != IncidentPhase.Active
+            _monitors.RemoveAll(monitor => !NeedsWater || Incident.IsLineLive || Incident.Phase != IncidentPhase.Active
                 || _traffic.IsMoving(monitor.VehicleId) || !MonitorReaches(monitor.VehicleId));
             foreach (WaterMonitor monitor in _monitors)
             {

@@ -99,6 +99,27 @@ public partial class SiteProps : Node3D
             case IncidentKind.BrokenGasPipe:
                 BuildBrokenPipe();
                 break;
+            case IncidentKind.TruckFire:
+                BuildTruckSpill(width, depth);
+                break;
+            case IncidentKind.TrainFire:
+                BuildEarthing(width);
+                break;
+            case IncidentKind.MissingPerson:
+                BuildSearch(width, depth);
+                break;
+            case IncidentKind.RiverRescue:
+                BuildRiverRescue();
+                break;
+            case IncidentKind.CarInWater:
+                BuildSunkenCar(depth);
+                break;
+            case IncidentKind.TramCrash:
+                BuildTramCrash(width, depth);
+                break;
+            case IncidentKind.PlaneCrash:
+                AddChild(SiteModels.CreateFurrow());
+                break;
         }
     }
 
@@ -283,6 +304,7 @@ public partial class SiteProps : Node3D
     }
 
     /// <summary>Leitkegel vor der Unfallstelle, dazu rote Keile, sobald das Fahrzeug gesichert ist.</summary>
+    /// <param name="depth">Negativ, wenn die Trupps von Norden kommen.</param>
     private void BuildSecuredVehicle(float width, float depth)
     {
         var surfaces = new SurfaceBuilder();
@@ -294,7 +316,7 @@ public partial class SiteProps : Node3D
 
         for (int i = 0; i < 4; i++)
         {
-            var foot = new Vector3((i - 1.5f) * width / 3.4f, 0, depth / 2 + 1.1f + (i % 2) * 0.3f);
+            var foot = new Vector3((i - 1.5f) * width / 3.4f, 0, depth / 2 + Mathf.Sign(depth) * (1.1f + (i % 2) * 0.3f));
             surfaces.Box(CityMaterials.Dark, foot + Vector3.Up * 0.02f, new Vector3(0.36f, 0.04f, 0.36f));
             surfaces.Lathe(ConeOrange, foot, Vector3.Up, 14, false, new Vector2(0.14f, 0.04f), new Vector2(0.10f, 0.24f));
             surfaces.Lathe(CityMaterials.White, foot, Vector3.Up, 14, false, new Vector2(0.10f, 0.24f), new Vector2(0.065f, 0.40f));

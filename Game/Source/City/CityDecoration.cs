@@ -17,6 +17,7 @@ public sealed class CityDecoration
     private const float TreeSpacing = 15;
     private const float LampSpacing = 34;
     private const float ForestDepth = 190;
+    private const float ShareInClearing = 0.3f;
     private static readonly (float Side, float Shift)[] LampPlaces = { (1, 0), (1, 5), (1, -5), (-1, 0), (-1, 5), (-1, -5), (1, 10), (-1, 10) };
     private static readonly string[] Trees = { "Linde", "Ahorn", "Birke" };
 
@@ -204,11 +205,20 @@ public sealed class CityDecoration
         const double spacing = 6.5;
         foreach (MapArea forest in _layout.Grounds.Where(ground => ground.Kind == GroundKind.Forest).Select(ground => ground.Area))
         {
+            MapArea? clearing = _plan.ClearingIn(forest);
             for (double x = forest.West + 2; x < forest.East - 1; x += spacing)
             {
                 for (double z = forest.South + 2; z < forest.North - 1; z += spacing)
                 {
                     var place = new MapPoint(x + Range(0, 3.6f), z + Range(0, 3.6f));
+                    if (clearing is { } open && GroundPlan.Contains(open, place, 1.5))
+                    {
+                        // Hier stehen nur einzelne Bäume, damit die Trupps durchkommen und zu sehen sind.
+                        if (_random.NextSingle() > ShareInClearing)
+                            continue;
+                        Block(place.ToWorld(), 0.5f, 0.5f);
+                    }
+
                     _scatter.Add(Trees[_random.Next(Trees.Length)], place.ToWorld(), AnyAngle(), Range(0.95f, 1.45f));
                 }
             }

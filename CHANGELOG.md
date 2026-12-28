@@ -1,5 +1,13 @@
 # Changelog
 
+## Wasser, Schiene, Wald und Feld: neun neue Einsätze (zur Abnahme)
+- Neue Einsätze: brennender LKW auf der Landstraße, Waldbrand, brennende Lokomotive, Autounfall mit der Straßenbahn, abgestürztes Sportflugzeug, Person im Fluss, Auto im Wasser und zwei Suchen nach vermissten Personen (Stadtpark und Wald).
+- Neue Arbeiten vor Ort: Oberleitung erden, Gelände absuchen, Boot zu Wasser lassen, tauchen und Auto aus dem Wasser ziehen. Jede hat ein eigenes Icon und sichtbares Gerät.
+- An der brennenden Lok gibt es kein Wasser, solange die Oberleitung unter Spannung steht.
+- Im Wald ist um den Einsatzort eine Lichtung mit einzelnen Bäumen, durch die Trupps gehen können. Der übrige Wald bleibt undurchdringlich.
+- Behoben: Fahrzeuge standen nach dem Abbiegen manchmal quer, wenn die Straße kurz danach leicht abknickte.
+- Nicht dabei: ein abgestürztes Verkehrsflugzeug. Dafür fehlen Platz auf der Karte und Reserve bei der Bildrate.
+
 ## Acht neue Einsätze und Leitkegel (zur Abnahme)
 - Neue Einsätze: brennendes Elektroauto, Wildunfall, Auto in Hauswand, Kind im Klettergerüst, Ast über der Straße, überflutete Straße, beschädigte Gasleitung und eingestürztes Baugerüst. Jeder hat eigene Modelle, Texte und Arbeiten vor Ort.
 - Der Akku eines Elektroautos muss gekühlt werden, sonst brennt es nach dem Löschen wieder.

@@ -74,10 +74,19 @@ namespace FireCommand.Application.Tests
         [Test]
         public void Cars_StopForPeopleOnTheRoad()
         {
-            var civil = new CivilTraffic(_layout.Roads, new RoadTraffic(_layout.Roads), 1, 5);
-            for (int i = 0; i < 50; i++)
-                civil.Advance(Step);
-            MapPoint person = civil.PoseOf(0).Local(20, 0);
+            CivilTraffic civil;
+            MapPoint person;
+            ulong seed = 5;
+            do
+            {
+                // Nur auf gerader Strecke steht die Person 20 Meter weiter vorn auch wirklich auf der Straße.
+                civil = new CivilTraffic(_layout.Roads, new RoadTraffic(_layout.Roads), 1, seed++);
+                for (int i = 0; i < 50; i++)
+                    civil.Advance(Step);
+                person = civil.PoseOf(0).Local(20, 0);
+            }
+            while (_layout.Roads.PointAt(_layout.Roads.NearestTo(person)).DistanceTo(person) > 3);
+
             civil.People = () => new[] { person };
             for (int i = 0; i < 200; i++)
             {

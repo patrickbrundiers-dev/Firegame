@@ -97,6 +97,41 @@ namespace FireCommand.Domain.Incidents
             },
             new IncidentScenario
             {
+                Id = "incident.truck-01", Kind = IncidentKind.TruckFire, SiteId = "location.truck-01", Place = "Sattelzug an der Landstraße, Wiesenbrück",
+                Columns = 2, FireStart = (0, 0), InitialIntensity = 0.45, Works = new[] { WorkKind.SpreadBinder, WorkKind.SweepBinder }
+            },
+            Object("incident.forest-01", IncidentKind.ForestFire, "location.forest-01", "Waldrand an der Kreisstraße, Wiesenbrück", 5),
+            new IncidentScenario
+            {
+                Id = "incident.train-01", Kind = IncidentKind.TrainFire, SiteId = "location.train-01", Place = "Rangierlok an der Güterhalle, Nordstadt",
+                Columns = 4, FireStart = (0, 0), InitialIntensity = 0.3, FireGrowth = 0.45, Works = new[] { WorkKind.EarthLine }, Weight = 1
+            },
+            Search("incident.search-01", "location.search-01", "Stadtpark, Nordstadt"),
+            Search("incident.search-02", "location.search-02", "Wald an der Kreisstraße, Wiesenbrück"),
+            new IncidentScenario
+            {
+                Id = "incident.river-01", Kind = IncidentKind.RiverRescue, SiteId = "location.quay-01", Place = "Bootssteg am Fluss, Weststadt",
+                InitialIntensity = 0, Works = new[] { WorkKind.LaunchBoat, WorkKind.RescueFromWater }, ChanceOfPatientAfterWork = 1, IsSevere = true, Weight = 1
+            },
+            new IncidentScenario
+            {
+                Id = "incident.submerged-01", Kind = IncidentKind.CarInWater, SiteId = "location.shore-01", Place = "Fluss an der Kreisstraße, Wiesenbrück",
+                InitialIntensity = 0, Works = new[] { WorkKind.DiveForPerson, WorkKind.PullOutCar }, WorksUntilPatient = 1,
+                ChanceOfPatientAfterWork = 1, IsSevere = true, Weight = 1
+            },
+            new IncidentScenario
+            {
+                Id = "incident.tram-01", Kind = IncidentKind.TramCrash, SiteId = "location.tram-01", Place = "Straßenbahn an der Uferstraße, Nordstadt",
+                InitialIntensity = 0, CasualtyAt = (0, 0), Injured = new[] { new Injury(false, 0.9), new Injury(false, 0.95) },
+                Works = new[] { WorkKind.SecureVehicle }, IsReachedFromNorth = true, Weight = 1
+            },
+            new IncidentScenario
+            {
+                Id = "incident.plane-01", Kind = IncidentKind.PlaneCrash, SiteId = "location.plane-01", Place = "Feld an der Kreisstraße, Wiesenbrück",
+                InitialIntensity = 0, CasualtyAt = (0, 0), Injured = new[] { new Injury(false, 0.85) }, IsReachedFromNorth = true, Weight = 1
+            },
+            new IncidentScenario
+            {
                 Id = "incident.bus-01", Kind = IncidentKind.BusAccident, SiteId = "location.bus-01", Place = "Reisebus auf der Landstraße, Wiesenbrück",
                 InitialIntensity = 0, Works = new[] { WorkKind.SecureVehicle }, Weight = 1,
                 Injured = new[]
@@ -122,6 +157,12 @@ namespace FireCommand.Domain.Incidents
         {
             Id = id, Kind = IncidentKind.DoorOpening, SiteId = siteId, Place = place, Floors = floors, Columns = columns, InitialIntensity = 0,
             Works = new[] { WorkKind.OpenDoor }, ChanceOfPatientAfterWork = 0.7, IsSevere = true, Weight = 3
+        };
+
+        private static IncidentScenario Search(string id, string siteId, string place) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.MissingPerson, SiteId = siteId, Place = place, InitialIntensity = 0,
+            Works = new[] { WorkKind.SearchArea }, ChanceOfPatientAfterWork = 1, IsReachedFromNorth = siteId == "location.search-01", Weight = 1
         };
 
         private static IncidentScenario Object(string id, IncidentKind kind, string siteId, string place, int columns) => new IncidentScenario

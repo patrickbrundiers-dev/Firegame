@@ -92,6 +92,10 @@ namespace FireCommand.Application.Incidents
                     return step;
             }
 
+            // Solange die Oberleitung unter Spannung steht, darf niemand Wasser geben. Das Erden geht deshalb allem anderen vor.
+            if (incident.IsLineLive && incident.IsExplored && !IsRunning(operations, CrewTaskKind.Work) && FreeSquads(commands).Any())
+                return GuideStep.Work;
+
             // Kann keiner der Trupps im Löschangriff die Glutnester ablöschen, springt ein freier Trupp ein.
             if (operations.CompleteAttack != null && !incident.Fire.IsBurning && !incident.Surroundings.IsBurning && incident.Fire.HasEmbers
                 && !operations.Tasks.Any(task => task.UsesNozzle || task.Kind is CrewTaskKind.MopUp or CrewTaskKind.Ventilate) && FreeSquads(commands).Any())

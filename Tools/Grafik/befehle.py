@@ -190,6 +190,11 @@ ICONS = {
         + linie("M15 7l8 21", ROT, 3.5),
     "arbeit-gully": flaeche("M6 22h36v22H6z", GRAU) + linie("M13 26v14M20 26v14M28 26v14M35 26v14", DUNKEL, 3) + pfeil("M24 2v15", "M17 11l7 7 7-7"),
     "arbeit-gasleitung": linie("M1 33h46", GELB, 9) + flaeche("M17 24h14v18H17z", GRAU) + linie("M24 24V9M14 8h20", ROT, 5),
+    "arbeit-erden": linie("M2 8h44", GRAU, 4) + linie("M14 8v25M6 34h16M9 39.500h10M12 45h4", GRUEN, 3.5) + flaeche("M34 12L24 29h8l-4 16 15-21h-9l5-12z", GELB),
+    "arbeit-suchen": setze(person(GELB), 1, 14, 0.85) + ring(32, 20, 11, WEISS, 5) + linie("M39 29l7 11", WEISS, 6),
+    "arbeit-boot": WELLEN + flaeche("M3 19h42l-7 13H10z", ROT) + linie("M7 23h34", WEISS, 2.5) + flaeche("M39 9h6v10h-6z", GRAU) + setze(person(GELB), 14, 0, 0.55),
+    "arbeit-taucher": WELLEN + flaeche("M6 9h30v14c0 5-9 6-11 0h-8c-2 6-11 5-11 0z", BLAU) + linie("M42 4v20c0 6-6 7-11 7", GELB, 4),
+    "arbeit-winde": flaeche("M2 27l5-1 5-7h13l6 7 5 1v9H2z") + kreis(10, 37, 5, DUNKEL) + kreis(28, 37, 5, DUNKEL) + linie("M36 30L46 12", GELB, 3) + pfeil("M30 13L43 3", "M34 3h9v8"),
     "arbeit-wasserrettung": WELLEN + setze(person(GELB), 3, 11, 0.95) + ring(35, 18, 8, ROT, 5) + linie("M35 7.500v5M35 23.500v5M24.500 18h5M40.500 18h5", WEISS, 5),
 }
 

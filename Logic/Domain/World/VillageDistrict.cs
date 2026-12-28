@@ -91,7 +91,9 @@ namespace FireCommand.Domain.World
                     new Hydrant("hydrant.v-03", new MapPoint(-502.3, 29.7)),
                     new Hydrant("hydrant.v-05", new MapPoint(-441, -54.3)),
                     new Hydrant("hydrant.v-06", new MapPoint(-518, 99.7)),
-                    new Hydrant("hydrant.v-07", new MapPoint(-225, 29.7))
+                    new Hydrant("hydrant.v-07", new MapPoint(-225, 29.7)),
+                    // Löschwasserbrunnen am Wald
+                    new Hydrant("hydrant.v-08", new MapPoint(-308.5, 276))
                 },
                 Stations = new[]
                 {
@@ -102,7 +104,7 @@ namespace FireCommand.Domain.World
                 Links = new[]
                 {
                     new RoadLink("road.country-east", "road.edge-west-n"),
-                    new RoadLink("road.country-south", "road.edge-west-s"),
+                    new RoadLink("road.country-field", "road.edge-west-s"),
                     new RoadLink("road.country-north", "road.park-north")
                 },
                 IncidentSites = new[]
@@ -114,6 +116,11 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.deer-01", new MapArea(new MapPoint(-322, 30.6), 5, 4.5), "road.country-crossing"),
                     new MapLocation("location.bus-01", new MapArea(new MapPoint(-222, 37), 12, 3), "road.country-east"),
                     new MapLocation("location.accident-02", new MapArea(new MapPoint(-200, 38), 8, 4.5), "road.country-east"),
+                    new MapLocation("location.truck-01", new MapArea(new MapPoint(-277.5, 37), 16.5, 3), "road.country-east"),
+                    new MapLocation("location.plane-01", new MapArea(new MapPoint(-215, -75), 8, 7), "road.country-field"),
+                    new MapLocation("location.shore-01", new MapArea(new MapPoint(-283, 119.5), 6, 2.6), "road.country-river"),
+                    new MapLocation("location.forest-01", new MapArea(new MapPoint(-337, 264.5), 26, 6.5), "road.country-forest"),
+                    new MapLocation("location.search-02", new MapArea(new MapPoint(-331, 302), 24, 14), "road.country-forest"),
                     new MapLocation("location.medical-11", new MapArea(new MapPoint(-457, 2), 2, 2), "road.village-square"),
                     new MapLocation("location.medical-12", new MapArea(new MapPoint(-612, 1), 2, 2), "road.village-farm")
                 }
@@ -165,8 +172,8 @@ namespace FireCommand.Domain.World
             new GroundArea("ground.field-07", GroundKind.Field, new MapPoint(-604, 96), 64, 40),
             new GroundArea("ground.field-08", GroundKind.Field, new MapPoint(-582, -78), 112, 58),
             new GroundArea("ground.field-09", GroundKind.Field, new MapPoint(-376, 208), 124, 96),
-            new GroundArea("ground.field-10", GroundKind.Field, new MapPoint(-376, 310), 124, 92),
-            new GroundArea("ground.forest-01", GroundKind.Forest, new MapPoint(-543, 257), 190, 196)
+            new GroundArea("ground.forest-01", GroundKind.Forest, new MapPoint(-543, 257), 190, 196),
+            new GroundArea("ground.forest-02", GroundKind.Forest, new MapPoint(-376, 312), 124, 88)
         };
 
         private static Building Farmhouse(string id, double x, double z) =>
@@ -204,8 +211,14 @@ namespace FireCommand.Domain.World
             // Kreisstraße um das Dorf herum über den Fluss in die Nordstadt
             roads.AddNode("road.country-south", new MapPoint(BypassRoad + 24, SouthRoad));
             roads.AddNode("road.country-north", new MapPoint(BypassRoad + 40, NorthCountryRoad));
+            roads.AddNode("road.country-field", new MapPoint(-215, SouthRoad));
+            roads.Connect("road.country-south", "road.country-field");
+            roads.AddNode("road.country-river", new MapPoint(BypassRoad, 105));
+            roads.AddNode("road.country-forest", new MapPoint(BypassRoad, 282));
+            roads.Connect("road.country-crossing", "road.country-river");
+            roads.Connect("road.country-river", "road.country-forest");
             AddBend(roads, "road.country-crossing", "road.country-south", new MapPoint(BypassRoad + 18, SouthRoad + 18), 18, 270, 180);
-            AddBend(roads, "road.country-crossing", "road.country-north", new MapPoint(BypassRoad + 32, NorthCountryRoad - 32), 32, 90, 180);
+            AddBend(roads, "road.country-forest", "road.country-north", new MapPoint(BypassRoad + 32, NorthCountryRoad - 32), 32, 90, 180);
 
             // Südgasse um den Dorfplatz und Nordgasse
             roads.AddNode("road.village-lane-south-east", new MapPoint(GreenEast, SouthLane));
@@ -219,7 +232,8 @@ namespace FireCommand.Domain.World
             roads.Connect("road.village-lane-north-east", "road.village-lane-north-west");
             roads.Connect("road.village-lane-north-west", "road.village-north-west");
 
-            roads.SetKind(RoadKind.Country, "road.edge-west-s", "road.country-south");
+            roads.SetKind(RoadKind.Country, "road.edge-west-s", "road.country-field", "road.country-south");
+            roads.SetKind(RoadKind.Country, "road.country-crossing", "road.country-river", "road.country-forest");
             roads.SetKind(RoadKind.Country, "road.country-north", "road.park-north", "road.station-edge-west");
             roads.SetKind(RoadKind.Country, "road.country-crossing", "road.country-east", "road.edge-west-n");
         }

@@ -99,7 +99,7 @@ namespace FireCommand.Application
                     : incident.Fire.Cells.OrderByDescending(other => other.Intensity).First();
                 MapPoint target = hasLadder && incident.Scenario.HasInterior
                     ? new MapPoint(incident.SouthSideOf(cell).X, incident.Area.South - DistanceOfLadder)
-                    : new MapPoint(incident.Entrance.X + EngineBesideEntrance, incident.Entrance.Z - DistanceOfEngine);
+                    : incident.Before(EngineBesideEntrance, DistanceOfEngine);
                 Drive(target, new[] { id });
             }
         }

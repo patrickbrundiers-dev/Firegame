@@ -58,7 +58,22 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Ein Bagger hat eine Gasleitung erwischt.</summary>
         BrokenGasPipe,
         /// <summary>Eingestürztes Baugerüst mit einem Verschütteten.</summary>
-        ScaffoldCollapse
+        ScaffoldCollapse,
+        /// <summary>Brennender Sattelzug, aus dem Diesel läuft.</summary>
+        TruckFire,
+        ForestFire,
+        /// <summary>Rangierlok unter der Oberleitung. Vor dem Löschen muss die Leitung geerdet sein.</summary>
+        TrainFire,
+        /// <summary>Die Feuerwehr sucht ein Gelände ab.</summary>
+        MissingPerson,
+        /// <summary>Person treibt im Fluss, nur mit dem Boot zu erreichen.</summary>
+        RiverRescue,
+        /// <summary>Auto im Fluss, ein Taucher holt den Fahrer heraus.</summary>
+        CarInWater,
+        /// <summary>Straßenbahn gegen Auto.</summary>
+        TramCrash,
+        /// <summary>Abgestürztes Sportflugzeug.</summary>
+        PlaneCrash
     }
 
     /// <summary>Beschreibung einer Einsatzlage. Den Verlauf bestimmen dieselben Regeln für alle Einsatzarten.</summary>
@@ -83,6 +98,9 @@ namespace FireCommand.Domain.Incidents
         /// <summary>0, wenn es zu Beginn nicht brennt.</summary>
         public double InitialIntensity { get; init; } = 0.35;
 
+        /// <summary>Wie schnell ein Brand im Freien größer wird, bezogen auf offenen Brand. Hinter Blech weniger als 1.</summary>
+        public double FireGrowth { get; init; } = 1;
+
         /// <summary>Einheit mit einer Person in Gefahr oder null.</summary>
         public (int Floor, int Column)? CasualtyAt { get; init; }
 
@@ -99,20 +117,24 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
         public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.BinFire
             or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad
-            or IncidentKind.ElectricCarFire or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse || IsCrash;
+            or IncidentKind.ElectricCarFire or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse
+            or IncidentKind.TruckFire or IncidentKind.ForestFire or IncidentKind.TrainFire or IncidentKind.PlaneCrash || IsCrash;
 
         /// <summary>In Wohnhäusern kennt jemand die Nachbarn und wartet vor der Tür auf die Feuerwehr.</summary>
         public bool CanHaveWitness => Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.RoofFire;
 
         /// <summary>Unfall mit Autos auf der Straße.</summary>
         public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident
-            or IncidentKind.WildlifeCrash or IncidentKind.WallCrash;
+            or IncidentKind.WildlifeCrash or IncidentKind.WallCrash or IncidentKind.TramCrash;
 
         /// <summary>Vor dem Notruf ist am Einsatzort noch nichts zu sehen.</summary>
-        public bool AppearsWithCall => IsCrash || Kind == IncidentKind.ScaffoldCollapse;
+        public bool AppearsWithCall => IsCrash || Kind is IncidentKind.ScaffoldCollapse or IncidentKind.PlaneCrash;
 
         /// <summary>Verletzte und Trupps müssen auf dem Gehweg bleiben, gleich südlich beginnt die Fahrbahn.</summary>
         public bool IsOnSidewalk => Kind is IncidentKind.SidewalkCrash or IncidentKind.WallCrash;
+
+        /// <summary>Die Straße liegt nördlich, dort arbeiten die Trupps und dort liegen die Verletzten.</summary>
+        public bool IsReachedFromNorth { get; init; }
 
         /// <summary>Technische Hilfe, bei der es zu Beginn nicht brennt.</summary>
         public bool IsTechnical => Works.Count > 0 && InitialIntensity <= 0;
@@ -125,6 +147,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Hinter der Tür, im Aufzug oder im Wasser ist jemand, der danach den Rettungsdienst braucht.</summary>
         public double ChanceOfPatientAfterWork { get; init; }
+
+        /// <summary>Nach so vielen Arbeitsschritten ist diese Person gefunden oder gerettet. 0, wenn dafür alles erledigt sein muss.</summary>
+        public int WorksUntilPatient { get; init; }
 
         /// <summary>Nach dieser Zeit entzündet sich ausströmendes Gas oder Ruß, wenn der erste Arbeitsschritt nicht fertig ist. 0 ohne Gefahr.</summary>
         public double SecondsToIgnition { get; init; }
@@ -145,10 +170,11 @@ namespace FireCommand.Domain.Incidents
         public IReadOnlyList<Injury> Injured { get; init; } = Array.Empty<Injury>();
 
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
-        public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse;
+        public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse
+            or IncidentKind.TramCrash or IncidentKind.PlaneCrash;
 
         /// <summary>Auslaufender Kraftstoff entzündet sich, wenn niemand den Brandschutz sicherstellt.</summary>
-        public bool HasFuelLeak => IsCrash;
+        public bool HasFuelLeak => (IsCrash && Kind != IncidentKind.TramCrash) || Kind == IncidentKind.PlaneCrash;
     }
 
     /// <summary>Alle Einsatzlagen. Neue Lagen kommen nur hier und bei den Einsatzorten der Stadt dazu.</summary>

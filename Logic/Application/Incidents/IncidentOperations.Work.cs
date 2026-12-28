@@ -12,10 +12,12 @@ namespace FireCommand.Application.Incidents
     public sealed partial class IncidentOperations
     {
         private const double PaceWithBestVehicle = 1.8;
+        private const int LegsOfSearch = 8;
+        private const int LanesOfSearch = 3;
 
         /// <summary>Nächster Arbeitsschritt, den Trupps jetzt angehen können. null, solange es brennt, jemand eingeklemmt ist oder nichts zu tun ist.</summary>
         public SiteWork ReadyWork =>
-            Incident.Phase == IncidentPhase.Active && Incident.IsExplored && !Incident.Fire.IsBurning && !Incident.Fire.HasEmbers && !Incident.IsUnsafe
+            Incident.Phase == IncidentPhase.Active && Incident.IsExplored && ((!Incident.Fire.IsBurning && !Incident.Fire.HasEmbers) || Incident.IsLineLive) && !Incident.IsUnsafe
                 ? Incident.OpenWork : null;
 
         /// <summary>Lässt Trupps den nächsten Arbeitsschritt erledigen. Danach machen sie mit dem folgenden weiter.</summary>
@@ -29,7 +31,8 @@ namespace FireCommand.Application.Incidents
         public static bool IsBestFor(WorkKind kind, VehicleType type) => kind switch
         {
             WorkKind.SweepChimney or WorkKind.SecureRoofPart or WorkKind.RescueAnimal or WorkKind.SawBranch => type.HasLadder,
-            WorkKind.OpenDoor or WorkKind.ResetAlarm or WorkKind.SilenceDetector or WorkKind.RescueFromWater or WorkKind.CoolBattery => false,
+            WorkKind.OpenDoor or WorkKind.ResetAlarm or WorkKind.SilenceDetector or WorkKind.RescueFromWater or WorkKind.CoolBattery
+                or WorkKind.EarthLine or WorkKind.SearchArea => false,
             _ => type.HasHeavyRescueTools
         };
 
@@ -56,6 +59,8 @@ namespace FireCommand.Application.Incidents
             bool hasBest = _traffic.Vehicles.Any(vehicle => IsBestFor(work.Kind, vehicle.Type) && Water.Reaches(vehicle.Id, task.Destination));
             if (work.Kind is WorkKind.SealLeak or WorkKind.CollectHazmat)
                 _roster.Contaminate(task.UnitIds);
+            if (work.Kind == WorkKind.SearchArea)
+                WalkOn(task, work);
             work.Advance(seconds * Incident.WorkPace * (hasBest ? PaceWithBestVehicle : 1));
             if (!work.IsDone)
                 return;
@@ -66,6 +71,20 @@ namespace FireCommand.Application.Incidents
 
             foreach (CrewTask other in _tasks.Where(other => other.Kind == CrewTaskKind.Work).ToList())
                 Finish(other);
+        }
+
+        /// <summary>Suchkette: Die Trupps gehen nebeneinander von West nach Ost durch das Gelände.</summary>
+        private void WalkOn(CrewTask task, SiteWork work)
+        {
+            var leg = (int)(work.Progress * LegsOfSearch);
+            if (task.LegOfSearch == leg)
+                return;
+
+            task.LegOfSearch = leg;
+            int lane = _tasks.Where(other => other.Kind == CrewTaskKind.Work).TakeWhile(other => other != task).Count() % LanesOfSearch;
+            MapArea area = Incident.Area;
+            _orders.Move(task.UnitIds, new MapPoint(
+                area.West + (leg + 0.5) * area.Width / LegsOfSearch, area.South + (lane + 0.5) * area.Depth / LanesOfSearch));
         }
 
         /// <summary>Ein Arbeitsschritt ist erledigt.</summary>

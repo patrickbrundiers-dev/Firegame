@@ -183,7 +183,7 @@ namespace FireCommand.Application.Incidents
             };
         }
 
-        private static readonly CrewTaskKind[] Reconnaissance = { CrewTaskKind.Explore, CrewTaskKind.RescueInside, CrewTaskKind.OpenGate };
+        private static readonly CrewTaskKind[] Reconnaissance = { CrewTaskKind.Explore, CrewTaskKind.RescueInside, CrewTaskKind.OpenGate, CrewTaskKind.Work };
         private static readonly CrewTaskKind[] Setup = { CrewTaskKind.PlaceDistributor, CrewTaskKind.LayMainLine, CrewTaskKind.LayAttackLines };
         private static readonly CrewTaskKind[] Attack = { CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside };
 
@@ -205,6 +205,8 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.OpenGate:
                     // Erst wenn ein anderer Trupp mit Wasser bereitsteht. Ist keiner da, muss es ohne gehen.
                     return incident.IsExplored && Owner.GateToOpen != null && !IsRunning(duty) && (_squads.Count == 1 || Owner.IsWaterOnFire || !incident.Fire.IsBurning);
+                case CrewTaskKind.Work:
+                    return incident.IsLineLive && Owner.ReadyWork != null && !IsRunning(duty);
                 case CrewTaskKind.PlaceDistributor:
                     return burning && Owner.NeedsDistributor && distributor == null && !IsRunning(duty) && Owner.PumpForAttack != null;
                 case CrewTaskKind.LayMainLine:
@@ -227,12 +229,12 @@ namespace FireCommand.Application.Incidents
                     return !incident.Fire.IsBurning && incident.Fire.HasEmbers && Owner.CanMopUp(squad.UnitIds);
                 case CrewTaskKind.Shield:
                     // Im Löschangriff gehört die Riegelstellung zum Rückzug, sonst zählt jedes Rohr am Feuer.
-                    return burning && IsWaterReady && Owner.CanShield && (Goal == AttackGoal.Shield || ((StaysOutside || IsSecondSection(squad) || HasSpread) && !IsRunning(duty)));
+                    return burning && IsWaterReady && !incident.IsLineLive && Owner.CanShield && (Goal == AttackGoal.Shield || ((StaysOutside || IsSecondSection(squad) || HasSpread) && !IsRunning(duty)));
                 case CrewTaskKind.AttackOutside:
                     // Wer hineingehen kann, wartet als Erster lieber auf Atemluft, statt nach draußen auszuweichen.
                     bool waitsForAir = Goal is AttackGoal.Complete or AttackGoal.Quick && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
                     bool waitsForGate = Goal == AttackGoal.Complete && _squads.Count > 1 && squad == _squads[0] && Owner.GateToOpen != null;
-                    return burning && IsWaterReady && !waitsForAir && !waitsForGate && !IsLineReservedInside && Owner.CellFromOutside() != null;
+                    return burning && IsWaterReady && !incident.IsLineLive && !waitsForAir && !waitsForGate && !IsLineReservedInside && Owner.CellFromOutside() != null;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(duty));
             }

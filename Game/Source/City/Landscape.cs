@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.World;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using Godot;
 
@@ -13,7 +14,11 @@ namespace FireCommand.Game.City;
 /// </summary>
 public sealed partial class Landscape
 {
-    private const float WaterLevel = -1.7f;
+    private const string LandingSite = "location.quay";
+    internal const float WaterLevel = -1.7f;
+
+    /// <summary>Breite der Kiesböschung außerhalb der Stadt.</summary>
+    internal const float BankWidth = 4.5f;
     private const float GroundTop = 0.016f;
     private const float MarkingTop = 0.030f;
     private const float ContainerLength = 12.2f;
@@ -93,7 +98,7 @@ public sealed partial class Landscape
                     AddAlarmParking(ground.Area);
                     break;
                 case GroundKind.Forest:
-                    _solids.Add(ground.Area);
+                    _solids.AddRange(ThicketOf(ground.Area));
                     break;
                 case GroundKind.FuelStation:
                     AddFuelStation(ground.Area);
@@ -134,6 +139,20 @@ public sealed partial class Landscape
         _layout.Area.West - _surroundings, _layout.Area.East + _surroundings, _layout.Area.South - _surroundings, _layout.Area.North + _surroundings);
 
     /// <summary>Die Wiese lässt nur den Fluss frei, der tiefer liegt.</summary>
+    /// <summary>Dichter Wald, durch den niemand geht. Um einen Einsatzort bleibt eine Lichtung frei.</summary>
+    private IEnumerable<MapArea> ThicketOf(MapArea forest)
+    {
+        MapArea Between(double west, double east, double south, double north) => new(new MapPoint((west + east) / 2, (south + north) / 2), east - west, north - south);
+        if (_plan.ClearingIn(forest) is not { } clearing)
+            return new[] { forest };
+        return new[]
+        {
+            Between(forest.West, clearing.West, forest.South, forest.North),
+            Between(clearing.West, forest.East, forest.South, clearing.South),
+            Between(clearing.West, forest.East, clearing.North, forest.North)
+        }.Where(area => area.Width > 0.5 && area.Depth > 0.5);
+    }
+
     private void AddMeadow()
     {
         double south = Outer.South;
@@ -152,7 +171,6 @@ public sealed partial class Landscape
         Floor(CityMaterials.Water, Outer.West, Outer.East, area.South, area.North, WaterLevel);
 
         // In der Stadt fasst eine Kaimauer den Fluss ein, außerhalb ein Ufer aus Kies.
-        const double slope = 4.5;
         double cityWest = NorthDistrict.QuayWest;
         foreach ((double edge, int inward) in new[] { (area.South, 1), (area.North, -1) })
         {
@@ -160,7 +178,7 @@ public sealed partial class Landscape
             {
                 Vector3 topA = At(inward > 0 ? east : west, edge, 0);
                 Vector3 topB = At(inward > 0 ? west : east, edge, 0);
-                Vector3 inside = At(0, inward * slope, WaterLevel - 0.3f) - At(0, 0, 0);
+                Vector3 inside = At(0, inward * BankWidth, WaterLevel - 0.3f) - At(0, 0, 0);
                 _surfaces.Quad(CityMaterials.Shore, topA + inside, topB + inside, topB, topA);
             }
 
@@ -170,12 +188,32 @@ public sealed partial class Landscape
             foreach ((double west, double east) in GapsBetweenBridges(river, cityWest, area.East))
             {
                 Box(CityMaterials.Curb, (west + east) / 2, edge - inward * 0.3, 0.09f, east - west, 0.8, 0.2f);
-                AddRailing(west, east, edge - inward * 0.3, true);
+                AddQuayRailing(west, east, edge, inward);
             }
         }
 
         foreach (double x in _layout.BridgesOver(river))
             AddBridge(x, area);
+    }
+
+    /// <summary>Geländer auf der Kaimauer. Am Bootssteg ist es unterbrochen.</summary>
+    private void AddQuayRailing(double west, double east, double edge, int inward)
+    {
+        double at = edge - inward * 0.3;
+        MapLocation landing = _layout.IncidentSites.FirstOrDefault(site => site.Id.StartsWith(LandingSite, StringComparison.Ordinal)
+            && site.Area.Center.X > west && site.Area.Center.X < east && Math.Abs(site.Area.Center.Z - edge) < 5);
+        if (landing == null)
+        {
+            AddRailing(west, east, at, true);
+            return;
+        }
+
+        double x = landing.Area.Center.X;
+        AddRailing(west, x - 1.1, at, true);
+        AddRailing(x + 1.1, east, at, true);
+        Node3D pier = SiteModels.CreateLanding(WaterLevel);
+        pier.Position = At(x, edge, 0);
+        _signs.AddChild(pier);
     }
 
     private IEnumerable<(double West, double East)> GapsBetweenBridges(GroundArea river, double west, double east)

@@ -915,13 +915,17 @@ public partial class ScreenshotTour : Node
         else
             await Order(commands.Work, () => operations.Incident.Works.Any(work => work.Progress is > 0.3 and < 1));
         MapArea area = operations.Incident.Area;
-        _district.StrategyCamera.LookAt(new MapPoint(area.Center.X, area.South - 1));
+        // Bei Einsatzorten südlich der Straße steht die Kamera auf der Nordseite, auf dem Wasser und am Gleis blickt sie auf die Mitte.
+        bool isWide = scenario.Kind is IncidentKind.RiverRescue or IncidentKind.CarInWater;
+        _district.StrategyCamera.LookAt(scenario.Kind == IncidentKind.TrainFire ? area.Center : new MapPoint(area.Center.X, isWide ? area.North + 4 : scenario.IsReachedFromNorth ? area.North + 1 : area.South - 1));
         Zoom(Math.Max(20, area.Width * 1.6));
         await Play(1);
         string name = scenario.Id.Replace("incident.", "technik-");
         await Save(name);
         if (scenario.IsCrash)
             await ShowCrash(name);
+        if (isWide)
+            await ShowOnWater(name);
         List<MapPoint> cones = WarningCones.For(_district.Commands.Center.VehiclesAt(operations)
             .Select(vehicle => (commands.Traffic.PoseOf(vehicle.Id), vehicle.Type)), operations.Incident.Entrance, _district.Layout).ToList();
         if (cones.Count > 0)
@@ -930,6 +934,22 @@ public partial class ScreenshotTour : Node
             _district.StrategyCamera.LookAt(cones[cones.Count / 2]);
             Zoom(17);
             await Save(name + "-kegel");
+        }
+
+        async Task ShowOnWater(string start)
+        {
+            SiteWork first = operations.Incident.Works[0];
+            await PlayUntil(() => first.Progress > 0.86);
+            await Save(start + "-86");
+            foreach (double progress in new[] { 0.45, 0.8 })
+            {
+                SiteWork last = operations.Incident.Works[^1];
+                await PlayUntil(() => operations.Incident.Works[^2].IsDone);
+                if (last.Progress <= 0)
+                    await Order(commands.Work, () => last.Progress > 0);
+                await PlayUntil(() => last.Progress > progress);
+                await Save($"{start}-{progress * 100:0}");
+            }
         }
 
         async Task Order(Action order, Func<bool> isDone)

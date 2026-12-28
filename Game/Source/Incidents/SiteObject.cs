@@ -17,6 +17,12 @@ public partial class SiteObject : StaticBody3D
     private const float SeatHeight = 0.53f;
     private const double ShareToOpenRoof = 0.5;
 
+    /// <summary>Ab diesem Schaden sind Laub oder Plane verbrannt.</summary>
+    private const float BurntAway = 0.45f;
+
+    private const float TractorShift = -1.1f;
+    private const float TrailerShift = -2.7f;
+
     /// <summary>Flache Körper lassen sich anklicken und trotzdem überqueren.</summary>
     private const float FlatHeight = 0.06f;
 
@@ -36,6 +42,8 @@ public partial class SiteObject : StaticBody3D
     private Node3D _model;
     private Color _color;
     private Node3D _blocks;
+    private Node3D _consumed;
+    private Node3D _ash;
     private Node3D _cabin;
     private Garage _garage;
     private HazardLights _hazardLights;
@@ -53,7 +61,7 @@ public partial class SiteObject : StaticBody3D
         foreach (FireCell cell in incident.Fire.Cells)
         {
             SiteObject body = Create(incident, cell.Column);
-            body.Position = incident.Scenario.IsCrash && incident.Scenario.Kind != IncidentKind.BusAccident
+            body.Position = incident.Scenario.IsCrash && incident.Scenario.Kind is not (IncidentKind.BusAccident or IncidentKind.PlaneCrash)
                 ? incident.Area.Center.ToWorld() + CrashScene.CarOf(incident.Scenario.Kind, cell.Column).Place
                 : new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z).ToWorld();
             body.SetMeta("id", incident.Site.Id);
@@ -73,6 +81,14 @@ public partial class SiteObject : StaticBody3D
         // Im Feuer fällt die Bordelektrik als Erstes aus.
         _hazardLights?.TurnOff();
         float burnt = Mathf.Min(1, (float)(1 - cell.Fuel) * 1.5f);
+        if (_consumed != null)
+            _consumed.Visible = burnt < BurntAway;
+        if (_ash != null)
+        {
+            _ash.Visible = true;
+            _ash.Scale = Vector3.One * Mathf.Min(1, 0.25f + burnt * 2);
+        }
+
         _soot ??= SootOverlay.Cover(_model);
         SootOverlay.SetStrength(_soot, burnt);
         (_glass ??= new GlassDamage(_model)).Show(burnt);
@@ -160,7 +176,7 @@ public partial class SiteObject : StaticBody3D
         {
             case IncidentKind.VehicleFire or IncidentKind.ElectricCarFire:
                 return CreateCar(column, 0, null);
-            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.WildlifeCrash or IncidentKind.WallCrash:
+            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.WildlifeCrash or IncidentKind.WallCrash or IncidentKind.TramCrash:
                 (_, float angle, CrashSide side) = CrashScene.CarOf(incident.Scenario.Kind, column);
                 SiteObject wreck = CreateCar(column, angle, side);
                 if (CrashScene.HasLostWheel(incident.Scenario.Kind, column))
@@ -184,6 +200,18 @@ public partial class SiteObject : StaticBody3D
                 return body;
             case IncidentKind.FieldFire:
                 return Create(SiteModels.CreateBales(column), new Vector3(1.6f, 1.5f, 3.2f));
+            case IncidentKind.TruckFire:
+                return CreateTruckPart(column);
+            case IncidentKind.ForestFire:
+                return CreateWood(column, area.X / incident.Fire.Columns, area.Z);
+            case IncidentKind.TrainFire:
+                SiteObject train = Create(SiteModels.CreateTrainPart(column), new Vector3(SiteModels.RailPart, 3.4f, 2.9f));
+                train.FirePlaces = new[] { new Vector3(-1.4f, 2.7f, 0.3f), new Vector3(1.4f, 2.7f, -0.2f) };
+                return train;
+            case IncidentKind.PlaneCrash:
+                SiteObject plane = Create(SiteModels.CreatePlane(), new Vector3(6.2f, 1.6f, 2.2f));
+                plane.FirePlaces = new[] { new Vector3(-1.9f, 0.9f, 0), new Vector3(0.4f, 1.4f, 0) };
+                return plane;
             case IncidentKind.PersonUnderLoad:
                 return Create(SiteModels.CreateLoad(), new Vector3(3, 0.8f, 2.4f));
             case IncidentKind.ScaffoldCollapse:
@@ -199,6 +227,36 @@ public partial class SiteObject : StaticBody3D
             default:
                 return Create(null, area);
         }
+    }
+
+    /// <summary>Zugmaschine im Westen, Auflieger im Osten. Der Auflieger ragt über die Sattelplatte.</summary>
+    private static SiteObject CreateTruckPart(int column)
+    {
+        Node3D model = column == 0 ? SiteModels.CreateTractor() : SiteModels.CreateTrailer();
+        float shift = column == 0 ? TractorShift : TrailerShift;
+        model.Position = Vector3.Right * shift;
+        SiteObject part = Create(model, new Vector3(column == 0 ? 5.9f : 13.6f, 3.6f, 2.5f));
+        part.GetChild<Node3D>(0).Position += Vector3.Right * shift;
+        part.FirePlaces = column == 0
+            ? new[] { new Vector3(shift - 2.2f, 1.7f, 0.5f), new Vector3(shift - 0.6f, 2.6f, 0) }
+            : new[] { new Vector3(shift - 4.5f, 3.4f, 0), new Vector3(shift + 2.5f, 3.4f, 0) };
+        part._consumed = model.GetNodeOrNull<Node3D>("Plane");
+        return part;
+    }
+
+    /// <summary>Waldrand: Am Boden brennt Reisig, darüber die Kronen.</summary>
+    private static SiteObject CreateWood(int column, float width, float depth)
+    {
+        Node3D model = SiteModels.CreateWood(column, width, depth);
+        SiteObject wood = Create(model, new Vector3(width - 0.2f, FlatHeight, depth));
+        wood.FirePlaces = new[] { new Vector3(-width * 0.22f, 0.5f, depth * 0.3f), new Vector3(width * 0.2f, 0.5f, -depth * 0.1f), new Vector3(0, 3.4f, -depth * 0.2f) };
+        wood._consumed = model.GetNode<Node3D>("Laub");
+        var ash = new SurfaceBuilder();
+        SiteProps.AddBlot(ash, CityMaterials.Ash, Vector3.Zero, width * 0.6f, depth * 0.56f, column + 3);
+        wood.AddChild(wood._ash = ash.Build("Asche"));
+        wood._ash.Position = Vector3.Up * 0.05f;
+        wood._ash.Visible = false;
+        return wood;
     }
 
     /// <summary>Baugrube mit dem Bagger daneben. Entzündetes Gas brennt an der Leitung.</summary>

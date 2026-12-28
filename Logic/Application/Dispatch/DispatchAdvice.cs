@@ -87,24 +87,29 @@ namespace FireCommand.Application.Dispatch
             if (kind is IncidentKind.AutomaticAlarm or IncidentKind.RoofFire or IncidentKind.ChimneyFire or IncidentKind.LooseRoofPart or IncidentKind.AnimalRescue
                 or IncidentKind.HangingBranch)
                 yield return vehicle => vehicle.Type.HasLadder;
-            if (kind is IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.ElectricCarFire)
+            if (kind is IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.ElectricCarFire
+                or IncidentKind.TruckFire or IncidentKind.ForestFire or IncidentKind.TrainFire or IncidentKind.PlaneCrash)
                 yield return vehicle => vehicle.Type.IsTanker;
-            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.BrokenGasPipe)
+            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.BrokenGasPipe or IncidentKind.TruckFire or IncidentKind.ForestFire or IncidentKind.MissingPerson)
                 yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
             if (kind is IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident
-                or IncidentKind.FloodedCellar or IncidentKind.FallenTree or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse)
+                or IncidentKind.FloodedCellar or IncidentKind.FallenTree or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse
+                or IncidentKind.RiverRescue or IncidentKind.CarInWater or IncidentKind.TramCrash or IncidentKind.PlaneCrash)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
             if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident
-                or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse)
+                or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse or IncidentKind.ForestFire or IncidentKind.TrainFire or IncidentKind.MissingPerson
+                or IncidentKind.TramCrash or IncidentKind.PlaneCrash)
                 yield return vehicle => vehicle.Type.IsCommand;
             if (scenario.IsCrash || kind is IncidentKind.OilSpill or IncidentKind.FallenTree or IncidentKind.DoorOpening or IncidentKind.GasLeak
                 or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.WaterRescue
-                or IncidentKind.FloodedStreet or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse)
+                or IncidentKind.FloodedStreet or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse
+                or IncidentKind.TruckFire or IncidentKind.TrainFire or IncidentKind.MissingPerson or IncidentKind.RiverRescue or IncidentKind.CarInWater
+                or IncidentKind.PlaneCrash)
                 yield return vehicle => vehicle.Type.IsPolice;
             if (!call.ReportsPerson && kind != IncidentKind.RoofFire)
                 yield break;
 
-            foreach (var ambulance in Enumerable.Repeat<System.Func<Vehicle, bool>>(vehicle => vehicle.Type.CarriesPatients, System.Math.Max(1, scenario.Injured.Count)))
+            foreach (var ambulance in Enumerable.Repeat<System.Func<Vehicle, bool>>(vehicle => vehicle.Type.CarriesPatients, System.Math.Max(1, scenario.Injured.Count + (scenario.IsCasualtyTrapped ? 1 : 0))))
                 yield return ambulance;
             if (call.ReportsSevere)
                 yield return vehicle => vehicle.Type.CarriesDoctor;

@@ -393,10 +393,13 @@ namespace FireCommand.Domain.Fire
             cell.State = FireCellState.BurntOut;
         }
 
+        /// <summary>Unter 1 für Brände im Freien, die hinter Blech liegen und nur langsam größer werden.</summary>
+        internal double GrowthFactor { get; init; } = 1;
+
         private double GrowthOf(FireCell cell)
         {
             if (!_isEnclosed)
-                return GrowthPerSecond * (1 - SlowdownInRain * _rain);
+                return GrowthPerSecond * GrowthFactor * (1 - SlowdownInRain * _rain);
 
             // Aus Q = a * t² folgt dQ/dt = 2 * Wurzel(a * Q), hier bezogen auf die volle Leistung in MW.
             double growth = 2 * Math.Sqrt(GrowthRate * Math.Max(LeastIntensity, cell.Intensity) / FireCell.FullHeatRelease);

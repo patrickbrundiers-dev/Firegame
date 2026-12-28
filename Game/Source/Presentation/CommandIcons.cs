@@ -81,7 +81,12 @@ public static class CommandIcons
         [IncidentTexts.OrderOf(WorkKind.FreeChild)] = "arbeit-kind",
         [IncidentTexts.OrderOf(WorkKind.SawBranch)] = "arbeit-ast",
         [IncidentTexts.OrderOf(WorkKind.ClearDrains)] = "arbeit-gully",
-        [IncidentTexts.OrderOf(WorkKind.SqueezePipe)] = "arbeit-gasleitung"
+        [IncidentTexts.OrderOf(WorkKind.SqueezePipe)] = "arbeit-gasleitung",
+        [IncidentTexts.OrderOf(WorkKind.EarthLine)] = "arbeit-erden",
+        [IncidentTexts.OrderOf(WorkKind.SearchArea)] = "arbeit-suchen",
+        [IncidentTexts.OrderOf(WorkKind.LaunchBoat)] = "arbeit-boot",
+        [IncidentTexts.OrderOf(WorkKind.DiveForPerson)] = "arbeit-taucher",
+        [IncidentTexts.OrderOf(WorkKind.PullOutCar)] = "arbeit-winde"
     };
 
     private static readonly HashSet<string> ForFire = new()

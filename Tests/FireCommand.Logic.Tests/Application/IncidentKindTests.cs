@@ -1,6 +1,7 @@
 using System.Linq;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Vehicles;
+using FireCommand.Core;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Units;
@@ -203,6 +204,63 @@ namespace FireCommand.Application.Tests
             Commands.Work();
             RunUntil(() => Incident.Phase == IncidentPhase.Closed, 200);
             Assert.That(Notices.Count(notice => notice == IncidentNotice.Rekindled), Is.EqualTo(1), "Beim Kühlen flammt nichts mehr auf");
+        }
+
+        [Test]
+        public void TrainFire_IsOnlyFought_OnceTheLineIsEarthed()
+        {
+            BeginAt("incident.train-01");
+            Run(8 + 60);
+            Assert.That(Incident.IsLineLive, Is.True);
+            Select(Attack);
+            Commands.AttackOutside();
+            Assert.That(Refusals.Last(), Is.EqualTo(RefusalReason.LineLive));
+
+            Select(Engine);
+            Commands.StartFireAttack();
+            Select(Attack.Concat(WaterSquad).Concat(HoseSquad).ToArray());
+            Commands.StartFireAttack();
+            while (Incident.IsLineLive && Incident.Seconds < 400)
+            {
+                Assert.That(Commands.Operations.Tasks.Any(task => task.IsSpraying), Is.False, "Kein Wasser unter Spannung");
+                Arrive();
+            }
+
+            Assert.That(Incident.IsLineLive, Is.False, "Ein Trupp erdet die Leitung von selbst");
+            RunUntil(() => Incident.Phase == IncidentPhase.Closed, 500);
+            Report();
+            Assert.That(Incident.Report.Points, Is.GreaterThan(50));
+        }
+
+        [TestCase("incident.search-01")]
+        [TestCase("incident.search-02")]
+        public void MissingPerson_IsFoundAfterTheSearch(string scenarioId)
+        {
+            BeginAt(scenarioId);
+            Run(8 + 20);
+            Explore();
+            Assert.That(Incident.Patients, Is.Empty);
+            Select(Attack);
+            Commands.Work();
+            Select(WaterSquad);
+            Commands.Work();
+            RunUntil(() => Incident.OpenWork == null, 200);
+            Domain.World.MapPoint found = Incident.PatientPlace;
+            Assert.That(found.X, Is.InRange(Incident.Area.West, Incident.Area.East));
+        }
+
+        [Test]
+        public void Diver_BringsTheDriver_BeforeTheCarIsPulledOut()
+        {
+            IncidentScenario scenario = IncidentCatalog.Technical.Single(s => s.Id == "incident.submerged-01");
+            var incident = new Incident(scenario, Domain.World.City.Create().IncidentSites.Single(s => s.Id == scenario.SiteId), new SeededRandom(1), 0, withRescueService: true);
+            incident.Tick(1);
+            incident.Explore();
+            Assert.That(incident.Patients, Is.Empty);
+            incident.OpenWork.Advance(1000);
+            incident.Tick(1);
+            Assert.That(incident.Patients, Has.Count.EqualTo(1));
+            Assert.That(incident.OpenWork.Kind, Is.EqualTo(WorkKind.PullOutCar));
         }
 
         private void BeginAt(string scenarioId)

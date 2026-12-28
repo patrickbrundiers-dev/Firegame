@@ -22,7 +22,7 @@ public static partial class SiteModels
     private static readonly Material BinYellow = CityMaterials.Plain("tonne-gelb", new Color(0.70f, 0.52f, 0.06f), 0.6f);
     private static readonly Material BusPaint = CityMaterials.Plain("reisebus", new Color(0.62f, 0.66f, 0.68f), 0.3f, 0.2f);
     private static readonly Material BusStripe = CityMaterials.Plain("reisebus-streifen", new Color(0.10f, 0.36f, 0.42f), 0.3f, 0.2f);
-    private static readonly Material Pane = CityMaterials.Plain("busscheibe", new Color(0.03f, 0.045f, 0.05f), 0.1f, 0.3f);
+    internal static readonly Material Pane = CityMaterials.Plain("busscheibe", new Color(0.03f, 0.045f, 0.05f), 0.1f, 0.3f);
     private static readonly Material BarrelBlue = CityMaterials.Plain("fass", new Color(0.05f, 0.17f, 0.38f), 0.45f, 0.2f);
     private static readonly Material Fur = CityMaterials.Plain("fell", new Color(0.62f, 0.33f, 0.12f), 0.95f);
     private static readonly Material SalvageYellow = CityMaterials.Plain("bergefass", new Color(0.80f, 0.62f, 0.05f), 0.5f);

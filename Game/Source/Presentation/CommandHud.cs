@@ -323,6 +323,8 @@ public partial class CommandHud : CanvasLayer
 
     private static bool IsUnderLoad(Incident incident) => incident.Scenario.Kind is IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse;
 
+    private static bool IsPlane(Incident incident) => incident.Scenario.Kind == IncidentKind.PlaneCrash;
+
     private void ReportNotice(IncidentOperations operations, IncidentNotice notice, string id)
     {
         Incident incident = operations.Incident;
@@ -332,8 +334,13 @@ public partial class CommandHud : CanvasLayer
             IncidentNotice.CallCorrected => IncidentTexts.CorrectionOf(incident),
             IncidentNotice.PersonLocated when incident.HasWitness => $"Zeuge: „Da ist noch jemand drin!“ {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
+            IncidentNotice.NobodyInDanger when incident.IsLineLive => "! Erkundung: Die Oberleitung hat noch Strom, erst erden, dann löschen",
+            IncidentNotice.NobodyInDanger when incident.OpenWork != null && incident.Scenario.ChanceOfPatientAfterWork > 0 => IncidentTexts.SearchReportOf(incident.Scenario.Kind),
+            IncidentNotice.NobodyInDanger when incident.Patients.Count > 0 => "Erkundung: Verletzte, aber niemand ist eingeklemmt",
             IncidentNotice.NobodyInDanger when incident.HasWitness => "Zeuge: „Es sind alle draußen.“ Niemand in Gefahr",
             IncidentNotice.VehicleStabilised when IsUnderLoad(incident) => "Last ist gesichert und unterbaut",
+            IncidentNotice.VehicleStabilised when IsPlane(incident) => "Das Flugzeug ist gesichert und unterbaut",
+            IncidentNotice.PersonReached when IsPlane(incident) => "Erstzugang geschafft, der Pilot wird betreut",
             IncidentNotice.PersonReached when IsUnderLoad(incident) => "Erstzugang geschafft, die Person wird betreut",
             _ => Describe(notice)
         };
@@ -588,6 +595,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
         RefusalReason.AlreadyExplored => "Die Lage ist schon erkundet",
         RefusalReason.NotExplored => "Erst die Lage erkunden",
+        RefusalReason.LineLive => "Lebensgefahr: Erst die Oberleitung erden lassen",
         RefusalReason.NobodyInTrouble => "Kein Trupp ist in Not",
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",
         RefusalReason.NothingBurning => "Hier brennt nichts",
