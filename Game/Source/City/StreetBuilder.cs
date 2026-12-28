@@ -18,6 +18,10 @@ public sealed class StreetBuilder
     private const float CurbTop = 0.034f;
     private const float RoadTop = 0.046f;
     private const float MarkingTop = 0.068f;
+    /// <summary>Kennungen der Einsatzorte, die auf einem Parkplatz oder auf einem Feld liegen.</summary>
+    private const string ParkingSite = "location.parking";
+    private const string FieldSite = "location.field";
+
     public const float CurbWidth = 0.22f;
     private const float DashLength = 3f;
     private const float DashSpacing = 8f;
@@ -255,10 +259,14 @@ public sealed class StreetBuilder
 
     private void AddPavedAreas()
     {
-        foreach (MapArea lot in _plan.Lots)
+        MapLocation[] sites = _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site)).ToArray();
+        foreach (MapLocation site in sites)
         {
-            Floor(CityMaterials.Curb, lot, SidewalkTop + 0.006f, 0.2f);
-            Floor(CityMaterials.Lot, lot, CurbTop + 0.008f, 0);
+            MapArea lot = _plan.LotOf(site);
+            bool isField = site.Id.StartsWith(FieldSite, StringComparison.Ordinal);
+            bool isCountry = _plan.IsAtCountryRoad(site);
+            Floor(isCountry ? CityMaterials.Shoulder : CityMaterials.Curb, lot, SidewalkTop + 0.006f, isCountry ? 0.9f : 0.2f);
+            Floor(isField ? CityMaterials.Stubble : CityMaterials.Lot, lot, CurbTop + 0.008f, 0);
         }
 
         foreach (MapArea court in _plan.Forecourts)
@@ -275,7 +283,7 @@ public sealed class StreetBuilder
             Floor(CityMaterials.Lot, driveway, SidewalkTop + 0.008f, 0);
 
         // Parkbuchten und Stellplätze der Feuerwehr
-        foreach (MapLocation site in _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site)))
+        foreach (MapLocation site in sites.Where(site => site.Id.StartsWith(ParkingSite, StringComparison.Ordinal)))
         {
             for (double x = site.Area.West - 3.5; x <= site.Area.East + 3.6; x += 3.5)
                 Mark(new MapPoint(x, site.Area.Center.Z).ToWorld(), 0.12f, 5.2f);

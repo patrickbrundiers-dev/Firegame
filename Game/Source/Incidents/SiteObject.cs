@@ -11,7 +11,6 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Auto, Mülltonne, Container oder ein anderer Gegenstand an einem Einsatzort im Freien, samt Kollision.</summary>
 public partial class SiteObject : StaticBody3D
 {
-    private const float WreckAngle = 0.28f;
     private const float BurntTyres = 0.09f;
     private const float BusTilt = 0.13f;
     private const float BeltLine = 0.96f;
@@ -29,6 +28,7 @@ public partial class SiteObject : StaticBody3D
 
     private StandardMaterial3D _paint;
     private ShaderMaterial _soot;
+    private GlassDamage _glass;
     private Node3D _model;
     private Color _color;
     private Node3D _blocks;
@@ -47,7 +47,9 @@ public partial class SiteObject : StaticBody3D
         foreach (FireCell cell in incident.Fire.Cells)
         {
             SiteObject body = Create(incident, cell.Column);
-            body.Position = new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z).ToWorld();
+            body.Position = incident.Scenario.Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision
+                ? incident.Area.Center.ToWorld() + CrashScene.CarOf(incident.Scenario.Kind, cell.Column).Place
+                : new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z).ToWorld();
             body.SetMeta("id", incident.Site.Id);
             objects.Add(body);
         }
@@ -64,6 +66,7 @@ public partial class SiteObject : StaticBody3D
         float burnt = Mathf.Min(1, (float)(1 - cell.Fuel) * 1.5f);
         _soot ??= SootOverlay.Cover(_model);
         SootOverlay.SetStrength(_soot, burnt);
+        (_glass ??= new GlassDamage(_model)).Show(burnt);
         if (_paint == null)
             return;
 
@@ -135,12 +138,10 @@ public partial class SiteObject : StaticBody3D
         switch (incident.Scenario.Kind)
         {
             case IncidentKind.VehicleFire:
-                return CreateCar(column, 0, isWreck: false);
-            case IncidentKind.TrafficAccident:
-                return CreateCar(column, column % 2 == 0 ? -WreckAngle : Mathf.Pi + WreckAngle * 2, isWreck: true);
-            case IncidentKind.RearEndCollision:
-                // Beide fahren nach Westen, das hintere Auto ist aufgefahren.
-                return CreateCar(column, Mathf.Pi / 2, isWreck: column == 1);
+                return CreateCar(column, 0, null);
+            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision:
+                (_, float angle, CrashSide side) = CrashScene.CarOf(incident.Scenario.Kind, column);
+                return CreateCar(column, angle, side);
             case IncidentKind.BusAccident:
                 SiteObject bus = Create(SiteModels.CreateBus(), new Vector3(SiteModels.BusLength, 3, 2.6f));
                 bus._model.Rotation = new Vector3(BusTilt, 0, 0);
@@ -162,11 +163,12 @@ public partial class SiteObject : StaticBody3D
         }
     }
 
-    private static SiteObject CreateCar(int index, float angle, bool isWreck)
+    /// <param name="damaged">Getroffene Seite oder null für ein heiles Auto.</param>
+    private static SiteObject CreateCar(int index, float angle, CrashSide? damaged)
     {
         Color color = Paints[index % Paints.Length];
         StandardMaterial3D paint = CarModel.Paint(color);
-        SiteObject car = Create(isWreck ? CarModel.CreateWreck(paint, index) : CarModel.Create(paint, index), new Vector3(CarModel.Width, CarModel.Height, CarModel.Length));
+        SiteObject car = Create(damaged is { } side ? CarModel.CreateWreck(paint, index, side) : CarModel.Create(paint, index), new Vector3(CarModel.Width, CarModel.Height, CarModel.Length));
         car.Rotation = new Vector3(0, angle, 0);
         car._color = color;
         car._paint = paint;
