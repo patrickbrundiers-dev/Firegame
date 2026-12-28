@@ -1,5 +1,16 @@
 # Changelog
 
+## Neue Stadt, Dorf und Freiwillige Feuerwehr 1.9.0-rc1 (zur Abnahme)
+- Die Stadt ist neu gebaut. Altbau-Blöcke mit geschlossenen Ecken und Innenhöfen, Neubauten, Bürohäuser, Stadtvillen und Lückenbebauung in gedeckten Farben lösen die einzelnen Würfel der Demo ab.
+- Fluss mit Kaimauern und Brücken, Marktplatz, Bahnhof, Hafen, Klinik, Park mit Teich und eine Siedlung mit geschwungenen Straßen, Stichstraßen und Wendeplätzen.
+- Straßen mit runden Bordsteinen, Radstreifen, Parkbuchten, Tempo-30-Zonen, Kopfsteinpflaster, Ampeln, Vorfahrtsschildern, Bushaltestellen und Hecken.
+- Am Fluss pendeln zwei Straßenbahnen zwischen ihren Haltestellen. Sie halten vor Fahrzeugen und Personen auf dem Gleis.
+- Vor der Stadt liegt das Dorf Wiesenbrück mit Feldern, Landstraße und Gerätehaus.
+- Freiwillige Feuerwehr: Nach der Alarmierung fahren die Mitglieder mit dem eigenen PKW zum Gerätehaus, ziehen sich um und besetzen die Fahrzeuge. Die Stärke schwankt.
+- Einsatzfahrzeuge fahren nicht mehr ineinander. Stehen zwei zu dicht, setzt eines zurück.
+- Fahrzeuge halten am Einsatzort nach den Regeln der Feuerwehrschulen und lassen Platz für die Drehleiter und die Abfahrt des Rettungsdienstes. Umstellen bleibt möglich. Regeln und Quellen: `Docs/FAHRZEUGAUFSTELLUNG.md`.
+- Einsatzkräfte finden auch zu Fuß quer durch die ganze Stadt. Vorher brach die Wegsuche bei sehr langen Wegen ab.
+
 ## Einsatztaktiken (in Arbeit)
 - Nach der Erkundung steht links eine Lagebeurteilung: Haltung, dringendste Gefahren mit geschätzter Zeit und ein Vorschlag.
 - Personen am Fenster lassen sich über Steckleiter oder Schiebleiter retten, im Notfall mit dem Sprungpolster. Beides ist im Spiel zu sehen.
