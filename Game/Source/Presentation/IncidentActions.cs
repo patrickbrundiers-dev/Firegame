@@ -31,12 +31,7 @@ public static class IncidentActions
                     ("Person befreien (Rettungsgerät)", commands.FreeTrapped),
                     ("Feuer löschen", commands.AttackOutside)
                 },
-                { HasInterior: false } => new (string, Action)[]
-                {
-                    ("Löschangriff aufbauen", commands.StartFireAttack),
-                    ("Lage erkunden", commands.Explore),
-                    ("Feuer löschen", commands.AttackOutside)
-                },
+                { HasInterior: false } => ForOpenFire(commands),
                 _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
                 {
                     ("Glutnester ablöschen", commands.MopUp),
@@ -44,17 +39,7 @@ public static class IncidentActions
                     ("Lage erkunden", commands.Explore),
                     ("Person retten (Atemschutz)", commands.RescueInside)
                 },
-                _ => new (string, Action)[]
-                {
-                    ("Löschangriff aufbauen", commands.StartFireAttack),
-                    ("Schnellangriff", commands.QuickAttack),
-                    ("Lage erkunden", commands.Explore),
-                    ("Person retten (Atemschutz)", commands.RescueInside),
-                    ("Innenangriff (Atemschutz)", commands.AttackInside),
-                    ("Außenangriff", commands.AttackOutside),
-                    ("Sicherheitstrupp stellen", commands.StandBy),
-                    ("Lüfter aufstellen", commands.Ventilate)
-                }
+                _ => ForBuildingFire(commands)
             };
         }
 
@@ -69,6 +54,49 @@ public static class IncidentActions
             actions.Add(("Person über Drehleiter retten", commands.RescueWithLadder));
         }
 
+        return actions;
+    }
+
+    private static IReadOnlyList<(string Text, Action Run)> ForOpenFire(TacticalCommands commands)
+    {
+        var actions = new List<(string, Action)>
+        {
+            ("Löschangriff aufbauen", commands.StartFireAttack),
+            ("Lage erkunden", commands.Explore),
+            ("Feuer löschen", commands.AttackOutside)
+        };
+        if (commands.Operations.CanShield)
+            actions.Add(("Riegelstellung (Nachbarn kühlen)", commands.Shield));
+        return actions;
+    }
+
+    /// <summary>Nur was in dieser Lage möglich ist, damit die Leiste trotz vieler Taktiken übersichtlich bleibt.</summary>
+    private static IReadOnlyList<(string Text, Action Run)> ForBuildingFire(TacticalCommands commands)
+    {
+        IncidentOperations operations = commands.Operations;
+        bool mayEnter = !operations.IsDefensive;
+        var actions = new List<(string, Action)> { ("Löschangriff aufbauen", commands.StartFireAttack) };
+        if (mayEnter)
+            actions.Add(("Schnellangriff", commands.QuickAttack));
+        if (!operations.Incident.IsExplored)
+            actions.Add(("Lage erkunden", commands.Explore));
+        if (mayEnter)
+            actions.Add(("Person retten (Atemschutz)", commands.RescueInside));
+        if (operations.CanRescueByWindow)
+        {
+            if (operations.Incident.Casualty.Cell.Floor <= IncidentOperations.HighestFloorForLadder)
+                actions.Add(("Person über Steckleiter retten", commands.RescueByLadder));
+            actions.Add(("Sprungpolster (letztes Mittel)", commands.RescueByCushion));
+        }
+
+        if (mayEnter)
+            actions.Add(("Innenangriff (Atemschutz)", commands.AttackInside));
+        actions.Add(("Außenangriff", commands.AttackOutside));
+        if (operations.CanShield)
+            actions.Add(("Riegelstellung (Nachbarn kühlen)", commands.Shield));
+        if (mayEnter)
+            actions.Add(("Sicherheitstrupp stellen", commands.StandBy));
+        actions.Add(("Lüfter aufstellen", commands.Ventilate));
         return actions;
     }
 

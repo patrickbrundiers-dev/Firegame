@@ -94,6 +94,9 @@ public partial class FirefighterNode : PersonWalker
 
     public FigureActivity Activity { get; private set; }
 
+    /// <summary>Lage der Figur auf einer Leiter. Für die Spiellogik steht die Einsatzkraft solange an deren Fuß. null am Boden.</summary>
+    public Transform3D? OnLadder { get; set; }
+
     /// <summary>Lage der Figur in der Welt, beim Ein- und Aussteigen abweichend von der Position der Einsatzkraft.</summary>
     public Transform3D FigureTransform => _figure.GlobalTransform;
 
@@ -156,7 +159,15 @@ public partial class FirefighterNode : PersonWalker
         Vector3 direction = moving ? GlobalPosition - before : (_focus ?? GlobalPosition) - GlobalPosition;
         if (new Vector2(direction.X, direction.Z).LengthSquared() > 0.0001f)
             _heading = Mathf.LerpAngle(_heading, Mathf.Atan2(direction.X, direction.Z), 1 - Mathf.Exp(-TurnPerSecond * (float)delta));
+        _figure.Position = Vector3.Zero;
         _figure.Rotation = new Vector3(0, _heading, 0);
+        if (OnLadder is { } place)
+        {
+            _figure.GlobalTransform = place;
+            _figure.Animate(FigureActivity.Climb, 0, (float)delta);
+            return;
+        }
+
         _figure.Animate(Activity, moving ? MetersPerSecond : 0, (float)delta);
     }
 

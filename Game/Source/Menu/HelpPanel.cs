@@ -42,6 +42,9 @@ public partial class HelpPanel : Control
         "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",
         "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit, 7 Patient an Bord.",
         "Brennt es lange, stürzt das Dach ein. Fahrzeuge direkt am Feuer nehmen Schaden und müssen in die Werkstatt.",
+        "Links steht nach der Erkundung die Lagebeurteilung: größte Gefahr, geschätzte Zeit und ein Vorschlag. Entscheiden musst du.",
+        "Wer am Fenster noch klettern kann, kommt über die Steckleiter heraus, vier Kräfte sind schneller als zwei. Das Sprungpolster geht am schnellsten, die Person verletzt sich aber. Beides geht ohne Atemschutz.",
+        "Bei der Riegelstellung kühlt ein Trupp, was neben dem Brand noch heil ist. „Rückzug“ holt alle rechtzeitig heraus und kostet anders als ein Notrückzug keine Punkte.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
 

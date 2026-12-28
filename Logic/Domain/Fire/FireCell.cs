@@ -109,6 +109,9 @@ namespace FireCommand.Domain.Fire
         /// <summary>Ein Rauchvorhang in der Tür hält den Rauch zurück.</summary>
         public bool HasSmokeCurtain { get; internal set; }
 
+        /// <summary>Nässe einer noch unversehrten Einheit durch eine Riegelstellung, 1 durchnässt. Sie hält die Hitze ab.</summary>
+        public double Moisture { get; internal set; }
+
         internal double SecondsSmouldering { get; set; }
         internal double Heat { get; set; }
         internal double HeatResistance { get; }

@@ -62,7 +62,7 @@ public static class IncidentTexts
         GuideStep.Explore => "Einen Trupp auswählen und unten „Lage erkunden“ wählen.",
         GuideStep.SecureFuel => "Kraftstoff läuft aus. Einen Trupp den Brandschutz sicherstellen lassen.",
         GuideStep.FreeTrapped => "Einen Trupp aus zwei Kräften die Person befreien lassen.",
-        GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen, oder die Drehleiter dafür nehmen.",
+        GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen. Wer noch klettern kann, kommt auch über Steckleiter oder Drehleiter heraus.",
         GuideStep.ConnectHydrant => "Das Wasser im Tank geht zur Neige. Einen Trupp mit Rechtsklick auf einen Hydranten schicken.",
         GuideStep.StartFireAttack => "Fahrzeuge am Einsatzort auswählen und unten „Löschangriff aufbauen“ wählen. Die Trupps sitzen ab und erledigen den Rest. Schneller am Feuer ist ein einzelner Trupp mit „Schnellangriff“.",
         GuideStep.ExtinguishFire => scenario.HasInterior
@@ -87,6 +87,43 @@ public static class IncidentTexts
         string side = cell.Column < middle ? "Westseite" : cell.Column > middle ? "Ostseite" : "Mitte";
         return $"{floor}, {side}";
     }
+
+    public static string StanceOf(TacticalStance stance) => stance switch
+    {
+        TacticalStance.Rescue => "Rettung geht vor",
+        TacticalStance.Attack => "Angriff: Das Feuer ist zu halten",
+        TacticalStance.Defend => "Verteidigung: von außen halten, Nachbarn schützen",
+        TacticalStance.Withdraw => "Rückzug: Das Dach hält nicht mehr lange",
+        _ => throw new ArgumentOutOfRangeException(nameof(stance))
+    };
+
+    public static string DangerOf(DangerAhead ahead, Incident incident) => ahead.Danger switch
+    {
+        Danger.PersonWaiting => $"• Person {PlaceOf(ahead.Cell, incident)} kann noch selbst klettern",
+        Danger.PersonHelpless => incident.Scenario.HasInterior
+            ? $"• Person {PlaceOf(ahead.Cell, incident)} ist zu schwach zum Klettern"
+            : "• Person ist in Lebensgefahr",
+        Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt in etwa {Rounded(ahead.Seconds)} s auf das nächste Auto über",
+        Danger.FireSpreads => $"• Feuer springt in etwa {Rounded(ahead.Seconds)} s über: {PlaceOf(ahead.Cell, incident)}",
+        Danger.CollapseNear => $"• Einsturzgefahr in etwa {Rounded(ahead.Seconds)} s",
+        Danger.SmokeCanIgnite => $"• Rauch kann durchzünden: {PlaceOf(ahead.Cell, incident)}",
+        _ => throw new ArgumentOutOfRangeException(nameof(ahead))
+    };
+
+    public static string AdviceOf(TacticalAdvice advice) => advice switch
+    {
+        TacticalAdvice.None => string.Empty,
+        TacticalAdvice.StartAttack => "Löschangriff aufbauen",
+        TacticalAdvice.RescueByLadder => "Person über Steckleiter retten",
+        TacticalAdvice.RescueByCushion => "Sprungpolster, die Zeit reicht nicht für die Leiter",
+        TacticalAdvice.RescueInside => "Trupp mit Atemschutz zur Person schicken",
+        TacticalAdvice.Shield => "Riegelstellung aufbauen",
+        TacticalAdvice.Retreat => "alle Trupps herausholen",
+        _ => throw new ArgumentOutOfRangeException(nameof(advice))
+    };
+
+    /// <summary>Schätzung in Schritten von fünf Sekunden, genauer weiß es vor Ort niemand.</summary>
+    private static int Rounded(double seconds) => Math.Max(5, (int)Math.Round(seconds / 5) * 5);
 
     public static string BurningUnits(IncidentKind kind, int count) => kind switch
     {

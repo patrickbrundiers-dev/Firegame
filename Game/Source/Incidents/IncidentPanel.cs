@@ -19,12 +19,17 @@ public partial class IncidentPanel : CanvasLayer
 {
     private const int DistanceToEdge = 16;
     private const int Width = 400;
+    private const int MaxDangers = 3;
 
     private TacticalCommands _commands;
     private Label _title;
     private Label _status;
     private Label _hint;
     private VBoxContainer _hintBox;
+    private VBoxContainer _tacticsBox;
+    private Label _stance;
+    private Label _dangers;
+    private Button _retreat;
     private GameSettings _settings;
     private PanelContainer _report;
     private Label _reportPoints;
@@ -49,6 +54,7 @@ public partial class IncidentPanel : CanvasLayer
         _title = UiStyle.AddLabel(list, string.Empty, 22);
         _status = UiStyle.AddLabel(list, string.Empty);
         _jump = UiStyle.AddButton(list, "Zum Einsatzort springen", () => camera.LookAt(Incident.Entrance));
+        AddTactics(list);
         _hintBox = new VBoxContainer();
         list.AddChild(_hintBox);
         _hintBox.AddChild(new HSeparator());
@@ -74,6 +80,44 @@ public partial class IncidentPanel : CanvasLayer
         _reopen.Visible = false;
     }
 
+    /// <summary>Lagebeurteilung des Einsatzleiters und der Befehl, der für alle Trupps zugleich gilt.</summary>
+    private void AddTactics(Container list)
+    {
+        _tacticsBox = new VBoxContainer { Name = "Lagebeurteilung" };
+        list.AddChild(_tacticsBox);
+        _tacticsBox.AddChild(new HSeparator());
+        UiStyle.AddLabel(_tacticsBox, "LAGEBEURTEILUNG", 13, UiStyle.Warning);
+        _stance = UiStyle.AddLabel(_tacticsBox, string.Empty);
+        _dangers = UiStyle.AddLabel(_tacticsBox, string.Empty);
+        _dangers.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _dangers.CustomMinimumSize = new Vector2(Width - 40, 0);
+        _retreat = UiStyle.AddButton(_tacticsBox, string.Empty, () =>
+        {
+            if (_commands.Operations.IsDefensive)
+                _commands.AllowEntry();
+            else
+                _commands.OrderRetreat();
+        });
+    }
+
+    private void ShowTactics(bool answered)
+    {
+        SituationReport report = answered ? SituationReport.Of(_commands.Operations) : null;
+        _tacticsBox.Visible = report != null;
+        if (report == null)
+            return;
+
+        _stance.Text = IncidentTexts.StanceOf(report.Stance);
+        List<string> lines = report.Dangers.Take(MaxDangers).Select(danger => IncidentTexts.DangerOf(danger, Incident)).ToList();
+        if (report.Advice != TacticalAdvice.None)
+            lines.Add($"Vorschlag: {IncidentTexts.AdviceOf(report.Advice)}");
+        _dangers.Text = string.Join('\n', lines);
+        _dangers.Visible = lines.Count > 0;
+        _dangers.AddThemeColorOverride("font_color", report.Stance == TacticalStance.Withdraw ? UiStyle.Bad : UiStyle.Muted);
+        _retreat.Visible = Incident.Scenario.HasInterior;
+        _retreat.Text = _commands.Operations.IsDefensive ? "Innenangriff wieder freigeben" : "Rückzug: alle aus dem Gebäude";
+    }
+
     /// <summary>Solange der Spieler sich umsieht, führt ein Knopf zur Auswertung zurück.</summary>
     private void ToggleReport()
     {
@@ -89,6 +133,7 @@ public partial class IncidentPanel : CanvasLayer
             ? !answered ? "Notruf" : $"{IncidentTexts.NameOf(Incident.Scenario.Kind)}   {Clock(Incident.Seconds)}"
             : Incident.Phase == IncidentPhase.Waiting ? "Bereitschaft" : "Einsatz beendet";
         GuideStep step = IncidentGuide.NextStep(_commands);
+        ShowTactics(answered);
         _hintBox.Visible = _settings.ShowHints && step != GuideStep.None;
         _hint.Text = IncidentTexts.HintFor(step, Incident.Scenario);
         _status.Text = Incident.Phase switch

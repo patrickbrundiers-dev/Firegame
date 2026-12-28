@@ -350,6 +350,15 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.AttackOutside => "Außenangriff",
             CrewTaskKind.AttackInside when task.IsMoppingUp => "löscht Glutnester ab",
             CrewTaskKind.AttackInside => "Innenangriff",
+            CrewTaskKind.Shield => "Riegelstellung, kühlt die Nachbarn",
+            CrewTaskKind.RescueByLadder => task.RescueStage switch
+            {
+                WindowRescueStage.None => "holt die Steckleiter",
+                WindowRescueStage.SettingUp => "richtet die Leiter auf",
+                WindowRescueStage.Climbing => "steigt zur Person auf",
+                _ => "hilft der Person herunter"
+            },
+            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "holt das Sprungpolster" : "Sprungpolster",
             CrewTaskKind.Ventilate => "stellt den Lüfter auf",
             CrewTaskKind.MopUp => "löscht Glutnester ab",
             CrewTaskKind.StandBy => "Sicherheitstrupp",
@@ -428,6 +437,11 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.RescueWithoutLine => "! Lebensgefahr: Trupp geht sofort ohne Rohr zur Rettung vor",
         IncidentNotice.Flashover => "! Durchzündung: Ein ganzer Raum steht in Flammen",
         IncidentNotice.SmokeIgnited => "! Rauchgase haben durchgezündet",
+        IncidentNotice.RetreatOrdered => "! Rückzug befohlen: Alle Trupps verlassen das Gebäude, gelöscht wird von außen",
+        IncidentNotice.EntryAllowed => "Innenangriff ist wieder freigegeben",
+        IncidentNotice.ShieldOver => "Riegelstellung beendet, nichts ist mehr bedroht",
+        IncidentNotice.PersonTooWeak => "! Die Person ist zu schwach für Leiter und Sprungpolster",
+        IncidentNotice.FanFeedsFire => "! Der Lüfter facht das Feuer an, solange dort kein Trupp löscht",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
@@ -475,6 +489,12 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.PatientAboard => "Ein Patient ist an Bord, die Fahrt geht in die Klinik",
         RefusalReason.VehicleBusy => "Das Fahrzeug ist schon im Einsatz",
         RefusalReason.VehicleWrecked => "Das Fahrzeug ist ausgebrannt",
+        RefusalReason.RetreatOrdered => "Rückzug ist befohlen, erst den Innenangriff wieder freigeben",
+        RefusalReason.NothingToShield => "Hier droht das Feuer nicht überzuspringen",
+        RefusalReason.PersonAtGroundFloor => "Im Erdgeschoss braucht es weder Leiter noch Sprungpolster",
+        RefusalReason.PersonTooWeak => "Die Person ist zu schwach, ein Trupp muss sie holen",
+        RefusalReason.LadderNeedsFour => "Für die Schiebleiter ins 3. OG braucht es vier Kräfte",
+        RefusalReason.NoCushionNearby => "Weder HLF noch Drehleiter stehen mit Sprungpolster in der Nähe",
         RefusalReason.PersonOutOfReach => "Die Leiter reicht nicht bis zur Person",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };
