@@ -11,6 +11,22 @@ namespace FireCommand.Domain.Incidents
         Dead
     }
 
+    /// <summary>Sichtungskategorie, die dringendste zuerst.</summary>
+    public enum TriageCategory
+    {
+        /// <summary>Akut vitale Bedrohung, sofort behandeln (Rot).</summary>
+        Immediate,
+        /// <summary>Schwer verletzt, aufgeschobene Dringlichkeit (Gelb).</summary>
+        Delayed,
+        /// <summary>Leicht verletzt, spätere Behandlung (Grün).</summary>
+        Minor
+    }
+
+    /// <summary>Verletzte Person einer Einsatzlage, bevor jemand sie gesichtet hat.</summary>
+    /// <param name="IsSevere">Lebensbedrohlich verletzt, braucht einen Notarzt.</param>
+    /// <param name="Health">Lebenswert beim Notruf, 0 bis 1.</param>
+    public readonly record struct Injury(bool IsSevere, double Health);
+
     /// <summary>Verletzte oder erkrankte Person, um die sich der Rettungsdienst kümmert.</summary>
     public sealed class Patient
     {
@@ -19,6 +35,8 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsOfCare = 40;
         private const double CareWithoutDoctor = 0.5;
         private const double WeightOfHealth = 0.6;
+        private const double HealthOfImmediate = 0.35;
+        private const double HealthOfDelayed = 0.75;
 
         private bool _isTreated;
         private bool _hadDoctor;
@@ -27,10 +45,18 @@ namespace FireCommand.Domain.Incidents
         {
             IsSevere = isSevere;
             Health = health;
+            CanSit = !isSevere && health >= HealthOfDelayed;
         }
 
         public bool IsSevere { get; }
+
+        /// <summary>Leicht verletzt genug, um zu sitzen und selbst zu gehen.</summary>
+        public bool CanSit { get; }
+
         public PatientState State { get; private set; }
+
+        /// <summary>null, solange die Person nicht gesichtet ist.</summary>
+        public TriageCategory? Category { get; private set; }
 
         /// <summary>1 stabil, 0 verstorben.</summary>
         public double Health { get; private set; }
@@ -51,10 +77,21 @@ namespace FireCommand.Domain.Incidents
 
         private double Limit => NeedsDoctor ? CareWithoutDoctor : 1;
 
+        /// <summary>Ordnet die Person nach ihrem jetzigen Zustand ein. Eine zweite Sichtung stuft nie herunter.</summary>
+        public void Assess()
+        {
+            TriageCategory now = IsSevere || Health < HealthOfImmediate ? TriageCategory.Immediate
+                : Health < HealthOfDelayed ? TriageCategory.Delayed : TriageCategory.Minor;
+            if (Category == null || now < Category)
+                Category = now;
+        }
+
         public void Treat(double seconds, bool byDoctor)
         {
             _isTreated = true;
             _hadDoctor |= byDoctor;
+            // Wer behandelt, sichtet dabei noch einmal.
+            Assess();
             Care = Math.Max(Care, Math.Min(Limit, Care + seconds / SecondsOfCare));
         }
 

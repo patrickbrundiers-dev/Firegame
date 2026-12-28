@@ -122,7 +122,7 @@ namespace FireCommand.Application.Incidents
             bool doctorIsComing = patient.NeedsDoctor && sent.Any(vehicle => vehicle.Type.CarriesDoctor);
             bool isThere = center.MissionOf(ambulance.Id) != VehicleMission.Turnout && center.MissionOf(ambulance.Id) != VehicleMission.Driving;
             bool isOut = commands.Crew.CrewOf(ambulance.Id).Count == 0;
-            if (patient.IsReadyForTransport && isThere && isOut && !doctorIsComing && !IsRunning(operations, CrewTaskKind.LoadPatient))
+            if (patient.IsReadyForTransport && !operations.NeedsTriage && isThere && isOut && !doctorIsComing && !IsRunning(operations, CrewTaskKind.LoadPatient))
                 return GuideStep.LoadPatient;
             return operations.Incident.Scenario.IsMedical ? isThere ? GuideStep.WaitForCrews : GuideStep.WaitForArrival : GuideStep.None;
         }

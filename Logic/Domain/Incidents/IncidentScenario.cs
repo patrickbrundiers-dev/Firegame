@@ -51,6 +51,12 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Lebensbedrohlich, hier sollte ein Notarzt dabei sein.</summary>
         public bool IsSevere { get; init; }
 
+        /// <summary>Weitere Verletzte, um die sich der Rettungsdienst kümmert. Bei einem Notfall ersetzen sie die eine Person.</summary>
+        public IReadOnlyList<Injury> Injured { get; init; } = Array.Empty<Injury>();
+
+        /// <summary>Alle Personen, für die ein Rettungswagen nötig sein kann.</summary>
+        public int PeopleHurt => Injured.Count + (CasualtyAt != null || (IsMedical && Injured.Count == 0) ? 1 : 0);
+
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
         public bool IsCasualtyTrapped => Kind == IncidentKind.TrafficAccident;
 
@@ -107,7 +113,8 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.accident-02", Kind = IncidentKind.TrafficAccident, SiteId = "location.accident-02",
-                Place = "Landstraße vor Wiesenbrück", Columns = 2, FireStart = (0, 1), InitialIntensity = 0, CasualtyAt = (0, 1)
+                Place = "Landstraße vor Wiesenbrück", Columns = 2, FireStart = (0, 1), InitialIntensity = 0, CasualtyAt = (0, 1),
+                Injured = new[] { new Injury(false, 0.95), new Injury(false, 0.7) }
             }
         };
 

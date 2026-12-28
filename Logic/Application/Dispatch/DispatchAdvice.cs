@@ -28,8 +28,9 @@ namespace FireCommand.Application.Dispatch
         {
             if (scenario.IsMedical)
             {
-                yield return vehicle => vehicle.Type.CarriesPatients;
-                if (!scenario.IsSevere)
+                foreach (var ambulance in AmbulancesFor(scenario))
+                    yield return ambulance;
+                if (!scenario.IsSevere && !scenario.Injured.Any(injury => injury.IsSevere))
                     yield break;
                 yield return vehicle => vehicle.Type.CarriesDoctor;
                 yield return vehicle => vehicle.Type.IsPolice;
@@ -47,12 +48,14 @@ namespace FireCommand.Application.Dispatch
             if (scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
             yield return vehicle => vehicle.Type.IsPolice;
-            if (scenario.CasualtyAt == null)
-                yield break;
-
-            yield return vehicle => vehicle.Type.CarriesPatients;
-            if (scenario.IsCasualtyTrapped)
+            foreach (var ambulance in AmbulancesFor(scenario))
+                yield return ambulance;
+            if (scenario.IsCasualtyTrapped || scenario.Injured.Any(injury => injury.IsSevere))
                 yield return vehicle => vehicle.Type.CarriesDoctor;
         }
+
+        /// <summary>Jeder Rettungswagen nimmt eine Person mit.</summary>
+        private static IEnumerable<System.Func<Vehicle, bool>> AmbulancesFor(IncidentScenario scenario) =>
+            Enumerable.Repeat<System.Func<Vehicle, bool>>(vehicle => vehicle.Type.CarriesPatients, scenario.PeopleHurt);
     }
 }

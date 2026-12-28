@@ -25,6 +25,7 @@ public partial class IncidentView : Node3D
     private readonly Dictionary<string, (CpuParticles3D Jet, CpuParticles3D Spray)> _jets = new();
     private readonly Dictionary<string, Label3D> _squadLabels = new();
     private readonly Node3D _casualty = new() { Visible = false };
+    private readonly Dictionary<Patient, PatientFigure> _otherPatients = new();
     private readonly Label3D _casualtyLabel = ParticleFactory.CreateLabel("Person", new Color(1f, 0.9f, 0.3f));
 
     /// <summary>Lage der getragenen Person vor der Einsatzkraft: Kopf nach links, Gesicht nach oben.</summary>
@@ -139,6 +140,8 @@ public partial class IncidentView : Node3D
         for (int i = 0; i < _cars.Count; i++)
         {
             _cars[i].ShowDamage(Incident.Fire.CellAt(0, i));
+            if (Incident.TechnicalRescue is { } rescue && Incident.Casualty.Cell.Column == i)
+                _cars[i].ShowRescue(rescue);
             // Vor dem Notruf ist auf der Straße noch nichts passiert.
             _cars[i].Visible = Incident.Scenario.Kind != IncidentKind.TrafficAccident || Incident.Phase != IncidentPhase.Waiting;
         }
@@ -149,7 +152,10 @@ public partial class IncidentView : Node3D
         Casualty person = Incident.Casualty;
         if (person?.State is CasualtyState.BeingRescued or CasualtyState.Lost)
             _casualty.Visible = false;
-        _casualtyLabel.Visible = person?.State == CasualtyState.Located;
+        bool isInCollection = Incident.Patients.Count > 1 && MainPatient?.State == PatientState.OnScene;
+        _casualtyLabel.Visible = person?.State == CasualtyState.Located || isInCollection;
+        if (isInCollection)
+            PatientFigure.Mark(_casualtyLabel, MainPatient);
         ShowAtWindow(person);
         CrewTask atWindow = _operations.Tasks.FirstOrDefault(task => task.IsWindowRescue);
         _windowRescue?.Show(atWindow, atWindow == null ? default : SouthWindowOf(atWindow.Cell), _plan, _units, Incident.Phase == IncidentPhase.Closed);
@@ -169,6 +175,7 @@ public partial class IncidentView : Node3D
         // An einer offenen Fassade könnte keine Leiter lehnen.
         _interior?.Show(_settings.ShowInterior && !IsAtWindowNow, (float)delta);
         ShowCasualty((float)delta);
+        ShowOtherPatients((float)delta);
         ShowSquadsInside();
     }
 
@@ -246,7 +253,14 @@ public partial class IncidentView : Node3D
             }
         }
 
-        else if (Incident.Patient is { } patient)
+        else if (Incident.Casualty is { IsTrapped: true, State: CasualtyState.Located } trapped && _cars[trapped.Cell.Column].OpenSeat is { } seat)
+        {
+            // Ohne Dach sieht man die Person im Wagen sitzen.
+            _figure.GlobalTransform = seat;
+            _figure.Visible = true;
+            activity = FigureActivity.Sit;
+        }
+        else if (MainPatient is { } patient)
         {
             (activity, speed) = ShowPatient(patient, delta);
         }
@@ -255,10 +269,34 @@ public partial class IncidentView : Node3D
             _civilian.Animate(activity, speed, delta);
     }
 
+    /// <summary>Person, für die die Figur der vermissten oder eingeklemmten Person steht. Beim Notfall ist es die erste.</summary>
+    private Patient MainPatient => Incident.Casualty != null ? Incident.PatientOfCasualty : Incident.Patients.FirstOrDefault();
+
+    /// <summary>Weitere Verletzte liegen oder sitzen in der Verletztenablage.</summary>
+    private void ShowOtherPatients(float delta)
+    {
+        Patient main = MainPatient;
+        foreach (Patient patient in Incident.Patients)
+        {
+            if (patient != main && !_otherPatients.ContainsKey(patient))
+            {
+                var figure = new PatientFigure(patient, _otherPatients.Count + 2);
+                AddChild(figure);
+                _otherPatients.Add(patient, figure);
+            }
+        }
+
+        foreach ((Patient patient, PatientFigure figure) in _otherPatients)
+        {
+            CrewTask bearers = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.LoadPatient && task.Patient == patient && task.HasEquipment);
+            figure.Show(Incident.PlaceOf(patient).ToWorld(), bearers, bearers == null ? default : _units[bearers.UnitIds[0]].FigureTransform, delta);
+        }
+    }
+
     /// <summary>Wer kann, geht selbst zum Behandlungsplatz, sonst liegt die Person dort. Danach geht es auf der Trage weiter.</summary>
     private (FigureActivity Activity, float Speed) ShowPatient(Patient patient, float delta)
     {
-        CrewTask carrying = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.LoadPatient && task.HasEquipment);
+        CrewTask carrying = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.LoadPatient && task.Patient == patient && task.HasEquipment);
         _stretcher.Visible = carrying != null && patient.State == PatientState.OnScene;
         _casualty.Visible = _figure.Visible = patient.State == PatientState.OnScene;
         if (_stretcher.Visible)
@@ -271,7 +309,7 @@ public partial class IncidentView : Node3D
         {
             // Zum Umlagern steht die Trage neben der Person.
             if (carrying.Phase == CrewTaskPhase.Working)
-                _stretcher.GlobalTransform = new Transform3D(new Basis(Vector3.Up, 0.7f), Incident.PatientPlace.ToWorld() + new Basis(Vector3.Up, 0.7f) * BesidePatient);
+                _stretcher.GlobalTransform = new Transform3D(new Basis(Vector3.Up, 0.7f), Incident.PlaceOf(patient).ToWorld() + new Basis(Vector3.Up, 0.7f) * BesidePatient);
         }
         else if (_stretcher.Visible)
         {
@@ -281,7 +319,7 @@ public partial class IncidentView : Node3D
             return (FigureActivity.Lie, 0);
         }
 
-        Vector3 place = Incident.PatientPlace.ToWorld();
+        Vector3 place = Incident.PlaceOf(patient).ToWorld();
         Vector3 way = place - _casualty.Position;
         if (!Incident.Scenario.IsMedical && !patient.IsSevere && way.Length() > 0.3f)
         {
@@ -430,7 +468,8 @@ public partial class IncidentView : Node3D
         CrewTaskKind.CordonOff => (FigureActivity.Idle, FigureActivity.Idle, Incident.CordonPlace.ToWorld() * 2 - Incident.Entrance.ToWorld()),
         CrewTaskKind.FreeTrapped => (FigureActivity.UseTool, FigureActivity.Kneel, Incident.Area.Center.ToWorld()),
         CrewTaskKind.Treat or CrewTaskKind.LoadPatient when !task.CarriesStretcher =>
-            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.PatientPlace.ToWorld()),
+            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.PlaceOf(task.Patient).ToWorld()),
+        CrewTaskKind.Triage => (FigureActivity.Kneel, FigureActivity.Idle, task.CurrentPlace.ToWorld()),
         _ => (FigureActivity.Idle, FigureActivity.Idle, Incident.Area.Center.ToWorld())
     };
 

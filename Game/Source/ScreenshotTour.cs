@@ -102,6 +102,8 @@ public partial class ScreenshotTour : Node
             await ShowStationLife(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
+        if (IsWanted("sichtung"))
+            await ShowTriage(ready);
         if (IsWanted("dorf"))
             await ShowVillage(ready);
         if (IsWanted("aufstellung"))
@@ -487,6 +489,9 @@ public partial class ScreenshotTour : Node
         await SaveUnit(squad[0], "geraet-spreizer", 0.8);
         await PlayUntil(() => operations.TaskOf(squad[0])?.Phase == CrewTaskPhase.Working, 0.1);
         await SaveUnit(squad[0], "geraet-befreiung", 2);
+        operations.Incident.Secure();
+        await PlayUntil(() => operations.Incident.TechnicalRescue is { Stage: RescueStage.Free, Share: > 0.55 }, 0.2);
+        await SaveUnit(squad[0], "unfall-dach", 0.5);
         await PlayUntil(() => operations.Incident.Casualty.State == CasualtyState.Rescued);
 
         string[] medics = CrewOf(ready, RescueService.Crew[0].SquadId).ToArray();
@@ -502,6 +507,31 @@ public partial class ScreenshotTour : Node
         await SaveUnit(medics[0], "geraet-trage", 0.8);
         await PlayUntil(() => operations.TaskOf(medics[0])?.CarriesStretcher == true, 0.1);
         await SaveUnit(medics[0], "geraet-transport", 1);
+    }
+
+    /// <summary>Unfall mit mehreren Verletzten: Sichtung, Versorgung und Transport nach Dringlichkeit.</summary>
+    private async Task ShowTriage(Deployment ready)
+    {
+        await Load(ready, "incident.accident-02");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        operations.Incident.Secure();
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { RescueService.Ambulance1.Id, RescueService.Ambulance2.Id }, operations);
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.Triage && task.Phase == CrewTaskPhase.Working), 0.2);
+        LookAtSetup(operations.Incident.PatientPlace, 13);
+        await Play(0.5);
+        await Save("sichtung");
+        await PlayUntil(() => operations.Tasks.Count(task => task.Kind == CrewTaskKind.Treat && task.Phase == CrewTaskPhase.Working) == 2, 0.2);
+        await Play(2);
+        await Save("versorgung");
+        await PlayUntil(() => operations.Incident.Patients.All(patient => patient.IsReadyForTransport), 0.5);
+        commands.Selection.Set(RescueService.Crew.Select(unit => unit.Id));
+        commands.LoadPatient();
+        await PlayUntil(() => operations.Tasks.Any(task => task.CarriesStretcher), 0.2);
+        await Play(0.6);
+        await Save("transport");
     }
 
     private async Task SaveUnit(string unitId, string name, double seconds)

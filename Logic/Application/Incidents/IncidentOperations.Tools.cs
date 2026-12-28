@@ -38,6 +38,7 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.LoadPatient:
                     return Tool.Stretcher;
                 case CrewTaskKind.Treat:
+                case CrewTaskKind.Triage:
                     return task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor) ? Tool.DoctorCase : Tool.EmergencyBag;
                 default:
                     return null;

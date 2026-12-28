@@ -105,6 +105,8 @@ namespace FireCommand.Application
 
         public void Treat() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.Treat);
 
+        public void Triage() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.Triage);
+
         public void LoadPatient() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.LoadPatient);
 
         public void CordonOff() => Order(TakeOverCrewsOf(type => type.IsPolice), unit => unit.IsPolice, Operations.CordonOff);
@@ -211,6 +213,9 @@ namespace FireCommand.Application
         public void Secure() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Secure);
 
         public void FreeTrapped() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeTrapped);
+
+        /// <summary>Sofortrettung: schneller, aber ohne Sicherung und mit Folgen für die Person.</summary>
+        public void FreeAtOnce() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeAtOnce);
 
         public void ToggleHydrant(Hydrant hydrant) => Order(TakeOverUnits(), unit => unit.IsFireService, ToggleAt(Operations, hydrant));
 

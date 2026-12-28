@@ -373,7 +373,9 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.StandBy => "Sicherheitstrupp",
             CrewTaskKind.HelpSquad => "holt den Trupp in Not heraus",
             CrewTaskKind.Secure => "Brandschutz",
-            CrewTaskKind.FreeTrapped => "befreit Person",
+            CrewTaskKind.FreeTrapped when task.Phase == CrewTaskPhase.Working => DescribeRescue(task.Owner),
+            CrewTaskKind.FreeTrapped => "bringt das Rettungsgerät",
+            CrewTaskKind.Triage => "sichtet die Verletzten",
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             CrewTaskKind.CordonOff => "sperrt ab",
@@ -383,6 +385,14 @@ public partial class CommandHud : CanvasLayer
             text += $", {BreathingAir.BarOf(_commands.Center.Roster.AirOf(id)):0} bar";
         return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
     }
+
+    private static string DescribeRescue(IncidentOperations operations) => operations.Incident.TechnicalRescue.Stage switch
+    {
+        _ when operations.WaitsForFireProtection => "wartet auf den Brandschutz",
+        RescueStage.Stabilise => "sichert das Auto",
+        RescueStage.Access => "steigt zur Person",
+        _ => "befreit die Person"
+    };
 
     private static string DescribeInside(StationLife life, string id) => life.ActivityOf(id) switch
     {
@@ -444,6 +454,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.RoofCollapsed => "✖ Das Dach ist eingestürzt",
         IncidentNotice.PatientTreated => "Patient ist versorgt und transportbereit",
         IncidentNotice.DoctorNeeded => "! Ohne Notarzt lässt sich nicht mehr tun",
+        IncidentNotice.TriageDone => "Alle Verletzten sind gesichtet und eingeteilt",
         IncidentNotice.PatientLoaded => "Patient ist an Bord, Fahrt in die Klinik",
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
         IncidentNotice.OnlookersInWay => "! Schaulustige behindern die Arbeit, eine Streife kann absperren",
@@ -453,6 +464,9 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.Mayday => "! MAYDAY, Trupp kommt nicht mehr aus eigener Kraft heraus",
         IncidentNotice.SafetySquadEnters => "Sicherheitstrupp geht zur Rettung vor",
         IncidentNotice.SquadHelped => "Reserveflasche angeschlossen, Trupp wird herausgebracht",
+        IncidentNotice.VehicleStabilised => "Unfallauto ist gesichert und unterbaut",
+        IncidentNotice.PersonReached => "Erstzugang geschafft, die Person wird im Auto betreut",
+        IncidentNotice.FireProtectionMissing => "! Kraftstoff läuft aus, vor dem Schneiden Brandschutz sicherstellen",
         IncidentNotice.SafetySquadReady => "Sicherheitstrupp steht bereit",
         IncidentNotice.SafetySquadMissing => "! Trupp im Gebäude ohne Sicherheitstrupp",
         IncidentNotice.OutsideWaterHeld => "Wasser halt von außen, eigener Trupp im Raum",

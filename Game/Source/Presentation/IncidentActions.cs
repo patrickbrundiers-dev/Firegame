@@ -29,6 +29,7 @@ public static class IncidentActions
                     ("Lage erkunden", commands.Explore),
                     ("Brandschutz sicherstellen", commands.Secure),
                     ("Person befreien (Rettungsgerät)", commands.FreeTrapped),
+                    ("Sofortrettung (Lebensgefahr)", commands.FreeAtOnce),
                     ("Feuer löschen", commands.AttackOutside)
                 },
                 { HasInterior: false } => ForOpenFire(commands),
@@ -107,6 +108,8 @@ public static class IncidentActions
         IncidentOperations operations = commands.Operations;
         if (operations.IsPatientHere)
         {
+            if (operations.NeedsTriage)
+                actions.Add(("Verletzte sichten", commands.Triage));
             actions.Add(("Patient versorgen", commands.Treat));
             actions.Add(("In den Rettungswagen bringen", commands.LoadPatient));
         }

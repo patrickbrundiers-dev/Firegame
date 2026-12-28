@@ -195,6 +195,7 @@ namespace FireCommand.Application.Tests
                 _commands.Selection.Set(squad);
                 _commands.Explore();
                 RunUntil(() => call.Incident.IsExplored, 60);
+                call.Incident.Secure();
                 _commands.FreeTrapped();
                 double start = 0;
                 RunUntil(() =>
@@ -208,6 +209,44 @@ namespace FireCommand.Application.Tests
 
             double engine = Free(StarterFleet.Engine.Id);
             Assert.That(Free(StarterFleet.Engine.Id, StarterFleet.RescueTruck.Id), Is.LessThan(engine * 0.7));
+        }
+
+        [Test]
+        public void SeveralInjured_AreAssessed_ThenTreatedAndTransportedByUrgency()
+        {
+            var scenario = new IncidentScenario
+            {
+                Id = "incident.test-many", Kind = IncidentKind.MedicalEmergency, SiteId = Collapse.SiteId, Place = "Test", InitialIntensity = 0,
+                Injured = new[] { new Injury(false, 0.95), new Injury(true, 0.6), new Injury(false, 0.6) }
+            };
+            Begin(new PlannedCall(1, scenario));
+            Run(2);
+            IncidentOperations call = Center.Reported.Single();
+            Center.Answer(call);
+            string[] ambulances = { RescueService.Ambulance1.Id, RescueService.Ambulance2.Id };
+            Assert.That(DispatchAdvice.For(scenario, Center), Is.SupersetOf(ambulances.Append(RescueService.Doctor.Id)));
+            Assert.That(call.Incident.Patients.All(patient => patient.Category == null), Is.True);
+
+            Center.Dispatch(ambulances.Append(RescueService.Doctor.Id), call);
+            RunUntil(() => !call.NeedsTriage, 200);
+            Patient minor = call.Incident.Patients[0], severe = call.Incident.Patients[1], serious = call.Incident.Patients[2];
+            Assert.That(call.Incident.Patients.Select(patient => patient.Category),
+                Is.EqualTo(new TriageCategory?[] { TriageCategory.Minor, TriageCategory.Immediate, TriageCategory.Delayed }));
+            Assert.That(call.Incident.Patient, Is.SameAs(severe));
+
+            RunUntil(() => serious.Care > 0, 60);
+            Assert.That(call.Tasks.Any(task => task.Kind == CrewTaskKind.Treat && task.Patient == severe), Is.True, "Bei Rot ist schon jemand");
+            RunUntil(() => call.Incident.Patients.All(patient => patient.Care >= 1), 300);
+
+            _commands.Selection.Set(ambulances.SelectMany(Center.MembersOf));
+            _commands.LoadPatient();
+            RunUntil(() => ambulances.All(id => Center.PatientIn(id) != null), 100);
+            Assert.That(call.Incident.Waiting, Is.EqualTo(new[] { minor }), "Rot und Gelb fahren zuerst");
+            Assert.That(call.Incident.Phase, Is.EqualTo(IncidentPhase.Active));
+
+            FollowUntil(() => call.Incident.Phase == IncidentPhase.Closed, 4, 900);
+            Assert.That(call.Incident.Report.PeopleSaved, Is.EqualTo(3));
+            Assert.That(call.Incident.Report.PersonRescued, Is.True);
         }
 
         [Test]

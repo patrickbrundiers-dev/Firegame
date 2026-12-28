@@ -20,6 +20,14 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    public static string NameOf(TriageCategory? category) => category switch
+    {
+        TriageCategory.Immediate => "Rot",
+        TriageCategory.Delayed => "Gelb",
+        TriageCategory.Minor => "Grün",
+        _ => "Verletzte Person"
+    };
+
     public static string NameOf(Tool tool) => tool switch
     {
         Tool.EntryTools => "Axt und Brechwerkzeug",

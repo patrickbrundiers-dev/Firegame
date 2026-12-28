@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
@@ -40,6 +41,8 @@ namespace FireCommand.Application.Incidents
         FreeTrapped,
         /// <summary>Patienten versorgen.</summary>
         Treat,
+        /// <summary>Alle Verletzten sichten und nach Dringlichkeit einteilen.</summary>
+        Triage,
         /// <summary>Patienten in den Rettungswagen bringen.</summary>
         LoadPatient,
         /// <summary>Die Polizei hält Schaulustige zurück und sperrt ab.</summary>
@@ -130,6 +133,9 @@ namespace FireCommand.Application.Incidents
         public string SupplierId { get; }
 
         public Hydrant Hydrant { get; }
+
+        /// <summary>Person, die der Trupp versorgt oder trägt, sonst null.</summary>
+        public Patient Patient { get; internal set; }
 
         public CrewTaskPhase Phase { get; internal set; }
 

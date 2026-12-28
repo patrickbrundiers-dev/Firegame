@@ -104,7 +104,7 @@ namespace FireCommand.Application.Dispatch
                 };
                 operations.Notified += (notice, id) => Notified?.Invoke(operations, notice, id);
                 operations.Closed += () => OnClosed(operations);
-                operations.PatientLoaded += vehicleId => OnPatientLoaded(operations, vehicleId);
+                operations.PatientLoaded += OnPatientLoaded;
                 if (!call.ViaControlCenter)
                     _answered.Add(operations);
                 HasCalls |= call.ViaControlCenter;
@@ -351,7 +351,6 @@ namespace FireCommand.Application.Dispatch
 
         private void CareForPatient(string vehicleId, IncidentOperations operations)
         {
-            Patient patient = operations.Incident.Patient;
             if (!operations.IsPatientHere)
                 return;
 
@@ -361,11 +360,14 @@ namespace FireCommand.Application.Dispatch
                 return;
             }
 
-            if (patient.IsReadyForTransport && !(patient.NeedsDoctor && HasDoctor(vehicleId)))
+            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
+            if (idle.Count == 0)
                 return;
 
-            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
-            if (idle.Count > 0)
+            // Der erste Trupp sichtet alle, bevor die Behandlung beginnt.
+            if (operations.NeedsTriage && !operations.Tasks.Any(task => task.Kind == CrewTaskKind.Triage))
+                operations.Triage(idle);
+            else if (!operations.NeedsTriage && operations.PatientToTreat(idle) != null)
                 operations.Treat(idle);
         }
 
@@ -434,8 +436,6 @@ namespace FireCommand.Application.Dispatch
             return operations != null && _traffic.Vehicles.Any(vehicle => vehicle.Type.CarriesAirSupply && AssignmentOf(vehicle.Id) == operations
                 && !_traffic.IsMoving(vehicle.Id) && _traffic.PoseOf(vehicle.Id).Position.DistanceTo(operations.Incident.Entrance) < AirSupplyRadius);
         }
-
-        private bool HasDoctor(string vehicleId) => MembersOf(vehicleId).Any(id => Roster[id].Role == CrewRole.Doctor);
 
         private void Return(string id, Assignment assignment)
         {
@@ -533,9 +533,9 @@ namespace FireCommand.Application.Dispatch
                 Focus(next);
         }
 
-        private void OnPatientLoaded(IncidentOperations operations, string vehicleId)
+        private void OnPatientLoaded(string vehicleId, Patient patient)
         {
-            _aboard.Add(vehicleId, operations.Incident.Patient);
+            _aboard.Add(vehicleId, patient);
             _used.Add(vehicleId);
             _assignments[vehicleId].Begin(VehicleMission.Returning, null);
         }
