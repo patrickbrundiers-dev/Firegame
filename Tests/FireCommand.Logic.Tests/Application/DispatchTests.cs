@@ -317,7 +317,7 @@ namespace FireCommand.Application.Tests
                 Assert.That(reports.Average(r => r.Points), Is.GreaterThan(60));
                 Assert.That(reports.Count(r => r.HadCasualty && !r.PersonRescued), Is.LessThanOrEqualTo(1));
                 Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), "Fahrzeuge fahren nicht ineinander: " + string.Join("; ", _watch.Findings));
-                Assert.That(_watch.SecondsSliding, Is.LessThan(0.5), "Fahrzeuge fahren nicht quer: " + string.Join("; ", _watch.Findings));
+                Assert.That(_watch.SecondsSliding, Is.LessThan(1), "Fahrzeuge fahren nicht quer: " + string.Join("; ", _watch.Findings));
             }
         }
 

@@ -73,7 +73,7 @@ namespace FireCommand.Application.Incidents
             if (pump == null)
                 return StepToIncident(commands);
             if (operations.CompleteAttack != null)
-                return GuideStep.WaitForCrews;
+                return incident.Fire.IsBurning && HasCrewWaitingInEngine(commands) ? GuideStep.StartFireAttack : GuideStep.WaitForCrews;
             if (operations.NeedsDistributor && incident.Fire.IsBurning
                 && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside)
                 && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
@@ -84,6 +84,12 @@ namespace FireCommand.Application.Incidents
                 return StepAtIncident(commands);
             return IsRunning(operations, CrewTaskKind.Explore) ? GuideStep.WaitForCrews : GuideStep.Explore;
         }
+
+        /// <summary>Ein später eingetroffenes Löschfahrzeug steht da, seine Mannschaft sitzt aber noch darin.</summary>
+        private static bool HasCrewWaitingInEngine(TacticalCommands commands) =>
+            commands.Center.HasCalls && commands.Center.VehiclesAt(commands.Operations).Any(vehicle => vehicle.Type.TankLiters > 0
+                && (commands.Center.MissionOf(vehicle.Id) is VehicleMission.OnScene or VehicleMission.None)
+                && !commands.Traffic.IsMoving(vehicle.Id) && commands.Crew.CrewOf(vehicle.Id).Count > 0);
 
         private static GuideStep StepToIncident(TacticalCommands commands)
         {
