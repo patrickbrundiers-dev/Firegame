@@ -142,7 +142,8 @@ public partial class IncidentView : Node3D
 
     /// <summary>Lichtmast der Feuerwehr über der Einsatzstelle.</summary>
     public void ShowFloodlight(bool isDark) => _floodlight.Visible = isDark && Incident.Phase == IncidentPhase.Active
-        && _commands.Center.VehiclesAt(_operations).Any(vehicle => vehicle.Type.IsFireService && _commands.Center.MissionOf(vehicle.Id) == VehicleMission.OnScene);
+        && _commands.Center.VehiclesAt(_operations).Any(vehicle => vehicle.Type.IsFireService
+            && !_commands.Traffic.IsMoving(vehicle.Id) && IncidentGuide.IsAtIncident(_commands, vehicle, _operations));
 
     private void AddFloodlight()
     {

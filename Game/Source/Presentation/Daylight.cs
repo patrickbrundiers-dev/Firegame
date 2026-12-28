@@ -64,7 +64,7 @@ public partial class Daylight : Node3D
         Color gray = Overcast * Mathf.Lerp(0.10f, 1, brightness);
         _sun.RotationDegrees = new Vector3(state.Pitch, state.Yaw, 0);
         _sun.LightColor = state.Sun.Lerp(new Color(0.86f, 0.90f, 0.96f), clouds * 0.7f);
-        _sun.LightEnergy = state.SunEnergy * (1 - 0.82f * clouds);
+        _sun.LightEnergy = state.SunEnergy * (1 - Mathf.Lerp(0.3f, 0.82f, brightness) * clouds);
         _sky.SkyTopColor = state.Top.Lerp(gray * 0.8f, clouds * 0.9f);
         _sky.SkyHorizonColor = state.Horizon.Lerp(gray, clouds * 0.9f);
         _sky.GroundBottomColor = new Color(0.16f, 0.17f, 0.14f) * Mathf.Lerp(0.12f, 1, brightness);

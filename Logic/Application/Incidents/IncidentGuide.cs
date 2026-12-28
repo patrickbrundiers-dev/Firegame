@@ -169,8 +169,9 @@ namespace FireCommand.Application.Incidents
             !IsUnderway(commands, vehicle)
             && commands.Crew.CrewOf(vehicle.Id).Any(id => commands.Center.Roster[id].IsFireService);
 
-        public static bool IsAtIncident(TacticalCommands commands, Vehicle vehicle) =>
-            commands.Traffic.PoseOf(vehicle.Id).Position.DistanceTo(commands.Operations.Incident.Entrance) < SiteRadius;
+        /// <param name="operations">Einsatz, um den es geht. Fehlt er, zählt der gerade geführte.</param>
+        public static bool IsAtIncident(TacticalCommands commands, Vehicle vehicle, IncidentOperations operations = null) =>
+            commands.Traffic.PoseOf(vehicle.Id).Position.DistanceTo((operations ?? commands.Operations).Incident.Entrance) < SiteRadius;
 
         private static GuideStep StepForPatient(TacticalCommands commands, IncidentOperations operations, List<Vehicle> sent)
         {
