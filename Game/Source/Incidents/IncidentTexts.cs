@@ -63,6 +63,7 @@ public static class IncidentTexts
         GuideStep.SecureFuel => "Kraftstoff läuft aus. Einen Trupp den Brandschutz sicherstellen lassen.",
         GuideStep.FreeTrapped => "Einen Trupp aus zwei Kräften die Person befreien lassen.",
         GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen. Wer noch klettern kann, kommt auch über Steckleiter oder Drehleiter heraus.",
+        GuideStep.RescueByWindow => "Die Person kann noch klettern. Einen oder besser zwei freie Trupps auswählen und „Person über Steckleiter retten“ wählen. Danach den Löschangriff aufbauen.",
         GuideStep.ConnectHydrant => "Das Wasser im Tank geht zur Neige. Einen Trupp mit Rechtsklick auf einen Hydranten schicken.",
         GuideStep.StartFireAttack => "Fahrzeuge am Einsatzort auswählen und unten „Löschangriff aufbauen“ wählen. Die Trupps sitzen ab und erledigen den Rest. Schneller am Feuer ist ein einzelner Trupp mit „Schnellangriff“.",
         GuideStep.ExtinguishFire => scenario.HasInterior

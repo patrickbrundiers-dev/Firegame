@@ -26,6 +26,8 @@ namespace FireCommand.Application.Incidents
         SecureFuel,
         FreeTrapped,
         RescuePerson,
+        /// <summary>Die Person kann selbst auf eine tragbare Leiter steigen.</summary>
+        RescueByWindow,
         ConnectHydrant,
         /// <summary>Alle Trupps den Löschangriff aufbauen lassen.</summary>
         StartFireAttack,
@@ -74,8 +76,10 @@ namespace FireCommand.Application.Incidents
                 return StepToIncident(commands);
             if (operations.CompleteAttack != null)
                 return incident.Fire.IsBurning && HasCrewWaitingInEngine(commands) ? GuideStep.StartFireAttack : GuideStep.WaitForCrews;
+            if (SituationReport.Of(operations)?.Advice is TacticalAdvice.RescueByLadder or TacticalAdvice.RescueByCushion && FreeSquads(commands).Any())
+                return GuideStep.RescueByWindow;
             if (operations.NeedsDistributor && incident.Fire.IsBurning
-                && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside)
+                && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield)
                 && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
                 return GuideStep.StartFireAttack;
             if (operations.Tasks.Count == 0 && commands.Crew.CrewOf(pump).Count > 0)
@@ -128,7 +132,7 @@ namespace FireCommand.Application.Incidents
             IncidentOperations operations = commands.Operations;
             Incident incident = operations.Incident;
             Casualty person = incident.Casualty;
-            bool attacking = IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside);
+            bool attacking = IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield);
 
             if (incident.HasFuelLeak && !IsRunning(operations, CrewTaskKind.Secure))
                 return GuideStep.SecureFuel;
@@ -139,7 +143,8 @@ namespace FireCommand.Application.Incidents
                 if (!IsRunning(operations, CrewTaskKind.FreeTrapped))
                     return GuideStep.FreeTrapped;
             }
-            else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !IsRunning(operations, CrewTaskKind.RescueInside))
+            else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !operations.IsDefensive
+                && !operations.IsWindowRescueRunning && !IsRunning(operations, CrewTaskKind.RescueInside))
             {
                 return GuideStep.RescuePerson;
             }

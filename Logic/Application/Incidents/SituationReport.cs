@@ -117,7 +117,7 @@ namespace FireCommand.Application.Incidents
         private static TacticalAdvice AdviceFor(IncidentOperations operations, TacticalStance stance, IReadOnlyList<DangerAhead> dangers)
         {
             Incident incident = operations.Incident;
-            if (stance == TacticalStance.Withdraw && operations.Tasks.Any(task => task.WorksInside))
+            if (stance == TacticalStance.Withdraw && operations.Tasks.Any(task => task.LeadsInside))
                 return TacticalAdvice.Retreat;
 
             bool isRescuing = operations.IsWindowRescueRunning || operations.RescueLadder != null

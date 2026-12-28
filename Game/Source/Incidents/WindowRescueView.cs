@@ -220,8 +220,8 @@ public partial class WindowRescueView : Node3D
         }
 
         cushion.Box(CityMaterials.CraneYellow, new Vector3(0, CushionHeight / 2, 0), new Vector3(edge * 2, CushionHeight - 0.35f, edge * 2));
-        cushion.Box(CityMaterials.White, new Vector3(0, top + 0.03f, 0), new Vector3(edge * 1.5f, 0.02f, 0.28f));
-        cushion.Box(CityMaterials.White, new Vector3(0, top + 0.035f, 0), new Vector3(0.28f, 0.02f, edge * 1.5f));
+        cushion.Box(CityMaterials.White, new Vector3(0, CushionHeight - 0.17f, 0), new Vector3(edge * 1.5f, 0.02f, 0.28f));
+        cushion.Box(CityMaterials.White, new Vector3(0, CushionHeight - 0.165f, 0), new Vector3(0.28f, 0.02f, edge * 1.5f));
         return cushion.Build("Polster");
     }
 

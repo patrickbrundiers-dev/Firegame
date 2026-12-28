@@ -24,13 +24,27 @@ public partial class RoomLook : Node3D
 {
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
+    private static readonly ShaderValue CharredValue = new("verkohlt");
+    private static readonly ShaderValue BurningValue = new("brennt");
+    private static readonly ShaderValue EmbersValue = new("glut");
+    private static readonly ShaderValue SootValue = new("russ");
+    private static readonly ShaderValue SootLineValue = new("russgrenze");
+    private static readonly ShaderValue SmokeValue = new("rauch");
+    private static readonly ShaderValue SmokeBaseValue = new("rauchgrenze");
+    private static readonly ShaderValue WetValue = new("nass");
+    private static readonly ShaderValue DensityValue = new("dichte");
+    private static readonly ShaderValue SteamValue = new("dampf");
+    private static readonly ShaderValue FlamesValue = new("flammen");
+    private static readonly ShaderValue GlowValue = new("schein");
+
     private const float LayerTop = 2.45f;
     private const float SecondsToWet = 5;
     private const float SecondsToShowSmoke = 1.5f;
 
     private readonly Dictionary<(Color, RoomPattern, int), ShaderMaterial> _paints = new();
+    private readonly List<(ShaderMaterial Material, int Seat, Dictionary<ShaderValue, float> Last)> _surfaces = new();
     private readonly List<(CpuParticles3D Particles, int Seat, float From)> _flames = new();
-    private readonly List<(MeshInstance3D Node, ShaderMaterial Material, float Share)> _layers = new();
+    private readonly List<(MeshInstance3D Node, ShaderMaterial Material, float Share, Dictionary<ShaderValue, float> Last)> _layers = new();
     private readonly List<(OmniLight3D Light, int Seat)> _lights = new();
     private readonly Label3D _label = ParticleFactory.CreateLabel(string.Empty, new Color(1f, 0.72f, 0.42f));
     private Vector3 _hearth;
@@ -38,6 +52,8 @@ public partial class RoomLook : Node3D
     private float _soot;
     private float _wet;
     private float _base = LayerTop;
+    private string _shownLabel;
+    private bool _knowsHearth;
 
     public FireCell Cell { get; private init; }
 
@@ -63,6 +79,7 @@ public partial class RoomLook : Node3D
         material.SetShaderParameter("muster", (int)pattern);
         material.SetShaderParameter("rauheit", roughness);
         _paints.Add((color, pattern, seat), material);
+        _surfaces.Add((material, seat, new Dictionary<ShaderValue, float>()));
         return material;
     }
 
@@ -101,7 +118,7 @@ public partial class RoomLook : Node3D
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false
             };
             AddChild(node);
-            _layers.Add((node, material, (i + 0.5f) / count));
+            _layers.Add((node, material, (i + 0.5f) / count, new Dictionary<ShaderValue, float>()));
         }
     }
 
@@ -145,19 +162,19 @@ public partial class RoomLook : Node3D
     private void ShowSurfaces(float filling)
     {
         var embers = (float)Cell.Embers;
-        foreach (((Color _, RoomPattern _, int index), ShaderMaterial material) in _paints)
+        foreach ((ShaderMaterial material, int index, Dictionary<ShaderValue, float> last) in _surfaces)
         {
             FireSeat seat = index < 0 ? null : Cell.Seats[index];
             // Boden und Wände verkohlen erst, wenn der ganze Raum lange gebrannt hat.
             float charred = seat != null ? (float)seat.Char : Mathf.Clamp((float)(0.75 - Cell.Fuel) * 1.4f, 0, 0.8f);
-            material.SetShaderParameter("verkohlt", charred);
-            material.SetShaderParameter("brennt", seat != null ? (float)seat.Burn : 0);
-            material.SetShaderParameter("glut", seat != null ? embers * Mathf.Min(1, charred * 1.5f) : 0);
-            material.SetShaderParameter("russ", _soot);
-            material.SetShaderParameter("russgrenze", _sootLine);
-            material.SetShaderParameter("rauch", filling);
-            material.SetShaderParameter("rauchgrenze", _base);
-            material.SetShaderParameter("nass", index < 0 ? _wet * 0.75f : (float)seat.Wetness);
+            CharredValue.Set(material, last, charred);
+            BurningValue.Set(material, last, seat != null ? (float)seat.Burn : 0);
+            EmbersValue.Set(material, last, seat != null ? embers * Mathf.Min(1, charred * 1.5f) : 0);
+            SootValue.Set(material, last, _soot);
+            SootLineValue.Set(material, last, _sootLine);
+            SmokeValue.Set(material, last, filling);
+            SmokeBaseValue.Set(material, last, _base);
+            WetValue.Set(material, last, index < 0 ? _wet * 0.75f : (float)seat.Wetness);
         }
     }
 
@@ -174,21 +191,28 @@ public partial class RoomLook : Node3D
 
     private void ShowSmoke(float filling, float seconds)
     {
+        if (!_knowsHearth)
+        {
+            // Erst im Szenenbaum steht fest, wo der Raum in der Welt liegt.
+            _knowsHearth = true;
+            Vector3 world = ToGlobal(_hearth);
+            foreach ((MeshInstance3D _, ShaderMaterial layer, float _, Dictionary<ShaderValue, float> _) in _layers)
+                layer.SetShaderParameter("herd", new Vector2(world.X, world.Z));
+        }
+
         // Heiße Rauchgase brennen unter der Decke mit, beim Durchzünden schlagartig.
         float flames = Cell.IsFlashing ? 1 : Cell.State != FireCellState.Burning ? 0 : Mathf.Clamp(((float)Cell.Temperature - 480) / 450, 0, 0.75f);
         float glow = (float)Cell.Intensity * (0.8f + 0.2f * Mathf.Sin(seconds * 13));
         // Von oben gesehen liegt der Rauch über allem. Er bleibt so licht, dass Trupp und Feuer zu erkennen sind.
         float density = Mathf.Clamp(filling * 1.3f, 0, 1) * 0.17f + (float)Cell.Steam * 0.05f;
-        foreach ((MeshInstance3D node, ShaderMaterial material, float share) in _layers)
+        foreach ((MeshInstance3D node, ShaderMaterial material, float share, Dictionary<ShaderValue, float> last) in _layers)
         {
             node.Visible = filling > 0.04f || Cell.Steam > 0.03;
             node.Position = node.Position with { Y = Mathf.Lerp(_base, LayerTop, share) };
-            material.SetShaderParameter("dichte", density);
-            material.SetShaderParameter("dampf", (float)Cell.Steam);
-            material.SetShaderParameter("flammen", share > 0.3f ? flames : 0);
-            material.SetShaderParameter("schein", glow);
-            Vector3 world = ToGlobal(_hearth);
-            material.SetShaderParameter("herd", new Vector2(world.X, world.Z));
+            DensityValue.Set(material, last, density);
+            SteamValue.Set(material, last, (float)Cell.Steam);
+            FlamesValue.Set(material, last, share > 0.3f ? flames : 0);
+            GlowValue.Set(material, last, glow);
         }
     }
 
@@ -213,6 +237,8 @@ public partial class RoomLook : Node3D
         string state = Cell.IsFlashing ? "\nRauchgase zünden durch"
             : Cell.HasFlashedOver ? "\nRaum hat durchgezündet"
             : burning && Cell.IsStarvedOfAir ? "\nDem Feuer fehlt Luft" : string.Empty;
-        _label.Text = string.Create(German, $"{Cell.Temperature:0} °C unter der Decke\nRauch ab {Cell.SmokeBase:0.0} m, Sicht {Cell.Sight:0} m{state}");
+        string text = string.Create(German, $"{Cell.Temperature:0} °C unter der Decke\nRauch ab {Cell.SmokeBase:0.0} m, Sicht {Cell.Sight:0} m{state}");
+        if (text != _shownLabel)
+            _label.Text = _shownLabel = text;
     }
 }

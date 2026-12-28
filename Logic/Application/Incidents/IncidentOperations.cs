@@ -122,9 +122,17 @@ namespace FireCommand.Application.Incidents
         private const double AirToMopUp = 0.35;
         private const double HeatLimit = 0.85;
 
-        /// <summary>Kühler Rauch zündet nicht mehr durch, ab hier geht der Trupp weiter vor.</summary>
-        private const double SafeSmokeTemperature = 280;
-        private const double MaxSecondsAtDoor = 6;
+        /// <summary>Kühler Rauch zündet nicht mehr durch, erst darunter geht ein Trupp von der Tür in den Raum.</summary>
+        public const double SafeSmokeTemperature = 280;
+
+        /// <summary>Wird es drinnen wieder so heiß, geht der Trupp an die Tür zurück.</summary>
+        public const double SmokeTooHotToStay = 450;
+
+        /// <summary>So lange versucht es der Trupp allein mit Sprühstößen, danach löscht er von der Tür aus.</summary>
+        private const double SecondsOfPulses = 3;
+
+        /// <summary>Von der Tür aus trifft der Strahl nicht jede Brandstelle voll.</summary>
+        private const double EffectFromDoor = 0.85;
 
         /// <summary>Anteil der Zeit, in der das Rohr bei kurzen Sprühstößen offen ist.</summary>
         private const double ShareOfPulse = 0.35;
@@ -835,7 +843,7 @@ namespace FireCommand.Application.Incidents
             }
             else if (failed || orders.All(order => order.Status == OrderStatus.Completed))
             {
-                if (task.WorksInside)
+                if (task.LeadsInside)
                     StepInside(task);
                 else
                     StartWorking(task);
@@ -883,6 +891,7 @@ namespace FireCommand.Application.Incidents
             if (task.IsInside)
                 Incident.Fire.OpenDoor(task.Cell);
             task.SecondsAtDoor = 0;
+            task.IsAtDoor = task.IsInside;
             switch (task.Kind)
             {
                 case CrewTaskKind.Explore:
@@ -1190,21 +1199,53 @@ namespace FireCommand.Application.Incidents
             task.HoldsWater = true;
         }
 
+        /// <summary>
+        /// Niemand geht in einen Raum, in dem der Rauch noch zünden kann. Der Trupp bleibt an der Tür und kühlt mit
+        /// Sprühstößen. Reicht das nicht, löscht er von dort, bis der Raum zu betreten ist.
+        /// </summary>
+        /// <returns>true, solange der Trupp an der Tür zu tun hat oder umkehrt.</returns>
+        private bool HoldAtDoor(CrewTask task, double seconds)
+        {
+            FireCell cell = task.Cell;
+            if (!task.IsAtDoor && (cell.Temperature > SmokeTooHotToStay || cell.IsFlashing))
+            {
+                task.IsAtDoor = true;
+                task.SecondsAtDoor = 0;
+            }
+
+            if (task.IsAtDoor && cell.Temperature <= SafeSmokeTemperature && !cell.IsFlashing)
+                task.IsAtDoor = false;
+            if (!task.IsAtDoor)
+                return false;
+
+            bool burns = cell.State == FireCellState.Burning;
+            if (task.UsesNozzle)
+            {
+                if (burns && task.SecondsAtDoor >= SecondsOfPulses)
+                    Spray(task, seconds, EffectFromDoor);
+                else
+                    Spray(task, seconds, 1, NozzleUse.SmokeCooling);
+            }
+            else if (burns)
+            {
+                // Ohne Rohr ist gegen das Feuer nichts auszurichten.
+                Incident.EmergencyRetreats++;
+                StartLeaving(task);
+                Notify(IncidentNotice.RetreatHeat, task.SquadId);
+            }
+
+            task.SecondsAtDoor += seconds;
+            return true;
+        }
+
         private void AttackFromInside(CrewTask task, double seconds)
         {
+            if (HoldAtDoor(task, seconds))
+                return;
+
             if (task.Cell.State == FireCellState.Burning && task.UsesNozzle)
             {
-                if (task.SecondsAtDoor < MaxSecondsAtDoor && task.Cell.Temperature > SafeSmokeTemperature && Incident.Fire.Floors > 1)
-                {
-                    task.SecondsAtDoor += seconds;
-                    Spray(task, seconds, 1, NozzleUse.SmokeCooling);
-                }
-                else
-                {
-                    task.SecondsAtDoor = MaxSecondsAtDoor;
-                    Spray(task, seconds, 1);
-                }
-
+                Spray(task, seconds, 1);
                 return;
             }
 
@@ -1243,6 +1284,8 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
+            if (HoldAtDoor(task, seconds))
+                return;
             if (task.UsesNozzle && task.Cell.State == FireCellState.Burning)
                 Spray(task, seconds, 1);
             if (!Countdown(task, seconds))
@@ -1378,7 +1421,7 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Solange jemand hineingehen könnte oder drinnen ist, steht der Sicherheitstrupp bereit.</summary>
         internal bool IsSafetySquadNeeded => !Incident.Fire.HasCollapsed
-            && (_tasks.Any(task => task.IsInside || task.WorksInside) || (Incident.Fire.IsBurning && !Incident.IsUnsafe && !IsDefensive));
+            && (_tasks.Any(task => task.IsInside || task.LeadsInside) || (Incident.Fire.IsBurning && !Incident.IsUnsafe && !IsDefensive));
 
         private FireCell HottestCell() => BurningCells().OrderByDescending(cell => cell.Intensity).FirstOrDefault()
             ?? (MustCoolFromOutside ? Incident.Fire.Cells.OrderByDescending(cell => cell.Embers).First() : null);

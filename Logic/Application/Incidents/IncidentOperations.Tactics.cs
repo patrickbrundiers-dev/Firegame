@@ -57,7 +57,7 @@ namespace FireCommand.Application.Incidents
                 return;
 
             IsDefensive = true;
-            foreach (CrewTask task in _tasks.Where(task => task.WorksInside).ToList())
+            foreach (CrewTask task in _tasks.Where(task => task.LeadsInside).ToList())
             {
                 if (task.IsInside)
                 {

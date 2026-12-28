@@ -345,6 +345,7 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
             CrewTaskKind.LayMainLine => "legt Leitung zum Verteiler",
             CrewTaskKind.LayAttackLines => "legt Schläuche für die Rohre",
+            _ when task.IsHeldAtDoor => $"an der Tür, drinnen {task.Cell.Temperature:0} °C",
             CrewTaskKind.AttackOutside when task.HoldsWater => "wartet, eigener Trupp im Raum",
             CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside when task.IsQuick && !task.IsMoppingUp => "Schnellangriff",
             CrewTaskKind.AttackOutside => "Außenangriff",

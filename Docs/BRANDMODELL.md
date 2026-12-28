@@ -15,12 +15,14 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 | Unverbrannte Rauchgase | Sammeln sich, solange Luft fehlt. Öffnet sich die Tür oder ein Fenster, bevor sie gekühlt sind, zünden sie durch. |
 | Rauchgrenze und Sicht | Folgen aus der Füllung mit Rauch und Dampf. |
 | Löschen | Rund 100 Liter müssen den Vollbrand einer Einheit erreichen. Das entspricht 2,6 MJ je Liter bei knapp der Hälfte Wirkung. Nasses Material entzündet sich erst wieder, wenn es getrocknet ist. |
+| Nasse Nachbarn | Unversehrtes, das von außen gekühlt wird, fängt bis zu zehnmal langsamer Feuer. 25 Liter durchnässen eine Einheit, nach rund einer Minute ist sie wieder trocken. |
+| Lüfter | Zieht den Rauch mit offenem Fenster fast dreimal so schnell ab wie ohne. Einem offenen Feuer gibt er Luft. |
 | Rauchkühlung | Kurze Sprühstöße senken die Temperatur und nehmen den Rauchgasen die Zündfähigkeit, löschen aber nichts. |
 | Strahlrohr | 235 Liter je Minute, im Schnellangriff 150. |
 
 ## So arbeitet der Trupp
 
-An der Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch, bis er unter 280 °C liegt, höchstens sechs Sekunden lang. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
+In der offenen Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch. Reichen drei Sekunden nicht, richtet er den Strahl von der Tür aus auf das Feuer, das mit 85 % Wirkung getroffen wird. Hinein geht er erst, wenn der Rauch unter 280 °C liegt und nichts mehr durchzündet. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Steigt die Temperatur drinnen über 450 °C, geht er an die Tür zurück. Ohne Rohr kehrt ein Trupp vor einem heißen Brandraum um. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
 
 ## Bewusst vereinfacht
 

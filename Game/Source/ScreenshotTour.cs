@@ -276,11 +276,14 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.RescueInside && task.Phase == CrewTaskPhase.Working), step: 0.25);
         await Play(1.5);
         await Save("innen-person");
-        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        LookAtSetup(new MapPoint(entrance.X - 4, entrance.Z + 9.5), 13);
         await PlayUntil(() => operations.Tasks.Any(task => task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
         await Play(1.9);
         await Save("innen-rauchkuehlung");
-        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying && !task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
+        await Play(4);
+        await Save("innen-tuer");
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying && !task.IsAtDoor) || !operations.Incident.Fire.IsBurning, step: 0.25);
         await Play(3);
         await Save("innenangriff-nah");
         LookAtSetup(new MapPoint(entrance.X - 5, entrance.Z + 6), 24);
@@ -348,12 +351,12 @@ public partial class ScreenshotTour : Node
             commands.OrderRetreat();
             await Play(2.5);
             _district.StrategyCamera.Rotate(-50);
-            LookAtSetup(new MapPoint(operations.Incident.Entrance.X - 4, operations.Incident.Entrance.Z), 28);
+            LookAtSetup(new MapPoint(operations.Incident.Entrance.X - 8, operations.Incident.Entrance.Z - 1), 34);
             await Save("rueckzug");
             commands.Selection.Set(CrewOf(starter, "squad.water").Concat(CrewOf(starter, "squad.attack")));
             commands.Shield();
             await PlayUntil(() => operations.Tasks.Any(crew => crew.Kind == CrewTaskKind.Shield && crew.IsSpraying) || !operations.Incident.Fire.IsBurning, step: 0.25);
-            await Play(2);
+            await Play(5);
             await Save("riegelstellung");
         }
     }

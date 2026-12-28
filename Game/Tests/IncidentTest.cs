@@ -82,7 +82,8 @@ public partial class IncidentTest : SceneTest
         Check(Scene.Units["unit.01"].Visible, "Der Trupp steht wieder vor dem Haus");
 
         Check(await Until(() => Operations.Tasks.Any(task => task.IsSpraying) || !Incident.Fire.IsBurning), "Der Löschangriff gibt Wasser ab");
-        Check(await Until(() => Operations.Fan != null), "Danach steht der Lüfter vor dem Eingang");
+        // Vorher kühlt der Trupp von der Tür aus und öffnet ein Fenster für den Rauch.
+        Check(await Until(() => Operations.Fan != null, maxSeconds: 120), "Danach steht der Lüfter vor dem Eingang");
         await Frames(2);
         Check(Scene.FindChildren("Luefter", "", true, false).OfType<Node3D>().Any(fan => fan.Visible), "Der Lüfter ist zu sehen");
     }
