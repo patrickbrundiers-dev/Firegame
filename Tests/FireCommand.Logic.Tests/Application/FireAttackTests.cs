@@ -59,6 +59,37 @@ namespace FireCommand.Application.Tests
             Assert.That(place.DistanceTo(Incident.Entrance), Is.InRange(2, 12));
         }
 
+        [Test]
+        public void HotRoom_IsFoughtFromTheDoor_UntilTheSmokeIsCool()
+        {
+            Run(40);
+            StartWith(Everyone);
+            bool wasHeld = false;
+            var advanced = new HashSet<CrewTask>();
+            RunUntil(() =>
+            {
+                foreach (CrewTask task in Operations.Tasks.Where(task => task.IsInside && task.Phase == CrewTaskPhase.Working))
+                {
+                    if (task.IsAtDoor)
+                    {
+                        wasHeld |= task.IsSpraying && task.Cell.Temperature > 500;
+                        advanced.Remove(task);
+                    }
+                    else if (advanced.Add(task))
+                    {
+                        Assert.That(task.Cell.Temperature, Is.LessThanOrEqualTo(IncidentOperations.SafeSmokeTemperature));
+                    }
+                    else
+                    {
+                        Assert.That(task.Cell.Temperature, Is.LessThanOrEqualTo(IncidentOperations.SmokeTooHotToStay + 20));
+                    }
+                }
+
+                return Incident.Phase == IncidentPhase.Closed;
+            }, 900);
+            Assert.That(wasHeld, Is.True);
+        }
+
         [TestCase(1)]
         [TestCase(2)]
         public void FewerSquads_DoAllJobsOneAfterAnother(int squads)

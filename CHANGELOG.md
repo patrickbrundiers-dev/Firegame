@@ -1,5 +1,14 @@
 # Changelog
 
+## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
+- Kein Trupp geht mehr in einen Raum, dessen Rauch heißer als 280 °C ist. Er bleibt in der offenen Tür, kühlt mit Sprühstößen und löscht von dort, bis der Raum zu betreten ist. Wird es drinnen wieder heißer als 450 °C, geht er an die Tür zurück. Das gilt jetzt auch in Hallen und bei der Rettung mit Rohr.
+- Die Liste der Einsatzkräfte zeigt, wer an der Tür wartet und wie heiß es drinnen ist.
+- Trupps bewegen sich im Haus gleichmäßig, gehen Ecken rund und nehmen den Weg durch Türen. Vorher sprangen sie zehnmal je Sekunde ein Stück weiter.
+- Das Spiel stockt im Innenangriff nicht mehr alle paar Sekunden. Ursache waren Tausende kurzlebiger Namen je Bild, deren Aufräumen jedes Mal 0,1 bis 0,3 Sekunden dauerte.
+- Keine Wohnung sieht mehr aus wie die andere: Zimmerfolge, Wände, Möbel, Böden, Farben und Kleinteile ergeben sich aus Haus, Geschoss und Lage und bleiben für jede Wohnung immer gleich. Es gibt Wohn-, Schlaf-, Kinder- und Arbeitszimmer, Küchen und Bäder mit zusammen 35 Möbelarten.
+- Möbel stehen nie ineinander, vor der Tür oder im Weg, den der Trupp zum Feuer nimmt.
+- Geschosse und Wasserstrahlen entstehen schon, während der Trupp zum Haus läuft.
+
 ## Brand und Löschen im Raum 1.6.0-rc1 (zur Abnahme)
 - Jeder Raum rechnet Brandleistung, Rauchtemperatur, Rauchgrenze, Sicht und Luft. Ab 600 °C zündet er durch, Scheiben platzen durch Hitze oder Wasser von außen.
 - Fehlt dem Feuer Luft, sammeln sich unverbrannte Rauchgase. Wird die Tür geöffnet, bevor sie gekühlt sind, zünden sie durch.

@@ -8,6 +8,7 @@ namespace FireCommand.Game.Units;
 public partial class FigureModel : Node3D
 {
     private const string Folder = "res://Assets/Figuren/";
+    private static readonly StringName LowerEdge = "unterkante";
     private const float BlendPerSecond = 9f;
     private const float WalkSpeed = 1.4f;
     private const float RunSpeed = 4f;
@@ -102,7 +103,7 @@ public partial class FigureModel : Node3D
     }
 
     /// <summary>Verdeckt eine Zivilperson unterhalb einer Höhe in der Welt, etwa hinter der Brüstung eines Fensters.</summary>
-    public void HideBelow(float? height) => _person.SetShaderParameter("unterkante", height ?? -1000f);
+    public void HideBelow(float? height) => _person.SetShaderParameter(LowerEdge, height ?? -1000f);
 
     /// <param name="metersPerSecond">Tatsächliche Geschwindigkeit, damit die Schritte zum Weg passen.</param>
     public void Animate(FigureActivity activity, float metersPerSecond, float delta)

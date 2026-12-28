@@ -7,7 +7,7 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 | Größe | Rechnung im Spiel |
 |---|---|
 | Brandleistung | Wächst quadratisch mit der Zeit (0,19 kW/s², sehr schnelle Entwicklung durch Polstermöbel) bis höchstens 5 MW je Einheit. |
-| Brandstellen | Fünf je Einheit, zum Beispiel Sofa, Teppich mit Tisch, Schrankwand, Sessel mit Vorhang und das hintere Zimmer. Das Feuer springt von einer zur nächsten über. |
+| Brandstellen | Fünf je Einheit, zum Beispiel Sofa oder Bett, Teppich mit Tisch, Regal oder Schrank, Sessel mit Vorhang und das erste Zimmer nach Norden. Welche Möbel dort stehen, legt der Wohnungsplan (`Logic/Domain/World/Homes/`) fest. Das Feuer springt von einer zur nächsten über. |
 | Luft | Die Öffnungen begrenzen die Leistung auf 1,5 MW je Quadratmeter Öffnung mal Wurzel der Öffnungshöhe. Hinter geschlossenen Fenstern bleiben rund 2 MW. |
 | Temperatur der Rauchschicht | 6,85 · (Q² / (Öffnung · Wärmeverlust))^(1/3) in Kelvin über der Umgebung, Q in kW. |
 | Durchzündung | Ab 600 °C unter der Decke brennt alles Trockene im Raum. |
@@ -20,7 +20,7 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 
 ## So arbeitet der Trupp
 
-An der Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch, bis er unter 280 °C liegt, höchstens sechs Sekunden lang. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
+In der offenen Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch. Reichen drei Sekunden nicht, richtet er den Strahl von der Tür aus auf das Feuer, das mit 85 % Wirkung getroffen wird. Hinein geht er erst, wenn der Rauch unter 280 °C liegt und nichts mehr durchzündet. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Steigt die Temperatur drinnen über 450 °C, geht er an die Tür zurück. Ohne Rohr kehrt ein Trupp vor einem heißen Brandraum um. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
 
 ## Bewusst vereinfacht
 
