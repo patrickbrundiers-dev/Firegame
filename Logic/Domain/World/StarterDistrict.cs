@@ -118,7 +118,8 @@ namespace FireCommand.Domain.World
                         new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall"),
                     new StationSite(
                         PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5)),
-                    new StationSite(CommandId, "building.station-01", "road.command-exit", new[] { "road.command-bay" }, 90, new MapPoint(-73, 2))
+                    new StationSite(CommandId, "building.station-01", "road.command-exit", new[] { "road.command-bay" }, 90, new MapPoint(-73, 2),
+                        new MapArea(new MapPoint(-71, -1.5), 11, 9))
                 },
                 IncidentSites = new[]
                 {
