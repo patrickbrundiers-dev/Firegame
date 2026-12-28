@@ -19,6 +19,7 @@ public sealed class GroundPlan
     {
         _layout = layout;
         Lots = layout.IncidentSites.Where(site => site.BuildingId == null && !IsPaved(site)).Select(LotOf).ToList();
+        PavedLots = layout.IncidentSites.Where(site => site.BuildingId == null && !IsPaved(site) && !KeepsGrass(site)).Select(LotOf).ToList();
         _paved.AddRange(layout.Grounds.Where(ground => ground.Kind != GroundKind.Park).Select(ground => ground.Area));
         Forecourts = layout.BayGroups.Select(ForecourtOf).ToList();
         _paved.AddRange(Lots);
@@ -50,6 +51,9 @@ public sealed class GroundPlan
     /// <summary>Asphaltierte Plätze an Einsatzorten im Freien, bis zur Straße reichend.</summary>
     public IReadOnlyList<MapArea> Lots { get; }
 
+    /// <summary>Die davon asphaltierten Flächen.</summary>
+    public IReadOnlyList<MapArea> PavedLots { get; }
+
     /// <summary>Plätze, die nur eine Ausweichfläche neben einer Landstraße sind und in einem Bankett statt an einem Bordstein enden.</summary>
     public bool IsAtCountryRoad(MapLocation site) =>
         _layout.Roads.Segments.Any(segment => (segment.FromId == site.RoadNodeId || segment.ToId == site.RoadNodeId) && _layout.Roads.KindOf(segment) == RoadKind.Country);
@@ -74,9 +78,14 @@ public sealed class GroundPlan
     /// <summary>Kennung der Einsatzorte auf einem Gehweg.</summary>
     private const string SidewalkSite = "location.sidewalk";
 
+    private static readonly string[] GrassSites = { "location.animal", "location.branch", "location.deer", "location.pipe" };
+
     /// <summary>Liegt der Einsatzort auf einem Gehweg, Platz oder Parkplatz, der ohnehin befestigt ist?</summary>
     public bool IsPaved(MapLocation site) =>
         site.Id.StartsWith(SidewalkSite, StringComparison.Ordinal) || _layout.Grounds.Any(ground => ground.Kind is GroundKind.Plaza or GroundKind.CarPark && Contains(ground.Area, site.Area.Center, -3));
+
+    /// <summary>Im Park, am Feldrand und an der Baugrube bleibt die Wiese, wie sie ist.</summary>
+    public static bool KeepsGrass(MapLocation site) => GrassSites.Any(start => site.Id.StartsWith(start, StringComparison.Ordinal));
 
     /// <summary>Ist der Punkt frei von Straßen, Gebäuden, Wegen und den Arbeitsflächen vor Einsatzorten?</summary>
     public bool IsFree(MapPoint point, float roadDistance, float buildingDistance)

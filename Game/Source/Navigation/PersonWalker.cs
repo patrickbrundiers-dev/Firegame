@@ -10,6 +10,7 @@ namespace FireCommand.Game.Navigation;
 public partial class PersonWalker : Node3D
 {
     private const float TargetTolerance = 1f;
+    private const float HighestStep = 1f;
 
     /// <summary>Mittlere Wegpunkte gelten auch als erreicht, wenn die Person knapp daran vorbeigeht.</summary>
     private const float PointTolerance = 0.35f;
@@ -48,6 +49,9 @@ public partial class PersonWalker : Node3D
         Rid map = GetWorld3D().NavigationMap;
         _mapVersion = NavigationServer3D.MapGetIterationId(map);
         Vector3[] path = WalkableArea.PathBetween(map, GlobalPosition, target);
+        // Wer dicht an einem Wartehaus aussteigt, hat dessen Dach näher als den Gehweg.
+        if (path.Length > 0 && path[0].Y - GlobalPosition.Y > HighestStep && WalkableArea.GroundNear(map, GlobalPosition) is { } ground)
+            path = WalkableArea.PathBetween(map, ground, target);
         if (path.Length == 0 || path[^1].DistanceTo(target) > TargetTolerance)
         {
             Halt(MovementState.Blocked);

@@ -27,6 +27,9 @@ public partial class SiteObject : StaticBody3D
     private static readonly Color Soot = new(0.05f, 0.05f, 0.05f);
     private static readonly Color[] Paints = { new(0.16f, 0.30f, 0.55f), new(0.72f, 0.72f, 0.70f), new(0.55f, 0.12f, 0.10f) };
 
+    /// <summary>Baugrube, bezogen auf die Mitte des Einsatzorts.</summary>
+    public static readonly Vector3 TrenchPlace = new(1.5f, 0, 0.2f);
+
     private StandardMaterial3D _paint;
     private ShaderMaterial _soot;
     private GlassDamage _glass;
@@ -50,7 +53,7 @@ public partial class SiteObject : StaticBody3D
         foreach (FireCell cell in incident.Fire.Cells)
         {
             SiteObject body = Create(incident, cell.Column);
-            body.Position = incident.Scenario.Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash
+            body.Position = incident.Scenario.IsCrash && incident.Scenario.Kind != IncidentKind.BusAccident
                 ? incident.Area.Center.ToWorld() + CrashScene.CarOf(incident.Scenario.Kind, cell.Column).Place
                 : new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z).ToWorld();
             body.SetMeta("id", incident.Site.Id);
@@ -155,14 +158,14 @@ public partial class SiteObject : StaticBody3D
         var area = new Vector3((float)incident.Area.Width, FlatHeight, (float)incident.Area.Depth);
         switch (incident.Scenario.Kind)
         {
-            case IncidentKind.VehicleFire:
+            case IncidentKind.VehicleFire or IncidentKind.ElectricCarFire:
                 return CreateCar(column, 0, null);
-            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash:
+            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.WildlifeCrash or IncidentKind.WallCrash:
                 (_, float angle, CrashSide side) = CrashScene.CarOf(incident.Scenario.Kind, column);
                 SiteObject wreck = CreateCar(column, angle, side);
                 if (CrashScene.HasLostWheel(incident.Scenario.Kind, column))
                     wreck.LoseWheel();
-                if (incident.Scenario.Kind == IncidentKind.SidewalkCrash)
+                if (incident.Scenario.Kind is IncidentKind.SidewalkCrash or IncidentKind.WildlifeCrash)
                     wreck.AddChild(wreck._hazardLights = HazardLights.CreateFor((CarModel)wreck._model));
                 return wreck;
             case IncidentKind.BusAccident:
@@ -183,13 +186,34 @@ public partial class SiteObject : StaticBody3D
                 return Create(SiteModels.CreateBales(column), new Vector3(1.6f, 1.5f, 3.2f));
             case IncidentKind.PersonUnderLoad:
                 return Create(SiteModels.CreateLoad(), new Vector3(3, 0.8f, 2.4f));
-            case IncidentKind.AnimalRescue:
+            case IncidentKind.ScaffoldCollapse:
+                return Create(SiteModels.CreateFallenScaffold(area.Z / 2), new Vector3(4.4f, 0.9f, 2.6f));
+            case IncidentKind.BrokenGasPipe:
+                return CreateDigging();
+            case IncidentKind.TrappedChild:
+                return Create(SiteModels.CreateClimbingFrame(), new Vector3(3.3f, 2.2f, 2.2f));
+            case IncidentKind.AnimalRescue or IncidentKind.HangingBranch:
                 return Create(SiteModels.CreateTree(), new Vector3(0.7f, 6, 0.7f));
             case IncidentKind.HazmatLeak:
                 return Create(SiteModels.CreateBarrels(), new Vector3(1.4f, 1.1f, 1.2f));
             default:
                 return Create(null, area);
         }
+    }
+
+    /// <summary>Baugrube mit dem Bagger daneben. Entzündetes Gas brennt an der Leitung.</summary>
+    private static SiteObject CreateDigging()
+    {
+        var root = new Node3D { Name = "Baustelle" };
+        Node3D excavator = SiteModels.CreateExcavator();
+        excavator.Position = new Vector3(-2.0f, 0, 0);
+        root.AddChild(excavator);
+        Node3D trench = SiteModels.CreateTrench();
+        trench.Position = TrenchPlace;
+        root.AddChild(trench);
+        SiteObject body = Create(root, new Vector3(5.6f, 0.5f, 2.6f));
+        body.FirePlaces = new[] { TrenchPlace + Vector3.Up * 0.3f, TrenchPlace + new Vector3(0.3f, 0.7f, 0) };
+        return body;
     }
 
     /// <param name="damaged">Getroffene Seite oder null für ein heiles Auto.</param>

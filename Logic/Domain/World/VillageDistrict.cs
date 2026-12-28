@@ -111,6 +111,7 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.barn-01", BuildingOf("building.barn-01"), "road.village-barn"),
                     new MapLocation("location.field-01", new MapArea(new MapPoint(-253, 44), 28, 7), "road.country-east"),
                     new MapLocation("location.tree-02", new MapArea(new MapPoint(-345, 26.5), 3, 9), "road.country-crossing"),
+                    new MapLocation("location.deer-01", new MapArea(new MapPoint(-322, 30.6), 5, 4.5), "road.country-crossing"),
                     new MapLocation("location.bus-01", new MapArea(new MapPoint(-222, 37), 12, 3), "road.country-east"),
                     new MapLocation("location.accident-02", new MapArea(new MapPoint(-200, 38), 8, 4.5), "road.country-east"),
                     new MapLocation("location.medical-11", new MapArea(new MapPoint(-457, 2), 2, 2), "road.village-square"),

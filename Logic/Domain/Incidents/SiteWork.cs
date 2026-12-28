@@ -27,7 +27,17 @@ namespace FireCommand.Domain.Incidents
         SecureVehicle,
         SealLeak,
         CollectHazmat,
-        RescueFromWater
+        RescueFromWater,
+        /// <summary>Akku mit viel Wasser kühlen und mit der Wärmebildkamera kontrollieren.</summary>
+        CoolBattery,
+        /// <summary>Beschädigte Hauswand mit Balken abstützen.</summary>
+        PropWall,
+        FreeChild,
+        SawBranch,
+        /// <summary>Verstopfte Gullys öffnen, damit das Wasser abläuft.</summary>
+        ClearDrains,
+        /// <summary>Beschädigte Gasleitung abquetschen.</summary>
+        SqueezePipe
     }
 
     /// <summary>Ein Arbeitsschritt am Einsatzort. Mehrere Trupps können zugleich daran arbeiten.</summary>
@@ -63,6 +73,12 @@ namespace FireCommand.Domain.Incidents
             WorkKind.SealLeak => 60,
             WorkKind.CollectHazmat => 60,
             WorkKind.RescueFromWater => 40,
+            WorkKind.CoolBattery => 80,
+            WorkKind.PropWall => 60,
+            WorkKind.FreeChild => 45,
+            WorkKind.SawBranch => 50,
+            WorkKind.ClearDrains => 70,
+            WorkKind.SqueezePipe => 60,
             _ => throw new InvalidOperationException($"Keine Dauer für {Kind}.")
         };
 

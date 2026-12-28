@@ -58,8 +58,9 @@ namespace FireCommand.Application.Dispatch
         {
             IncidentKind.MedicalEmergency => scenario.IsSevere ? 40 : 20,
             IncidentKind.PatientTransfer => 10,
-            IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.RearEndCollision => 40,
-            IncidentKind.TrafficAccident or IncidentKind.SidewalkCrash or IncidentKind.PersonUnderLoad or IncidentKind.HazmatLeak => 80,
+            IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.RearEndCollision or IncidentKind.WildlifeCrash or IncidentKind.ElectricCarFire => 40,
+            IncidentKind.TrafficAccident or IncidentKind.SidewalkCrash or IncidentKind.PersonUnderLoad or IncidentKind.HazmatLeak
+                or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse or IncidentKind.BrokenGasPipe => 80,
             IncidentKind.BusAccident => 150,
             _ => scenario.IsTechnical ? 30 : 100
         };

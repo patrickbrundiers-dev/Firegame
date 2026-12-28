@@ -5,7 +5,7 @@ using Godot;
 namespace FireCommand.Game.Incidents;
 
 /// <summary>Einfache Modelle für Einsatzorte im Freien. Der Nullpunkt liegt am Boden in der Mitte.</summary>
-public static class SiteModels
+public static partial class SiteModels
 {
     public const float BusLength = 11.8f;
 

@@ -78,6 +78,27 @@ public partial class SiteProps : Node3D
             case IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident:
                 BuildSecuredVehicle(width, depth);
                 break;
+            case IncidentKind.ElectricCarFire:
+                BuildElectricCar();
+                break;
+            case IncidentKind.WildlifeCrash:
+                BuildDeer(width, depth);
+                break;
+            case IncidentKind.WallCrash:
+                BuildDamagedWall(width, depth);
+                break;
+            case IncidentKind.TrappedChild:
+                BuildTrappedChild();
+                break;
+            case IncidentKind.HangingBranch:
+                BuildBranch();
+                break;
+            case IncidentKind.FloodedStreet:
+                BuildFloodedStreet(width, depth);
+                break;
+            case IncidentKind.BrokenGasPipe:
+                BuildBrokenPipe();
+                break;
         }
     }
 

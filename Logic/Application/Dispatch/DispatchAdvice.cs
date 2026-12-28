@@ -84,19 +84,22 @@ namespace FireCommand.Application.Dispatch
                 yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
             else
                 yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
-            if (kind is IncidentKind.AutomaticAlarm or IncidentKind.RoofFire or IncidentKind.ChimneyFire or IncidentKind.LooseRoofPart or IncidentKind.AnimalRescue)
+            if (kind is IncidentKind.AutomaticAlarm or IncidentKind.RoofFire or IncidentKind.ChimneyFire or IncidentKind.LooseRoofPart or IncidentKind.AnimalRescue
+                or IncidentKind.HangingBranch)
                 yield return vehicle => vehicle.Type.HasLadder;
-            if (kind is IncidentKind.FieldFire or IncidentKind.ContainerFire)
+            if (kind is IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.ElectricCarFire)
                 yield return vehicle => vehicle.Type.IsTanker;
-            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak)
+            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.BrokenGasPipe)
                 yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
             if (kind is IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident
-                or IncidentKind.FloodedCellar or IncidentKind.FallenTree)
+                or IncidentKind.FloodedCellar or IncidentKind.FallenTree or IncidentKind.WallCrash or IncidentKind.ScaffoldCollapse)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
-            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident)
+            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident
+                or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse)
                 yield return vehicle => vehicle.Type.IsCommand;
             if (scenario.IsCrash || kind is IncidentKind.OilSpill or IncidentKind.FallenTree or IncidentKind.DoorOpening or IncidentKind.GasLeak
-                or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.WaterRescue)
+                or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.WaterRescue
+                or IncidentKind.FloodedStreet or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse)
                 yield return vehicle => vehicle.Type.IsPolice;
             if (!call.ReportsPerson && kind != IncidentKind.RoofFire)
                 yield break;

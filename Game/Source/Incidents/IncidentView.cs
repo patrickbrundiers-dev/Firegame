@@ -216,7 +216,7 @@ public partial class IncidentView : Node3D
             if (Incident.TechnicalRescue is { } rescue && Incident.Casualty.Cell.Column == i)
                 _objects[i].ShowRescue(rescue);
             // Vor dem Notruf ist auf der Straße noch nichts passiert.
-            _objects[i].Visible = !Incident.Scenario.IsCrash || Incident.Phase != IncidentPhase.Waiting;
+            _objects[i].Visible = !Incident.Scenario.AppearsWithCall || Incident.Phase != IncidentPhase.Waiting;
         }
 
         if (Incident.Fire.HasCollapsed && !_showsCollapse)
@@ -695,7 +695,8 @@ public partial class IncidentView : Node3D
 
     /// <summary>Sägen, Kehren und Hebeln geht im Stehen, Messen und Abdichten im Knien.</summary>
     private bool IsHeavyWork => Incident.OpenWork?.Kind is WorkKind.OpenDoor or WorkKind.SpreadBinder or WorkKind.SweepBinder or WorkKind.SawTree
-        or WorkKind.ClearRoad or WorkKind.FreeLift or WorkKind.RescueFromWater;
+        or WorkKind.ClearRoad or WorkKind.FreeLift or WorkKind.RescueFromWater or WorkKind.CoolBattery or WorkKind.PropWall or WorkKind.FreeChild or WorkKind.SawBranch
+        or WorkKind.ClearDrains;
 
     /// <summary>Der Lüfter wird vor dem Trupp hergeschoben und läuft dann vor der Tür.</summary>
     private void ShowBlower()
@@ -951,6 +952,8 @@ public partial class IncidentView : Node3D
         _stretcher.Visible = false;
         _casualty.AddChild(_figure);
         _civilian = FigureModel.CreateCivilian(Incident.Scenario.Id.Length);
+        if (Incident.Scenario.Kind == IncidentKind.TrappedChild)
+            _civilian.Scale = Vector3.One * SiteProps.ChildScale;
         _figure.AddChild(_civilian);
         // Geöffnetes Fenster: dunkler Raum hinter der Person.
         _opening = new MeshInstance3D

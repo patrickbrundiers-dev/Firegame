@@ -57,7 +57,7 @@ public sealed class CityDecoration
         decoration.PlantSurroundings();
         decoration.PlantForests();
         decoration.FurnishParks();
-        foreach (MapArea lot in plan.Lots)
+        foreach (MapArea lot in plan.PavedLots)
         {
             Vector3 place = new MapPoint(lot.West - 0.6, lot.Center.Z).ToWorld();
             decoration._scatter.Add("Schild", place, 0);

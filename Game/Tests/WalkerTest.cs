@@ -36,6 +36,12 @@ public partial class WalkerTest : Node3D
         CityLayout layout = StarterDistrict.Create();
         Node3D city = CityBuilder.Build(layout);
         AddChild(city);
+        Building station = layout.Buildings.Single(b => b.Id == layout.Stations[0].BuildingId);
+        Vector3 behindStation = station.Center.ToWorld() + Vector3.Left * ((float)station.Width / 2 + 3);
+        Vector3 shelter = behindStation + new Vector3(-6, 0, 16);
+        var roofed = new StaticBody3D { Position = shelter };
+        roofed.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(5, 1.8f, 4) }, Position = Vector3.Up * 0.9f });
+        city.AddChild(roofed);
         var walkable = new WalkableArea();
         AddChild(walkable);
         walkable.Build(city, layout.Area);
@@ -47,8 +53,6 @@ public partial class WalkerTest : Node3D
         AddChild(walker);
         await walkable.WaitUntilReady();
 
-        Building station = layout.Buildings.Single(b => b.Id == layout.Stations[0].BuildingId);
-        Vector3 behindStation = station.Center.ToWorld() + Vector3.Left * ((float)station.Width / 2 + 3);
         Check(walker.MoveTo(behindStation), "Ziel hinter der Wache ist erreichbar");
 
         bool enteredBuilding = false;
@@ -65,6 +69,10 @@ public partial class WalkerTest : Node3D
         Check(!enteredBuilding, "Figur läuft nicht durch die Wache");
 
         await PeoplePassEachOther(behindStation);
+
+        var beside = new PersonWalker { Position = shelter, MetersPerSecond = 40 };
+        AddChild(beside);
+        Check(beside.MoveTo(behindStation), "Wer an einem Wartehaus aussteigt, findet vom Boden aus weiter");
 
         Vector3 roof = station.Center.ToWorld((float)station.Height);
         Check(!walker.MoveTo(roof) && walker.State == MovementState.Blocked, "Dach wird als unerreichbar gemeldet");

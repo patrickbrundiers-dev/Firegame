@@ -57,4 +57,4 @@ Bewusst nicht übernommen: Einsätze, die offen bleiben, weil ein Zeuge überseh
 
 Die Ampel vor der Wache (`StationSignal`) kam dazu, sobald es zivilen Verkehr gab.
 
-Noch offen: Wärmebild als Ansicht, Verkehrsleitkegel hinter dem letzten Fahrzeug, Polizei.
+Noch offen: Wärmebild als Ansicht, Polizei.

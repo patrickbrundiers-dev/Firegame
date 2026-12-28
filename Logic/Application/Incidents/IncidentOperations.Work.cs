@@ -28,8 +28,8 @@ namespace FireCommand.Application.Incidents
         /// <summary>Dieses Fahrzeug hat das passende Gerät und macht die Arbeit schneller.</summary>
         public static bool IsBestFor(WorkKind kind, VehicleType type) => kind switch
         {
-            WorkKind.SweepChimney or WorkKind.SecureRoofPart or WorkKind.RescueAnimal => type.HasLadder,
-            WorkKind.OpenDoor or WorkKind.ResetAlarm or WorkKind.SilenceDetector or WorkKind.RescueFromWater => false,
+            WorkKind.SweepChimney or WorkKind.SecureRoofPart or WorkKind.RescueAnimal or WorkKind.SawBranch => type.HasLadder,
+            WorkKind.OpenDoor or WorkKind.ResetAlarm or WorkKind.SilenceDetector or WorkKind.RescueFromWater or WorkKind.CoolBattery => false,
             _ => type.HasHeavyRescueTools
         };
 
@@ -39,7 +39,7 @@ namespace FireCommand.Application.Incidents
         private static Tool? ToolOf(WorkKind? kind) => kind switch
         {
             WorkKind.OpenDoor => Tool.LockKit,
-            WorkKind.SawTree => Tool.Chainsaw,
+            WorkKind.SawTree or WorkKind.SawBranch => Tool.Chainsaw,
             WorkKind.SpreadBinder or WorkKind.SweepBinder or WorkKind.CollectHazmat => Tool.Absorbent,
             _ => null
         };

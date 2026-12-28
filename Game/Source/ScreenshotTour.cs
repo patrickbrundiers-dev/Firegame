@@ -922,6 +922,15 @@ public partial class ScreenshotTour : Node
         await Save(name);
         if (scenario.IsCrash)
             await ShowCrash(name);
+        List<MapPoint> cones = WarningCones.For(_district.Commands.Center.VehiclesAt(operations)
+            .Select(vehicle => (commands.Traffic.PoseOf(vehicle.Id), vehicle.Type)), operations.Incident.Entrance, _district.Layout).ToList();
+        if (cones.Count > 0)
+        {
+            await Play(6);
+            _district.StrategyCamera.LookAt(cones[cones.Count / 2]);
+            Zoom(17);
+            await Save(name + "-kegel");
+        }
 
         async Task Order(Action order, Func<bool> isDone)
         {

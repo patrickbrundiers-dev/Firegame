@@ -367,7 +367,7 @@ public partial class DistrictScene : Node3D
 
         Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
 
-        _sceneEquipment = new SceneEquipment(Commands, Vehicles);
+        _sceneEquipment = new SceneEquipment(Commands, Vehicles, Layout, this);
 
         selection.Changed += () =>
         {

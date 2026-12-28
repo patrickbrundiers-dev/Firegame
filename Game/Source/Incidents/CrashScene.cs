@@ -33,6 +33,10 @@ public static class CrashScene
         (IncidentKind.TrafficAccident, _) => (new Vector3(1.0f, 0, -0.1f), 0.24f, CrashSide.Left),
         // Von der Fahrbahn abgekommen, das Heck steht noch am Bordstein.
         (IncidentKind.SidewalkCrash, _) => (Vector3.Zero, 0.38f, CrashSide.Front),
+        // Das Auto steht halb auf dem Bankett, das Reh kam vom Feld.
+        (IncidentKind.WildlifeCrash, _) => (new Vector3(0, 0, 0.9f), Mathf.Pi / 2 - 0.22f, CrashSide.Front),
+        // Quer über den Gehweg in die Hauswand.
+        (IncidentKind.WallCrash, _) => (new Vector3(0.1f, 0, 0.12f), 0.10f, CrashSide.Front),
         // Beide fahren nach Westen, das hintere Auto ist aufgefahren.
         (_, 0) => (new Vector3(-1.85f, 0, -0.1f), Mathf.Pi / 2 - 0.05f, CrashSide.Rear),
         _ => (new Vector3(1.75f, 0, 0.25f), Mathf.Pi / 2 + 0.09f, CrashSide.Front)
@@ -75,6 +79,17 @@ public static class CrashScene
                 AddFallenSign(surfaces, new Vector3(-1.5f, GroundTop, -2.6f), new Vector3(-0.75f, 0, -0.66f).Normalized());
                 SiteProps.AddBlot(surfaces, Coolant, new Vector3(-0.8f, GroundTop + 0.002f, -1.9f), 0.9f, 0.6f, 4);
                 AddTracks(surfaces, CarOf(kind, 0), 8.5f, 0.16f);
+                break;
+            case IncidentKind.WildlifeCrash:
+                AddShards(surfaces, new Vector3(-2.4f, 0, 1.4f), 1.6f);
+                AddParts(surfaces, new Vector3(-2.5f, 0, 1.5f), 1.3f, random);
+                AddTracks(surfaces, CarOf(kind, 0), 8, -0.12f);
+                break;
+            case IncidentKind.WallCrash:
+                AddShards(surfaces, new Vector3(0, 0, -1.5f), 1.9f);
+                AddParts(surfaces, new Vector3(0.1f, 0, -1.2f), 1.7f, random);
+                SiteProps.AddBlot(surfaces, Coolant, new Vector3(0.4f, GroundTop + 0.002f, -0.9f), 0.8f, 0.55f, 4);
+                AddTracks(surfaces, CarOf(kind, 0), 7.5f, 0.12f);
                 break;
             case IncidentKind.BusAccident:
                 const float front = -SiteModels.BusLength / 2;

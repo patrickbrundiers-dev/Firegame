@@ -486,7 +486,14 @@ namespace FireCommand.Domain.Fire
                 return;
 
             cell.Embers = 0;
-            if (cell.Fuel < FuelToRekindle)
+            if (cell.Fuel >= FuelToRekindle)
+                Rekindle(cell);
+        }
+
+        /// <summary>Lässt eine gelöschte Einheit wieder aufflammen.</summary>
+        public void Rekindle(FireCell cell)
+        {
+            if (cell.State == FireCellState.Burning)
                 return;
 
             cell.State = FireCellState.Burning;

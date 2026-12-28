@@ -23,6 +23,7 @@ Der Aufbau nickt beim Bremsen und neigt sich in Kurven (`BodySway`), Räder und 
 
 - Sie halten Abstand, warten an roten Ampeln und fahren erst in eine Kreuzung, wenn sie frei ist.
 - Kommt ein Einsatzfahrzeug mit Sondersignal von hinten, fahren sie an den Rand und warten, bis es vorbei ist. Dafür dürfen sie auch über die Haltlinie.
+- Kommt es ohne Sondersignal, fahren sie in ihrem Tempo weiter und lassen es hinter sich. Versperren sie ihm in einer Kreuzung den Weg, fährt es nach 8 s langsam vorbei, solange bleibt das Auto stehen.
 - Vor Einsatzstellen halten sie im Umkreis von 70 m an und stauen sich. Bei rein medizinischen Notfällen bleibt die Straße offen.
 - Für Menschen auf der Fahrbahn bremsen sie.
 

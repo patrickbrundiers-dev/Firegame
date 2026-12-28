@@ -1,5 +1,12 @@
 # Changelog
 
+## Acht neue Einsätze und Leitkegel (zur Abnahme)
+- Neue Einsätze: brennendes Elektroauto, Wildunfall, Auto in Hauswand, Kind im Klettergerüst, Ast über der Straße, überflutete Straße, beschädigte Gasleitung und eingestürztes Baugerüst. Jeder hat eigene Modelle, Texte und Arbeiten vor Ort.
+- Der Akku eines Elektroautos muss gekühlt werden, sonst brennt es nach dem Löschen wieder.
+- Hinter dem letzten Fahrzeug an einer Einsatzstelle auf der Straße stehen Leitkegel.
+- Behoben: Autos krochen mit 11 km/h vor einer Kolonne ohne Sondersignal her, und ein Auto in der Kreuzung konnte ein ausfahrendes Fahrzeug fast eine Minute lang aufhalten.
+- Behoben: Wer neben einem Wartehäuschen ausstieg, landete auf dessen Dach und kam nicht mehr weg.
+
 ## Ampeln vor den Feuerwachen (zur Abnahme)
 - Vor den Wachen West und Ost und dem Gerätehaus im Dorf steht je Richtung eine Ampel mit Haltlinie. Sie ist dunkel, bis ein Fahrzeug mit Sondersignal ausrückt, zeigt dann Gelb und Rot und geht danach wieder aus.
 - Autos halten davor und lassen die Ausfahrt frei. Wer schon zwischen den Linien ist, fährt weiter, statt dort am Rand zu halten.

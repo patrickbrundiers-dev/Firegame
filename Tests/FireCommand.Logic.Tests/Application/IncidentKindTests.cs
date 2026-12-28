@@ -185,9 +185,29 @@ namespace FireCommand.Application.Tests
             Assert.That(Refusals.Last(), Is.EqualTo(RefusalReason.NoRescueToolsNearby));
         }
 
+        [Test]
+        public void ElectricCar_BurnsAgain_UntilTheBatteryIsCooled()
+        {
+            BeginAt("incident.electric-01");
+            Run(8 + 60);
+            Explore();
+            Select(Attack);
+            Commands.AttackOutside();
+            RunUntil(() => Incident.IsBatteryHot, 400);
+            Assert.That(Incident.Phase, Is.EqualTo(IncidentPhase.Active), "Mit heißem Akku ist der Einsatz nicht zu Ende");
+            RunUntil(() => Notices.Contains(IncidentNotice.Rekindled), 90);
+
+            Select(Attack);
+            Commands.AttackOutside();
+            RunUntil(() => Incident.IsBatteryHot, 200);
+            Commands.Work();
+            RunUntil(() => Incident.Phase == IncidentPhase.Closed, 200);
+            Assert.That(Notices.Count(notice => notice == IncidentNotice.Rekindled), Is.EqualTo(1), "Beim Kühlen flammt nichts mehr auf");
+        }
+
         private void BeginAt(string scenarioId)
         {
-            IncidentScenario scenario = IncidentCatalog.All.Single(s => s.Id == scenarioId);
+            IncidentScenario scenario = IncidentCatalog.All.Concat(IncidentCatalog.Technical).Single(s => s.Id == scenarioId);
             string node = Domain.World.City.Create().IncidentSites.Single(s => s.Id == scenario.SiteId).RoadNodeId;
             Begin(scenario, node, "road.crossing-sw");
         }

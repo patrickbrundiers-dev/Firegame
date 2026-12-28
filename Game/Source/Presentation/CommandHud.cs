@@ -505,7 +505,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.CommandPostReady => "Führungsstelle steht, der Einsatzleiter führt",
         IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",
         IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
-        IncidentNotice.GasIgnited => "! Es hat sich entzündet, das Gebäude brennt",
+        IncidentNotice.GasIgnited => "! Es hat sich entzündet",
         IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
         IncidentNotice.HydrantConnected => "Wasserversorgung vom Hydranten steht",
         IncidentNotice.DistributorPlaced => "Verteiler steht",

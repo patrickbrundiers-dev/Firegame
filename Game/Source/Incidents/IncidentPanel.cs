@@ -229,7 +229,7 @@ public partial class IncidentPanel : CanvasLayer
     private string DescribeNoFire()
     {
         if (Incident.Fire.Damage > 0)
-            return Incident.Fire.HasEmbers ? "○ Keine Flammen mehr, Glut ablöschen" : "✓ Feuer gelöscht";
+            return Incident.IsBatteryHot ? "! Flammen aus, der Akku ist noch heiß" : Incident.Fire.HasEmbers ? "○ Keine Flammen mehr, Glut ablöschen" : "✓ Feuer gelöscht";
         return Incident.CanFlash ? "! Es kann sich jeden Moment entzünden" : Incident.IsExplored ? "✓ Hier brennt nichts" : "– Kein Feuer zu sehen";
     }
 
@@ -248,7 +248,15 @@ public partial class IncidentPanel : CanvasLayer
         if (person == null && Incident.Patients.Count > 0)
             return Incident.Patients.Count == 1 ? "! Eine Person ist verletzt" : $"! {Incident.Patients.Count} Personen sind verletzt";
         if (person == null && Incident.Scenario.ChanceOfPatientAfterWork > 0 && Incident.OpenWork != null)
-            return Incident.Scenario.Kind == IncidentKind.WaterRescue ? "! Eine Person ist im Wasser" : "– Hinter der Tür antwortet niemand";
+        {
+            return Incident.Scenario.Kind switch
+            {
+                IncidentKind.WaterRescue => "! Eine Person ist im Wasser",
+                IncidentKind.TrappedChild => "! Ein Kind steckt fest",
+                _ => "– Hinter der Tür antwortet niemand"
+            };
+        }
+
         if (person == null)
             return Incident.IsExplored ? "✓ Niemand in Gefahr" : "– Keine Person gemeldet";
 

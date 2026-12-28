@@ -129,6 +129,14 @@ namespace FireCommand.Application.Vehicles
             Emergency emergency = _emergencies.Find(e => e.Id == vehicleId);
             if (emergency == null || !emergency.IsMoving)
                 return allowed;
+            double meters = MetersToCarInJunction(emergency);
+            return meters < double.MaxValue ? Math.Min(allowed, Math.Sqrt(2 * Braking * Math.Max(0, meters - StandingGap))) : allowed;
+        }
+
+        /// <summary>So weit ist es auf dem Weg des Einsatzfahrzeugs bis zu einem Auto, das in einer Kreuzung steht.</summary>
+        private double MetersToCarInJunction(Emergency emergency)
+        {
+            double closest = double.MaxValue;
             foreach (Car car in _cars.Where(car => car.HasEntered))
             {
                 double meters = 0;
@@ -137,12 +145,12 @@ namespace FireCommand.Application.Vehicles
                     meters += emergency.Ahead[i].Position.DistanceTo(emergency.Ahead[i - 1].Position);
                     if (!RightOfWay.Overlap(CarType, car.Pose, emergency.Type, emergency.Ahead[i], Margin))
                         continue;
-                    allowed = Math.Min(allowed, Math.Sqrt(2 * Braking * Math.Max(0, meters - StandingGap)));
+                    closest = Math.Min(closest, meters);
                     break;
                 }
             }
 
-            return allowed;
+            return closest;
         }
 
         public void Advance(double seconds)
@@ -180,13 +188,6 @@ namespace FireCommand.Application.Vehicles
 
                 bool isMoving = _traffic.IsMoving(vehicle.Id);
                 var emergency = new Emergency(vehicle.Id, vehicle.Type, pose, _traffic.MotionOf(vehicle.Id).Speed, isMoving && _traffic.HasPriority(vehicle.Id), isMoving);
-                bool isBlocked = isMoving && emergency.Speed < 0.3 && _cars.Any(car => IsInLaneAhead(pose, vehicle.Type.Length, car, out double gap) && gap < StandingGap + 2);
-                _blockedSeconds.TryGetValue(vehicle.Id, out double blocked);
-                // Ein freigegebenes Fahrzeug bleibt es, bis kein Auto mehr davor steht.
-                bool isStillClose = blocked > MostSecondsBlocked && _cars.Any(car => IsInLaneAhead(pose, vehicle.Type.Length, car, out double gap) && gap < 8);
-                _blockedSeconds[vehicle.Id] = isBlocked ? blocked + seconds : isStillClose ? blocked : 0;
-                emergency.IsImpatient = _blockedSeconds[vehicle.Id] > SecondsUntilMakingWay;
-
                 emergency.Ahead.Add(pose);
                 if (isMoving)
                 {
@@ -212,6 +213,21 @@ namespace FireCommand.Application.Vehicles
                     }
                 }
 
+                // Auch ein Auto quer in der Kreuzung hält auf. Warten beide aufeinander, fährt nach einer Weile das Einsatzfahrzeug.
+                double toCar = isMoving ? MetersToCarInJunction(emergency) : double.MaxValue;
+                foreach (Car car in _cars)
+                {
+                    if (IsInLaneAhead(pose, vehicle.Type.Length, car, out double gap))
+                        toCar = Math.Min(toCar, gap);
+                }
+
+                _blockedSeconds.TryGetValue(vehicle.Id, out double blocked);
+                bool isBlocked = isMoving && emergency.Speed < 0.3 && toCar < StandingGap + 2;
+                // Ein freigegebenes Fahrzeug bleibt es, bis kein Auto mehr davor steht.
+                bool isStillClose = blocked > MostSecondsBlocked && toCar < 8;
+                _blockedSeconds[vehicle.Id] = isBlocked ? blocked + seconds : isStillClose ? blocked : 0;
+                emergency.IsImpatient = _blockedSeconds[vehicle.Id] > SecondsUntilMakingWay;
+                emergency.IsReleased = _blockedSeconds[vehicle.Id] > MostSecondsBlocked;
                 _emergencies.Add(emergency);
             }
         }
@@ -358,12 +374,16 @@ namespace FireCommand.Application.Vehicles
             foreach (Emergency emergency in _emergencies)
             {
                 // Schert es dicht vor dem Auto ein, bremst das Auto. Kommt es von hinten, fährt das Auto weiter.
-                if (GapTo(ahead, emergency.Type, emergency.Pose) is double gap && (gap > 0 || IsAhead(car, emergency)))
+                if (GapTo(ahead, emergency.Type, emergency.Pose) is double gap && (gap > 0 || IsAhead(car, emergency) || LetsPass(car, emergency)))
                     allowed = Math.Min(allowed, SpeedForGap(car, gap, emergency.Pose, emergency.Speed));
             }
 
             return allowed;
         }
+
+        /// <summary>Zwängt sich ein lange aufgehaltenes Einsatzfahrzeug vorn am Auto vorbei, bleibt das Auto stehen.</summary>
+        private static bool LetsPass(Car car, Emergency emergency) =>
+            emergency.IsReleased && RoadTraffic.ForwardDistance(car.Pose, emergency.Pose.Position) > 0;
 
         private static bool IsAhead(Car car, Emergency emergency) =>
             Math.Cos((emergency.Pose.HeadingDegrees - car.Pose.HeadingDegrees) * Math.PI / 180) > 0.5
@@ -483,7 +503,7 @@ namespace FireCommand.Application.Vehicles
             {
                 if (!emergency.IsMoving || emergency.Pose.Position.DistanceTo(car.Pose.Position) > SirenRange)
                     continue;
-                if (!emergency.HasSiren && !emergency.IsImpatient && IsInLaneAhead(emergency.Pose, emergency.Type.Length, car, out _))
+                if (!emergency.HasSiren && !emergency.IsImpatient && DrivesBehind(emergency, car))
                     continue; // Ohne Signal fährt es einfach hinterher.
 
                 double closest = emergency.Ahead.Min(pose => pose.Position.DistanceTo(car.Pose.Position));
@@ -518,6 +538,19 @@ namespace FireCommand.Application.Vehicles
             }
 
             return isInJunction ? Math.Min(free, byHold) : Math.Min(Math.Min(free, byRules), Math.Min(byHold, beforeCrossing));
+        }
+
+        /// <summary>
+        /// Fährt das Auto auf dem Weg des Einsatzfahrzeugs in dieselbe Richtung voraus, auch weit vorn oder hinter der nächsten Kurve?
+        /// </summary>
+        private bool DrivesBehind(Emergency emergency, Car car)
+        {
+            if (IsInLaneAhead(emergency.Pose, emergency.Type.Length, car, out _))
+                return true;
+            if (IsAhead(car, emergency))
+                return false;
+            int meeting = emergency.Ahead.FindIndex(1, pose => RightOfWay.Overlap(CarType, car.Pose, emergency.Type, pose, Margin));
+            return meeting > 0 && Math.Cos((emergency.Ahead[meeting].HeadingDegrees - car.Pose.HeadingDegrees) * Math.PI / 180) > 0.7;
         }
 
         private static List<Sample> SamplesAhead(Car car)
@@ -771,6 +804,9 @@ namespace FireCommand.Application.Vehicles
 
             /// <summary>Steht es schon länger hinter einem Auto?</summary>
             public bool IsImpatient { get; set; }
+
+            /// <summary>Darf es trotz des Autos davor weiterfahren?</summary>
+            public bool IsReleased { get; set; }
             public List<VehiclePose> Ahead { get; } = new List<VehiclePose>();
         }
 

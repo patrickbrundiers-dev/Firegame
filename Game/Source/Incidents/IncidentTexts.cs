@@ -40,6 +40,14 @@ public static class IncidentTexts
         IncidentKind.AnimalRescue => "Tierrettung",
         IncidentKind.HazmatLeak => "Gefahrstoffaustritt",
         IncidentKind.WaterRescue => "Person im Wasser",
+        IncidentKind.ElectricCarFire => "Brennendes E-Auto",
+        IncidentKind.WildlifeCrash => "Wildunfall",
+        IncidentKind.WallCrash => "Auto gegen Hauswand",
+        IncidentKind.TrappedChild => "Kind im Klettergerüst",
+        IncidentKind.HangingBranch => "Loser Ast",
+        IncidentKind.FloodedStreet => "Straße überflutet",
+        IncidentKind.BrokenGasPipe => "Gasleitung beschädigt",
+        IncidentKind.ScaffoldCollapse => "Gerüst eingestürzt",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -141,6 +149,14 @@ public static class IncidentTexts
             IncidentKind.AnimalRescue => "„Eine Katze sitzt seit heute früh im Baum und kommt nicht mehr herunter.“",
             IncidentKind.HazmatLeak => "„Uns ist ein Fass umgefallen, da läuft etwas aus, und es brennt in den Augen.“",
             IncidentKind.WaterRescue => "„Im Teich ist jemand, der sich kaum noch über Wasser hält!“",
+            IncidentKind.ElectricCarFire => "„An der Ladesäule brennt ein Elektroauto, es zischt und knallt!“",
+            IncidentKind.WildlifeCrash => "„Mir ist ein Reh vors Auto gelaufen. Ich habe mich am Kopf gestoßen, und der Wagen steht noch halb auf der Straße.“",
+            IncidentKind.WallCrash => "„Ein Auto ist in unsere Hauswand gefahren! Der Fahrer rührt sich kaum, und in der Wand sind Risse.“",
+            IncidentKind.TrappedChild => "„Ein Kind steckt mit dem Bein im Klettergerüst fest und weint. Wir bekommen es nicht heraus.“",
+            IncidentKind.HangingBranch => "„Im Park hängt ein dicker Ast nur noch an ein paar Fasern, genau über dem Weg.“",
+            IncidentKind.FloodedStreet => "„Die Straße steht unter Wasser, die Gullys schaffen es nicht mehr.“",
+            IncidentKind.BrokenGasPipe => "„Unser Bagger hat eine Gasleitung erwischt, es zischt aus der Grube!“",
+            IncidentKind.ScaffoldCollapse => "„Das Gerüst ist zusammengebrochen! Einer liegt darunter, ein anderer ist verletzt.“",
             _ when call.ReportsSevere == scenario.IsSevere => $"„Bitte schnell einen Rettungswagen! {scenario.Complaint}.“",
             _ when call.ReportsSevere => $"„Kommen Sie sofort, ich glaube, hier stirbt jemand! {scenario.Complaint}.“",
             _ => "„Hier geht es jemandem nicht gut. So schlimm sieht es aber nicht aus.“"
@@ -201,6 +217,7 @@ public static class IncidentTexts
             {
                 IncidentKind.TrafficAccident => "im Auto",
                 IncidentKind.PersonUnderLoad => "unter der Last",
+                IncidentKind.ScaffoldCollapse => "unter dem Gerüst",
                 IncidentKind.GarageFire => $"in Garage {cell.Column + 1}",
                 _ => "im Freien"
             };
@@ -241,7 +258,7 @@ public static class IncidentTexts
         IncidentKind.ContainerFire => "auf den nächsten Container",
         IncidentKind.GarageFire => "auf die nächste Garage",
         IncidentKind.FieldFire => "weiter über das Feld",
-        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => "auf das nächste Auto",
+        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.ElectricCarFire => "auf das nächste Auto",
         _ => "auf die Umgebung"
     };
 
@@ -276,14 +293,15 @@ public static class IncidentTexts
         IncidentKind.ApartmentFire => count == 1 ? "1 Wohnung brennt" : $"{count} Wohnungen brennen",
         IncidentKind.HouseFire => count == 1 ? "1 Zimmer brennt" : $"{count} Zimmer brennen",
         IncidentKind.CommercialFire => count == 1 ? "1 Abschnitt brennt" : $"{count} Abschnitte brennen",
-        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => count == 1 ? "1 Auto brennt" : $"{count} Autos brennen",
+        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.ElectricCarFire => count == 1 ? "1 Auto brennt" : $"{count} Autos brennen",
         IncidentKind.BinFire => count == 1 ? "1 Tonne brennt" : $"{count} Tonnen brennen",
         IncidentKind.ContainerFire => count == 1 ? "1 Container brennt" : $"{count} Container brennen",
         IncidentKind.GarageFire => count == 1 ? "1 Garage brennt" : $"{count} Garagen brennen",
         IncidentKind.FieldFire => count == 1 ? "1 Teil des Felds brennt" : $"{count} Teile des Felds brennen",
-        IncidentKind.SidewalkCrash => "das Auto brennt",
+        IncidentKind.SidewalkCrash or IncidentKind.WildlifeCrash or IncidentKind.WallCrash => "das Auto brennt",
         IncidentKind.BusAccident => "der Bus brennt",
-        IncidentKind.PersonUnderLoad => "die Umgebung brennt",
+        IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse => "die Umgebung brennt",
+        IncidentKind.BrokenGasPipe => "das Gas brennt",
         _ => count == 1 ? "1 Raum brennt" : $"{count} Räume brennen"
     };
 
@@ -308,6 +326,12 @@ public static class IncidentTexts
         WorkKind.SealLeak => "Leck abdichten",
         WorkKind.CollectHazmat => "Gefahrstoff aufnehmen",
         WorkKind.RescueFromWater => "Person aus dem Wasser holen",
+        WorkKind.CoolBattery => "Akku kühlen",
+        WorkKind.PropWall => "Hauswand abstützen",
+        WorkKind.FreeChild => "Kind befreien",
+        WorkKind.SawBranch => "Ast absägen",
+        WorkKind.ClearDrains => "Gullys frei machen",
+        WorkKind.SqueezePipe => "Gasleitung abquetschen",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -332,6 +356,12 @@ public static class IncidentTexts
         WorkKind.SealLeak => "Das Leck ist dicht",
         WorkKind.CollectHazmat => "Der Gefahrstoff ist aufgenommen",
         WorkKind.RescueFromWater => "Die Person ist an Land",
+        WorkKind.CoolBattery => "Der Akku ist kalt",
+        WorkKind.PropWall => "Die Hauswand steht sicher",
+        WorkKind.FreeChild => "Das Kind ist frei",
+        WorkKind.SawBranch => "Der Ast liegt am Boden",
+        WorkKind.ClearDrains => "Das Wasser läuft ab",
+        WorkKind.SqueezePipe => "Es strömt kein Gas mehr aus",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }

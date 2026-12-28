@@ -263,7 +263,7 @@ public sealed class StreetBuilder
 
     private void AddPavedAreas()
     {
-        MapLocation[] sites = _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site)).ToArray();
+        MapLocation[] sites = _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site) && !GroundPlan.KeepsGrass(site)).ToArray();
         foreach (MapLocation site in sites)
         {
             MapArea lot = _plan.LotOf(site);

@@ -69,6 +69,34 @@ namespace FireCommand.Domain.Incidents
             },
             new IncidentScenario
             {
+                Id = "incident.electric-01", Kind = IncidentKind.ElectricCarFire, SiteId = "location.electric-01", Place = "Ladesäule am Bürohaus, Oststadt",
+                Columns = 3, FireStart = (0, 0), InitialIntensity = 0.4, Works = new[] { WorkKind.CoolBattery }, SecondsToRekindle = 75
+            },
+            new IncidentScenario
+            {
+                Id = "incident.deer-01", Kind = IncidentKind.WildlifeCrash, SiteId = "location.deer-01", Place = "Landstraße vor Wiesenbrück",
+                InitialIntensity = 0, Injured = new[] { new Injury(false, 0.95) }, Works = new[] { WorkKind.SecureVehicle, WorkKind.ClearRoad }
+            },
+            new IncidentScenario
+            {
+                Id = "incident.wall-01", Kind = IncidentKind.WallCrash, SiteId = "location.sidewalk-02", Place = "Häuserzeile an der Uferstraße, Innenstadt",
+                InitialIntensity = 0, Injured = new[] { new Injury(true, 0.9) }, Works = new[] { WorkKind.SecureVehicle, WorkKind.PropWall }
+            },
+            new IncidentScenario
+            {
+                Id = "incident.child-01", Kind = IncidentKind.TrappedChild, SiteId = "location.child-01", Place = "Klettergerüst auf dem Schulhof, Nordstadt",
+                InitialIntensity = 0, Works = new[] { WorkKind.FreeChild }, ChanceOfPatientAfterWork = 1
+            },
+            Work("incident.branch-01", IncidentKind.HangingBranch, "location.branch-01", "Weg im Stadtpark, Nordstadt", 1, 1, 0, WorkKind.SawBranch),
+            Work("incident.flood-01", IncidentKind.FloodedStreet, "location.flood-01", "Südstraße, Oststadt", 1, 1, 0, WorkKind.ClearDrains, WorkKind.ClearRoad),
+            Work("incident.pipe-01", IncidentKind.BrokenGasPipe, "location.pipe-01", "Baugrube am Mehrfamilienhaus, Oststadt", 1, 1, 360, WorkKind.SqueezePipe),
+            new IncidentScenario
+            {
+                Id = "incident.scaffold-01", Kind = IncidentKind.ScaffoldCollapse, SiteId = "location.scaffold-01", Place = "Baugerüst am Möbelhaus, Weststadt",
+                InitialIntensity = 0, CasualtyAt = (0, 0), Injured = new[] { new Injury(false, 0.9) }
+            },
+            new IncidentScenario
+            {
                 Id = "incident.bus-01", Kind = IncidentKind.BusAccident, SiteId = "location.bus-01", Place = "Reisebus auf der Landstraße, Wiesenbrück",
                 InitialIntensity = 0, Works = new[] { WorkKind.SecureVehicle }, Weight = 1,
                 Injured = new[]

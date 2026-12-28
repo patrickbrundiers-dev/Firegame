@@ -48,6 +48,26 @@ public partial class WalkableArea : Node3D
         return result.Path;
     }
 
+    /// <returns>Nächster begehbarer Platz am Boden oder null, wenn im Umkreis nur Dächer sind.</returns>
+    public static Vector3? GroundNear(Rid map, Vector3 place)
+    {
+        const float farthest = 5;
+        const float highest = 0.6f;
+        const int directions = 12;
+        for (float distance = 0.5f; distance <= farthest; distance += 0.5f)
+        {
+            for (int i = 0; i < directions; i++)
+            {
+                Vector3 sample = place + Vector3.Right.Rotated(Vector3.Up, i * Mathf.Tau / directions) * distance;
+                Vector3 closest = NavigationServer3D.MapGetClosestPoint(map, sample);
+                if (closest.Y - place.Y < highest)
+                    return closest;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Berechnet die Fläche neu. <paramref name="source"/> muss bereits im Szenenbaum sein.</summary>
     public void Build(Node3D source, MapArea area)
     {

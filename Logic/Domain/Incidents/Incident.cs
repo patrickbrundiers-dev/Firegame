@@ -113,6 +113,8 @@ namespace FireCommand.Domain.Incidents
         private readonly double _secondsBeforeAlarm;
         private readonly bool _withRescueService;
         private double _unstableSeconds;
+        private double _secondsUncooled;
+        private double _cooled;
         private double _seconds;
 
         /// <param name="withRescueService">Gerettete müssen vom Rettungsdienst versorgt und abgeholt werden.</param>
@@ -199,16 +201,16 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Gas oder Ruß kann sich noch entzünden.</summary>
         public bool CanFlash => Scenario.SecondsToIgnition > 0 && !_hasFlashed && !Works[0].IsDone;
 
+        /// <summary>Das Feuer ist aus, aber der Akku ist noch heiß und entzündet sich ohne Kühlung wieder.</summary>
+        public bool IsBatteryHot => Scenario.SecondsToRekindle > 0 && Fire.Damage > 0 && !Fire.IsBurning && !Works[0].IsDone;
+
         /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
         public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center
-            : IsOnSidewalk ? new MapPoint(Area.East + BesideCar, Area.Center.Z)
+            : Scenario.IsOnSidewalk ? new MapPoint(Area.East + BesideCar, Area.Center.Z)
             : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
 
         /// <summary>Platz, von dem aus die Polizei absperrt.</summary>
-        public MapPoint CordonPlace => IsOnSidewalk ? new MapPoint(Area.West - BesideCar, Area.Center.Z) : new MapPoint(Entrance.X - 6, Entrance.Z - 3);
-
-        /// <summary>Südlich davon läge schon die Fahrbahn. Verletzte bleiben auf dem Gehweg.</summary>
-        private bool IsOnSidewalk => Scenario.Kind == IncidentKind.SidewalkCrash;
+        public MapPoint CordonPlace => Scenario.IsOnSidewalk ? new MapPoint(Area.West - BesideCar, Area.Center.Z) : new MapPoint(Entrance.X - 6, Entrance.Z - 3);
 
         /// <summary>Die Polizei hat den Einsatzort abgesperrt.</summary>
         public bool IsCordoned { get; private set; }
@@ -317,6 +319,7 @@ namespace FireCommand.Domain.Incidents
             }
 
             Fire.Tick(seconds);
+            WatchBattery(seconds);
             Surroundings.Tick(Fire, Area, Scenario.HasInterior || Scenario.HasGates, seconds);
             // Wer das Feuer unter dem Dach rechtzeitig löscht, verhindert den Einsturz.
             if (IsCollapseImminent && Fire.IsBurningBelowRoof && (_unstableSeconds += seconds) >= SecondsFromWarningToCollapse)
@@ -337,6 +340,24 @@ namespace FireCommand.Domain.Incidents
                 _patientAfterWork = false;
                 AddPatients(new[] { new Injury(Scenario.IsSevere, 1) });
             }
+        }
+
+        /// <summary>Solange jemand kühlt, bleibt der Akku ruhig.</summary>
+        private void WatchBattery(double seconds)
+        {
+            if (!IsBatteryHot || Works[0].Progress > _cooled)
+            {
+                _secondsUncooled = 0;
+                _cooled = Works.Count > 0 ? Works[0].Progress : 0;
+                return;
+            }
+
+            _secondsUncooled += seconds;
+            if (_secondsUncooled < Scenario.SecondsToRekindle)
+                return;
+
+            _secondsUncooled = 0;
+            Fire.Rekindle(Fire.CellAt(Scenario.FireStart.Floor, Scenario.FireStart.Column));
         }
 
         /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt, glimmt oder ausläuft und niemand mehr in Gefahr ist.</summary>

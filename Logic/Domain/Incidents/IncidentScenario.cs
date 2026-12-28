@@ -43,7 +43,22 @@ namespace FireCommand.Domain.Incidents
         LooseRoofPart,
         AnimalRescue,
         HazmatLeak,
-        WaterRescue
+        WaterRescue,
+        /// <summary>Elektroauto: Der Akku entzündet sich wieder, bis er lange genug gekühlt ist.</summary>
+        ElectricCarFire,
+        /// <summary>Auto gegen ein Reh.</summary>
+        WildlifeCrash,
+        /// <summary>Ein Auto ist gegen eine Hauswand gefahren, die Wand muss abgestützt werden.</summary>
+        WallCrash,
+        /// <summary>Kind steckt im Klettergerüst fest.</summary>
+        TrappedChild,
+        /// <summary>Angebrochener Ast über einem Weg.</summary>
+        HangingBranch,
+        FloodedStreet,
+        /// <summary>Ein Bagger hat eine Gasleitung erwischt.</summary>
+        BrokenGasPipe,
+        /// <summary>Eingestürztes Baugerüst mit einem Verschütteten.</summary>
+        ScaffoldCollapse
     }
 
     /// <summary>Beschreibung einer Einsatzlage. Den Verlauf bestimmen dieselben Regeln für alle Einsatzarten.</summary>
@@ -83,13 +98,21 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
         public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.BinFire
-            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad || IsCrash;
+            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad
+            or IncidentKind.ElectricCarFire or IncidentKind.BrokenGasPipe or IncidentKind.ScaffoldCollapse || IsCrash;
 
         /// <summary>In Wohnhäusern kennt jemand die Nachbarn und wartet vor der Tür auf die Feuerwehr.</summary>
         public bool CanHaveWitness => Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.RoofFire;
 
-        /// <summary>Unfall mit Autos auf der Straße, vor dem Notruf ist davon nichts zu sehen.</summary>
-        public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident;
+        /// <summary>Unfall mit Autos auf der Straße.</summary>
+        public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident
+            or IncidentKind.WildlifeCrash or IncidentKind.WallCrash;
+
+        /// <summary>Vor dem Notruf ist am Einsatzort noch nichts zu sehen.</summary>
+        public bool AppearsWithCall => IsCrash || Kind == IncidentKind.ScaffoldCollapse;
+
+        /// <summary>Verletzte und Trupps müssen auf dem Gehweg bleiben, gleich südlich beginnt die Fahrbahn.</summary>
+        public bool IsOnSidewalk => Kind is IncidentKind.SidewalkCrash or IncidentKind.WallCrash;
 
         /// <summary>Technische Hilfe, bei der es zu Beginn nicht brennt.</summary>
         public bool IsTechnical => Works.Count > 0 && InitialIntensity <= 0;
@@ -106,6 +129,9 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Nach dieser Zeit entzündet sich ausströmendes Gas oder Ruß, wenn der erste Arbeitsschritt nicht fertig ist. 0 ohne Gefahr.</summary>
         public double SecondsToIgnition { get; init; }
 
+        /// <summary>So lange nach dem Löschen flammt ein Akku wieder auf, wenn ihn niemand kühlt. 0 ohne Akku.</summary>
+        public double SecondsToRekindle { get; init; }
+
         /// <summary>Häufigkeit im Vergleich zu anderen Einsätzen.</summary>
         public int Weight { get; init; } = 2;
 
@@ -119,7 +145,7 @@ namespace FireCommand.Domain.Incidents
         public IReadOnlyList<Injury> Injured { get; init; } = Array.Empty<Injury>();
 
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
-        public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad;
+        public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse;
 
         /// <summary>Auslaufender Kraftstoff entzündet sich, wenn niemand den Brandschutz sicherstellt.</summary>
         public bool HasFuelLeak => IsCrash;

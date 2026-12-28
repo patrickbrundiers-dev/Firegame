@@ -24,6 +24,14 @@ Anrufer irren sich teilweise (`EmergencyCall`): Das Stichwort bleibt unklar, ein
 | Gefahrstoff | abdichten, aufnehmen | Trupps müssen danach dekontaminiert werden |
 | Person im Wasser, Person unter Last | retten, befreien | Rettungsdienst nötig |
 | Auffahrunfall, Unfall auf dem Gehweg, Reisebus | Brandschutz, Fahrzeug sichern | im Bus sechs Verletzte mit Sichtung |
+| Elektroauto | löschen, Akku kühlen | brennt 75 s nach dem Löschen wieder, wenn der Akku nicht gekühlt ist |
+| Wildunfall | Fahrzeug sichern, Straße räumen | auf der Landstraße beim Dorf |
+| Auto in Hauswand | Fahrzeug sichern, Wand abstützen | Schaden an Haus und Auto bleibt sichtbar |
+| Kind im Klettergerüst | befreien | Rettungsdienst nötig |
+| Ast über der Straße | absägen | Drehleiter ist schneller |
+| Straße unter Wasser | Gullys öffnen, Straße räumen | häufig bei Regen und Sturm |
+| Gasleitung im Bauloch | Rohr abquetschen | entzündet sich nach sechs Minuten |
+| Baugerüst eingestürzt | abstützen, befreien | Rettungsdienst nötig |
 | Krankentransport, weitere Notfälle | Rettungsdienst | Transport verschlechtert sich nicht |
 
 Alle liegen in `IncidentCatalog.Technical` und `IncidentCatalog.Medical`. Arbeitsschritte sind `SiteWork`, der Befehl „Work“ arbeitet sie der Reihe nach ab. Polizeieinsätze sind vorgesehen, aber noch nicht gebaut.

@@ -5,6 +5,7 @@ using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Domain.World;
 using Godot;
 
 namespace FireCommand.Game.Vehicles;
@@ -24,11 +25,20 @@ public sealed class SceneEquipment
     private readonly Dictionary<string, LightMast> _masts = new();
     private readonly Dictionary<string, RearWarning> _warnings = new();
     private readonly Dictionary<IncidentOperations, string> _chosen = new();
+    private readonly Dictionary<IncidentOperations, ConeRow> _cones = new();
     private readonly TacticalCommands _commands;
 
-    public SceneEquipment(TacticalCommands commands, IReadOnlyDictionary<string, VehicleNode> vehicles)
+    /// <param name="scene">Hier hängen die Leitkegel auf der Straße.</param>
+    public SceneEquipment(TacticalCommands commands, IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, Node3D scene)
     {
         _commands = commands;
+        foreach (IncidentOperations operations in commands.Center.All.Where(operations => !operations.Incident.Scenario.IsMedical))
+        {
+            var cones = new ConeRow(layout);
+            _cones.Add(operations, cones);
+            scene.AddChild(cones);
+        }
+
         foreach ((string id, VehicleNode node) in vehicles)
         {
             VehicleType type = node.Vehicle.Type;
@@ -49,6 +59,9 @@ public sealed class SceneEquipment
 
     public IReadOnlyDictionary<string, LightMast> Masts => _masts;
 
+    /// <summary>Aufgestellte Leitkegel an einem Einsatzort.</summary>
+    public int ConesAt(IncidentOperations operations) => _cones.TryGetValue(operations, out ConeRow cones) ? cones.VisibleCount : 0;
+
     /// <summary>Mast, der einen Einsatzort beleuchtet, null solange keiner steht.</summary>
     public LightMast MastAt(IncidentOperations operations) =>
         _chosen.TryGetValue(operations, out string id) && _masts[id].Light > 0 ? _masts[id] : null;
@@ -68,6 +81,15 @@ public sealed class SceneEquipment
             mast.Show(_chosen.ContainsValue(id), _commands.Traffic.IsMoving(id), delta);
         foreach ((string id, RearWarning warning) in _warnings)
             warning.Show(center.AssignmentOf(id) is { } operations && Stands(id, operations), seconds);
+
+        List<MapPoint> moving = _commands.Traffic.Vehicles.Where(vehicle => _commands.Traffic.IsMoving(vehicle.Id))
+            .Select(vehicle => _commands.Traffic.PoseOf(vehicle.Id).Position).ToList();
+        foreach ((IncidentOperations operations, ConeRow cones) in _cones)
+        {
+            List<Vehicle> standing = operations.Incident.Phase != IncidentPhase.Active ? new List<Vehicle>()
+                : center.VehiclesAt(operations).Where(vehicle => Stands(vehicle.Id, operations)).ToList();
+            cones.Show(standing, moving, operations.Incident.Entrance, _commands.Traffic, delta);
+        }
     }
 
     /// <summary>Oberkante der Rückwand. Haspeln und Anbauten weiter unten stehen bei manchen Modellen über das Heck hinaus.</summary>

@@ -34,4 +34,4 @@ Einmündungen bleiben frei. Endet die Straße oder ist ein Platz vergeben, rück
 
 - Der größere Abstand am Unfall (rund 30 m in den Schulungsbildern) ist auf 10 m verkürzt, damit die Wege im Spiel kurz bleiben.
 - Die Drehleiter hält auf der Straße. Ob der Wandabstand passt, prüft das Spiel beim Anlegen der Leiter.
-- Warndreiecke und Leitkegel für die Absicherung fehlen noch.
+- Hinter dem letzten Fahrzeug auf der Straße stehen fünf Leitkegel schräg vom Rand zur Mitte (`WarningCones`). Wer schon an der Einsatzstelle vorbeigefahren ist, zählt nicht als letztes Fahrzeug. Sie stehen von selbst da und verschwinden beim Abrücken, niemand trägt sie. Die Abstände sind kürzer als in der Wirklichkeit. Warndreiecke fehlen.

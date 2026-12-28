@@ -183,6 +183,13 @@ ICONS = {
         + setze(TROPFEN, 36, 30, 0.5),
     "arbeit-gefahrstoff": flaeche("M24 1l23 23-23 23L1 24z", FEUER) + flaeche("M24 6l18 18-18 18L6 24z", DUNKEL)
         + linie("M24 14v12", FEUER, 5) + kreis(24, 33, 3, FEUER),
+    "arbeit-akku": flaeche("M4 14h36v24H4zM40 21h5v10h-5z", GRAU) + flaeche("M8 18h13v16H8z", FEUER) + setze(TROPFEN, 25, 14, 0.75),
+    "arbeit-stuetzen": flaeche("M29 3h15v42H29z", "#c9674f") + linie("M29 15h15M29 28h15M36 3v12M40 15v13M35 28v17", DUNKEL, 2) + linie("M4 44L27 10M12 44L27 26M2 45h26", GELB, 4),
+    "arbeit-kind": linie("M4 45V8h40v37M4 20h40M4 33h40M17 8v37M31 8v37", BLAU, 3.5) + setze(person(GELB), 14, 14, 0.62),
+    "arbeit-ast": linie("M8 46V2", "#b98352", 7) + linie("M9 14l17 6 16-4M26 20l9 10", "#b98352", 5) + kreis(41, 13, 6, GRUEN) + kreis(37, 31, 6, GRUEN)
+        + linie("M15 7l8 21", ROT, 3.5),
+    "arbeit-gully": flaeche("M6 22h36v22H6z", GRAU) + linie("M13 26v14M20 26v14M28 26v14M35 26v14", DUNKEL, 3) + pfeil("M24 2v15", "M17 11l7 7 7-7"),
+    "arbeit-gasleitung": linie("M1 33h46", GELB, 9) + flaeche("M17 24h14v18H17z", GRAU) + linie("M24 24V9M14 8h20", ROT, 5),
     "arbeit-wasserrettung": WELLEN + setze(person(GELB), 3, 11, 0.95) + ring(35, 18, 8, ROT, 5) + linie("M35 7.500v5M35 23.500v5M24.500 18h5M40.500 18h5", WEISS, 5),
 }
 
