@@ -124,18 +124,20 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(stance))
     };
 
-    public static string DangerOf(DangerAhead ahead, Incident incident) => ahead.Danger switch
+    public static string DangerOf(DangerAhead ahead, Incident incident, bool isExact) => ahead.Danger switch
     {
         Danger.PersonWaiting => $"• Person {PlaceOf(ahead.Cell, incident)} kann noch selbst klettern",
         Danger.PersonHelpless => incident.Scenario.HasInterior
             ? $"• Person {PlaceOf(ahead.Cell, incident)} ist zu schwach zum Klettern"
             : "• Person ist in Lebensgefahr",
-        Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt in etwa {Rounded(ahead.Seconds)} s auf das nächste Auto über",
-        Danger.FireSpreads => $"• Feuer springt in etwa {Rounded(ahead.Seconds)} s über: {PlaceOf(ahead.Cell, incident)}",
-        Danger.CollapseNear => $"• Einsturzgefahr in etwa {Rounded(ahead.Seconds)} s",
+        Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt {When(ahead, isExact)} auf das nächste Auto über",
+        Danger.FireSpreads => $"• Feuer springt {When(ahead, isExact)} über: {PlaceOf(ahead.Cell, incident)}",
+        Danger.CollapseNear => $"• Einsturzgefahr {When(ahead, isExact)}",
         Danger.SmokeCanIgnite => $"• Rauch kann durchzünden: {PlaceOf(ahead.Cell, incident)}",
         _ => throw new ArgumentOutOfRangeException(nameof(ahead))
     };
+
+    private static string When(DangerAhead ahead, bool isExact) => isExact ? $"in etwa {Rounded(ahead.Seconds)} s" : "bald";
 
     public static string AdviceOf(TacticalAdvice advice) => advice switch
     {

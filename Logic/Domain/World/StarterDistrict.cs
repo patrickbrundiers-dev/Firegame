@@ -25,6 +25,9 @@ namespace FireCommand.Domain.World
         /// <summary>Polizeiwache an der Südstraße.</summary>
         public const string PoliceId = "location.police-01";
 
+        /// <summary>Stellplatz des Einsatzleitwagens neben der Feuerwache.</summary>
+        public const string CommandId = "location.command-01";
+
         /// <summary>Stellplätze in der Fahrzeughalle.</summary>
         public const string Bay1 = "road.station-bay-1";
         public const string Bay2 = "road.station-bay-2";
@@ -114,7 +117,8 @@ namespace FireCommand.Domain.World
                         ClinicId, "building.clinic-01", "road.commercial-01",
                         new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall"),
                     new StationSite(
-                        PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5))
+                        PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5)),
+                    new StationSite(CommandId, "building.station-01", "road.command-exit", new[] { "road.command-bay" }, 90, new MapPoint(-73, 2))
                 },
                 IncidentSites = new[]
                 {
@@ -147,6 +151,8 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.edge-south-e", new MapPoint(EastRoad, -107));
 
             roads.AddNode("road.station-01", new MapPoint(WestRoad, -17));
+            roads.AddNode("road.command-exit", new MapPoint(WestRoad, -2));
+            roads.AddNode("road.command-bay", new MapPoint(-72.5, -2));
             roads.AddNode("road.station-exit-1", new MapPoint(WestRoad, -11));
             roads.AddNode("road.station-exit-2", new MapPoint(WestRoad, -23));
             roads.AddNode(Bay1, new MapPoint(-87, -11));
@@ -172,7 +178,9 @@ namespace FireCommand.Domain.World
             roads.Connect("road.edge-north-w", "road.crossing-nw");
             roads.Connect("road.edge-north-w", "road.edge-north-e");
             roads.Connect("road.edge-north-e", "road.river-edge");
-            roads.Connect("road.crossing-nw", "road.station-exit-1");
+            roads.Connect("road.crossing-nw", "road.command-exit");
+            roads.Connect("road.command-exit", "road.station-exit-1");
+            roads.Connect("road.command-exit", "road.command-bay", isDriveway: true);
             roads.Connect("road.station-exit-1", "road.station-01");
             roads.Connect("road.station-01", "road.station-exit-2");
             roads.Connect("road.station-exit-2", "road.station-exit-3");

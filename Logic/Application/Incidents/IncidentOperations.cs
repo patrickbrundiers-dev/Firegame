@@ -14,6 +14,9 @@ namespace FireCommand.Application.Incidents
     public enum IncidentNotice
     {
         Alarm,
+        CommandPostReady,
+        /// <summary>Der Wasserwerfer ruht, weil ein Trupp im Gebäude ist.</summary>
+        MonitorHeld,
         PersonLocated,
         NobodyInDanger,
         SiteSecured,
@@ -552,6 +555,7 @@ namespace FireCommand.Application.Incidents
 
             foreach (CrewTask task in _tasks.ToList())
                 Advance(task, seconds);
+            AdvanceMonitors(seconds);
             WatchCrewsInside();
             AdvanceAttacks();
             AdvanceLadderRescue(seconds);
@@ -675,7 +679,7 @@ namespace FireCommand.Application.Incidents
             {
                 List<string> members = squad.ToList();
                 bool inside = goal == AttackGoal.Inside;
-                if (RefuseIf(!_roster[members[0]].IsFireService, members[0], RefusalReason.NotFireCrew)
+                if (RefuseByRole(CrewTaskKind.AttackOutside, members[0])
                     || (inside && RefuseIf(!HaveApparatus(members), members[0], RefusalReason.NoBreathingApparatus))
                     || (inside && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
                     || (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
@@ -750,8 +754,9 @@ namespace FireCommand.Application.Incidents
             bool freeing = kind == CrewTaskKind.FreeTrapped;
             bool medical = kind == CrewTaskKind.Treat || kind == CrewTaskKind.LoadPatient;
             bool policing = kind == CrewTaskKind.CordonOff;
+            bool leading = kind is CrewTaskKind.Lead or CrewTaskKind.SetUpCommandPost;
             bool loading = kind == CrewTaskKind.LoadPatient;
-            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing;
+            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing && !leading;
             string supplier = isQuick && needsPump ? PumpForQuickAttack
                 : isPartOfAttack && needsPump ? PumpForAttack
                 : needsPump ? Water.NearestPump(start)
@@ -763,11 +768,7 @@ namespace FireCommand.Application.Incidents
             foreach (var squad in free.GroupBy(id => _roster[id].SquadId).ToList())
             {
                 List<string> members = squad.ToList();
-                if (RefuseIf(!medical && !policing && !_roster[members[0]].IsFireService, members[0], RefusalReason.NotFireCrew))
-                    continue;
-                if (RefuseIf(medical && !_roster[members[0]].IsMedical, members[0], RefusalReason.NotMedicalCrew))
-                    continue;
-                if (RefuseIf(policing && !_roster[members[0]].IsPolice, members[0], RefusalReason.NotPoliceCrew))
+                if (RefuseByRole(kind, members[0]))
                     continue;
                 if (loading && RefuseIf(supplier == null, members[0], RefusalReason.NoAmbulanceNearby))
                     continue;
@@ -818,6 +819,7 @@ namespace FireCommand.Application.Incidents
         private void Advance(CrewTask task, double seconds)
         {
             bool wasWorking = task.Phase == CrewTaskPhase.Working;
+            double effort = task.GainsFromLead ? seconds * CommandPace : seconds;
             task.IsSpraying = false;
             switch (task.Phase)
             {
@@ -825,7 +827,7 @@ namespace FireCommand.Application.Incidents
                     Approach(task);
                     break;
                 case CrewTaskPhase.Equipping:
-                    if (Countdown(task, seconds))
+                    if (Countdown(task, effort))
                         GoOn(task);
                     break;
                 case CrewTaskPhase.Entering:
@@ -833,7 +835,7 @@ namespace FireCommand.Application.Incidents
                         StartWorking(task);
                     break;
                 case CrewTaskPhase.Working:
-                    Work(task, seconds);
+                    Work(task, effort);
                     break;
                 case CrewTaskPhase.Leaving:
                     if (Countdown(task, seconds * PaceInSmoke(task) * (task.IsInDanger && HasSafetySquad ? PaceWithSafetySquad : 1)))
@@ -853,6 +855,7 @@ namespace FireCommand.Application.Incidents
             {
                 _orders.Cancel(task.UnitIds);
                 task.HasFailed = true;
+                _leaderCannotExplore |= task.Kind == CrewTaskKind.Explore && _roster[task.UnitIds[0]].IsLeader;
                 Finish(task);
             }
             else if (task.Stops.Count > 0 && orders.All(order => order.Status == OrderStatus.Completed))
@@ -950,6 +953,9 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.RescueByCushion:
                     BeginStage(task, WindowRescueStage.SettingUp);
                     break;
+                case CrewTaskKind.SetUpCommandPost:
+                    task.SecondsLeft = SecondsToSetUpPost;
+                    break;
                 case CrewTaskKind.StandBy:
                     Notify(IncidentNotice.SafetySquadReady, task.SquadId);
                     break;
@@ -986,6 +992,14 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.RescueByLadder:
                 case CrewTaskKind.RescueByCushion:
                     RescueThroughWindow(task, seconds);
+                    break;
+                case CrewTaskKind.SetUpCommandPost:
+                    if (Countdown(task, seconds))
+                        CompleteCommandPost(task);
+                    break;
+                case CrewTaskKind.Lead:
+                    if (Incident.Phase != IncidentPhase.Active)
+                        Finish(task);
                     break;
                 case CrewTaskKind.StandBy:
                     if (!IsSafetySquadNeeded)

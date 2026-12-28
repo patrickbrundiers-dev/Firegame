@@ -1,6 +1,6 @@
 # Einsatztaktiken
 
-Welche Taktiken der Feuerwehr es im Spiel gibt, woher sie kommen und was noch fehlt. Grundsatz: Ein Befehl genügt, die einzelnen Handgriffe erledigen die Trupps selbst. Angeboten wird nur, was in der Lage möglich ist. Quelltext: `Logic/Application/Incidents/IncidentOperations.Tactics.cs` und `SituationReport.cs`.
+Welche Taktiken der Feuerwehr es im Spiel gibt, woher sie kommen und was noch fehlt. Grundsatz: Ein Befehl genügt, die einzelnen Handgriffe erledigen die Trupps selbst. Angeboten wird nur, was in der Lage möglich ist. Quelltext: `Logic/Application/Incidents/IncidentOperations.Tactics.cs`, `IncidentOperations.Command.cs`, `IncidentOperations.Monitor.cs`, `SituationReport.cs` und `Logic/Application/Dispatch/ControlCenter.Command.cs`.
 
 ## Neu im Spiel
 
@@ -12,6 +12,19 @@ Welche Taktiken der Feuerwehr es im Spiel gibt, woher sie kommen und was noch fe
 | Steckleiter und Schiebleiter | Steckleiter bis ins 2. OG mit zwei Trupps oder einem Trupp und einer Kraft, Schiebleiter bis ins 3. OG. Bewusstlose lassen sich darüber kaum retten [1, 3]. | Zwei bis vier Kräfte, auch ohne Atemschutz. Vier richten die Leiter doppelt so schnell auf, ins 3. OG geht es nur zu viert. Wer unter 35 % Gesundheit fällt, kann nicht mehr klettern. |
 | Sprungpolster | Letztes Mittel, wenn keine Leiter hinkommt. Größe SP 16 bis 16 m Höhe, zwei Kräfte, nach etwa 30 s bereit [1, 3]. | Zwei Kräfte, 12 s Aufbau, bis ins 4. OG. Der Sprung kostet 20 % Gesundheit. Es liegt auf HLF und Drehleiter. |
 | Abluftöffnung vor dem Lüfter | Erst die Öffnung nah am Brand, dann der Lüfter. Belüftet wird erst, wenn ein Trupp am Feuer ist [1, 4]. | Der Trupp öffnet auf dem Weg ein Fenster. Ohne Öffnung zieht der Rauch nur ein Drittel so schnell ab. Brennt es noch und löscht niemand innen, warnt das Spiel. |
+| Wasserwerfer | Tanklöschfahrzeuge tragen einen Werfer für viel Wasser aus sicherer Entfernung (Spielannahme, nicht aus den Quellen unten). | Knopf am Tanklöschfahrzeug, 55 m Reichweite, 20 l/s. Ohne Hydrant ist der Tank nach gut drei Minuten leer. Solange ein Trupp im Gebäude ist, bleibt der Werfer zu. |
+
+## Führung am Einsatzort
+
+| Wer | In Wirklichkeit | Im Spiel |
+|---|---|---|
+| Gruppenführer (blaue Weste) | Führt die Gruppe eines Löschfahrzeugs. Bei bis zu zwei Gruppen braucht es keine eigene Führungseinheit [9]. | Fährt auf dem HLF der Feuerwache 1 und dem LF der Ostwache mit. Sitzt selbst ab, erkundet und führt dann vor dem Gebäude. Die Trupps bauen währenddessen schon auf. Handarbeit im Freien geht 15 % schneller, Zeiten in der Lagebeurteilung stehen in Sekunden statt „bald“. |
+| Einsatzleiter mit Führungstrupp (gelbe Westen) | Ab einem Zug führt ein Einsatzleiter mit Führungseinheit und Fahrzeug [9]. | Kommt mit dem ELW 1. Der Führungstrupp richtet am Fahrzeug in 15 s die Führungsstelle ein. Dann geht Handarbeit im Freien 25 % schneller, die Lagebeurteilung warnt anderthalbmal so früh. Fährt der ELW weg, ist die Führungsstelle aufgelöst. |
+| Einsatzabschnitte | Eine Einsatzstelle lässt sich in bis zu fünf Abschnitte teilen [9]. | Steht die Führungsstelle und sind mindestens vier Trupps im Löschangriff, bildet der vierte von selbst einen zweiten Abschnitt: Er hält die Riegelstellung, während die anderen angreifen. |
+
+Führungskräfte nehmen kein Rohr vor. Schickt der Spieler sie von Hand irgendwohin, bleiben sie dort, bis er „Einsatz führen“ wählt. Die Leitstelle schlägt den ELW bei Gebäudebränden und eingeklemmten Personen vor. Die Farben der Westen folgen der bayerischen Regelung für Berufsfeuerwehren: Einsatzleiter gelb, Gruppenführer blau [10].
+
+Für andere Teile des Spiels: `IncidentOperations.HasCommandPost` und `CommandLevel` sagen, wer gerade führt.
 
 ## Schon vorher im Spiel
 
@@ -33,6 +46,7 @@ Löschangriff mit Aufgabenteilung nach FwDV 3, Schnellangriff, Innenangriff mit 
 - Der Schaden durch den Sprung und die Grenze von 35 % Gesundheit sind Spielwerte, keine Messwerte.
 - Leiter und Sprungpolster kommen immer an die Südseite, dort halten die Fahrzeuge die Fläche frei.
 - Solange eine Person über das Fenster gerettet wird, bleibt das Haus geschlossen, auch wenn innen ein Trupp arbeitet.
+- Die Prozentwerte für die Führung sind Spielwerte. Maschinist und Melder gibt es nicht als eigene Personen, die Freiwillige Feuerwehr hat keinen eigenen Gruppenführer.
 
 ## Quellen
 
@@ -44,3 +58,5 @@ Löschangriff mit Aufgabenteilung nach FwDV 3, Schnellangriff, Innenangriff mit 
 6. [vfdb-Merkblatt 06/01, Technisch-medizinische Rettung nach Verkehrsunfällen](https://www.vfdb.de/media/doc/merkblaetter/MB_06_01_03_2020.pdf)
 7. [DocCheck, Massenanfall von Verletzten](https://flexikon.doccheck.com/de/Massenanfall_von_Verletzten)
 8. [Hessische Landesfeuerwehrschule, Wasserförderung](https://hlfs.hessen.de/sites/hlfs.hessen.de/files/2022-09/FB-KA-Ma_4.5_LernU_Wasserf%C3%B6rderung_V001_1.pdf)
+9. [FwDV 100, Führung und Leitung im Einsatz](https://www.lfs.sachsen.de/download/fwdv100.pdf)
+10. [Bayern, Vollzug des Bayerischen Feuerwehrgesetzes, Nr. 2.10](https://www.gesetze-bayern.de/Content/Document/BayVV_2153_I_11928/True)

@@ -120,7 +120,7 @@ public partial class CommandHud : CanvasLayer
             string state = vehicleId == null
                 ? DescribeUnit(unit.Id)
                 : $"im {NameOf(vehicleId)}";
-            ShowEntry(unit.Id, $"{unit.Name} – {state}");
+            ShowEntry(unit.Id, $"{RankOf(unit)}{unit.Name} – {state}");
             _buttons[unit.Id].Visible = !IsOffDuty(unit.Id);
             _buttons[unit.Id].Disabled = Volunteers.IsAway(unit.Id);
         }
@@ -136,6 +136,14 @@ public partial class CommandHud : CanvasLayer
         _scroll.CustomMinimumSize = new Vector2(PanelWidth, Math.Min(_list.GetCombinedMinimumSize().Y, available));
         ShowNewMessages();
     }
+
+    /// <summary>Übliche Abkürzung vor dem Namen einer Führungskraft.</summary>
+    private static string RankOf(Firefighter unit) => unit.Role switch
+    {
+        CrewRole.GroupLeader => "GF ",
+        CrewRole.IncidentCommander => "EL ",
+        _ => string.Empty
+    };
 
     private VolunteerTurnout Volunteers => _commands.Center.Volunteers;
 
@@ -202,11 +210,19 @@ public partial class CommandHud : CanvasLayer
         foreach (Squad squad in squads.Where(squad => _units.Any(unit => unit.SquadId == squad.Id)))
         {
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
+            Firefighter first = _units.First(unit => unit.SquadId == squad.Id);
+            // Ein Gruppenführer ist allein unterwegs und braucht keinen Knopf für den ganzen Trupp.
+            if (first.Role == CrewRole.GroupLeader)
+            {
+                AddEntry(list, first.Id);
+                continue;
+            }
+
             Button squadButton = UiStyle.AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
             _squadButtons.Add(squadButton, members);
             // Rettungsdienst und Polizei arbeiten selbstständig, ein Knopf je Besatzung genügt.
-            if (_units.First(unit => unit.SquadId == squad.Id).IsFireService)
+            if (first.IsFireService || first.IsLeader)
                 members.ForEach(id => AddEntry(list, id));
         }
 
@@ -371,6 +387,8 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             CrewTaskKind.CordonOff => "sperrt ab",
+            CrewTaskKind.SetUpCommandPost => "richtet die Führungsstelle ein",
+            CrewTaskKind.Lead => "führt",
             _ => "Rettung"
         };
         if (task.IsInside)
@@ -418,6 +436,8 @@ public partial class CommandHud : CanvasLayer
 
     private static string Describe(IncidentNotice notice) => notice switch
     {
+        IncidentNotice.MonitorHeld => "Wasserwerfer ruht, solange ein Trupp im Gebäude ist",
+        IncidentNotice.CommandPostReady => "Führungsstelle steht, der Einsatzleiter führt",
         IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",
         IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
         IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
@@ -492,6 +512,10 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.StillBurning => "Erst das Feuer löschen",
         RefusalReason.NoEmbers => "Hier glimmt nichts mehr",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
+        RefusalReason.LeaderDoesNotWork => "Führungskräfte erkunden und führen, dafür die Trupps auswählen",
+        RefusalReason.NoMonitor => "Einen Wasserwerfer hat nur das Tanklöschfahrzeug",
+        RefusalReason.TooFarForMonitor => "Der Wasserwerfer reicht 55 Meter weit, erst näher heranfahren",
+        RefusalReason.NotLeader => "Führen können nur Gruppenführer und Einsatzleiter",
         RefusalReason.NotFireCrew => "Das ist eine Aufgabe für die Feuerwehr",
         RefusalReason.NotMedicalCrew => "Das kann nur der Rettungsdienst",
         RefusalReason.NotPoliceCrew => "Absperren kann nur die Polizei",

@@ -175,7 +175,7 @@ public partial class DistrictScene : Node3D
         foreach (StationSite site in Layout.Stations)
         {
             StationQuarters quarters = StationQuarters.Of(site, Layout);
-            if (quarters == null || !Commands.Center.Life.HasPeopleIn(quarters.BuildingId))
+            if (quarters == null || _interiors.Any(interior => interior.BuildingId == quarters.BuildingId) || !Commands.Center.Life.HasPeopleIn(quarters.BuildingId))
                 continue;
 
             StationGates gates = _gates.Where(entry => entry.Site.HallId == quarters.BuildingId).Select(entry => entry.Gates).FirstOrDefault();
@@ -368,7 +368,7 @@ public partial class DistrictScene : Node3D
         map.Initialize(Layout, Commands, StrategyCamera, Units, CommandHud.MapWidth);
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StationCatalog.WithPartners.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
+        hud.Initialize(StationCatalog.WithPartners.SelectMany(station => station.AllSquads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
         var bar = new ActionBar { Name = "Befehle" };
         AddChild(bar);
         bar.Initialize(Commands, hud.NameOf);

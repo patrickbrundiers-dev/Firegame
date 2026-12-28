@@ -85,6 +85,16 @@ public abstract partial class SceneTest : Node
         await Frames(2);
     }
 
+    protected Button ButtonNamed(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
+        .FirstOrDefault(button => button.IsVisibleInTree() && button.Text == text && !button.IsQueuedForDeletion());
+
+    protected void Press(string text)
+    {
+        Button button = ButtonNamed(text);
+        Check(button != null, $"Knopf „{text}“ ist da");
+        button?.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
     protected async Task<bool> Until(Func<bool> condition, int maxSeconds = 80)
     {
         for (int i = 0; i < maxSeconds * 60; i++)

@@ -30,6 +30,9 @@ namespace FireCommand.Application.Incidents
     {
         private const int LinesForCompleteAttack = 2;
 
+        /// <summary>Ab dem vierten Trupp kann der Einsatzleiter einen zweiten Abschnitt bilden.</summary>
+        private const int SquadsForOneSection = 3;
+
         private readonly List<AttackSquad> _squads;
 
         internal FireAttack(IncidentOperations owner, AttackGoal goal, IReadOnlyList<(string SquadId, IReadOnlyList<string> UnitIds)> squads)
@@ -120,7 +123,7 @@ namespace FireCommand.Application.Incidents
                     CrewTaskKind.AttackInside, CrewTaskKind.StandBy, CrewTaskKind.MopUp, CrewTaskKind.Shield
                 },
                 2 => new[] { CrewTaskKind.LayAttackLines, CrewTaskKind.Ventilate, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.MopUp },
-                _ => Attack.Concat(Aftercare).ToArray()
+                _ => Attack.Prepend(CrewTaskKind.Shield).Concat(Aftercare).ToArray()
             };
         }
 
@@ -138,7 +141,7 @@ namespace FireCommand.Application.Incidents
             switch (duty)
             {
                 case CrewTaskKind.Explore:
-                    return !incident.IsExplored && !IsRunning(duty);
+                    return !incident.IsExplored && !IsRunning(duty) && !Owner.LeaderExplores;
                 case CrewTaskKind.RescueInside:
                     return incident.Casualty?.State == CasualtyState.Located && !incident.Casualty.IsTrapped && !Owner.IsWindowRescueRunning
                         && !IsRunning(duty) && Owner.CanEnter(squad.UnitIds)
@@ -165,7 +168,7 @@ namespace FireCommand.Application.Incidents
                     return !incident.Fire.IsBurning && incident.Fire.HasEmbers && Owner.CanMopUp(squad.UnitIds);
                 case CrewTaskKind.Shield:
                     // Im Löschangriff gehört die Riegelstellung zum Rückzug, sonst zählt jedes Rohr am Feuer.
-                    return burning && IsWaterReady && Owner.ShieldTarget() != null && (Goal == AttackGoal.Shield || (StaysOutside && !IsRunning(duty)));
+                    return burning && IsWaterReady && Owner.ShieldTarget() != null && (Goal == AttackGoal.Shield || ((StaysOutside || IsSecondSection(squad)) && !IsRunning(duty)));
                 case CrewTaskKind.AttackOutside:
                     // Wer hineingehen kann, wartet als Erster lieber auf Atemluft, statt nach draußen auszuweichen.
                     bool waitsForAir = Goal is AttackGoal.Complete or AttackGoal.Quick && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
@@ -176,8 +179,13 @@ namespace FireCommand.Application.Incidents
         }
 
         private int WantedLines => Goal == AttackGoal.Complete
-            ? LinesForCompleteAttack
+            ? LinesForCompleteAttack + (HasSecondSection ? 1 : 0)
             : Math.Min(HoseDistributor.Outlets, Owner.Tasks.Count(task => task.UsesNozzle) + 1);
+
+        /// <summary>Mit Führungsstelle schützt ein eigener Abschnitt die Nachbarn, während die anderen angreifen.</summary>
+        private bool HasSecondSection => Owner.HasCommandPost && _squads.Count > SquadsForOneSection && Owner.ShieldTarget() != null;
+
+        private bool IsSecondSection(AttackSquad squad) => HasSecondSection && _squads.IndexOf(squad) >= SquadsForOneSection;
 
         /// <summary>Ein Trupp geht zuerst vor. Brennt es an mehreren Stellen, folgt ein zweiter.</summary>
         private bool WantsAnotherSquadInside => Owner.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside)

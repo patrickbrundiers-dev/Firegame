@@ -77,7 +77,7 @@ public partial class FirefighterNode : PersonWalker
             _figure = unit.IsMedical
                 ? FigureModel.CreateMedic(unit.Id[^1], phase)
                 : unit.IsPolice ? FigureModel.CreatePoliceOfficer(unit.Id[^1], phase)
-                : FigureModel.CreateFirefighter(unit.HasBreathingApparatus, phase),
+                : FigureModel.CreateFirefighter(unit.HasBreathingApparatus, phase, VestOf(unit.Role)),
             _heading = Mathf.Pi / 2
         };
         node.AddChild(node._figure);
@@ -94,6 +94,14 @@ public partial class FirefighterNode : PersonWalker
         node.AddChild(node._ring);
         return node;
     }
+
+    /// <summary>Kennzeichnung der Führungskräfte über der Einsatzjacke.</summary>
+    private static Color? VestOf(CrewRole role) => role switch
+    {
+        CrewRole.IncidentCommander => new Color(0.95f, 0.78f, 0.05f),
+        CrewRole.GroupLeader => new Color(0.10f, 0.28f, 0.72f),
+        _ => null
+    };
 
     /// <summary>Tätigkeit, die im Stand zu sehen ist.</summary>
     /// <param name="focus">Punkt, zu dem sich die Einsatzkraft wendet, oder null.</param>

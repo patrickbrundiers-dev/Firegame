@@ -88,6 +88,8 @@ public partial class ScreenshotTour : Node
             await ShowInterior();
         if (IsWanted("taktik"))
             await ShowTactics();
+        if (IsWanted("fuehrung"))
+            await ShowCommand(ready);
         if (IsWanted("gelaende"))
             await ShowGround();
         if (IsWanted("unfall"))
@@ -384,6 +386,57 @@ public partial class ScreenshotTour : Node
         commands.Leave();
         await Play(1);
         await _district.Walkable.WaitUntilReady();
+    }
+
+    /// <summary>Gruppenführer erkundet, der Einsatzleiter richtet am ELW die Führungsstelle ein, dann führt er den Löschangriff.</summary>
+    private async Task ShowCommand(Deployment ready)
+    {
+        await Load(ready, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        IncidentOperations operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        string leader = StationCatalog.Main.Leader.Id;
+        string car = CommandService.CommandCar.Id;
+        string[] sent = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id, car };
+        center.Dispatch(sent, operations);
+        await PlayUntil(() => operations.TaskOf(leader)?.Phase == CrewTaskPhase.Working, step: 0.25);
+        LookAtSetup(_district.Units[leader].GlobalPosition.ToMap(), 13);
+        await Save("gruppenfuehrer-erkundet");
+        await PlayUntil(() => operations.TaskOf(CommandService.Crew[0].Id)?.Kind == CrewTaskKind.SetUpCommandPost
+            && operations.TaskOf(CommandService.Crew[0].Id).Phase == CrewTaskPhase.Working, step: 0.25);
+        commands.Selection.Set(CommandService.Crew.Select(unit => unit.Id));
+        LookAtSetup(_district.Units[CommandService.Crew[0].Id].GlobalPosition.ToMap(), 15);
+        await Play(1);
+        await Save("fuehrungsstelle-aufbau");
+        await PlayUntil(() => operations.HasCommandPost);
+        await Play(2);
+        await Save("fuehrungsstelle");
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.StartFireAttack();
+        await PlayUntil(() => operations.Tasks.Any(task => task.UsesNozzle && task.IsSpraying), step: 0.5);
+        MapPoint entrance = operations.Incident.Entrance;
+        LookAtSetup(new MapPoint(entrance.X + 2, entrance.Z - 8), 34);
+        await Save("einsatz-gefuehrt");
+
+        string tanker = StarterFleet.Tanker.Id;
+        await Load(ready, "incident.commercial-01");
+        commands = _district.Commands;
+        operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { tanker, StarterFleet.Engine.Id }, operations);
+        await PlayUntil(() => commands.Center.MissionOf(tanker) == VehicleMission.OnScene);
+        commands.Selection.Set(new[] { tanker });
+        commands.DriveCloser();
+        await Play(2);
+        await PlayUntil(() => !commands.Traffic.IsMoving(tanker));
+        commands.ToggleMonitor();
+        await Play(3);
+        MapPoint place = commands.Traffic.PoseOf(tanker).Position;
+        LookAtSetup(new MapPoint((place.X + operations.Incident.Entrance.X) / 2, (place.Z + operations.Incident.Entrance.Z) / 2), 34);
+        await Save("wasserwerfer");
     }
 
     /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>

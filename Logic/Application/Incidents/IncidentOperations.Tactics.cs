@@ -171,7 +171,7 @@ namespace FireCommand.Application.Incidents
             FireCell cell = Incident.Casualty.Cell;
             MapPoint window = Incident.SouthSideOf(cell);
             string supplier = byLadder ? Water.NearestPump(window) : NearestCushion(window);
-            crew = crew.Where(id => !RefuseIf(!_roster[id].IsFireService, id, RefusalReason.NotFireCrew)
+            crew = crew.Where(id => !RefuseByRole(kind, id)
                 && !RefuseIf(_crew.VehicleOf(id) != null, id, RefusalReason.UnitAboard)).Take(byLadder ? MostAtLadder : MinSquadSize).ToList();
             if (crew.Count == 0
                 || RefuseAll(crew, cell.Floor == 0, RefusalReason.PersonAtGroundFloor)

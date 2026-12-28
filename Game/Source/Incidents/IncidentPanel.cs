@@ -17,9 +17,6 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Zeigt Ziele und Lage des Einsatzes und danach die Bewertung.</summary>
 public partial class IncidentPanel : CanvasLayer
 {
-    /// <summary>Wasser zeigt die Tafel nur von Fahrzeugen, die am Einsatzort stehen.</summary>
-    private const double MetersAroundSite = 80;
-
     private const int DistanceToEdge = 16;
     private const int Width = 400;
     private const int MaxDangers = 3;
@@ -111,7 +108,7 @@ public partial class IncidentPanel : CanvasLayer
             return;
 
         _stance.Text = IncidentTexts.StanceOf(report.Stance);
-        List<string> lines = report.Dangers.Take(MaxDangers).Select(danger => IncidentTexts.DangerOf(danger, Incident)).ToList();
+        List<string> lines = report.Dangers.Take(MaxDangers).Select(danger => IncidentTexts.DangerOf(danger, Incident, report.IsExact)).ToList();
         if (report.Advice != TacticalAdvice.None)
             lines.Add($"Vorschlag: {IncidentTexts.AdviceOf(report.Advice)}");
         _dangers.Text = string.Join('\n', lines);
@@ -173,6 +170,8 @@ public partial class IncidentPanel : CanvasLayer
             return string.Join('\n', lines);
         }
 
+        if (_commands.Operations.CommandLevel != CommandLevel.None)
+            lines.Add(_commands.Operations.HasCommandPost ? "✓ Führungsstelle steht am ELW" : "✓ Gruppenführer führt");
         if (burning > 0)
             lines.Add($"○ Feuer löschen: {IncidentTexts.BurningUnits(scenario.Kind, burning)}");
         else if (Incident.HasFuelLeak)
@@ -246,9 +245,7 @@ public partial class IncidentPanel : CanvasLayer
     {
         WaterSupply water = _commands.Operations.Water;
         foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
-            .Where(v => _commands.Center.HasCalls
-                ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations
-                : _commands.Traffic.PoseOf(v.Id).Position.DistanceTo(Incident.Entrance) < MetersAroundSite))
+            .Where(v => _commands.Center.HasCalls ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations : !_commands.Traffic.IsAtStation(v.Id)))
         {
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";

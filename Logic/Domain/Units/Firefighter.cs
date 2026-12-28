@@ -5,7 +5,11 @@ namespace FireCommand.Domain.Units
         Firefighter,
         Paramedic,
         Doctor,
-        PoliceOfficer
+        PoliceOfficer,
+        /// <summary>Führt die Gruppe eines Löschfahrzeugs. Erkundet und leitet an, arbeitet aber nicht selbst mit.</summary>
+        GroupLeader,
+        /// <summary>Führt mit dem Einsatzleitwagen den ganzen Einsatz.</summary>
+        IncidentCommander
     }
 
     /// <summary>Feste Angaben zu einer Einsatzkraft. Ihr Auftrag wird getrennt verwaltet.</summary>
@@ -28,6 +32,9 @@ namespace FireCommand.Domain.Units
         public CrewRole Role { get; }
         public bool IsMedical => Role == CrewRole.Paramedic || Role == CrewRole.Doctor;
         public bool IsPolice => Role == CrewRole.PoliceOfficer;
+        public bool IsLeader => Role == CrewRole.GroupLeader || Role == CrewRole.IncidentCommander;
+
+        /// <summary>Gehört zu einem Trupp, der selbst löscht und rettet.</summary>
         public bool IsFireService => Role == CrewRole.Firefighter;
 
         /// <summary>Ausgebildet und ausgerüstet für den Einsatz unter Atemschutz.</summary>

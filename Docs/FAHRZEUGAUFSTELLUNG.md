@@ -11,6 +11,8 @@ Das Spiel weist jedem Fahrzeug beim Alarmieren einen Halteplatz zu (`Logic/Appli
 | Brand | Drehleiter | auf der Straße auf Höhe des Eingangs, dieser Platz bleibt für sie frei |
 | Brand | Rüst- und Gerätewagen | hinter dem ersten Löschfahrzeug |
 | Brand | Rettungsdienst | vor dem zweiten Löschfahrzeug, die Abfahrt bleibt frei |
+| Brand | Einsatzleitwagen | 31 m vor dem zweiten Löschfahrzeug in Anfahrtsrichtung, wer später kommt, fährt an ihm vorbei |
+| Unfall | Einsatzleitwagen | 26 m vor dem Löschfahrzeug |
 | Unfall | Löschfahrzeug | 10 m vor der Unfallstelle als Schutz gegen den Verkehr |
 | Unfall | Rüstwagen | 10 m hinter der Unfallstelle |
 | Unfall | Rettungsdienst | dahinter mit freier Abfahrt |
