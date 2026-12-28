@@ -8,7 +8,7 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 | --- | --- |
 | `aufbau.py <Ausgabe> [hlf20\|lf10\|tlf\|rw\|gw\|gwl]`, `drehleiter.py <Ausgabe>` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, im Stil eines echten HLF 20 nach Fotos |
 | `rettungskraft.py <Figuren-Ordner>` | `Figuren/rettungskraft_*.png`, `polizei_*.png` und die Dienstkleidung `wache_*.png` aus den Zivilpersonen |
-| `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen\|mtw]` | dasselbe für Rettungswagen, Notarztfahrzeug und Streifenwagen |
+| `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen\|mtw\|elw]` | dasselbe für Rettungswagen, Notarztfahrzeug, Streifenwagen, Mannschaftswagen und Einsatzleitwagen |
 | `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |
 | `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `laub.png`, `rauschen.png` |
 | `effekte.py <Ausgabe>` | `Effekte/rauch.png`, `flamme.png` |

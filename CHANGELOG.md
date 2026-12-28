@@ -6,6 +6,7 @@
 - Nach der Rückkehr legen sie die Einsatzkleidung ab und gehen zurück in die Räume. Wird ein Einsatz abgebrochen, kehren sie um.
 - Fährt die Kamera nah an eine Wache, öffnet sie sich im Schnitt: Halle mit Spinden, Aufenthaltsraum, Küche, Sportraum, Büro, Ruheraum, Waschraum und Schlauchturm. Wie beim Innenangriff in den Einstellungen abschaltbar.
 - Die Liste der Einsatzkräfte zeigt, wer in der Wache ist, wer sich umzieht und wie lange das noch dauert.
+- Neues Modell für den Einsatzleitwagen: Kastenwagen mit Schiebetür, Markise, Teleskopmast und Funkantennen. Die Führungskräfte dazu folgen.
 
 ## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
 - Kein Trupp geht mehr in einen Raum, dessen Rauch heißer als 280 °C ist. Er bleibt in der offenen Tür, kühlt mit Sprühstößen und löscht von dort, bis der Raum zu betreten ist. Wird es drinnen wieder heißer als 450 °C, geht er an die Tür zurück. Das gilt jetzt auch in Hallen und bei der Rettung mit Rohr.
