@@ -13,6 +13,11 @@ public partial class CellEffects : Node3D
     private const float FlameDistance = 0.35f;
     private const float SmokeDistance = 0.9f;
     private const float LightDistance = 1.8f;
+    private const float ShardDepth = 0.075f;
+    private const float ShardDistance = 0.95f;
+    private const float GroundTop = 0.085f;
+
+    private static readonly Material Pane = CityMaterials.Plain("scherbe", new Color(0.36f, 0.44f, 0.46f), 0.08f, 0.35f);
 
     private readonly ShaderMaterial _window = new() { Shader = GD.Load<Shader>("res://Assets/Shader/brandraum.gdshader") };
     private readonly StandardMaterial3D _soot = new()
@@ -27,6 +32,7 @@ public partial class CellEffects : Node3D
     private static readonly ShaderValue SootValue = new("russ");
     private readonly List<Node3D> _marks = new();
     private readonly List<Node3D> _charredFrames = new();
+    private readonly List<Node3D> _brokenGlass = new();
     private readonly List<CpuParticles3D> _flames = new();
     private readonly List<CpuParticles3D> _smoke = new();
     private readonly List<CpuParticles3D> _sparks = new();
@@ -80,6 +86,9 @@ public partial class CellEffects : Node3D
             mark.Scale = new Vector3(1 + burnt * 0.7f, 0.7f + burnt * 1.1f, 1);
         foreach (Node3D frame in _charredFrames)
             frame.Visible = cell.Damage >= DamageLevel.Burnt;
+
+        foreach (Node3D glass in _brokenGlass)
+            glass.Visible = cell.HasBrokenWindows;
 
         // Hinter heilen Scheiben ist das Feuer nur zu sehen, erst durch geplatzte schlagen Flammen heraus.
         ShowFire(burning, intensity, !_isEnclosed || cell.HasBrokenWindows, (float)cell.Smoke, cell.Embers > 0);
@@ -137,6 +146,16 @@ public partial class CellEffects : Node3D
             MaterialOverride = _soot,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        MeshInstance3D glass = CreateBrokenGlass(size, _brokenGlass.Count);
+        glass.Transform = outward;
+        _brokenGlass.Add(glass);
+        AddChild(glass);
+        // Die Splitter liegen unter dem Fenster am Boden.
+        MeshInstance3D shards = CreateShards();
+        shards.Position = new Vector3(outward.Origin.X, GroundTop, outward.Origin.Z) + outward.Basis.Z * ShardDistance;
+        _brokenGlass.Add(shards);
+        AddChild(shards);
+
         MeshInstance3D frame = CreateCharredFrame(size);
         frame.Transform = outward;
         frame.Visible = false;
@@ -146,6 +165,42 @@ public partial class CellEffects : Node3D
         Vector3 top = place.Origin + Vector3.Up * size.Y * 0.3f;
         AddFire(place.Origin + Vector3.Down * 0.25f - place.Basis.Z * FlameDistance, top - place.Basis.Z * SmokeDistance);
     }
+
+    /// <summary>Zacken, die nach dem Platzen der Scheibe im Rahmen stecken bleiben.</summary>
+    private static MeshInstance3D CreateBrokenGlass(Vector2 size, int seed)
+    {
+        const int perSide = 5;
+        var surfaces = new SurfaceBuilder();
+        for (int side = 0; side < 4; side++)
+        {
+            bool isUpright = side % 2 == 1;
+            float length = isUpright ? size.Y : size.X;
+            float height = isUpright ? size.X : size.Y;
+            Vector3 along = Vector3.Right.Rotated(Vector3.Back, side * Mathf.Pi / 2);
+            Vector3 inward = Vector3.Up.Rotated(Vector3.Back, side * Mathf.Pi / 2);
+            Vector3 start = -inward * height / 2 - along * length / 2 + Vector3.Back * ShardDepth;
+            for (int i = 0; i < perSide; i++)
+            {
+                float chance = Mathf.PosMod(Mathf.Sin((seed * 13 + side * 7 + i) * 12.9898f) * 43758.55f, 1);
+                if (chance < 0.25f)
+                    continue;
+                Vector3 a = start + along * length * i / perSide;
+                Vector3 b = start + along * length * (i + 1) / perSide;
+                Vector3 tip = a.Lerp(b, 0.2f + 0.6f * chance) + inward * Mathf.Min(height * 0.42f, 0.14f + 0.42f * chance);
+                surfaces.Quad(Pane, a, b, tip, tip);
+            }
+        }
+
+        MeshInstance3D glass = surfaces.Build("Scherben");
+        glass.Visible = false;
+        glass.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return glass;
+    }
+
+    private static MeshInstance3D CreateShards() => new()
+    {
+        Name = "Splitter", Mesh = new PlaneMesh { Size = new Vector2(2.8f, 1.9f) }, MaterialOverride = CrashScene.Shards, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+    };
 
     /// <summary>Verkohlte Leibung mit schiefen Resten der Sprossen.</summary>
     private static MeshInstance3D CreateCharredFrame(Vector2 size)

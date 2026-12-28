@@ -15,6 +15,10 @@ void fragment() {
 	float fleck = mix(grob, fein, 0.35);
 	float grenze = 1.05 - staerke * 1.15;
 	ALBEDO = mix(vec3(0.018, 0.016, 0.015), vec3(0.10, 0.055, 0.035), smoothstep(0.75, 1.0, staerke) * fein);
+	// Am Rand der Rußschicht hat der Lack Blasen geworfen, darunter kommen Rost und blankes Blech hervor.
+	float rand = smoothstep(0.16, 0.0, abs(fleck - grenze + 0.12)) * smoothstep(0.2, 0.5, staerke);
+	float blasen = texture(rauschen, ort.zy * 1.9 + ort.x * 1.3).r;
+	ALBEDO = mix(ALBEDO, mix(vec3(0.17, 0.075, 0.035), vec3(0.34, 0.31, 0.28), smoothstep(0.45, 0.65, blasen)), rand);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 	ALPHA = smoothstep(grenze - 0.18, grenze + 0.18, fleck) * 0.94;
