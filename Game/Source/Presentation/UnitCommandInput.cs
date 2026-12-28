@@ -5,6 +5,7 @@ using FireCommand.Application;
 using FireCommand.Application.CameraControl;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Selection;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
 using FireCommand.Game.City;
@@ -26,6 +27,11 @@ public partial class UnitCommandInput : Control
     private const double PatientRadius = 3;
     private const double GatePickRadius = 4;
 
+    private const double SecondsBetweenHints = 0.1;
+    private static readonly Vector2 HintOffset = new(18, 16);
+    private static readonly Vector2 HintSize = new(32, 32);
+    private static readonly StyleBox HintBox = UiStyle.CreateHintBox();
+
     private static readonly Color FrameColor = new(0.15f, 1f, 0.25f);
 
     private IReadOnlyCollection<FirefighterNode> _units;
@@ -37,6 +43,13 @@ public partial class UnitCommandInput : Control
     private Vector2? _dragStart;
     private Vector2 _dragEnd;
     private bool _dragging;
+    private Vector2 _mouse;
+    private double _untilHint;
+    // Bleibt hier gehalten, sonst gibt Godot das Bild frei, während es noch gezeichnet wird.
+    private Texture2D _hintIcon;
+
+    /// <summary>Icon am Mauszeiger für das, was der Rechtsklick hier auslöst, null ohne Auswahl oder über einer Tafel.</summary>
+    public string Hint { get; private set; }
 
     public void Initialize(
         IReadOnlyCollection<FirefighterNode> units, IReadOnlyCollection<VehicleNode> vehicles,
@@ -50,10 +63,68 @@ public partial class UnitCommandInput : Control
         _menu = menu;
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
     private UnitSelection Selection => _commands.Selection;
+
+    public override void _Input(InputEvent input)
+    {
+        if (input is not InputEventMouseMotion motion)
+            return;
+
+        _mouse = motion.Position;
+        if (Hint != null)
+            QueueRedraw();
+    }
+
+    public override void _Process(double delta)
+    {
+        _untilHint -= delta;
+        if (_untilHint > 0)
+            return;
+
+        _untilHint = SecondsBetweenHints;
+        bool isBusy = Selection.UnitIds.Count == 0 || _menu.Visible || _dragStart != null || GetViewport().GuiGetHoveredControl() != null;
+        string hint = isBusy ? null : HintAt(_mouse);
+        if (hint == Hint)
+            return;
+
+        Hint = hint;
+        _hintIcon = hint == null ? null : CommandIcons.Load(hint);
+        QueueRedraw();
+    }
+
+    /// <summary>Folgt denselben Regeln wie <see cref="CommandAt"/>.</summary>
+    private string HintAt(Vector2 screenPosition)
+    {
+        if (HitAt(screenPosition) is not { } hit)
+            return null;
+
+        bool hasUnits = SelectedUnits.Any();
+        if (hit.Vehicle != null)
+            return !hasUnits ? null : IconFor(CommandIcons.Board, _commands.ObstacleToBoard(hit.Vehicle.Vehicle.Id));
+        if (hasUnits && HydrantAt(screenPosition) != null)
+            return CommandIcons.Hydrant;
+
+        MapPoint place = hit.Position.ToMap();
+        if (OperationsAt(place, hit.PlaceId) is { } operations)
+        {
+            // Welche Befehle an einem anderen Einsatzort gelten, steht erst nach dem Klick fest.
+            if (operations != _commands.Operations)
+                return CommandIcons.Menu;
+            IReadOnlyList<CommandEntry> actions = IncidentActions.For(_commands);
+            if (actions.Count == 0)
+                return CommandIcons.Impossible;
+            CommandEntry first = actions.FirstOrDefault(action => action.IsPossible);
+            return first.Text == null ? CommandIcons.Impossible : CommandIcons.FileOf(first.Text) ?? CommandIcons.Menu;
+        }
+
+        return hasUnits ? CommandIcons.Walk : IconFor(CommandIcons.Drive, _commands.ObstacleToDrive(place));
+    }
+
+    private static string IconFor(string icon, RefusalReason? obstacle) => obstacle == null ? icon : CommandIcons.Impossible;
 
     public override void _UnhandledInput(InputEvent input)
     {
@@ -96,6 +167,13 @@ public partial class UnitCommandInput : Control
 
     public override void _Draw()
     {
+        if (_hintIcon != null)
+        {
+            var place = new Rect2(_mouse + HintOffset, HintSize);
+            DrawStyleBox(HintBox, place);
+            DrawTextureRect(_hintIcon, place.Grow(-3), false);
+        }
+
         if (!_dragging || _dragStart is not { } start)
             return;
 
@@ -187,7 +265,7 @@ public partial class UnitCommandInput : Control
     private void OpenMenu(Vector2 screenPosition, IncidentOperations operations)
     {
         _commands.Center.Focus(operations);
-        IReadOnlyList<(string Text, Action Run)> actions = IncidentActions.For(_commands);
+        IReadOnlyList<CommandEntry> actions = IncidentActions.For(_commands);
         if (actions.Count > 0)
             _menu.Open(screenPosition, actions);
     }

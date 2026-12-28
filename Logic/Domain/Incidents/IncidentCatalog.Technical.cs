@@ -59,6 +59,11 @@ namespace FireCommand.Domain.Incidents
             },
             new IncidentScenario
             {
+                Id = "incident.sidewalk-01", Kind = IncidentKind.SidewalkCrash, SiteId = "location.sidewalk-01", Place = "Uferstraße am Marktplatz, Innenstadt",
+                InitialIntensity = 0, Injured = new[] { new Injury(true, 0.95), new Injury(false, 0.9) }, Works = new[] { WorkKind.SecureVehicle }
+            },
+            new IncidentScenario
+            {
                 Id = "incident.load-01", Kind = IncidentKind.PersonUnderLoad, SiteId = "location.load-01", Place = "Baustelle an der Lagerhalle, Oststadt",
                 InitialIntensity = 0, CasualtyAt = (0, 0)
             },

@@ -30,6 +30,7 @@ public static class IncidentTexts
         IncidentKind.FallenTree => "Baum auf Straße",
         IncidentKind.DoorOpening => "Türöffnung",
         IncidentKind.RearEndCollision => "Auffahrunfall",
+        IncidentKind.SidewalkCrash => "Unfall auf dem Gehweg",
         IncidentKind.BusAccident => "Busunfall",
         IncidentKind.PersonUnderLoad => "Person unter Last",
         IncidentKind.GasLeak => "Gasgeruch",
@@ -130,6 +131,7 @@ public static class IncidentTexts
             IncidentKind.FallenTree => "„Ein Baum ist umgestürzt und liegt halb auf der Straße.“",
             IncidentKind.DoorOpening => "„Meine Nachbarin macht seit gestern nicht auf, ich mache mir Sorgen.“",
             IncidentKind.RearEndCollision => "„Hier ist einer aufgefahren. Einem Fahrer tut der Nacken weh, und es läuft etwas aus.“",
+            IncidentKind.SidewalkCrash => "„Ein Auto ist auf den Gehweg gerast und hat einen Fußgänger erfasst! Er liegt am Boden, der Fahrer blutet am Kopf.“",
             IncidentKind.BusAccident => "„Ein Reisebus ist von der Straße abgekommen! Da sind viele Verletzte!“",
             IncidentKind.PersonUnderLoad => "„Eine Palette ist umgekippt, unser Kollege liegt darunter! Schnell!“",
             IncidentKind.GasLeak => "„Im ganzen Haus riecht es nach Gas. Wir sind schon draußen.“",
@@ -279,6 +281,7 @@ public static class IncidentTexts
         IncidentKind.ContainerFire => count == 1 ? "1 Container brennt" : $"{count} Container brennen",
         IncidentKind.GarageFire => count == 1 ? "1 Garage brennt" : $"{count} Garagen brennen",
         IncidentKind.FieldFire => count == 1 ? "1 Teil des Felds brennt" : $"{count} Teile des Felds brennen",
+        IncidentKind.SidewalkCrash => "das Auto brennt",
         IncidentKind.BusAccident => "der Bus brennt",
         IncidentKind.PersonUnderLoad => "die Umgebung brennt",
         _ => count == 1 ? "1 Raum brennt" : $"{count} Räume brennen"

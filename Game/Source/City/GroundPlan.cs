@@ -71,9 +71,12 @@ public sealed class GroundPlan
     /// <summary>Hält einen Platz für ein Bauwerk frei, das nicht als Gebäude zählt.</summary>
     public void Reserve(MapArea area) => _paved.Add(area);
 
-    /// <summary>Liegt der Einsatzort mitten auf einem Platz oder Parkplatz, der ohnehin befestigt ist?</summary>
+    /// <summary>Kennung der Einsatzorte auf einem Gehweg.</summary>
+    private const string SidewalkSite = "location.sidewalk";
+
+    /// <summary>Liegt der Einsatzort auf einem Gehweg, Platz oder Parkplatz, der ohnehin befestigt ist?</summary>
     public bool IsPaved(MapLocation site) =>
-        _layout.Grounds.Any(ground => ground.Kind is GroundKind.Plaza or GroundKind.CarPark && Contains(ground.Area, site.Area.Center, -3));
+        site.Id.StartsWith(SidewalkSite, StringComparison.Ordinal) || _layout.Grounds.Any(ground => ground.Kind is GroundKind.Plaza or GroundKind.CarPark && Contains(ground.Area, site.Area.Center, -3));
 
     /// <summary>Ist der Punkt frei von Straßen, Gebäuden, Wegen und den Arbeitsflächen vor Einsatzorten?</summary>
     public bool IsFree(MapPoint point, float roadDistance, float buildingDistance)

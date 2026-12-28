@@ -41,8 +41,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt einen Trupp das Tor der brennenden Garage mit dem Trennschleifer öffnen.</summary>
         public void OpenGate(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.IsExplored, RefusalReason.NotExplored)
-                || RefuseAll(unitIds, GateToOpen == null, RefusalReason.NothingToDo))
+            if (!Allows(SiteCommand.OpenGate, unitIds))
                 return;
 
             List<string> ids = unitIds.ToList();

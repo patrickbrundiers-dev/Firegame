@@ -96,7 +96,8 @@ namespace FireCommand.Application.Incidents
             FreeSquadForGate();
             foreach (AttackSquad squad in _squads.ToList())
             {
-                squad.SecondsIdle = squad.UnitIds.Any(id => Owner.TaskOf(id) != null) ? 0 : squad.SecondsIdle + seconds;
+                // Solange andere noch aufbauen, geht es gleich weiter: Dann bleibt der Trupp vorn, statt hin und her zu laufen.
+                squad.SecondsIdle = squad.UnitIds.Any(id => Owner.TaskOf(id) != null) || Setup.Any(IsRunning) ? 0 : squad.SecondsIdle + seconds;
                 if (squad.UnitIds.Any(id => Owner.TaskOf(id) != null && Owner.TaskOf(id).Kind != CrewTaskKind.StandBy))
                     continue;
                 // Kommt ein Trupp nicht zum Ziel, wartet er auf einen neuen Befehl, statt es endlos zu versuchen. Nach einem Notfall

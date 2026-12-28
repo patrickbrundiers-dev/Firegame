@@ -423,6 +423,18 @@ public partial class ScreenshotTour : Node
         GetViewport().PushInput(new InputEventMouseMotion { Position = place, GlobalPosition = place, Relative = Vector2.One }, true);
         await Play(1.5);
         await Save("befehle-hinweis");
+        LookAtIncident(14);
+        await Play(0.3);
+        MapPoint entrance = commands.Operations.Incident.Entrance;
+        Vector2 door = GetViewport().GetCamera3D().UnprojectPosition(new MapPoint(entrance.X - 5, entrance.Z + 3).ToWorld(3));
+        GetViewport().PushInput(new InputEventMouseMotion { Position = door, GlobalPosition = door, Relative = Vector2.One }, true);
+        await Play(0.5);
+        await Save("befehle-mauszeiger");
+        commands.Explore();
+        await PlayUntil(() => commands.Operations.Incident.IsExplored);
+        commands.StartFireAttack();
+        await Play(3);
+        await Save("befehle-abbrechen");
     }
 
     /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>
@@ -683,6 +695,10 @@ public partial class ScreenshotTour : Node
         Zoom(Math.Max(8, incident.Area.Width * 0.9));
         await Play(0.5);
         await Save(name + "-nah");
+        _district.StrategyCamera.Rotate(205);
+        await Play(0.5);
+        await Save(name + "-vorn");
+        _district.StrategyCamera.Rotate(-205);
         Onlookers onlookers = _district.FindChildren("Schaulustige*", nameof(Node3D), true, false).Cast<Onlookers>().FirstOrDefault(group => group.Visible);
         if (onlookers == null)
             return;
@@ -1004,8 +1020,8 @@ public partial class ScreenshotTour : Node
         string engine = fire.Tasks.First(task => task.UsesNozzle).SupplierId;
         await PlayUntil(() => AttackAgain(commands, crew) >= 2 && fire.Water.LitersIn(engine) < 1200);
         commands.Selection.Set(new[] { engine });
-        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(engine).Position);
-        Zoom(14);
+        MapPoint pump = commands.Traffic.PoseOf(engine).Position;
+        LookAtSetup(new MapPoint(pump.X, pump.Z + 7), 46);
         await Save("wasser-an");
         await PlayUntil(() => AttackAgain(commands, crew) >= 0 && fire.Tasks.Any(task => task.IsWithoutWater), 0.5);
         commands.Selection.Set(new[] { engine });

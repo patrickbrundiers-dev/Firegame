@@ -157,6 +157,39 @@ public partial class MenuTest : SceneTest
         Vector2 away = new(center.X, 300);
         GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away, Relative = away - center }, true);
         Check(await Until(() => TooltipLabel() == null, 3), "Danach verschwindet der Name wieder");
+        Check(FindButton("Abbrechen") == null, "Ohne laufenden Auftrag gibt es nichts abzubrechen");
+        await CheckHints();
+    }
+
+    /// <summary>Das Icon am Mauszeiger zeigt, was der Rechtsklick an dieser Stelle auslöst.</summary>
+    private async Task CheckHints()
+    {
+        DistrictScene district = _main.District;
+        var input = (UnitCommandInput)district.FindChild("Eingabe", true, false);
+        string[] crew = district.Commands.Selection.UnitIds.ToArray();
+        MapPoint entrance = district.Commands.Operations.Incident.Entrance;
+        district.StrategyCamera.LookAt(entrance);
+        await Frames(3);
+        Vector3 lawn = new MapPoint(entrance.X, entrance.Z - 12).ToWorld();
+        await Hover(lawn);
+        Check(input.Hint == CommandIcons.Walk, "Am Boden zeigt der Mauszeiger Gehen");
+        await Hover(new MapPoint(entrance.X, entrance.Z + 3).ToWorld() + Vector3.Up * 2);
+        Check(input.Hint == CommandIcons.FileOf("Lage erkunden"), $"Am Gebäude zeigt er den ersten möglichen Auftrag ({input.Hint})");
+        district.Commands.Selection.Set(new[] { district.Vehicles.Keys.First() });
+        await Hover(lawn);
+        Check(input.Hint == CommandIcons.Impossible, "Ein Fahrzeug ohne Besatzung zeigt das Verbotszeichen");
+        district.Commands.Selection.Set(Array.Empty<string>());
+        await Hover(lawn);
+        Check(input.Hint == null, "Ohne Auswahl gibt es kein Icon am Mauszeiger");
+        district.Commands.Selection.Set(crew);
+        await Frames(2);
+    }
+
+    private async Task Hover(Vector3 place)
+    {
+        Vector2 at = ScreenOf(place);
+        GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = Vector2.One }, true);
+        await Frames(15);
     }
 
     private Label TooltipLabel() => GetTree().Root.FindChildren("*", nameof(Label), true, false).Cast<Label>()
@@ -211,12 +244,10 @@ public partial class MenuTest : SceneTest
 
     private async Task ClickButton(string text)
     {
-        if (FindButton(text) is not { } button)
-        {
-            Check(false, $"Knopf „{text}“ ist vorhanden");
-            return;
-        }
-
-        await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);
+        // Die Befehlsleiste prüft fünfmal je Sekunde, was geht, und kann den Knopf dabei neu anlegen.
+        bool isReady = await Until(() => FindButton(text) is { Disabled: false }, 1);
+        Check(isReady, $"Knopf „{text}“ ist da und geht");
+        if (isReady)
+            await Click(FindButton(text).GetGlobalRect().GetCenter(), MouseButton.Left);
     }
 }

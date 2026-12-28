@@ -23,6 +23,7 @@ public partial class SiteObject : StaticBody3D
     private static readonly Material Wood = CityMaterials.Plain("unterbauholz", new Color(0.62f, 0.45f, 0.24f), 0.85f);
     private static readonly Material Seat = CityMaterials.Plain("autositz", new Color(0.17f, 0.18f, 0.20f), 0.9f);
 
+    private static readonly Vector3 LostWheel = new(-0.78f, 0.32f, -1.4f);
     private static readonly Color Soot = new(0.05f, 0.05f, 0.05f);
     private static readonly Color[] Paints = { new(0.16f, 0.30f, 0.55f), new(0.72f, 0.72f, 0.70f), new(0.55f, 0.12f, 0.10f) };
 
@@ -34,6 +35,7 @@ public partial class SiteObject : StaticBody3D
     private Node3D _blocks;
     private Node3D _cabin;
     private Garage _garage;
+    private HazardLights _hazardLights;
 
     /// <summary>Flammen und Rauch, bezogen auf den Gegenstand.</summary>
     public Vector3[] FirePlaces { get; private set; }
@@ -48,7 +50,7 @@ public partial class SiteObject : StaticBody3D
         foreach (FireCell cell in incident.Fire.Cells)
         {
             SiteObject body = Create(incident, cell.Column);
-            body.Position = incident.Scenario.Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision
+            body.Position = incident.Scenario.Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash
                 ? incident.Area.Center.ToWorld() + CrashScene.CarOf(incident.Scenario.Kind, cell.Column).Place
                 : new MapPoint(incident.SouthSideOf(cell).X, incident.Area.Center.Z).ToWorld();
             body.SetMeta("id", incident.Site.Id);
@@ -65,6 +67,8 @@ public partial class SiteObject : StaticBody3D
         if (cell.Damage == DamageLevel.None || _model == null)
             return;
 
+        // Im Feuer fällt die Bordelektrik als Erstes aus.
+        _hazardLights?.TurnOff();
         float burnt = Mathf.Min(1, (float)(1 - cell.Fuel) * 1.5f);
         _soot ??= SootOverlay.Cover(_model);
         SootOverlay.SetStrength(_soot, burnt);
@@ -90,6 +94,18 @@ public partial class SiteObject : StaticBody3D
             AddChild(_blocks = CreateBlocks());
         if (_cabin == null && !rescue.IsImmediate && (rescue.Stage == RescueStage.Done || (rescue.Stage == RescueStage.Free && rescue.Share > ShareToOpenRoof)))
             OpenRoof();
+    }
+
+    /// <summary>Vorn links fehlt das Rad, der Wagen hängt dort auf der Achse.</summary>
+    private void LoseWheel()
+    {
+        var car = (CarModel)_model;
+        car.DropWheel(LostWheel);
+        car.Rotation = new Vector3(-0.045f, 0, 0.06f);
+        var surfaces = new SurfaceBuilder();
+        surfaces.Lathe(CityMaterials.Metal, LostWheel + Vector3.Right * 0.12f, Vector3.Left, 18, false,
+            new Vector2(0.15f, 0), new Vector2(0.15f, 0.03f), new Vector2(0.06f, 0.035f), new Vector2(0.06f, 0.09f), new Vector2(0.005f, 0.09f));
+        car.AddChild(surfaces.Build("Bremsscheibe"));
     }
 
     private void OpenRoof()
@@ -141,9 +157,14 @@ public partial class SiteObject : StaticBody3D
         {
             case IncidentKind.VehicleFire:
                 return CreateCar(column, 0, null);
-            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision:
+            case IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash:
                 (_, float angle, CrashSide side) = CrashScene.CarOf(incident.Scenario.Kind, column);
-                return CreateCar(column, angle, side);
+                SiteObject wreck = CreateCar(column, angle, side);
+                if (CrashScene.HasLostWheel(incident.Scenario.Kind, column))
+                    wreck.LoseWheel();
+                if (incident.Scenario.Kind == IncidentKind.SidewalkCrash)
+                    wreck.AddChild(wreck._hazardLights = HazardLights.CreateFor((CarModel)wreck._model));
+                return wreck;
             case IncidentKind.BusAccident:
                 SiteObject bus = Create(SiteModels.CreateBus(), new Vector3(SiteModels.BusLength, 3, 2.6f));
                 bus._model.Rotation = new Vector3(BusTilt, 0, 0);

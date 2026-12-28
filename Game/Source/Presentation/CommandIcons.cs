@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Incidents;
 using FireCommand.Game.Incidents;
@@ -10,6 +11,14 @@ public static class CommandIcons
 {
     public const string People = "auswahl-kraefte";
     public const string Vehicles = "auswahl-fahrzeuge";
+
+    // Was der Rechtsklick auslöst
+    public const string Walk = "maus-gehen";
+    public const string Drive = "maus-fahren";
+    public const string Board = "maus-einsteigen";
+    public const string Hydrant = "maus-hydrant";
+    public const string Menu = "maus-menue";
+    public const string Impossible = "maus-nicht-moeglich";
 
     private const string Folder = "res://Assets/Oberflaeche/Befehle/";
 
@@ -69,11 +78,30 @@ public static class CommandIcons
         [IncidentTexts.OrderOf(WorkKind.RescueFromWater)] = "arbeit-wasserrettung"
     };
 
+    private static readonly HashSet<string> ForFire = new()
+    {
+        "loeschangriff", "schnellangriff", "innenangriff", "aussenangriff", "feuer-loeschen", "riegelstellung", "sicherheitstrupp",
+        "luefter", "glutnester", "wasserwerfer", "pendelverkehr", "drehleiter-loeschen", "drehleiter-loeschen-beenden"
+    };
+
+    private static readonly HashSet<string> ForHelp = new()
+    {
+        "trupp-in-not", "brandschutz", "person-retten", "steckleiter-retten", "sprungpolster", "drehleiter-retten", "befreien",
+        "sofortrettung", "sichten", "versorgen", "in-rettungswagen"
+    };
+
+    /// <summary>Hintergrund je Bereich: Rot für Brandbekämpfung, Beige für Retten und Helfen, Blaugrau für alles andere.</summary>
+    public static Color ColorOf(string command) => !Files.TryGetValue(command, out string file) ? UiStyle.GeneralCommand
+        : ForFire.Contains(file) ? UiStyle.FireCommand
+        : ForHelp.Contains(file) || file.StartsWith("arbeit-", StringComparison.Ordinal) ? UiStyle.HelpCommand : UiStyle.GeneralCommand;
+
     /// <summary>Alle Befehle, für die ein Icon hinterlegt ist.</summary>
     public static IReadOnlyCollection<string> Commands => Files.Keys;
 
     /// <returns>Icon zum Befehl oder null, wenn noch keins gezeichnet ist.</returns>
-    public static Texture2D Of(string command) => Files.TryGetValue(command, out string file) ? Load(file) : null;
+    public static Texture2D Of(string command) => FileOf(command) is { } file ? Load(file) : null;
+
+    public static string FileOf(string command) => Files.GetValueOrDefault(command);
 
     public static Texture2D Load(string file) => GD.Load<Texture2D>($"{Folder}{file}.svg");
 }

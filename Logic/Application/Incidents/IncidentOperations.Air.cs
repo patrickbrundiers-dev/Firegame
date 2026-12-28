@@ -49,7 +49,7 @@ namespace FireCommand.Application.Incidents
         public void HelpSquad(IEnumerable<string> unitIds)
         {
             List<string> crew = unitIds.ToList();
-            if (IsActive(crew) && !RefuseAll(crew, SquadInTrouble == null, RefusalReason.NobodyInTrouble))
+            if (Allows(SiteCommand.HelpSquad, crew))
                 StartPerSquad(CrewTaskKind.HelpSquad, crew, Incident.Entrance, isPartOfAttack: true);
         }
 

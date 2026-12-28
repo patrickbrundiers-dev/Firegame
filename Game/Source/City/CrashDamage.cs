@@ -87,6 +87,31 @@ public static class CrashDamage
         return result;
     }
 
+    /// <summary>Lässt alle Dreiecke weg, die ganz im Zylinder eines Rads liegen. Das geht mit jedem Modell, egal wie seine Teile heißen.</summary>
+    public static ArrayMesh WithoutWheel(Mesh whole, IReadOnlyList<Material> materials, Vector3 hub)
+    {
+        const float radius = 0.40f;
+        const float halfWidth = 0.32f;
+        bool IsWheel(Vector3 point) => Mathf.Abs(point.X - hub.X) < halfWidth && new Vector2(point.Y - hub.Y, point.Z - hub.Z).Length() < radius;
+
+        var result = new ArrayMesh();
+        for (int i = 0; i < whole.GetSurfaceCount(); i++)
+        {
+            Godot.Collections.Array arrays = whole.SurfaceGetArrays(i);
+            Vector3[] points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            Variant order = arrays[(int)Mesh.ArrayType.Index];
+            int[] indices = order.VariantType == Variant.Type.Nil ? Enumerable.Range(0, points.Length).ToArray() : order.AsInt32Array();
+            int[] kept = indices.Chunk(3).Where(corners => !corners.All(corner => IsWheel(points[corner]))).SelectMany(corners => corners).ToArray();
+            if (kept.Length == 0)
+                continue;
+            arrays[(int)Mesh.ArrayType.Index] = kept;
+            result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            result.SurfaceSetMaterial(result.GetSurfaceCount() - 1, materials[i]);
+        }
+
+        return result;
+    }
+
     private static float WeightAt(Impact[] impacts, Vector3 point) => impacts.Max(impact => impact.WeightAt(point));
 
     private static Vector3 Displaced(Impact[] impacts, Vector3 point)

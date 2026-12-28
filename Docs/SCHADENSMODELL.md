@@ -9,14 +9,15 @@ Schäden zeigt nur die Darstellung. Was brennt, wie heiß ein Fahrzeug wird und 
 | Was | Umsetzung |
 |---|---|
 | Karosserie | Front, Fahrerseite oder Heck eingedrückt, Haube aufgestellt |
-| Räder | bleiben rund, stehen schief |
+| Räder | bleiben rund, stehen schief. Bei harten Treffern reißt das Rad vorn links ab und liegt daneben |
 | Leuchten | brechen im getroffenen Bereich heraus |
 | Scheiben | Shader `glasbruch`: Risse um den Aufprall, in der Mitte zerkrümelt |
 | Lack | Shader `kratzer`: blankes Blech und Schmutz, stärker nahe am Aufprall |
-| Fahrbahn | `CrashScene`: Glaskrümel, abgerissene Teile, Kühlwasser, Öl, Bremsspuren |
+| Fahrbahn | `CrashScene`: Glaskrümel, abgerissene Teile (die größeren erkennt man auch aus der normalen Kamerahöhe), Kühlwasser, Öl, Bremsspuren |
 
 - Verkehrsunfall: Der erste Wagen ist dem zweiten in die Fahrerseite gefahren.
 - Auffahrunfall: Heck des vorderen und Front des hinteren Wagens sind beschädigt.
+- Unfall auf dem Gehweg: Das Auto ist von der Fahrbahn abgekommen und steht mit Warnblinker quer auf dem Gehweg. Davor liegt ein umgefahrenes Verkehrszeichen, daneben liegen der angefahrene Fußgänger und der Fahrer. Brennt das Auto, geht der Warnblinker aus.
 - Reisebus: vordere Ecke eingedrückt, Seite zerkratzt, Scheiben gesplittert.
 
 ## Hitze und Feuer
@@ -36,4 +37,5 @@ Sie stehen auf dem Gehweg, bei Parkbuchten dahinter, mindestens 13 Meter von der
 
 - Schäden am Unfallort stehen fest, es gibt keine Kollisionen im laufenden Verkehr.
 - Einsatzfahrzeuge bekommen Hitzeschäden, aber keine Dellen.
-- Der Bus liegt neben der Fahrbahn, wie alle Unfallstellen im Spiel.
+- Der Bus liegt neben der Fahrbahn. Bis auf den Unfall auf dem Gehweg gilt das für alle Unfallstellen.
+- Spuren und Teile einer Unfallstelle sind ein gemeinsames Netz, das spart Zeichenaufrufe.

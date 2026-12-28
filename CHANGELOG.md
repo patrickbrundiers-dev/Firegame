@@ -1,5 +1,11 @@
 # Changelog
 
+## Unfall auf dem Gehweg (zur Abnahme)
+- Neuer Einsatz am Marktplatz: Ein Auto ist auf den Gehweg geraten und hat einen Fußgänger erfasst. Der Wagen steht mit Warnblinker quer, das Verkehrszeichen ist umgefahren.
+- Beim Verkehrsunfall und auf dem Gehweg fehlt einem Wagen das Vorderrad, es liegt daneben.
+- An allen Unfallstellen liegen größere Trümmerteile, die auch aus der normalen Kamerahöhe zu sehen sind.
+- Behoben: Bremsspuren waren nur von unten sichtbar.
+
 ## Flüssigeres Spiel (noch nicht abgenommen)
 - Das Spiel bleibt nicht mehr stehen, wenn ein Fahrzeug anhält oder losfährt. Vorher verknüpfte Godot dabei jedes Mal das Wegenetz der ganzen Stadt neu und verglich jede Kante mit jeder anderen, auf dem Messrechner rund 1,9 Sekunden lang. Jetzt nehmen nur noch Flächen am Kachelrand daran teil, und die Berechnung läuft im Hintergrund.
 - Fahrzeuge, geparkte Autos und Häuser werfen ihren Schatten über ein vereinfachtes Netz. Schatten reichen nur noch so weit, wie die Kamera sieht, und sind aus der Nähe schärfer.
@@ -19,6 +25,10 @@
 - Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
 - Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.
 - Das Menü beim Rechtsklick auf den Einsatzort behält seine Texte.
+- Farben je Bereich hinter den Icons: Rot für Brandbekämpfung, Beige für Retten und Helfen, Blaugrau für alles andere.
+- Befehle, die gerade nicht gehen, bleiben an ihrem Platz und werden grau. Der Grund steht beim Verweilen der Maus unter dem Namen.
+- Ein kleines Icon am Mauszeiger zeigt, was der Rechtsklick auslöst: gehen, fahren, einsteigen, Hydrant oder den ersten möglichen Auftrag. Geht dort nichts, steht ein Verbotszeichen da.
+- „Abbrechen“ erscheint nur, solange ein Auftrag läuft.
 
 ## Schäden und Schaulustige 1.11.0-rc1 (zur Abnahme)
 - Verkehrsunfälle zeigen den Schaden: eingedrückte Karosserien mit Falten, gesplitterte Scheiben, schiefe Räder, Glas und Teile auf der Fahrbahn, Kühlwasser und Bremsspuren. Der Reisebus ist an Front und Seite beschädigt.

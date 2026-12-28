@@ -46,11 +46,9 @@ namespace FireCommand.Application.Incidents
             if (_monitors.RemoveAll(monitor => monitor.VehicleId == vehicleId) > 0)
                 return;
 
-            if (!RefuseIf(Incident.Phase != IncidentPhase.Active, vehicleId, RefusalReason.NoIncident)
-                && !RefuseIf(!_traffic.VehicleOf(vehicleId).Type.IsTanker, vehicleId, RefusalReason.NoMonitor)
-                && !RefuseIf(!NeedsWater, vehicleId, RefusalReason.NothingBurning)
-                && !RefuseIf(_traffic.IsMoving(vehicleId), vehicleId, RefusalReason.VehicleMoving)
-                && !RefuseIf(!MonitorReaches(vehicleId), vehicleId, RefusalReason.TooFarForMonitor))
+            if (ObstacleToMonitor(vehicleId) is { } reason)
+                _feedback.Refuse(vehicleId, reason);
+            else
                 _monitors.Add(new WaterMonitor(vehicleId));
         }
 

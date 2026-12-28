@@ -32,6 +32,8 @@ namespace FireCommand.Domain.Incidents
         DoorOpening,
         /// <summary>Auffahrunfall ohne Eingeklemmte.</summary>
         RearEndCollision,
+        /// <summary>Ein Auto ist von der Fahrbahn auf den Gehweg geraten und hat jemanden erfasst.</summary>
+        SidewalkCrash,
         /// <summary>Busunfall mit vielen Verletzten.</summary>
         BusAccident,
         PersonUnderLoad,
@@ -80,11 +82,11 @@ namespace FireCommand.Domain.Incidents
         public bool IsMedical => Kind is IncidentKind.MedicalEmergency or IncidentKind.PatientTransfer;
 
         /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
-        public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BinFire
-            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident;
+        public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.BinFire
+            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad || IsCrash;
 
         /// <summary>Unfall mit Autos auf der Straße, vor dem Notruf ist davon nichts zu sehen.</summary>
-        public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BusAccident;
+        public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident;
 
         /// <summary>Technische Hilfe, bei der es zu Beginn nicht brennt.</summary>
         public bool IsTechnical => Works.Count > 0 && InitialIntensity <= 0;
@@ -117,7 +119,7 @@ namespace FireCommand.Domain.Incidents
         public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad;
 
         /// <summary>Auslaufender Kraftstoff entzündet sich, wenn niemand den Brandschutz sicherstellt.</summary>
-        public bool HasFuelLeak => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BusAccident;
+        public bool HasFuelLeak => IsCrash;
     }
 
     /// <summary>Alle Einsatzlagen. Neue Lagen kommen nur hier und bei den Einsatzorten der Stadt dazu.</summary>

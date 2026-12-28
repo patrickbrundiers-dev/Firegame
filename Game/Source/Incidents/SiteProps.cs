@@ -75,7 +75,7 @@ public partial class SiteProps : Node3D
             case IncidentKind.WaterRescue:
                 BuildSwimmer(depth);
                 break;
-            case IncidentKind.RearEndCollision or IncidentKind.BusAccident:
+            case IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident:
                 BuildSecuredVehicle(width, depth);
                 break;
         }
