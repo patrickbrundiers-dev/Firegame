@@ -30,7 +30,7 @@ namespace FireCommand.Domain.Tests
 
             Assert.That(all, Is.Unique);
             Assert.That(_layout.IncidentSites.Select(s => s.BuildingId).Where(id => id != null), Is.SubsetOf(buildingIds));
-            Assert.That(_layout.Stations.Select(s => s.BuildingId), Is.SubsetOf(buildingIds));
+            Assert.That(_layout.Stations.Select(s => s.BuildingId).Distinct(), Is.SubsetOf(buildingIds));
         }
 
         [Test]

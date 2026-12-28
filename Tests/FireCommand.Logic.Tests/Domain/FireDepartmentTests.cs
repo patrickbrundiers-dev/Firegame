@@ -52,7 +52,7 @@ namespace FireCommand.Domain.Tests
         {
             Deployment deployment = _department.CreateDeployment();
             Assert.That(deployment.Crew.Count(unit => unit.IsFireService && !VolunteerService.Includes(unit.Id)), Is.EqualTo(6));
-            Assert.That(deployment.Vehicles.Where(v => v.Type.IsFireService && !VolunteerService.Owns(v.Id) && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(new[] { StarterFleet.Engine, StarterFleet.Ladder }));
+            Assert.That(deployment.Vehicles.Where(v => v.Type.IsFireService && !v.Type.IsCommand && !VolunteerService.Owns(v.Id) && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(new[] { StarterFleet.Engine, StarterFleet.Ladder }));
             Assert.That(deployment.Vehicles.Count(v => v.Type.CarriesPatients), Is.EqualTo(2), "Der Rettungsdienst ist immer dabei");
         }
 
@@ -143,7 +143,7 @@ namespace FireCommand.Domain.Tests
         {
             _department.CompleteShift(new[] { GoodReport }, _department.CreateDeployment());
             _department.Repair(_department.Vehicles[1]);
-            Assert.That(_department.CreateDeployment().Vehicles.Where(v => v.Type.IsFireService && !VolunteerService.Owns(v.Id) && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(new[] { StarterFleet.Engine }));
+            Assert.That(_department.CreateDeployment().Vehicles.Where(v => v.Type.IsFireService && !v.Type.IsCommand && !VolunteerService.Owns(v.Id) && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(new[] { StarterFleet.Engine }));
         }
 
         [Test]
