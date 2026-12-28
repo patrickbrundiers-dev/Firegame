@@ -23,6 +23,7 @@ public static class IncidentTexts
         IncidentKind.BinFire => "Mülltonnenbrand",
         IncidentKind.FieldFire => "Feldbrand",
         IncidentKind.ContainerFire => "Containerbrand",
+        IncidentKind.GarageFire => "Garagenbrand",
         IncidentKind.RoofFire => "Dachstuhlbrand",
         IncidentKind.ChimneyFire => "Schornsteinbrand",
         IncidentKind.OilSpill => "Ölspur",
@@ -70,6 +71,7 @@ public static class IncidentTexts
         Tool.Chainsaw => "Kettensäge",
         Tool.Absorbent => "Bindemittel",
         Tool.LockKit => "Türöffnungssatz",
+        Tool.CutOffSaw => "Trennschleifer",
         Tool.EmergencyBag => "Notfallrucksack und EKG",
         Tool.DoctorCase => "Notarztkoffer",
         Tool.Stretcher => "Trage",
@@ -121,6 +123,7 @@ public static class IncidentTexts
             IncidentKind.BinFire => "„Hier brennen Mülltonnen, das Feuer greift schon auf die nächste über.“",
             IncidentKind.FieldFire => "„Auf dem Stoppelfeld brennt es, der Wind treibt das Feuer weiter!“",
             IncidentKind.ContainerFire => "„Aus einem Container am Hafen schlägt Qualm, daneben stehen noch mehr.“",
+            IncidentKind.GarageFire => "„Aus einer Garage quillt Rauch, das Tor ist zu und niemand hat den Schlüssel!“",
             IncidentKind.RoofFire => "„Der Dachstuhl brennt, die Flammen schlagen oben heraus!" + person + "“",
             IncidentKind.ChimneyFire => "„Aus unserem Schornstein fliegen Funken, und es dröhnt wie ein Zug.“",
             IncidentKind.OilSpill => "„Hier ist eine lange Ölspur auf der Straße, gerade ist jemand mit dem Rad gerutscht.“",
@@ -172,6 +175,7 @@ public static class IncidentTexts
         GuideStep.RescuePerson => "Einen Trupp mit Atemschutz die Person retten lassen. Wer noch klettern kann, kommt auch über Steckleiter oder Drehleiter heraus.",
         GuideStep.RescueByWindow => "Die Person kann noch klettern. Einen oder besser zwei freie Trupps auswählen und „Person über Steckleiter retten“ wählen. Danach den Löschangriff aufbauen.",
         GuideStep.ConnectHydrant => "Das Wasser im Tank geht zur Neige. Einen Trupp mit Rechtsklick auf einen Hydranten schicken.",
+        GuideStep.StartFireAttack when scenario.HasGates => "Das Tor ist zu, von außen lässt sich nur kühlen. Löschfahrzeug auswählen und „Löschangriff aufbauen“ wählen: Ein Trupp kühlt, der andere schneidet das Tor auf.",
         GuideStep.StartFireAttack => "Fahrzeuge am Einsatzort auswählen und unten „Löschangriff aufbauen“ wählen. Die Trupps sitzen ab und erledigen den Rest. Schneller am Feuer ist ein einzelner Trupp mit „Schnellangriff“.",
         GuideStep.ExtinguishFire => scenario.HasInterior
             ? "Einen Trupp löschen lassen. Er setzt bei Bedarf selbst den Verteiler. Der Innenangriff wirkt stärker, braucht aber Atemschutz."
@@ -195,6 +199,7 @@ public static class IncidentTexts
             {
                 IncidentKind.TrafficAccident => "im Auto",
                 IncidentKind.PersonUnderLoad => "unter der Last",
+                IncidentKind.GarageFire => $"in Garage {cell.Column + 1}",
                 _ => "im Freien"
             };
         }
@@ -232,6 +237,7 @@ public static class IncidentTexts
     {
         IncidentKind.BinFire => "auf die nächste Tonne",
         IncidentKind.ContainerFire => "auf den nächsten Container",
+        IncidentKind.GarageFire => "auf die nächste Garage",
         IncidentKind.FieldFire => "weiter über das Feld",
         IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => "auf das nächste Auto",
         _ => "auf die Umgebung"
@@ -271,6 +277,7 @@ public static class IncidentTexts
         IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => count == 1 ? "1 Auto brennt" : $"{count} Autos brennen",
         IncidentKind.BinFire => count == 1 ? "1 Tonne brennt" : $"{count} Tonnen brennen",
         IncidentKind.ContainerFire => count == 1 ? "1 Container brennt" : $"{count} Container brennen",
+        IncidentKind.GarageFire => count == 1 ? "1 Garage brennt" : $"{count} Garagen brennen",
         IncidentKind.FieldFire => count == 1 ? "1 Teil des Felds brennt" : $"{count} Teile des Felds brennen",
         IncidentKind.BusAccident => "der Bus brennt",
         IncidentKind.PersonUnderLoad => "die Umgebung brennt",

@@ -100,6 +100,9 @@ namespace FireCommand.Application.Incidents
                 return incident.Fire.IsBurning && HasCrewWaitingInEngine(commands) ? GuideStep.StartFireAttack : GuideStep.WaitForCrews;
             if (SituationReport.Of(operations)?.Advice is TacticalAdvice.RescueByLadder or TacticalAdvice.RescueByCushion && FreeSquads(commands).Any())
                 return GuideStep.RescueByWindow;
+            // Hinter einem verschlossenen Tor hilft ein Rohr allein nicht, die Trupps müssen Hand in Hand arbeiten.
+            if (operations.GateToOpen != null && incident.Fire.IsBurning && pump != null)
+                return GuideStep.StartFireAttack;
             if (operations.NeedsDistributor && incident.Fire.IsBurning
                 && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield)
                 && (pump != null && commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
@@ -269,7 +272,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Trupps am Boden, die gerade keinen Auftrag haben.</summary>
         public static IEnumerable<string> FreeSquads(TacticalCommands commands)
         {
-            return commands.Operations.Units.Where(unit => !commands.Center.Volunteers.IsAway(unit.Id)).GroupBy(unit => unit.SquadId)
+            return commands.Operations.Units.Where(unit => !commands.Center.IsAway(unit.Id)).GroupBy(unit => unit.SquadId)
                 .Where(squad => squad.All(unit => unit.IsFireService
                     && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
                     && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null)

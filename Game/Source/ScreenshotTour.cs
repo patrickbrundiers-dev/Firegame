@@ -121,6 +121,17 @@ public partial class ScreenshotTour : Node
             await ShowVillage(ready);
         if (IsWanted("aufstellung"))
             await ShowPlaces(ready);
+        if (IsWanted("garage"))
+        {
+            await ShowGarage(ready);
+            await ShowHastyOpening(ready);
+        }
+
+        if (IsWanted("kaufhaus"))
+            await ShowBurntStore(ready);
+        if (IsWanted("leerer-tank"))
+            await ShowEmptyTank(ready);
+
         foreach (IncidentScenario scenario in IncidentCatalog.Technical)
         {
             // Der ganze Rundgang zeigt nur eine Auswahl, einzeln geht jeder Einsatz.
@@ -900,6 +911,139 @@ public partial class ScreenshotTour : Node
             order();
             await PlayUntil(isDone);
         }
+    }
+
+    /// <summary>Garagenbrand auf einen Befehl: kühlen, Tor aufschneiden, Stichflamme, löschen.</summary>
+    private async Task ShowGarage(Deployment ready)
+    {
+        IncidentOperations fire = await ArriveAtGarages(ready);
+        TacticalCommands commands = _district.Commands;
+        string engine = StarterFleet.Engine.Id;
+        commands.Selection.Set(new[] { engine });
+        commands.StartFireAttack();
+        await PlayUntil(() => fire.Water.PumpOf(engine) == PumpStage.Running && fire.Tasks.Any(task => task.IsSpraying));
+        await Play(6);
+        VehiclePose pose = commands.Traffic.PoseOf(engine);
+        _district.StrategyCamera.LookAt(pose.Local(-3, 0));
+        Zoom(11);
+        await Save("maschinist");
+        await Play(4);
+        _district.StrategyCamera.LookAt(pose.Local(0, 2));
+        Zoom(17);
+        await Save("wartende");
+        await PlayUntil(() => fire.Tasks.Any(task => task.Kind == CrewTaskKind.OpenGate && task.Phase == CrewTaskPhase.Working));
+        await Play(5);
+        LookAtGarages(fire, 13);
+        await Save("garage-tor");
+        await PlayUntil(() => fire.Incident.Fire.Cells.Any(cell => !cell.HasLockedGate), 0.2);
+        await Play(0.3);
+        await Save("garage-stichflamme");
+        await Play(5);
+        await Save("garage-loeschen");
+    }
+
+    /// <summary>Voreiliger Einzelbefehl ohne Rohr: Die Stichflamme verletzt den am Tor, sein Kollege trägt ihn weg.</summary>
+    private async Task ShowHastyOpening(Deployment ready)
+    {
+        IncidentOperations fire = await ArriveAtGarages(ready);
+        TacticalCommands commands = _district.Commands;
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(3);
+        commands.Selection.Set(CrewOf(ready, "squad.attack"));
+        commands.Explore();
+        await PlayUntil(() => fire.Incident.IsExplored);
+        commands.OpenGate();
+        await PlayUntil(() => fire.Incident.Patients.Any(), 0.2);
+        await Play(1.6);
+        MapPoint place = fire.Incident.PlaceOf(fire.Incident.Patients[0]);
+        _district.StrategyCamera.LookAt(new MapPoint((place.X + fire.Incident.Area.West) / 2, place.Z + 2));
+        Zoom(16);
+        await Save("garage-verletzt");
+    }
+
+    private static readonly IncidentScenario BurningStore = new()
+    {
+        Id = "incident.alarm-01", Kind = IncidentKind.AutomaticAlarm, SiteId = "location.store-01", Place = "Kaufhaus, Innenstadt",
+        Floors = 3, Columns = 5, FireStart = (1, 2), InitialIntensity = 0.5, Works = new[] { WorkKind.ResetAlarm }
+    };
+
+    /// <summary>Das Kaufhaus nach dem Einsturz des Dachs: Von außen wird die Glut abgelöscht.</summary>
+    private async Task ShowBurntStore(Deployment ready)
+    {
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, BurningStore));
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations fire = commands.Operations;
+        await DriveEveryoneToIncident();
+        await PlayUntil(() => fire.Incident.Fire.HasCollapsed);
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.StartFireAttack();
+        await PlayUntil(() => fire.Tasks.Count(task => task.IsSpraying) >= 2);
+        await Play(3);
+        LookAtSetup(new MapPoint(fire.Incident.Entrance.X, fire.Incident.Entrance.Z + 2), 48);
+        await Play(0.5);
+        await Save("kaufhaus-brennt");
+        await PlayUntil(() => !fire.Incident.Fire.IsBurning && fire.Tasks.Any(task => task.IsSpraying));
+        await Play(3);
+        LookAtSetup(new MapPoint(fire.Incident.Entrance.X, fire.Incident.Entrance.Z + 2), 48);
+        await Play(0.5);
+        await Save("kaufhaus-glut");
+    }
+
+    /// <summary>Mehrere Rohre ohne Hydrant: Der Tank läuft leer, der Strahl reißt ab, die Schläuche liegen flach.</summary>
+    private async Task ShowEmptyTank(Deployment ready)
+    {
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, BurningStore));
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations fire = commands.Operations;
+        await DriveEveryoneToIncident();
+        string[] crew = CrewOf(ready, "squad.attack").Concat(CrewOf(ready, "squad.water")).Concat(CrewOf(ready, "squad.hose")).ToArray();
+        // Erst wenn der Brand groß ist, reicht ein Tank nicht mehr.
+        await PlayUntil(() => fire.Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning) >= 5);
+        await PlayUntil(() => AttackAgain(commands, crew) >= 2);
+        string engine = fire.Tasks.First(task => task.UsesNozzle).SupplierId;
+        await PlayUntil(() => AttackAgain(commands, crew) >= 2 && fire.Water.LitersIn(engine) < 1200);
+        commands.Selection.Set(new[] { engine });
+        _district.StrategyCamera.LookAt(commands.Traffic.PoseOf(engine).Position);
+        Zoom(14);
+        await Save("wasser-an");
+        await PlayUntil(() => AttackAgain(commands, crew) >= 0 && fire.Tasks.Any(task => task.IsWithoutWater), 0.5);
+        commands.Selection.Set(new[] { engine });
+        await Play(2);
+        await Save("tank-leer");
+    }
+
+    /// <summary>Schickt Trupps ohne Aufgabe wieder an das Feuer und zählt die Rohre, die gerade spritzen.</summary>
+    private static int AttackAgain(TacticalCommands commands, string[] crew)
+    {
+        IncidentOperations fire = commands.Operations;
+        if (fire.Tasks.Count == 0)
+        {
+            commands.Selection.Set(crew);
+            commands.AttackOutside();
+        }
+
+        return fire.Tasks.Count(task => task.IsSpraying);
+    }
+
+    private async Task<IncidentOperations> ArriveAtGarages(Deployment ready)
+    {
+        IncidentScenario scenario = IncidentCatalog.Technical.Single(other => other.HasGates);
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(2, scenario) }));
+        ControlCenter center = _district.Commands.Center;
+        IncidentOperations fire = center.All[0];
+        await PlayUntil(() => fire.Incident.Phase == IncidentPhase.Active);
+        center.Answer(fire);
+        center.Dispatch(new[] { StarterFleet.Engine.Id }, fire);
+        await PlayUntil(() => center.MissionOf(StarterFleet.Engine.Id) == VehicleMission.OnScene);
+        return fire;
+    }
+
+    private void LookAtGarages(IncidentOperations fire, double distance)
+    {
+        MapArea area = fire.Incident.Area;
+        _district.StrategyCamera.LookAt(new MapPoint(area.Center.X - 2, area.South - 2));
+        Zoom(distance);
     }
 
     /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>

@@ -119,7 +119,7 @@ public partial class DistrictSound : Node3D
         Sound.Keep(_fire, heat > 0);
         _fire.VolumeDb = Mathf.LinearToDb(Mathf.Clamp(0.25f + (float)heat * 0.35f, 0, 1.3f));
         Sound.Keep(_water, nearest.Tasks.Any(task => task.IsSpraying) || nearest.Monitors.Any(monitor => monitor.IsSpraying) || nearest.LadderAttacks.Any(attack => attack.IsSpraying));
-        Sound.Keep(_tools, nearest.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
+        Sound.Keep(_tools, nearest.Tasks.Any(task => task.Kind is CrewTaskKind.FreeTrapped or CrewTaskKind.OpenGate && task.Phase == CrewTaskPhase.Working));
     }
 
     private void OnNotified(IncidentOperations operations, IncidentNotice notice, string id) => _interface.Play(notice switch
@@ -128,7 +128,7 @@ public partial class DistrictSound : Node3D
         IncidentNotice.Alarm => _commands.Center.HasCalls ? "notruf" : "alarm",
         IncidentNotice.PersonRescued or IncidentNotice.FireOut or IncidentNotice.EmbersOut or IncidentNotice.PatientLoaded => "erfolg",
         IncidentNotice.PersonLost or IncidentNotice.PatientDied => "verlust",
-        IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.Rekindled or IncidentNotice.Flashover or IncidentNotice.SmokeIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir
+        IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.Rekindled or IncidentNotice.Flashover or IncidentNotice.SmokeIgnited or IncidentNotice.TankEmpty or IncidentNotice.TankLow or IncidentNotice.RetreatNoWater or IncidentNotice.GateFlashUnprotected or IncidentNotice.FirefighterHurt or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir
             or IncidentNotice.AirCheckLate or IncidentNotice.SafetySquadMissing or IncidentNotice.SecondSquadMissing or IncidentNotice.LadderNeedsPump or IncidentNotice.RescueWithoutLine or IncidentNotice.RetreatOrdered or IncidentNotice.PersonTooWeak or IncidentNotice.FanFeedsFire => "warnung",
         _ => "funk"
     });

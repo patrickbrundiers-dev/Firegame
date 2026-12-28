@@ -107,6 +107,10 @@ public static class IncidentActions
             ("Lage erkunden", commands.Explore),
             ("Feuer löschen", commands.AttackOutside)
         };
+        if (commands.Operations.GateToOpen != null)
+            actions.Add(("Tor öffnen (Trennschleifer)", commands.OpenGate));
+        else if (!commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers)
+            actions.Add(("Glutnester ablöschen", commands.MopUp));
         if (commands.Operations.CanShield)
             actions.Add(("Riegelstellung (Nachbarn kühlen)", commands.Shield));
         return actions;

@@ -73,6 +73,40 @@ namespace FireCommand.Application.Tests
             Assert.That(Center.Reported.Count(), Is.EqualTo(2), "Wer mehr aushält, bekommt den Notruf sofort");
         }
 
+        [Test]
+        public void HurtFirefighter_IsCarriedAway_AndDrivenToTheClinic()
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.HasGates)));
+            Run(5);
+            IncidentOperations fire = Center.Reported.Single();
+            Center.Answer(fire);
+            string engine = StarterFleet.Engine.Id;
+            Center.Dispatch(new[] { engine }, fire);
+            RunUntil(() => Center.MissionOf(engine) == VehicleMission.OnScene, 300);
+            string[] squad = Center.MembersOf(engine).Where(id => Center.Roster[id].SquadId == "squad.attack").ToArray();
+            _commands.Selection.Set(new[] { engine });
+            _commands.Leave();
+            Run(5);
+            _commands.Selection.Set(squad);
+            _commands.Explore();
+            RunUntil(() => fire.Incident.IsExplored, 100);
+            _commands.OpenGate();
+            RunUntil(() => fire.Incident.Fire.Cells.Any(cell => !cell.HasLockedGate), 100);
+            Patient hurt = fire.Incident.Patients.Single();
+            Assert.That(squad, Does.Contain(hurt.UnitId).And.Contain(hurt.CarriedBy));
+            Assert.That(Center.IsAway(hurt.UnitId), Is.True);
+            _commands.Selection.Set(new[] { hurt.UnitId });
+            _commands.AttackOutside();
+            Assert.That(fire.TaskOf(hurt.UnitId), Is.Null, "Wer verletzt ist, bekommt keinen Auftrag mehr");
+            Run(30);
+            Assert.That(hurt.CarriedBy, Is.Null);
+
+            FollowUntil(() => Center.IsOver, 6, MaxSeconds);
+            Assert.That(hurt.State, Is.EqualTo(PatientState.Aboard).Or.EqualTo(PatientState.Delivered));
+            RunUntil(() => _traffic.IsAtStation(engine) && hurt.State == PatientState.Delivered, 400);
+            Assert.That(_traffic.IsAtStation(engine), Is.True, "Das Löschfahrzeug wartet nicht auf die verletzte Kraft");
+        }
+
         private static IEnumerable<string> TechnicalIds => IncidentCatalog.Technical.Select(scenario => scenario.Id);
 
         [TestCaseSource(nameof(TechnicalIds))]
@@ -526,6 +560,36 @@ namespace FireCommand.Application.Tests
             Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
         }
 
+        /// <summary>Patricks Kaufhaus: Das Dach ist eingestürzt, niemand darf hinein, überall sitzt noch Glut.</summary>
+        [Test]
+        public void CollapsedStore_CanStillBeFinished_FromOutside([Values(240, 420, 600)] double secondsLost)
+        {
+            var store = new IncidentScenario
+            {
+                Id = "incident.alarm-01", Kind = IncidentKind.AutomaticAlarm, SiteId = "location.store-01", Place = "Kaufhaus, Innenstadt",
+                Floors = 3, Columns = 5, FireStart = (0, 2), InitialIntensity = 0.15, Works = new[] { WorkKind.ResetAlarm }
+            };
+            Begin(new PlannedCall(1, store));
+            Run(secondsLost);
+            Incident incident = Center.All.Single().Incident;
+            var targets = new Dictionary<string, FireCell>();
+            int jumps = 0;
+            FollowUntil(() =>
+            {
+                foreach (CrewTask task in Center.All[0].Tasks.Where(task => task.Kind == CrewTaskKind.AttackOutside && task.IsSpraying))
+                {
+                    if (targets.TryGetValue(task.SquadId, out FireCell before) && before != task.Cell && before.Embers > 0 && before.State == task.Cell.State)
+                        jumps++;
+                    targets[task.SquadId] = task.Cell;
+                }
+
+                return incident.Phase == IncidentPhase.Closed;
+            }, 4, MaxSeconds);
+            Assert.That(incident.Fire.HasCollapsed, Is.True);
+            Assert.That(incident.Report.Seconds, Is.LessThan(1400));
+            Assert.That(jumps, Is.LessThan(5), "Ein Rohr bleibt an seinem Raum, statt zwischen allen hin und her zu springen");
+        }
+
         /// <summary>Zwei Rettungswagen standen hier dicht an dicht nebeneinander und kamen nicht mehr aus der vollen Straße.</summary>
         [Test]
         public void CrowdedStreet_LetsTheAmbulancesOut()
@@ -545,7 +609,7 @@ namespace FireCommand.Application.Tests
                 _commands.DriveToIncident, _commands.DriveCloser, _commands.ReturnToStation, _commands.Treat, _commands.Triage, _commands.LoadPatient,
                 _commands.CordonOff, _commands.RecallAll, _commands.StartFireAttack, _commands.Explore, _commands.AttackOutside, _commands.AttackInside,
                 _commands.RescueInside, _commands.Shield, _commands.RescueByLadder, _commands.RescueByCushion, _commands.OrderRetreat, _commands.AllowEntry,
-                _commands.Ventilate, _commands.StandBy, _commands.QuickAttack, _commands.HelpSquad, _commands.MopUp, _commands.Secure, _commands.FreeTrapped,
+                _commands.Ventilate, _commands.OpenGate, _commands.StandBy, _commands.QuickAttack, _commands.HelpSquad, _commands.MopUp, _commands.Secure, _commands.FreeTrapped,
                 _commands.FreeAtOnce, _commands.RescueWithLadder, _commands.Leave, _commands.ToggleMonitor, _commands.FetchWater, _commands.ToggleLadder, _commands.ToggleLadderAttack,
                 _commands.Cancel, _commands.Lead, _commands.Leave, _commands.Leave, Center.RaiseAlarmLevel, _commands.Work, _commands.Work,
                 () => _commands.ToggleHydrant(Pick(_layout.Hydrants)),

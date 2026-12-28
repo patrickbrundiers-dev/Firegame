@@ -33,6 +33,7 @@ public partial class SiteObject : StaticBody3D
     private Color _color;
     private Node3D _blocks;
     private Node3D _cabin;
+    private Garage _garage;
 
     /// <summary>Flammen und Rauch, bezogen auf den Gegenstand.</summary>
     public Vector3[] FirePlaces { get; private set; }
@@ -60,6 +61,7 @@ public partial class SiteObject : StaticBody3D
     /// <summary>Verrußt den Gegenstand mit fortschreitendem Brand. Ein ausgebranntes Auto sinkt auf die Felgen.</summary>
     public void ShowDamage(FireCell cell)
     {
+        _garage?.Show(cell);
         if (cell.Damage == DamageLevel.None || _model == null)
             return;
 
@@ -150,6 +152,12 @@ public partial class SiteObject : StaticBody3D
                 return Create(SiteModels.CreateBin(column), new Vector3(1.35f, 1.35f, 1.1f));
             case IncidentKind.ContainerFire:
                 return Create(SiteModels.CreateContainer(column), new Vector3(6.06f, 2.6f, 2.44f));
+            case IncidentKind.GarageFire:
+                Garage garage = Garage.Create(column, incident.Fire.Columns);
+                SiteObject body = Create(garage.Inside, new Vector3((float)incident.Area.Width / incident.Fire.Columns, Garage.Height, (float)incident.Area.Depth));
+                body.AddChild(garage);
+                body._garage = garage;
+                return body;
             case IncidentKind.FieldFire:
                 return Create(SiteModels.CreateBales(column), new Vector3(1.6f, 1.5f, 3.2f));
             case IncidentKind.PersonUnderLoad:

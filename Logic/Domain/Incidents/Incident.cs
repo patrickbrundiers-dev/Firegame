@@ -97,6 +97,7 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsToOnlookers = 90;
         private const double PaceWithOnlookers = 0.75;
         private const double HealthWithoutSevereInjury = 0.6;
+        private const double HealthOfHurtFirefighter = 0.85;
         private const int PatientsPerRow = 3;
         private const double PatientSpacing = 2.4;
 
@@ -126,7 +127,7 @@ namespace FireCommand.Domain.Incidents
 
             Scenario = scenario;
             Site = site;
-            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, isEnclosed: scenario.HasInterior);
+            Fire = new BuildingFire(scenario.Floors, scenario.Columns, random, isEnclosed: scenario.HasInterior || scenario.HasGates, hasGates: scenario.HasGates);
             if (scenario.CasualtyAt is { } place)
                 Casualty = new Casualty(Fire.CellAt(place.Floor, place.Column), scenario.IsCasualtyTrapped);
             HasFuelLeak = scenario.HasFuelLeak;
@@ -304,7 +305,7 @@ namespace FireCommand.Domain.Incidents
             }
 
             Fire.Tick(seconds);
-            Surroundings.Tick(Fire, Area, Scenario.HasInterior, seconds);
+            Surroundings.Tick(Fire, Area, Scenario.HasInterior || Scenario.HasGates, seconds);
             // Wer das Feuer unter dem Dach rechtzeitig löscht, verhindert den Einsturz.
             if (IsCollapseImminent && Fire.IsBurningBelowRoof && (_unstableSeconds += seconds) >= SecondsFromWarningToCollapse)
                 Fire.Collapse();
@@ -350,6 +351,19 @@ namespace FireCommand.Domain.Incidents
         private bool IsPatientWaiting => _patients.Exists(patient => !patient.IsResolved)
             || (_withRescueService && _patientAfterWork)
             || (_withRescueService && Casualty?.State == CasualtyState.Rescued && PatientOfCasualty == null);
+
+        /// <summary>Eine Einsatzkraft ist leicht verletzt und braucht den Rettungsdienst.</summary>
+        /// <returns>null, wenn es in diesem Dienst keinen Rettungsdienst gibt.</returns>
+        public Patient AddHurtFirefighter(string unitId)
+        {
+            if (!_withRescueService)
+                return null;
+
+            var patient = new Patient(false, HealthOfHurtFirefighter) { UnitId = unitId };
+            patient.Assess();
+            _patients.Add(patient);
+            return patient;
+        }
 
         private void AddPatients(IReadOnlyList<Injury> injured)
         {

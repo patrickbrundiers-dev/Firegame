@@ -20,6 +20,7 @@ namespace FireCommand.Application.Incidents
         private readonly Dictionary<string, Firefighter> _units;
         private readonly Dictionary<string, double> _air;
         private readonly Dictionary<string, double> _contaminated = new Dictionary<string, double>();
+        private readonly HashSet<string> _hurt = new HashSet<string>();
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
         private readonly Dictionary<string, FireAttack> _attacks = new Dictionary<string, FireAttack>();
         private readonly Dictionary<string, Tool> _tools = new Dictionary<string, Tool>();
@@ -39,6 +40,11 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Hat mit Gefahrstoff gearbeitet und muss vor dem Einsteigen gereinigt werden.</summary>
         public bool IsContaminated(string unitId) => _contaminated.ContainsKey(unitId);
+
+        /// <summary>Im Einsatz verletzt. Die Einsatzkraft fällt für den Rest des Dienstes aus.</summary>
+        public bool IsHurt(string unitId) => _hurt.Contains(unitId);
+
+        internal void MarkHurt(string unitId) => _hurt.Add(unitId);
 
         /// <summary>Verbleibende Arbeit bis zur Reinigung in Sekunden ohne Gerätewagen, 0 für alle anderen.</summary>
         public double SecondsToClean(string unitId) => _contaminated.TryGetValue(unitId, out double seconds) ? seconds : 0;

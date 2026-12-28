@@ -17,6 +17,7 @@ namespace FireCommand.Domain.Incidents
             Object("incident.bins-01", IncidentKind.BinFire, "location.bins-01", "Müllplatz am Mehrfamilienhaus, Weststadt", 3),
             Object("incident.bins-02", IncidentKind.BinFire, "location.bins-02", "Müllplatz am Bahnhof, Nordstadt", 3),
             Object("incident.container-01", IncidentKind.ContainerFire, "location.container-01", "Containerplatz, Hafen", 3),
+            Object("incident.garage-01", IncidentKind.GarageFire, "location.garage-01", "Garagen an der Uferstraße, Weststadt", 4),
             Object("incident.field-01", IncidentKind.FieldFire, "location.field-01", "Stoppelfeld an der Landstraße, Wiesenbrück", 4),
             new IncidentScenario
             {

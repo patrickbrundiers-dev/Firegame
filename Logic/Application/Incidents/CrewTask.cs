@@ -18,6 +18,8 @@ namespace FireCommand.Application.Incidents
         LayMainLine,
         /// <summary>Leitungen für die Strahlrohre ab dem Verteiler legen.</summary>
         LayAttackLines,
+        /// <summary>Verschlossenes Tor mit dem Trennschleifer öffnen.</summary>
+        OpenGate,
         AttackOutside,
         AttackInside,
         RescueInside,
@@ -166,7 +168,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Aufbau und Handarbeit im Freien gehen unter Anleitung schneller.</summary>
         internal bool GainsFromLead => Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine
             or CrewTaskKind.LayAttackLines or CrewTaskKind.Ventilate or CrewTaskKind.RescueByLadder or CrewTaskKind.RescueByCushion
-            or CrewTaskKind.Secure or CrewTaskKind.FreeTrapped or CrewTaskKind.Work;
+            or CrewTaskKind.Secure or CrewTaskKind.FreeTrapped or CrewTaskKind.Work or CrewTaskKind.OpenGate;
 
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
@@ -247,5 +249,11 @@ namespace FireCommand.Application.Incidents
         internal int AirChecks { get; set; }
 
         internal bool ReportedEmptyTank { get; set; }
+
+        /// <summary>Der Trupp steht am Feuer, aber es kommt kein Wasser. Der Strahl ist abgerissen.</summary>
+        public bool IsWithoutWater { get; internal set; }
+
+        /// <summary>So lange steht der Trupp im Gebäude schon ohne Wasser am Feuer.</summary>
+        internal double SecondsWithoutWater { get; set; }
     }
 }

@@ -194,7 +194,7 @@ public partial class IncidentPanel : CanvasLayer
         if (Incident.Patients.Count > 0)
             lines.Add(DescribePatients());
         if (Incident.Fire.HasCollapsed)
-            lines.Add(Incident.IsUnsafe ? "✖ Das Dach ist eingestürzt, Betreten verboten" : "Das Dach ist eingestürzt, Rettung aus den Trümmern ist möglich");
+            lines.Add(Incident.IsUnsafe ? "✖ Dach eingestürzt: nur von außen löschen" : "Das Dach ist eingestürzt, Rettung aus den Trümmern ist möglich");
         else if (Incident.IsCollapseImminent)
             lines.Add("! Einsturzgefahr, Betreten verboten");
         if (Incident.Scenario.HasInterior && Incident.Fire.Damage > 0.01)
@@ -229,7 +229,7 @@ public partial class IncidentPanel : CanvasLayer
     private string DescribeNoFire()
     {
         if (Incident.Fire.Damage > 0)
-            return "✓ Feuer gelöscht";
+            return Incident.Fire.HasEmbers ? "○ Keine Flammen mehr, Glut ablöschen" : "✓ Feuer gelöscht";
         return Incident.CanFlash ? "! Es kann sich jeden Moment entzünden" : Incident.IsExplored ? "✓ Hier brennt nichts" : "– Kein Feuer zu sehen";
     }
 
@@ -302,9 +302,17 @@ public partial class IncidentPanel : CanvasLayer
                 ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations
                 : !_commands.Traffic.IsAtStation(v.Id) && _commands.Traffic.PoseOf(v.Id).Position.DistanceTo(Incident.Entrance) < MetersAroundSite))
         {
-            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? $"am Hydranten, {water.FlowFromHydrant(vehicle.Id) * 60:0} l/min"
-                : water.IsFed(vehicle.Id) ? "vom Tanklöschfahrzeug gespeist" : "ohne Hydrant";
-            yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
+            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? $"Hydrant {water.FlowFromHydrant(vehicle.Id) * 60:0} l/min"
+                : water.IsFed(vehicle.Id) ? "vom Tankwagen gespeist" : "ohne Hydrant";
+            string pump = water.PumpOf(vehicle.Id) switch
+            {
+                PumpStage.Starting => ", Maschinist startet die Pumpe",
+                PumpStage.Running => ", Pumpe läuft",
+                _ => string.Empty
+            };
+            yield return water.LitersIn(vehicle.Id) < 1
+                ? $"! Tank im {vehicle.Type.Name} ist leer, {supply}"
+                : $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}{pump}";
         }
 
         if (_commands.Operations.Distributor is { } distributor)

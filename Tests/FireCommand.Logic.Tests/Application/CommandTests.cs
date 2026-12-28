@@ -208,6 +208,7 @@ namespace FireCommand.Application.Tests
             RunFor(2);
             RunUntil(() => !_traffic.IsMoving(tanker), 90);
             _commands.ToggleMonitor();
+            RunFor(8);
             double before = Operations.Water.LitersIn(tanker);
             RunFor(5);
             Assert.That(Operations.Monitors.Single().IsSpraying, Is.True, string.Join(", ", _refusals));

@@ -10,12 +10,27 @@ public static class SootOverlay
     /// <summary>Legt die Schicht über alle Netze unter <paramref name="model"/>.</summary>
     public static ShaderMaterial Cover(Node3D model)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/russ.gdshader") };
-        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
+        ShaderMaterial material = Create();
         if (model is MeshInstance3D self)
             self.MaterialOverlay = material;
         foreach (Node node in model.FindChildren("*", nameof(MeshInstance3D), true, false))
             ((MeshInstance3D)node).MaterialOverlay = material;
+        return material;
+    }
+
+    /// <summary>Legt die Schicht nur über die Wände eines Hauses, ohne Lackblasen und Rost.</summary>
+    public static ShaderMaterial CoverWalls(MeshInstance3D shell)
+    {
+        ShaderMaterial material = Create();
+        material.SetShaderParameter("lack", 0f);
+        shell.MaterialOverlay = material;
+        return material;
+    }
+
+    private static ShaderMaterial Create()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/russ.gdshader") };
+        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
         return material;
     }
 

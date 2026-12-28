@@ -67,17 +67,19 @@ namespace FireCommand.Application.Incidents
                     Notify(IncidentNotice.MonitorHeld, monitor.VehicleId);
                 monitor.IsHeld = isHeld;
                 monitor.IsSpraying = false;
-                monitor.Cell = CellFromOutside();
+                monitor.Cell = TargetFromOutside(monitor.Cell, _monitors.Where(other => other != monitor).Select(other => other.Cell).ToList());
                 if (isHeld || monitor.Cell == null)
                     continue;
 
-                double liters = Water.Draw(monitor.VehicleId, MonitorLitersPerSecond * seconds);
+                Water.ManPump(monitor.VehicleId);
+                double liters = Water.Deliver(monitor.VehicleId, MonitorLitersPerSecond * seconds);
                 LitersUsed += liters;
                 monitor.IsSpraying = liters > 0;
                 Incident.Fire.ApplyWater(monitor.Cell, liters * MonitorEffect, throughWindow: true);
-                if (!monitor.IsSpraying && !monitor.ReportedEmptyTank)
+                bool isDry = !monitor.IsSpraying && Water.IsDry(monitor.VehicleId);
+                if (isDry && !monitor.ReportedEmptyTank)
                     Notify(IncidentNotice.TankEmpty, monitor.VehicleId);
-                monitor.ReportedEmptyTank = !monitor.IsSpraying;
+                monitor.ReportedEmptyTank = isDry;
             }
         }
     }

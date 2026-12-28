@@ -38,6 +38,9 @@ namespace FireCommand.Application.Incidents
 
         private const double MaxSecondsStuck = 20;
 
+        /// <summary>Nach dieser Zeit ohne Aufgabe geht ein Trupp zum Löschfahrzeug zurück.</summary>
+        private const double SecondsUntilWaiting = 3;
+
         private readonly List<AttackSquad> _squads;
         private double _secondsStuck;
 
@@ -62,7 +65,9 @@ namespace FireCommand.Application.Incidents
             || (Goal == AttackGoal.Inside && !Owner.Incident.Fire.IsBurning && !Owner.Incident.Fire.HasEmbers)
             || (Goal != AttackGoal.Inside && !Owner.NeedsWater && (Goal != AttackGoal.Complete || !(IsPersonMissing || Owner.Incident.Fire.HasEmbers)))
             || (Goal == AttackGoal.Inside && (Owner.Incident.IsUnsafe || Owner.IsDefensive))
-            || (Goal == AttackGoal.Shield && !Owner.CanShield);
+            || (Goal == AttackGoal.Shield && !Owner.CanShield)
+            // Glut hinter verschlossenen Toren erreicht kein Rohr, dafür braucht es einen Trupp am Tor.
+            || (Goal == AttackGoal.Outside && Owner.Incident.Scenario.HasGates && !HasSpread && Owner.CellFromOutside() == null);
 
         /// <summary>Niemand darf hinein, die Trupps halten das Feuer von außen auf.</summary>
         private bool StaysOutside => Owner.IsDefensive || Owner.Incident.IsUnsafe;
@@ -88,8 +93,10 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
+            FreeSquadForGate();
             foreach (AttackSquad squad in _squads.ToList())
             {
+                squad.SecondsIdle = squad.UnitIds.Any(id => Owner.TaskOf(id) != null) ? 0 : squad.SecondsIdle + seconds;
                 if (squad.UnitIds.Any(id => Owner.TaskOf(id) != null && Owner.TaskOf(id).Kind != CrewTaskKind.StandBy))
                     continue;
                 // Kommt ein Trupp nicht zum Ziel, wartet er auf einen neuen Befehl, statt es endlos zu versuchen. Nach einem Notfall
@@ -116,11 +123,33 @@ namespace FireCommand.Application.Incidents
                         Owner.ReportSecondSquad(squad.Id);
                     break;
                 }
+
+                bool isIdle = squad.UnitIds.All(id => Owner.TaskOf(id) == null);
+                if (isIdle && !squad.IsWaiting && squad.SecondsIdle >= SecondsUntilWaiting)
+                    Owner.WaitAtVehicle(squad.UnitIds, _squads.TakeWhile(other => other != squad).Sum(other => other.UnitIds.Count));
+                squad.IsWaiting = isIdle && squad.SecondsIdle >= SecondsUntilWaiting;
             }
 
             if (Goal == AttackGoal.Complete && Owner.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside && task.IsInside) == 1 && WantsAnotherSquadInside
                 && _squads.Count(squad => Owner.CouldEnter(squad.UnitIds)) <= SquadsForOneInside)
                 Owner.ReportMissingSecondSquad();
+        }
+
+        /// <summary>
+        /// Greift das Feuer auf die nächste verschlossene Garage über, legt der erste Trupp das Rohr weg und öffnet sie. Allein
+        /// löscht er zuerst, was schon offen ist.
+        /// </summary>
+        private void FreeSquadForGate()
+        {
+            if (Goal != AttackGoal.Complete || _squads.Count == 0 || Owner.GateToOpen == null || IsRunning(CrewTaskKind.OpenGate))
+                return;
+
+            AttackSquad first = _squads[0];
+            bool isAtNozzle = Owner.TaskOf(first.UnitIds[0])?.Kind == CrewTaskKind.AttackOutside;
+            bool isCovered = Owner.Tasks.Any(task => task.SquadId != first.Id && task.Kind == CrewTaskKind.AttackOutside && task.IsSpraying);
+            bool isOpenFireOut = Owner.Incident.Fire.Cells.All(cell => cell.State != FireCellState.Burning || cell.HasLockedGate);
+            if (isAtNozzle && (isCovered || isOpenFireOut))
+                Owner.PutDownNozzle(first.UnitIds);
         }
 
         private CrewTaskKind[] DutiesOf(int index, int count)
@@ -153,7 +182,7 @@ namespace FireCommand.Application.Incidents
             };
         }
 
-        private static readonly CrewTaskKind[] Reconnaissance = { CrewTaskKind.Explore, CrewTaskKind.RescueInside };
+        private static readonly CrewTaskKind[] Reconnaissance = { CrewTaskKind.Explore, CrewTaskKind.RescueInside, CrewTaskKind.OpenGate };
         private static readonly CrewTaskKind[] Setup = { CrewTaskKind.PlaceDistributor, CrewTaskKind.LayMainLine, CrewTaskKind.LayAttackLines };
         private static readonly CrewTaskKind[] Attack = { CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside };
 
@@ -172,6 +201,9 @@ namespace FireCommand.Application.Incidents
                     return incident.Casualty?.State == CasualtyState.Located && !incident.Casualty.IsTrapped && !Owner.IsWindowRescueRunning && !Owner.IsLadderRescuing
                         && !IsRunning(duty) && Owner.CanEnter(squad.UnitIds)
                         && (Owner.MustRescueAtOnce(squad.UnitIds) || ((Owner.IsWaterReady || !burning) && LeavesSafetySquad(squad)));
+                case CrewTaskKind.OpenGate:
+                    // Erst wenn ein anderer Trupp mit Wasser bereitsteht. Ist keiner da, muss es ohne gehen.
+                    return incident.IsExplored && Owner.GateToOpen != null && !IsRunning(duty) && (_squads.Count == 1 || Owner.IsWaterOnFire || !incident.Fire.IsBurning);
                 case CrewTaskKind.PlaceDistributor:
                     return burning && Owner.NeedsDistributor && distributor == null && !IsRunning(duty) && Owner.PumpForAttack != null;
                 case CrewTaskKind.LayMainLine:
@@ -198,7 +230,8 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.AttackOutside:
                     // Wer hineingehen kann, wartet als Erster lieber auf Atemluft, statt nach draußen auszuweichen.
                     bool waitsForAir = Goal is AttackGoal.Complete or AttackGoal.Quick && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
-                    return burning && IsWaterReady && !waitsForAir && !IsLineReservedInside && Owner.CellFromOutside() != null;
+                    bool waitsForGate = Goal == AttackGoal.Complete && _squads.Count > 1 && squad == _squads[0] && Owner.GateToOpen != null;
+                    return burning && IsWaterReady && !waitsForAir && !waitsForGate && !IsLineReservedInside && Owner.CellFromOutside() != null;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(duty));
             }
@@ -252,6 +285,10 @@ namespace FireCommand.Application.Incidents
             public IReadOnlyList<string> UnitIds { get; }
             public CrewTaskKind[] Duties { get; }
             public CrewTask Current { get; set; }
+            public double SecondsIdle { get; set; }
+
+            /// <summary>Der Trupp ist schon auf dem Weg zum Fahrzeug oder wartet dort.</summary>
+            public bool IsWaiting { get; set; }
         }
     }
 }

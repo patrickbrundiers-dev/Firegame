@@ -91,6 +91,9 @@ ICONS = {
     "aussenangriff": setze(haus(), 16, 1, 1.05) + setze(FLAMME, 23, 11, 0.7) + setze(rohr(), 3, 34, 0.9)
         + linie("M15 34l7-6M17 39l9-5M18 44l14-6", BLAU),
     "feuer-loeschen": setze(FLAMME, 1, 2, 1.35) + setze(TROPFEN, 24, 21, 1.05),
+    "tor-oeffnen": linie("M3 45V7h31v38") + flaeche("M7 12h23v33H7z", GRAU) + linie("M7 20h23M7 28h23M7 36h23", DUNKEL, 2)
+        + linie("M12 45V24h13", FEUER, 3) + kreis(33, 27, 8.5) + kreis(33, 27, 3, DUNKEL) + linie("M35 27h10M45 21v12", GELB, 5)
+        + linie("M24 18l-5-6M27 15l-2-8M21 22l-7-2", GELB, 2.5),
     "riegelstellung": setze(FLAMME, 0, 15, 0.95) + setze(haus(), 28, 19, 0.65)
         + linie("M24 45V8M24 8c-4-5-8-4-9-1M24 8c4-5 8-4 9-1M24 16c-3-3-5-3-6-1M24 16c3-3 5-3 6-1", BLAU),
     "sicherheitstrupp": setze(person(), 0, 12, 1.05) + setze(person(), 19, 12, 1.05)

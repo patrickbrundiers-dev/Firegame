@@ -59,7 +59,7 @@ namespace FireCommand.Application
 
         private List<string> SelectedVehicles => Selection.UnitIds.Where(_vehicleIds.Contains).ToList();
 
-        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id) && !Center.Volunteers.IsAway(id)).ToList();
+        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id) && !Center.IsAway(id)).ToList();
 
         public void Move(MapPoint target)
         {
@@ -158,7 +158,7 @@ namespace FireCommand.Application
         public void RecallAll()
         {
             List<string> outside = Operations.Units.Select(unit => unit.Id)
-                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null && !Center.Volunteers.IsAway(id))
+                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null && !Center.IsAway(id))
                 .Where(id => !Center.HasCalls || Center.AssignmentOfUnit(id) == Operations).ToList();
             Center.TakeOver(outside);
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
@@ -196,10 +196,10 @@ namespace FireCommand.Application
 
                 List<string> units = SelectedUnits;
                 units.AddRange(vehicles.SelectMany(Crew.CrewOf));
-                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id)) && !Center.Volunteers.IsAway(id)));
+                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id)) && !Center.IsAway(id)));
                 // Liegt der Brand gleich neben der Wache, ist die Mannschaft vielleicht noch gar nicht eingestiegen.
                 if (units.Count == 0)
-                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && !Center.Volunteers.IsAway(unit.Id) && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
+                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && !Center.IsAway(unit.Id) && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
                         .Select(unit => unit.Id));
                 if (RefuseIf(units.Count == 0, vehicles[0], RefusalReason.NoCrew))
                     return;
@@ -228,7 +228,7 @@ namespace FireCommand.Application
         /// <summary>Eine Drehleiter mit Besatzung löscht aus dem Korb, statt dass ihre Leute zu Fuß mitmachen.</summary>
         private bool CanAttackFromLadder(string id) => Traffic.VehicleOf(id).Type.HasLadder && Operations.NeedsDistributor
             && Operations.Incident.Phase == IncidentPhase.Active && Operations.NeedsWater
-            && (Crew.CrewOf(id).Count > 0 || Center.MembersOf(id).Any(unitId => Crew.VehicleOf(unitId) == null && !Center.Volunteers.IsAway(unitId)));
+            && (Crew.CrewOf(id).Count > 0 || Center.MembersOf(id).Any(unitId => Crew.VehicleOf(unitId) == null && !Center.IsAway(unitId)));
 
         private void AttackFromLadder(string id)
         {
@@ -242,7 +242,7 @@ namespace FireCommand.Application
             Center.TakeOver(new[] { id });
             Center.Assign(id, Operations);
             if (Crew.CrewOf(id).Count == 0)
-                Crew.Board(Operations.Release(Center.MembersOf(id).Where(unitId => Crew.VehicleOf(unitId) == null && !Center.Volunteers.IsAway(unitId)).ToList()), id);
+                Crew.Board(Operations.Release(Center.MembersOf(id).Where(unitId => Crew.VehicleOf(unitId) == null && !Center.IsAway(unitId)).ToList()), id);
         }
 
         /// <summary>
@@ -277,6 +277,9 @@ namespace FireCommand.Application
         public void Explore() => Order(TakeOverUnits(), unit => unit.IsFireService || unit.IsLeader, Operations.Explore);
 
         public void AttackOutside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackOutside);
+
+        /// <summary>Lässt das Tor einer brennenden Garage aufschneiden.</summary>
+        public void OpenGate() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.OpenGate);
 
         public void AttackInside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackInside);
 

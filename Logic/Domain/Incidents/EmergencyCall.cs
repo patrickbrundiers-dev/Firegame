@@ -46,7 +46,8 @@ namespace FireCommand.Domain.Incidents
             bool canErrAboutPeople = scenario.Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.CommercialFire
                 or IncidentKind.RoofFire or IncidentKind.TrafficAccident;
             // Nur wo es raucht oder kracht, bleibt das Stichwort offen.
-            bool isObvious = !canErrAboutPeople && scenario.Kind is not (IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.FieldFire or IncidentKind.ContainerFire);
+            bool isObvious = !canErrAboutPeople && scenario.Kind is not (IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.FieldFire or IncidentKind.ContainerFire
+                or IncidentKind.GarageFire);
             return new EmergencyCall(
                 isKeywordClear || isObvious,
                 isRightAboutPeople || !canErrAboutPeople ? truth.ReportsPerson : !truth.ReportsPerson,

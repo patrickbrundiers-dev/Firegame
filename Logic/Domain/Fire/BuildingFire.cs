@@ -59,6 +59,12 @@ namespace FireCommand.Domain.Fire
         private const double OpeningOfFan = 1;
         private const double OpeningOfDoor = 2.5;
         private const double OpeningOfWindows = 5.1;
+
+        /// <summary>Ritzen und Lüftungsschlitze eines geschlossenen Garagentors.</summary>
+        private const double OpeningOfGaps = 0.5;
+
+        /// <summary>So viel der Kühlung kommt durch das Blech eines geschlossenen Tors an.</summary>
+        private const double CoolingThroughGate = 0.3;
         private const double StarvingPerSecond = 0.06;
 
         /// <summary>Faktor der Formel von McCaffrey, Quintiere und Harkleroad für die Heißgasschicht, Leistung in kW.</summary>
@@ -132,16 +138,19 @@ namespace FireCommand.Domain.Fire
         private double _rain;
         private readonly FireCell[] _cells;
         private readonly bool _isEnclosed;
+        private readonly bool _hasGates;
 
         /// <param name="isEnclosed">Brennt es in Räumen? Dort begrenzt die Luft das Feuer, Rauch heizt den Raum auf und Glutnester bleiben zurück. An Autos nicht.</param>
-        public BuildingFire(int floors, int columns, SeededRandom random, bool isEnclosed = false)
+        /// <param name="hasGates">Jede Einheit ist mit einem Tor verschlossen und hat keine Fenster, wie eine Garage.</param>
+        public BuildingFire(int floors, int columns, SeededRandom random, bool isEnclosed = false, bool hasGates = false)
         {
+            _hasGates = hasGates;
             _isEnclosed = isEnclosed;
             Floors = floors;
             Columns = columns;
             _cells = new FireCell[floors * columns];
             for (int i = 0; i < _cells.Length; i++)
-                _cells[i] = new FireCell(i / columns, i % columns, 0.85 + 0.3 * random.NextDouble());
+                _cells[i] = new FireCell(i / columns, i % columns, 0.85 + 0.3 * random.NextDouble()) { HasLockedGate = hasGates };
         }
 
         public int Floors { get; }
@@ -224,6 +233,12 @@ namespace FireCommand.Domain.Fire
         /// <param name="throughWindow">Von außen. Der Strahl zerschlägt die Scheiben und trifft zuerst, was am Fenster brennt.</param>
         public void ApplyWater(FireCell cell, double liters, bool throughWindow = false)
         {
+            if (cell.HasLockedGate)
+            {
+                Evaporate(cell, liters, DegreesPerLiter * CoolingThroughGate);
+                return;
+            }
+
             if (throughWindow && _isEnclosed && liters > 0)
                 BreakWindows(cell);
             Evaporate(cell, liters, DegreesPerLiter);
@@ -296,6 +311,16 @@ namespace FireCommand.Domain.Fire
             LetAirIn(cell);
         }
 
+        /// <summary>Öffnet ein verschlossenes Tor. Mit der Luft können die Rauchgase dahinter schlagartig herausbrennen.</summary>
+        public void OpenGate(FireCell cell)
+        {
+            if (!cell.HasLockedGate)
+                return;
+
+            cell.HasLockedGate = false;
+            BreakWindows(cell);
+        }
+
         /// <summary>So viele Räume haben bisher durchgezündet.</summary>
         public int Flashovers { get; private set; }
 
@@ -305,9 +330,14 @@ namespace FireCommand.Domain.Fire
         /// <summary>Hängt einen Rauchvorhang in die Tür. Der Rauch bleibt in der Einheit, das Treppenhaus länger frei.</summary>
         public void HangSmokeCurtain(FireCell cell) => cell.HasSmokeCurtain = true;
 
-        /// <summary>Löscht Glut ab.</summary>
+        /// <summary>Löscht Glut ab. Solange Wasser darauf kommt, flammt sie nicht auf.</summary>
         /// <param name="amount">Anteil des Glutnests, 1 für das ganze.</param>
-        public void Cool(FireCell cell, double amount) => cell.Embers = Math.Max(0, cell.Embers - amount);
+        public void Cool(FireCell cell, double amount)
+        {
+            cell.Embers = Math.Max(0, cell.Embers - amount);
+            if (amount > 0)
+                cell.SecondsSmouldering = 0;
+        }
 
         public void Tick(double seconds)
         {
@@ -379,7 +409,7 @@ namespace FireCommand.Domain.Fire
         private double AirFor(FireCell cell) =>
             _isEnclosed && !HasCollapsed ? Math.Min(1, OpeningOf(cell) * HeatPerOpening / FireCell.FullHeatRelease) : 1;
 
-        private double OpeningOf(FireCell cell) => OpeningAtFirst + (IsVentilated ? OpeningOfFan : 0)
+        private double OpeningOf(FireCell cell) => cell.HasLockedGate ? OpeningOfGaps : OpeningAtFirst + (IsVentilated ? OpeningOfFan : 0)
             + (cell.HasOpenDoor ? OpeningOfDoor * (cell.HasSmokeCurtain ? LeakThroughCurtain : 1) : 0)
             + (cell.HasBrokenWindows ? OpeningOfWindows : 0);
 
@@ -422,7 +452,7 @@ namespace FireCommand.Domain.Fire
             else if (cell.Temperature < GasTemperature)
                 cell.HasFlashedOver = false;
 
-            if (cell.HasBrokenWindows || cell.Temperature <= WindowTemperature)
+            if (_hasGates || cell.HasBrokenWindows || cell.Temperature <= WindowTemperature)
                 return;
             cell.WindowStress += (cell.Temperature - WindowTemperature) / 200 * seconds;
             if (cell.WindowStress < WindowLimit * cell.HeatResistance)

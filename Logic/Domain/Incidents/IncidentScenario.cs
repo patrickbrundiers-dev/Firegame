@@ -23,6 +23,8 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Brand auf einem Feld.</summary>
         FieldFire,
         ContainerFire,
+        /// <summary>Reihe verschlossener Garagen.</summary>
+        GarageFire,
         RoofFire,
         ChimneyFire,
         OilSpill,
@@ -72,11 +74,14 @@ namespace FireCommand.Domain.Incidents
             or IncidentKind.ChimneyFire or IncidentKind.AutomaticAlarm or IncidentKind.SmokeDetector or IncidentKind.DoorOpening or IncidentKind.GasLeak
             or IncidentKind.StuckLift or IncidentKind.FloodedCellar or IncidentKind.LooseRoofPart;
 
+        /// <summary>Verschlossene Tore: Gelöscht wird erst, wenn ein Trupp das Tor aufgeschnitten hat.</summary>
+        public bool HasGates => Kind == IncidentKind.GarageFire;
+
         public bool IsMedical => Kind is IncidentKind.MedicalEmergency or IncidentKind.PatientTransfer;
 
         /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
         public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BinFire
-            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident;
+            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident;
 
         /// <summary>Unfall mit Autos auf der Straße, vor dem Notruf ist davon nichts zu sehen.</summary>
         public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BusAccident;
