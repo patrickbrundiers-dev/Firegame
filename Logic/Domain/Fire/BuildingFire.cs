@@ -165,9 +165,15 @@ namespace FireCommand.Domain.Fire
         public bool HasCollapsed { get; private set; }
 
         /// <summary>
-        /// Ausgebrannte Einheiten tragen das Dach nicht mehr. Ab einem Drittel ohne Halt droht der Einsturz.
+        /// Ausgebrannte Einheiten tragen das Dach nicht mehr. Ab einem Drittel ohne Halt droht der Einsturz,
+        /// ein einzelner Raum allein bringt das Dach aber nicht zu Fall.
         /// </summary>
-        public bool IsUnstable => Columns > 1 && _cells.Count(cell => cell.Floor == Floors - 1 && cell.Damage >= DamageLevel.Gutted) * 3 >= Columns;
+        public bool IsUnstable => Columns > 1 && _cells.Count(cell => cell.Floor == Floors - 1 && cell.Damage >= DamageLevel.Gutted) >= CriticalUnits;
+
+        private int CriticalUnits => Math.Max(2, (Columns + 2) / 3);
+
+        /// <summary>Unter dem Dach brennt es, die Hitze greift die Balken weiter an.</summary>
+        public bool IsBurningBelowRoof => _cells.Any(cell => cell.Floor == Floors - 1 && cell.State == FireCellState.Burning);
 
         /// <summary>
         /// Geschätzte Zeit, bis das Dach nicht mehr sicher trägt, wenn das Feuer so weiterbrennt. Unendlich, solange nichts
@@ -181,8 +187,7 @@ namespace FireCommand.Domain.Fire
                     return double.PositiveInfinity;
 
                 // Der Reihe nach brennen die Einheiten unter dem Dach aus, ab einem Drittel wird es kritisch.
-                int critical = (Columns + 2) / 3;
-                return _cells.Where(cell => cell.Floor == Floors - 1).Select(SecondsToGutted).OrderBy(seconds => seconds).ElementAt(critical - 1);
+                return _cells.Where(cell => cell.Floor == Floors - 1).Select(SecondsToGutted).OrderBy(seconds => seconds).ElementAt(CriticalUnits - 1);
             }
         }
 

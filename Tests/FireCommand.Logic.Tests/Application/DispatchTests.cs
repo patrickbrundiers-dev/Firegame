@@ -6,6 +6,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
@@ -436,6 +437,28 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void RoofHolds_WhenTheFireBelowIsOutInTime()
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.First));
+            Run(2);
+            Incident incident = Center.All[0].Incident;
+            RunUntil(() => incident.IsCollapseImminent, 1500);
+            for (int second = 0; second < 90; second++)
+            {
+                foreach (FireCell cell in incident.Fire.Cells)
+                {
+                    incident.Fire.ApplyWater(cell, 200);
+                    incident.Fire.Cool(cell, 1);
+                }
+
+                Run(1);
+            }
+
+            Assert.That(incident.Fire.HasCollapsed, Is.False);
+            Assert.That(incident.IsUnsafe, Is.False, "Nach dem Löschen darf wieder jemand hinein");
+        }
+
+        [Test]
         public void Vehicle_TooCloseToFire_TakesDamage_UntilWrecked()
         {
             var traffic = new RoadTraffic(City.Create().Roads);
@@ -499,6 +522,16 @@ namespace FireCommand.Application.Tests
         {
             Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.Id == scenarioId)));
             OrderAtRandom(7, 240);
+            FollowUntil(() => Center.IsOver, 6, MaxSeconds);
+            Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
+        }
+
+        /// <summary>Zwei Rettungswagen standen hier dicht an dicht nebeneinander und kamen nicht mehr aus der vollen Straße.</summary>
+        [Test]
+        public void CrowdedStreet_LetsTheAmbulancesOut()
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.Id == "incident.bus-01")));
+            OrderAtRandom(44, 240);
             FollowUntil(() => Center.IsOver, 6, MaxSeconds);
             Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
         }

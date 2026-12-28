@@ -22,7 +22,9 @@ namespace FireCommand.Application.Vehicles
         private const double MoreMetersEachTime = 3;
         private const int MostAttempts = 5;
         private const double BackingSpeed = 2;
-        private const double FreeSpeed = 5;
+
+        /// <summary>Erst so weit weg von der engen Stelle gilt sie als geschafft.</summary>
+        private const double MetersUntilFree = 20;
         private const double LongestTrail = 40;
         private const double TrailSpacing = 0.25;
         private const double MostSecondsHolding = 10;
@@ -72,7 +74,7 @@ namespace FireCommand.Application.Vehicles
             {
                 bool stands = driver.Pose.Position.DistanceTo(driver.PreviousPose.Position) < 0.001;
                 driver.SecondsStanding = stands ? driver.SecondsStanding + seconds : 0;
-                if (driver.Speed > FreeSpeed)
+                if (driver.TimesBacked > 0 && driver.Pose.Position.DistanceTo(driver.BackedAt) > MetersUntilFree)
                     driver.TimesBacked = 0;
                 if (driver.HoldsFor != null)
                 {
@@ -251,6 +253,8 @@ namespace FireCommand.Application.Vehicles
             if (driver.IsBacking || !driver.IsMoving)
                 return;
             driver.MetersToBack = BackingMeters + MoreMetersEachTime * driver.TimesBacked;
+            if (driver.TimesBacked == 0)
+                driver.BackedAt = driver.Pose.Position;
             driver.TimesBacked = Math.Min(MostAttempts, driver.TimesBacked + 1);
             driver.HoldsFor = other;
             driver.SecondsHolding = 0;

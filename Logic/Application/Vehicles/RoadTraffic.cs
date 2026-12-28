@@ -48,6 +48,8 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Stellplätze anderer Wachen bleiben frei.</summary>
         private const double StationSize = 30;
+        private const double SecondsUntilStraight = 1;
+        private const double LargestSlip = 25;
 
         internal const double Acceleration = 3;
         private const double TurnDegreesPerSecond = 80;
@@ -611,6 +613,18 @@ namespace FireCommand.Application.Vehicles
 
             var pose = new VehiclePose(position, heading);
             driver.BlockedBy = Unblocking.BlockerOf(driver, pose, _drivers.Values);
+            if (driver.BlockedBy != null && driver.SecondsStanding > SecondsUntilStraight)
+            {
+                // Dicht an dicht schwenkt beim Einlenken das Heck ins andere Fahrzeug. Mit gerader Lenkung kommt es oft trotzdem los.
+                var straight = new VehiclePose(position, driver.Pose.HeadingDegrees);
+                double slip = AngleBetween(Course(driver.Pose.Position, position) + (towards.Reverse ? 180 : 0), driver.Pose.HeadingDegrees);
+                if (Math.Abs(slip) < LargestSlip && Unblocking.BlockerOf(driver, straight, _drivers.Values) == null)
+                {
+                    pose = straight;
+                    driver.BlockedBy = null;
+                }
+            }
+
             if (driver.BlockedBy != null)
             {
                 driver.NextPoint = nextPoint;
@@ -854,6 +868,9 @@ namespace FireCommand.Application.Vehicles
 
             /// <summary>So weit setzt das Fahrzeug noch zurück, um Platz zu machen.</summary>
             public double MetersToBack { get; set; }
+            /// <summary>Wo es zuletzt zum ersten Mal zurücksetzen musste.</summary>
+            public MapPoint BackedAt { get; set; }
+
             public int TimesBacked { get; set; }
             public bool IsBacking => MetersToBack > 0;
 

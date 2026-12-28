@@ -9,10 +9,12 @@
 - Besondere Tage: Hitzewelle, Volksfest, Fußballspiel, Feuerwerk und Unwetter.
 - Nach Arbeit mit Gefahrstoff müssen Trupps vor dem Einsteigen dekontaminiert werden.
 - Die Hilfe „Nächster Schritt“ erinnert auch dann ans Absitzen, wenn der Gruppenführer schon führt.
-- Fahrzeuge scheren an stehenden Fahrzeugen vorbei aus, rücken an vollen Einsatzstellen dichter auf und fahren um den Block, wenn das Wenden nicht klappt. Vorher konnten sie dort dauerhaft hängen bleiben.
+- Fahrzeuge lösen sich auch, wenn sie dicht an dicht nebeneinander stehen, scheren an stehenden Fahrzeugen vorbei aus, rücken an vollen Einsatzstellen dichter auf und fahren um den Block, wenn das Wenden nicht klappt. Vorher konnten sie dort dauerhaft hängen bleiben.
 - Technische Hilfe geht auch ohne Löschfahrzeug, wenn ein Rüstwagen da ist. Werkzeug wird bis zu 130 Meter weit getragen.
 - Feuerwehr, Rettungsdienst und Polizei steigen nur noch in eigene Fahrzeuge.
+- Ist nur die Polizei vor Ort, rät die Hilfe „Nächster Schritt“ jetzt zum Löschfahrzeug, auch wenn die Wache gleich nebenan liegt.
 - Die Hilfe „Nächster Schritt“ kennt jetzt auch leere Löschfahrzeuge, Trupps in anderen Fahrzeugen und Glutnester, um die sich niemand kümmert.
+- Ein einzelner ausgebrannter Raum bringt das Dach nicht mehr zum Einsturz. Wer das Feuer unter dem Dach nach der Warnung rechtzeitig löscht, verhindert den Einsturz. Vorher kam er in schmalen Häusern unausweichlich.
 - Regeln: `Docs/LEITSTELLE_UND_EINSAETZE.md`.
 
 ## Ausrüstung, Rettung, Umgebung und Wasser (enthalten in 1.10.0-rc1)

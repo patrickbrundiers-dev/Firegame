@@ -26,7 +26,7 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.roof-02", Kind = IncidentKind.RoofFire, SiteId = "location.house-02", Place = "Einfamilienhaus, Oststadt",
-                Floors = 2, Columns = 2, FireStart = (1, 1), Weight = 1
+                Floors = 2, Columns = 2, FireStart = (1, 1), InitialIntensity = 0.3, Weight = 1
             },
             Work("incident.chimney-01", IncidentKind.ChimneyFire, "location.house-03", "Einfamilienhaus, Wiesenbrück", 2, 2, 420, WorkKind.SweepChimney),
             Work("incident.chimney-02", IncidentKind.ChimneyFire, "location.house-01", "Einfamilienhaus, Weststadt", 2, 2, 420, WorkKind.SweepChimney),

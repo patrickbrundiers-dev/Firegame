@@ -76,6 +76,12 @@ namespace FireCommand.Application.Incidents
                 GuideStep step = StepForPatient(commands, operations, sent);
                 if (step != GuideStep.None)
                     return step;
+
+                // Nur Polizei oder Rettungsdienst vor Ort: Ein Löschfahrzeug auf seiner Wache hilft auch dann nicht, wenn sie gleich nebenan liegt.
+                if (!operations.Units.Any(unit => unit.IsFireService && center.AssignmentOfUnit(unit.Id) == operations)
+                    && !sent.Any(vehicle => vehicle.Type.TankLiters > 0 || vehicle.Type.HasRescueTools)
+                    && center.FreeVehicles.Any(vehicle => vehicle.Type.TankLiters > 0))
+                    return GuideStep.DispatchVehicles;
             }
 
             string pump = operations.Water.NearestPump(incident.Entrance);
