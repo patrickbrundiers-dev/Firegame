@@ -475,6 +475,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.RoofCollapsed => "✖ Das Dach ist eingestürzt",
         IncidentNotice.PatientTreated => "Patient ist versorgt und transportbereit",
         IncidentNotice.DoctorNeeded => "! Ohne Notarzt lässt sich nicht mehr tun",
+        IncidentNotice.FireSpread => "! Das Feuer hat auf die Umgebung übergegriffen",
         IncidentNotice.TriageDone => "Alle Verletzten sind gesichtet und eingeteilt",
         IncidentNotice.PatientLoaded => "Patient ist an Bord, Fahrt in die Klinik",
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",

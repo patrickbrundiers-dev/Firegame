@@ -6,6 +6,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Application.Units;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Orders;
@@ -100,6 +101,8 @@ namespace FireCommand.Application.Dispatch
             {
                 MapLocation site = layout.IncidentSites.Single(s => s.Id == call.Scenario.SiteId);
                 var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService, call.Report);
+                foreach (Building building in layout.Buildings.Where(building => building.Id != site.BuildingId))
+                    incident.Surroundings.Add(site.Area, new Exposure(building.Id, ExposureKind.House, building.Area));
                 if (call.CanWait)
                     _canWait.Add(incident);
                 var operations = new IncidentOperations(

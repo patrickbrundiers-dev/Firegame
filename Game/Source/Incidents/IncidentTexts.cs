@@ -20,6 +20,13 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    public static string NameOf(ExposureKind kind) => kind switch
+    {
+        ExposureKind.House => "Nachbarhaus",
+        ExposureKind.Tree => "Baum",
+        _ => "geparktes Auto"
+    };
+
     public static string NameOf(TriageCategory? category) => category switch
     {
         TriageCategory.Immediate => "Rot",
@@ -159,6 +166,7 @@ public static class IncidentTexts
         Danger.PersonHelpless => incident.Scenario.HasInterior
             ? $"• Person {PlaceOf(ahead.Cell, incident)} ist zu schwach zum Klettern"
             : "• Person ist in Lebensgefahr",
+        Danger.FireSpreads when ahead.Exposure != null => $"• Feuer greift {When(ahead, isExact)} über: {NameOf(ahead.Exposure.Kind)}",
         Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt {When(ahead, isExact)} auf das nächste Auto über",
         Danger.FireSpreads => $"• Feuer springt {When(ahead, isExact)} über: {PlaceOf(ahead.Cell, incident)}",
         Danger.CollapseNear => $"• Einsturzgefahr {When(ahead, isExact)}",

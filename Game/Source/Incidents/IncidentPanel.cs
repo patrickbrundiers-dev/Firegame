@@ -181,6 +181,8 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add("○ Brandschutz sicherstellen: Kraftstoff läuft aus");
         else
             lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : "✓ Feuer gelöscht");
+        foreach (var burningNearby in Incident.Surroundings.All.Where(exposure => exposure.IsBurning).GroupBy(exposure => exposure.Kind))
+            lines.Add($"○ Übergegriffen: {IncidentTexts.NameOf(burningNearby.Key)}{(burningNearby.Count() > 1 ? $" ({burningNearby.Count()})" : string.Empty)}");
         int glowing = Incident.Fire.Cells.Count(cell => cell.Embers > 0);
         if (burning == 0 && glowing > 0)
             lines.Add(glowing == 1 ? "○ Nachlöschen: noch 1 Glutnest" : $"○ Nachlöschen: noch {glowing} Glutnester");

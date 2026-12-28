@@ -47,6 +47,8 @@ namespace FireCommand.Application.Incidents
         CollapseImminent,
         RoofCollapsed,
         PatientTreated,
+        /// <summary>Das Feuer hat auf ein Haus, einen Baum oder ein Auto daneben übergegriffen.</summary>
+        FireSpread,
         /// <summary>Alle Verletzten sind gesichtet und eingeteilt.</summary>
         TriageDone,
         /// <summary>Mehr geht ohne Notarzt nicht.</summary>
@@ -134,7 +136,7 @@ namespace FireCommand.Application.Incidents
         private const double DistanceBehindAmbulance = 1.8;
 
         /// <summary>Reicht auch dann, wenn am Einsatzort schon alles zugeparkt ist und der Rettungswagen weiter hinten hält.</summary>
-        private const double MaxDistanceToAmbulance = 90;
+        private const double MaxDistanceToAmbulance = 100;
         private const double SecondsPerFloor = 5;
         private const double SecondsPerColumn = 3;
         private const double MinAirToEnter = 0.5;
@@ -239,7 +241,7 @@ namespace FireCommand.Application.Incidents
         internal bool MustCoolFromOutside => Incident.IsUnsafe && Incident.Fire.HasEmbers;
 
         /// <summary>Gibt es für ein Strahlrohr noch etwas zu tun?</summary>
-        internal bool NeedsWater => Incident.Fire.IsBurning || MustCoolFromOutside;
+        internal bool NeedsWater => Incident.Fire.IsBurning || Incident.Surroundings.IsBurning || MustCoolFromOutside;
 
         /// <summary>Bei brennenden Autos genügt eine Leitung direkt vom Fahrzeug.</summary>
         public bool NeedsDistributor => Incident.Scenario.HasInterior;
@@ -310,10 +312,13 @@ namespace FireCommand.Application.Incidents
 
         public void AttackOutside(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.Fire.IsBurning, RefusalReason.NothingBurning))
+            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.Fire.IsBurning && !Incident.Surroundings.IsBurning, RefusalReason.NothingBurning))
                 return;
 
-            if (NeedsDistributor)
+            // Brennt nur noch die Umgebung, ist das dieselbe Arbeit wie eine Riegelstellung.
+            if (!Incident.Fire.IsBurning)
+                Shield(unitIds);
+            else if (NeedsDistributor)
                 Join(AttackGoal.Outside, unitIds);
             else
                 StartPerSquad(CrewTaskKind.AttackOutside, unitIds, PlaceForAttackOutside());
@@ -525,6 +530,7 @@ namespace FireCommand.Application.Incidents
         {
             bool wasActive = Incident.Phase != IncidentPhase.Waiting;
             bool wasBurning = Incident.Fire.IsBurning;
+            int spread = Incident.Surroundings.All.Count(exposure => exposure.State != ExposureState.Safe);
             bool hadEmbers = Incident.Fire.HasEmbers;
             int rekindled = Incident.Fire.Rekindled;
             int flashes = Incident.Fire.Flashes;
@@ -541,6 +547,8 @@ namespace FireCommand.Application.Incidents
                 Notify(IncidentNotice.Alarm);
             if (wasLeaking && !Incident.HasFuelLeak)
                 Notify(IncidentNotice.FuelIgnited);
+            if (Incident.Surroundings.All.Count(exposure => exposure.State != ExposureState.Safe) > spread)
+                Notify(IncidentNotice.FireSpread);
             if (Incident.Fire.Rekindled > rekindled)
                 Notify(IncidentNotice.Rekindled);
             if (Incident.Fire.Flashovers > flashovers)
@@ -1190,8 +1198,18 @@ namespace FireCommand.Application.Incidents
             if (cell != null)
             {
                 task.Cell = cell;
+                task.Exposure = null;
                 task.HoldsWater = false;
                 Spray(task, seconds, Incident.Scenario.HasInterior ? OutsideEffect : OutsideEffectOnVehicles);
+                return;
+            }
+
+            // Am Brandobjekt ist nichts mehr zu tun, daneben schon.
+            if (ThreatenedExposure(task.Exposure) is { IsBurning: true } exposure)
+            {
+                task.Exposure = exposure;
+                task.HoldsWater = false;
+                Spray(task, seconds, OutsideEffectOnVehicles);
                 return;
             }
 
@@ -1311,7 +1329,9 @@ namespace FireCommand.Application.Incidents
             LitersUsed += liters;
             task.IsSpraying = liters > 0;
             task.NozzleUse = use;
-            if (task.Kind == CrewTaskKind.Shield)
+            if (task.Exposure != null)
+                task.Exposure.ApplyWater(liters * effect);
+            else if (task.Kind == CrewTaskKind.Shield)
                 Incident.Fire.Protect(task.Cell, liters * effect);
             else if (use == NozzleUse.SmokeCooling)
                 Incident.Fire.CoolSmoke(task.Cell, liters);

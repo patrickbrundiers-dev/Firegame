@@ -138,6 +138,9 @@ namespace FireCommand.Application.Incidents
 
         public Hydrant Hydrant { get; }
 
+        /// <summary>Haus, Baum oder Auto neben dem Brand, das der Trupp gerade kühlt oder löscht, sonst null.</summary>
+        public Exposure Exposure { get; internal set; }
+
         /// <summary>Person, die der Trupp versorgt oder trägt, sonst null.</summary>
         public Patient Patient { get; internal set; }
 

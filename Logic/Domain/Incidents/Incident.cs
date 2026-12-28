@@ -52,6 +52,9 @@ namespace FireCommand.Domain.Incidents
         public int PeopleHurt { get; init; } = 1;
         public int PeopleSaved { get; init; } = 1;
 
+        /// <summary>Worauf das Feuer übergegriffen hat.</summary>
+        public IReadOnlyList<ExposureKind> SpreadTo { get; init; } = Array.Empty<ExposureKind>();
+
         public double PatientOutcome { get; }
         public bool IsMedical { get; }
         public bool HasCollapsed { get; }
@@ -143,6 +146,9 @@ namespace FireCommand.Domain.Incidents
         public MapLocation Site { get; }
         public MapArea Area => Site.Area;
         public BuildingFire Fire { get; }
+
+        /// <summary>Häuser, Bäume und Autos daneben, auf die das Feuer übergreifen kann.</summary>
+        public Surroundings Surroundings { get; } = new Surroundings();
 
         /// <summary>null, wenn niemand in Gefahr ist.</summary>
         public Casualty Casualty { get; }
@@ -274,6 +280,7 @@ namespace FireCommand.Domain.Incidents
             }
 
             Fire.Tick(seconds);
+            Surroundings.Tick(Fire, Area, Scenario.HasInterior, seconds);
             if (IsCollapseImminent && (_unstableSeconds += seconds) >= SecondsFromWarningToCollapse)
                 Fire.Collapse();
             Casualty?.Tick(seconds);
@@ -291,7 +298,7 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt, glimmt oder ausläuft und niemand mehr in Gefahr ist.</summary>
         public bool TryClose(double litersUsed)
         {
-            if (Phase != IncidentPhase.Active || Fire.IsBurning || Fire.HasEmbers || HasFuelLeak || Casualty?.IsResolved == false || IsPatientWaiting)
+            if (Phase != IncidentPhase.Active || Fire.IsBurning || Surroundings.IsBurning || Fire.HasEmbers || HasFuelLeak || Casualty?.IsResolved == false || IsPatientWaiting)
                 return false;
 
             Phase = IncidentPhase.Closed;
@@ -300,10 +307,11 @@ namespace FireCommand.Domain.Incidents
             List<Patient> alive = _patients.FindAll(patient => patient.State != PatientState.Dead);
             int saved = alive.Count + (PatientOfCasualty == null && Casualty?.State == CasualtyState.Rescued ? 1 : 0);
             Report = new IncidentReport(
-                saved > 0, Fire.Damage, EmergencyRetreats, _seconds, litersUsed,
+                saved > 0, Math.Min(1, Fire.Damage + Surroundings.Damage), EmergencyRetreats, _seconds, litersUsed,
                 hurt > 0, alive.Count > 0 ? alive.Average(patient => patient.Outcome) : 1, Scenario.IsMedical, Fire.HasCollapsed)
             {
-                PeopleHurt = hurt, PeopleSaved = saved
+                PeopleHurt = hurt, PeopleSaved = saved,
+                SpreadTo = Surroundings.All.Where(exposure => exposure.State != ExposureState.Safe).Select(exposure => exposure.Kind).ToList()
             };
             return true;
         }

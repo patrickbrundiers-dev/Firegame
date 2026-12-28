@@ -149,6 +149,8 @@ namespace FireCommand.Application.Incidents
                 return GuideStep.RescuePerson;
             }
 
+            if (!incident.Fire.IsBurning && incident.Surroundings.IsBurning)
+                return attacking || operations.CompleteAttack != null ? GuideStep.WaitForCrews : GuideStep.ExtinguishFire;
             if (!incident.Fire.IsBurning)
                 return incident.Fire.HasEmbers ? StepAfterFire(commands) : GuideStep.WaitForCrews;
             if (!attacking)

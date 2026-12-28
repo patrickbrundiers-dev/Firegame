@@ -42,6 +42,9 @@ namespace FireCommand.Application.Incidents
         /// <summary>Erst wenn die Fassade nass ist, schwenkt der Trupp zum nächsten Teil.</summary>
         private const double Soaked = 0.95;
 
+        /// <summary>Was sich erst später entzünden könnte, braucht noch kein Wasser.</summary>
+        private const double SecondsToCare = 180;
+
         /// <summary>Der Spieler hat das Gebäude räumen lassen, gelöscht wird nur noch von außen.</summary>
         public bool IsDefensive { get; private set; }
 
@@ -97,7 +100,25 @@ namespace FireCommand.Application.Incidents
         }
 
         /// <summary>Droht das Feuer auf etwas überzuspringen, das sich noch von außen schützen lässt?</summary>
-        public bool CanShield => ShieldTarget() != null;
+        public bool CanShield => ShieldTarget() != null || ThreatenedExposure() != null;
+
+        /// <summary>
+        /// Was neben dem Brandobjekt brennt oder sich als Nächstes entzündet. null, wenn nichts bedroht ist. Brennendes geht vor.
+        /// </summary>
+        /// <param name="current">Bisheriges Ziel. Der Trupp bleibt dabei, bis es gelöscht oder nass ist.</param>
+        internal Exposure ThreatenedExposure(Exposure current = null)
+        {
+            if (current != null && (current.IsBurning || (current.Moisture < Soaked && !double.IsInfinity(current.SecondsToIgnite))))
+                return current;
+            return Incident.Surroundings.All.Where(exposure => exposure.IsBurning || exposure.SecondsToIgnite < SecondsToCare)
+                .OrderBy(exposure => exposure.IsBurning ? 0 : 1)
+                .ThenBy(exposure => _tasks.Any(task => task.Exposure == exposure && task.Phase != CrewTaskPhase.Finished) ? 1 : 0)
+                .ThenBy(exposure => exposure.SecondsToIgnite).FirstOrDefault();
+        }
+
+        /// <summary>Außerhalb des Brandobjekts eilt es mehr als an seinen übrigen Teilen.</summary>
+        private bool IsExposureUrgent(Exposure exposure) => exposure != null
+            && (exposure.IsBurning || ShieldTarget() is not { } cell || exposure.SecondsToIgnite < Incident.Fire.SecondsToSpread(cell));
 
         /// <summary>
         /// Riegelstellung: Trupps kühlen von außen, was neben dem Brand noch unversehrt ist. Den Aufbau bis zum Verteiler
@@ -105,7 +126,7 @@ namespace FireCommand.Application.Incidents
         /// </summary>
         public void Shield(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, ShieldTarget() == null, RefusalReason.NothingToShield))
+            if (!IsActive(unitIds) || RefuseAll(unitIds, !CanShield, RefusalReason.NothingToShield))
                 return;
 
             if (NeedsDistributor)
@@ -128,17 +149,41 @@ namespace FireCommand.Application.Incidents
 
         private MapPoint PlaceForShield()
         {
+            Exposure exposure = ThreatenedExposure();
+            if (IsExposureUrgent(exposure))
+                return PlaceBefore(exposure.Area);
+
             MapPoint side = Incident.SouthSideOf(ShieldTarget());
             return new MapPoint(side.X, side.Z - (NeedsDistributor ? DistanceToBuilding : DistanceToVehicles));
         }
 
+        /// <summary>Platz vor einem Nachbarn, auf der Seite, die sowohl von ihm als auch vom Feuer Abstand hält.</summary>
+        private MapPoint PlaceBefore(MapArea area)
+        {
+            MapArea site = Incident.Area;
+            // Liegt der Nachbar hinter dem Haus, steht der Trupp seitlich davon.
+            if (area.South >= site.North)
+                return new MapPoint((area.Center.X >= site.Center.X ? site.East : site.West) + (area.Center.X >= site.Center.X ? 1 : -1) * DistanceToBuilding, site.North);
+            return new MapPoint(Math.Clamp(area.Center.X, site.West - Surroundings.Reach, site.East + Surroundings.Reach), Math.Min(area.South, site.South) - DistanceToBuilding);
+        }
+
         private void ShieldNeighbours(CrewTask task, double seconds)
         {
+            Exposure exposure = ThreatenedExposure(task.Exposure);
+            if (IsExposureUrgent(exposure) || (exposure != null && exposure == task.Exposure))
+            {
+                task.Exposure = exposure;
+                task.Cell = null;
+                Spray(task, seconds, OutsideEffectOnVehicles);
+                return;
+            }
+
+            task.Exposure = null;
             FireCell cell = ShieldTarget(task.Cell);
             if (cell == null)
             {
                 Finish(task);
-                if (Incident.Fire.IsBurning)
+                if (NeedsWater)
                     Notify(IncidentNotice.ShieldOver, task.SquadId);
                 return;
             }
