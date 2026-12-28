@@ -83,6 +83,18 @@ public partial class MiniMap : Control
     {
         DrawRect(new Rect2(Vector2.Zero, Size), Ground);
         float scale = Size.X / (float)_layout.Area.Width;
+        foreach (GroundArea ground in _layout.Grounds)
+        {
+            var size = new Vector2((float)ground.Area.Width, (float)ground.Area.Depth) * scale;
+            DrawRect(new Rect2(PlaceOf(ground.Area.Center) - size / 2, size), ground.Kind switch
+            {
+                GroundKind.River or GroundKind.Pond => new Color(0.16f, 0.32f, 0.42f),
+                GroundKind.Park or GroundKind.SportsField => new Color(0.20f, 0.36f, 0.17f),
+                GroundKind.Railway => new Color(0.30f, 0.25f, 0.22f),
+                _ => new Color(0.36f, 0.35f, 0.32f)
+            });
+        }
+
         foreach (RoadSegment road in _layout.Roads.Segments)
         {
             double width = road.IsDriveway ? _layout.DrivewayWidth : _layout.RoadWidth;

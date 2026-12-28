@@ -51,6 +51,9 @@ namespace FireCommand.Application.Vehicles
 
         internal const double Acceleration = 3;
         private const double TurnDegreesPerSecond = 80;
+
+        /// <summary>Kürzere Fahrzeuge folgen einer Kurve schneller, sonst rutscht ein Streifenwagen quer um die Ecke.</summary>
+        private const double LengthForTurnRate = 8;
         private const double SpotSpacing = 2;
         private const double CrossingClearance = 14;
         private const double DrivewayClearance = 9;
@@ -455,7 +458,8 @@ namespace FireCommand.Application.Vehicles
                 if (distance > 0.01)
                 {
                     double course = Course(position, next.Position) + (next.Reverse ? 180 : 0);
-                    heading = TurnTowards(heading, course, TurnDegreesPerSecond * seconds);
+                    double turnRate = TurnDegreesPerSecond * Math.Max(1, LengthForTurnRate / driver.Vehicle.Type.Length);
+                    heading = TurnTowards(heading, course, turnRate * seconds);
                 }
 
                 if (distance > remaining)

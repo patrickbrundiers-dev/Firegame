@@ -23,6 +23,17 @@ public static class CityMaterials
         new(0.70f, 0.64f, 0.53f), new(0.72f, 0.70f, 0.66f), new(0.66f, 0.53f, 0.41f), new(0.60f, 0.62f, 0.56f), new(0.70f, 0.60f, 0.42f)
     };
 
+    private static readonly Color[] TownColors =
+    {
+        new(0.78f, 0.70f, 0.52f), new(0.62f, 0.68f, 0.58f), new(0.76f, 0.52f, 0.40f), new(0.80f, 0.77f, 0.69f), new(0.56f, 0.63f, 0.70f),
+        new(0.74f, 0.60f, 0.35f), new(0.70f, 0.50f, 0.47f)
+    };
+
+    private static readonly Color[] ContainerColors =
+    {
+        new(0.45f, 0.12f, 0.08f), new(0.08f, 0.20f, 0.38f), new(0.10f, 0.32f, 0.20f), new(0.62f, 0.60f, 0.56f), new(0.70f, 0.38f, 0.08f)
+    };
+
     private static readonly Color[] RoofColors = { new(0.40f, 0.19f, 0.14f), new(0.25f, 0.24f, 0.24f), new(0.44f, 0.25f, 0.17f) };
 
     private static readonly Dictionary<string, Material> Cache = new();
@@ -46,6 +57,42 @@ public static class CityMaterials
     public static Material HallSheet => Surface("halle", Pattern.Sheet, new Color(0.60f, 0.65f, 0.69f));
     public static Material MarketSheet => Surface("markt", Pattern.Sheet, new Color(0.68f, 0.67f, 0.65f));
     public static Material Gate => Surface("tor", Pattern.Sheet, new Color(0.30f, 0.36f, 0.42f));
+
+    public static Material Cobbles => Surface("pflaster", Pattern.Paving, new Color(0.47f, 0.43f, 0.38f));
+    public static Material Sandstone => Surface("sandstein", Pattern.Plaster, new Color(0.62f, 0.49f, 0.36f));
+    public static Material Trim => Surface("gesims", Pattern.Plaster, new Color(0.80f, 0.77f, 0.70f));
+    public static Material Solar => Plain("solar", new Color(0.025f, 0.04f, 0.09f), 0.15f, 0.3f);
+    public static Material Soil => Surface("beet", Pattern.Gravel, new Color(0.20f, 0.14f, 0.09f));
+    public static Material Hedge => Surface("hecke", Pattern.Grass, new Color(0.13f, 0.22f, 0.08f));
+    public static Material Pitch => Surface("rasen", Pattern.Grass, new Color(0.19f, 0.32f, 0.12f));
+    public static Material PitchLight => Surface("rasen-hell", Pattern.Grass, new Color(0.22f, 0.36f, 0.14f));
+    public static Material Ballast => Surface("schotter", Pattern.Gravel, new Color(0.36f, 0.33f, 0.30f));
+    public static Material Shore => Surface("ufer", Pattern.Gravel, new Color(0.46f, 0.41f, 0.31f));
+    public static Material Copper => Plain("kupferdach", new Color(0.27f, 0.47f, 0.40f), 0.6f);
+    public static Material Sleeper => Plain("schwelle", new Color(0.30f, 0.28f, 0.26f), 0.9f);
+    public static Material Rail => Plain("schiene", new Color(0.42f, 0.36f, 0.32f), 0.35f, 0.7f);
+    public static Material CraneYellow => Plain("krangelb", new Color(0.78f, 0.52f, 0.05f), 0.5f);
+    public static Material TrainRed => Plain("zugrot", new Color(0.55f, 0.06f, 0.05f), 0.3f, 0.1f);
+
+    public static Material Water => Cached("wasser", () =>
+    {
+        var material = new ShaderMaterial { Shader = ShaderOf("wasser") };
+        material.SetShaderParameter("rauschen", GD.Load<Texture2D>("res://Assets/Stadt/rauschen.png"));
+        return material;
+    });
+
+    public static Material PoolWater => Plain("becken", new Color(0.10f, 0.42f, 0.50f), 0.08f);
+
+    public static Material Awning(int variant) => Plain($"markise{variant % 3}", new[]
+    {
+        new Color(0.62f, 0.12f, 0.09f), new Color(0.10f, 0.33f, 0.22f), new Color(0.72f, 0.55f, 0.14f)
+    }[variant % 3], 0.8f);
+
+    public static Material TownWall(int variant) =>
+        Surface($"altbau{variant % TownColors.Length}", Pattern.Plaster, TownColors[variant % TownColors.Length]);
+
+    public static Material Container(int variant) =>
+        Surface($"container{variant % ContainerColors.Length}", Pattern.Sheet, ContainerColors[variant % ContainerColors.Length]);
 
     public static Material Marking => Plain("markierung", new Color(0.86f, 0.86f, 0.83f), 0.8f);
     public static Material White => Plain("weiss", new Color(0.88f, 0.88f, 0.86f), 0.5f);

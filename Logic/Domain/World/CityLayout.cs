@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -14,7 +15,17 @@ namespace FireCommand.Domain.World
 
         /// <summary>Fahrzeughalle neben dem Hauptgebäude einer Wache oder Klinik.</summary>
         VehicleHall,
-        Police
+        Police,
+
+        /// <summary>Haus einer geschlossenen Zeile in der Innenstadt.</summary>
+        Townhouse,
+        TownHall,
+        Church,
+        School,
+        RailwayStation,
+
+        /// <summary>Zuschauertribüne.</summary>
+        Stand
     }
 
     /// <summary>Rechteckige, an den Achsen ausgerichtete Grundfläche. Alle Maße in Metern.</summary>
@@ -39,7 +50,7 @@ namespace FireCommand.Domain.World
     /// <summary>Rechteckiges, an den Achsen ausgerichtetes Gebäude. Alle Maße in Metern.</summary>
     public sealed class Building
     {
-        public Building(string id, BuildingKind kind, MapPoint center, double width, double depth, double height)
+        public Building(string id, BuildingKind kind, MapPoint center, double width, double depth, double height, string sign = null)
         {
             Id = id;
             Kind = kind;
@@ -47,6 +58,7 @@ namespace FireCommand.Domain.World
             Width = width;
             Depth = depth;
             Height = height;
+            Sign = sign;
         }
 
         public string Id { get; }
@@ -55,6 +67,10 @@ namespace FireCommand.Domain.World
         public double Width { get; }
         public double Depth { get; }
         public double Height { get; }
+
+        /// <summary>Eigene Aufschrift, null für die übliche dieser Gebäudeart.</summary>
+        public string Sign { get; }
+
         public MapArea Area => new MapArea(Center, Width, Depth);
     }
 
@@ -156,6 +172,7 @@ namespace FireCommand.Domain.World
             }
 
             Buildings = districts.SelectMany(d => d.Buildings).ToList();
+            Grounds = districts.SelectMany(d => d.Grounds).ToList();
             Hydrants = districts.SelectMany(d => d.Hydrants).ToList();
             Stations = districts.SelectMany(d => d.Stations).ToList();
             IncidentSites = districts.SelectMany(d => d.IncidentSites).ToList();
@@ -165,6 +182,7 @@ namespace FireCommand.Domain.World
             double south = districts.Min(d => d.Area.South);
             double north = districts.Max(d => d.Area.North);
             Area = new MapArea(new MapPoint((west + east) / 2, (south + north) / 2), east - west, north - south);
+            Barriers = Grounds.SelectMany(BarriersOf).ToList();
         }
 
         /// <summary>Kleinstes Rechteck um alle Stadtteile.</summary>
@@ -177,9 +195,47 @@ namespace FireCommand.Domain.World
 
         public RoadGraph Roads { get; }
         public IReadOnlyList<Building> Buildings { get; }
+        public IReadOnlyList<GroundArea> Grounds { get; }
+
+        /// <summary>Gewässer und Gleise, die weder Personen noch Fahrzeuge betreten. Brücken bleiben frei.</summary>
+        public IReadOnlyList<MapArea> Barriers { get; }
+
+        /// <summary>Breite einer Brücke samt Gehwegen.</summary>
+        public double BridgeWidth => RoadWidth + 5;
+
         public IReadOnlyList<Hydrant> Hydrants { get; }
         public IReadOnlyList<StationSite> Stations { get; }
         public IReadOnlyList<MapLocation> IncidentSites { get; }
+
+        /// <summary>Straßen von Süd nach Nord, die auf einer Brücke über die Fläche führen, als Lage in Ost-West-Richtung.</summary>
+        public IEnumerable<double> BridgesOver(GroundArea ground) => Roads.Segments
+            .Select(segment => (From: Roads.PositionOf(segment.FromId), To: Roads.PositionOf(segment.ToId)))
+            .Where(ends => Math.Min(ends.From.Z, ends.To.Z) <= ground.Area.South && Math.Max(ends.From.Z, ends.To.Z) >= ground.Area.North
+                && ground.Area.West < ends.From.X && ends.From.X < ground.Area.East)
+            .Select(ends => ends.From.X).OrderBy(x => x);
+
+        private IEnumerable<MapArea> BarriersOf(GroundArea ground)
+        {
+            MapArea area = ground.Area;
+            if (ground.Kind == GroundKind.Pond)
+            {
+                // Drei Rechtecke nähern das Oval an.
+                yield return new MapArea(area.Center, area.Width * 0.98, area.Depth * 0.4);
+                yield return new MapArea(area.Center, area.Width * 0.74, area.Depth * 0.74);
+                yield return new MapArea(area.Center, area.Width * 0.4, area.Depth * 0.98);
+            }
+
+            if (!ground.CrossesMap)
+                yield break;
+
+            double west = area.West;
+            foreach (double bridge in BridgesOver(ground).Append(area.East + BridgeWidth / 2))
+            {
+                double east = bridge - BridgeWidth / 2;
+                yield return new MapArea(new MapPoint((west + east) / 2, area.Center.Z), east - west, area.Depth);
+                west = bridge + BridgeWidth / 2;
+            }
+        }
 
         /// <summary>Alle Stellplatzgruppen: die Wachen und die Plätze ihrer Reserve.</summary>
         public IEnumerable<StationSite> BayGroups => Stations.Concat(Stations.Select(station => station.Reserve).Where(site => site != null));

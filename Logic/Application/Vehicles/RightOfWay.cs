@@ -56,7 +56,7 @@ namespace FireCommand.Application.Vehicles
                         continue;
 
                     bool aYields = aFollows || (!bFollows
-                        && MustYield(a, conflict.MetersA, conflict.SecondsA, b, conflict.MetersB, conflict.SecondsB, hasPriority));
+                        && MustYield(a, plans[a], b, plans[b], conflict, hasPriority));
                     Driver waiting = aYields ? a : b;
                     if (waiting.SecondsYielding > MaxSecondsYielding)
                         continue;
@@ -119,14 +119,24 @@ namespace FireCommand.Application.Vehicles
                 driver.YieldSpeed, Math.Sqrt(ahead.Speed * ahead.Speed * 0.6 + 2 * RoadTraffic.Acceleration * room));
         }
 
-        private static bool MustYield(
-            Driver a, double metersA, double secondsA, Driver b, double metersB, double secondsB, Func<string, bool> hasPriority)
+        private static bool MustYield(Driver a, List<Sample> planA, Driver b, List<Sample> planB, Conflict conflict, Func<string, bool> hasPriority)
         {
+            double metersA = conflict.MetersA;
+            double metersB = conflict.MetersB;
             // Wer schon in der Engstelle steht oder nicht mehr halten kann, räumt sie.
             bool canStopA = metersA > 0 && metersA >= BrakingDistance(a);
             bool canStopB = metersB > 0 && metersB >= BrakingDistance(b);
+
+            // Halb in der Kreuzung zu halten, versperrt sie auch einem Einsatzfahrzeug. Dann lieber zügig weiter.
+            bool blocksA = canStopA && metersB > 0 && BlocksWhenStopped(a, planA, metersA, b, planB);
+            bool blocksB = canStopB && metersA > 0 && BlocksWhenStopped(b, planB, metersB, a, planA);
+            if (blocksA != blocksB)
+                return !blocksA;
             if (canStopA != canStopB)
                 return canStopA;
+            // Können beide nicht mehr halten, fährt weiter, wer schon in der Engstelle steht. Der andere bremst, so gut es geht.
+            if (metersA > 0 != metersB > 0)
+                return metersA > 0;
 
             bool priorityA = hasPriority(a.Vehicle.Id);
             if (priorityA != hasPriority(b.Vehicle.Id))
@@ -135,7 +145,15 @@ namespace FireCommand.Application.Vehicles
                 return true;
             if (b.YieldsTo == a)
                 return false;
-            return secondsA > secondsB;
+            return conflict.SecondsA > conflict.SecondsB;
+        }
+
+        /// <summary>Stünde das Fahrzeug dem anderen auch dann im Weg, wenn es vor der Engstelle hielte?</summary>
+        private static bool BlocksWhenStopped(Driver driver, List<Sample> plan, double meters, Driver other, List<Sample> planOther)
+        {
+            double stop = Math.Max(BrakingDistance(driver), meters - StopMargin);
+            VehiclePose pose = plan.Last(sample => sample.Meters <= stop).Pose;
+            return planOther.Any(sample => Overlap(driver, pose, other, sample.Pose));
         }
 
         private static double BrakingDistance(Driver driver) => driver.Speed * driver.Speed / (2 * RoadTraffic.Acceleration);

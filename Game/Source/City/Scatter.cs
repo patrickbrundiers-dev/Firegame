@@ -28,6 +28,8 @@ public sealed class Scatter
     public void Register(Node scene, string model, params string[] parts) =>
         _models.Add(model, parts.Select(part => scene.GetNode<MeshInstance3D>(part).Mesh).ToArray());
 
+    public void Register(string model, Mesh mesh) => _models.Add(model, new[] { mesh });
+
     public Node3D Build(string name)
     {
         var root = new Node3D { Name = name };

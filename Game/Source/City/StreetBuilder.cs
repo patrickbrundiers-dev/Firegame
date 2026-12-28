@@ -117,7 +117,7 @@ public sealed class StreetBuilder
             Floor(CityMaterials.Lot, driveway, SidewalkTop + 0.008f, 0);
 
         // Parkbuchten und Stellplätze der Feuerwehr
-        foreach (MapLocation site in _layout.IncidentSites.Where(site => site.BuildingId == null))
+        foreach (MapLocation site in _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site)))
         {
             for (double x = site.Area.West - 3.5; x <= site.Area.East + 3.6; x += 3.5)
                 Mark(new MapPoint(x, site.Area.Center.Z).ToWorld(), 0.12f, 5.2f);

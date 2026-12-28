@@ -93,7 +93,8 @@ namespace FireCommand.Application.Vehicles
             _layout = layout;
             foreach (MapArea area in layout.Buildings.Select(building => building.Area)
                 .Concat(layout.IncidentSites.Where(site => site.BuildingId == null).Select(site => site.Area))
-                .Concat(layout.Hydrants.Select(hydrant => new MapArea(hydrant.Position, 0.5, 0.5))).Concat(obstacles))
+                .Concat(layout.Hydrants.Select(hydrant => new MapArea(hydrant.Position, 0.5, 0.5)))
+                .Concat(layout.Barriers).Concat(obstacles))
                 Add(area);
         }
 

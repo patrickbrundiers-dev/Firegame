@@ -103,6 +103,7 @@ namespace FireCommand.Application.Dispatch
             }
 
             Focused = _operations[0];
+            _ladders.IsOnFire = buildingId => _operations.Any(o => o.Incident.Site.BuildingId == buildingId && o.Incident.Phase == IncidentPhase.Active);
         }
 
         /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>

@@ -39,6 +39,7 @@ namespace FireCommand.Application.Vehicles
         private const double PullOverLength = 14;
         private const double StraightenLength = 4;
         private const double CornerCut = 6;
+        private const double ShortestCut = 0.5;
         internal const double CornerSpeed = 5;
         private const double ReverseSpeed = 2.5;
         private const double BackInRadius = 6;
@@ -151,7 +152,10 @@ namespace FireCommand.Application.Vehicles
                 return;
             }
 
-            double cut = Math.Min(CornerCut, Math.Min(before.Length, after.Length) / 2);
+            // Die Kurve beginnt nie hinter dem Fahrzeug, sonst müsste es erst zurück.
+            MapPoint previous = result[result.Count - 1].Position;
+            double room = (corner.X - previous.X) * x1 + (corner.Z - previous.Z) * z1;
+            double cut = Math.Min(CornerCut, Math.Min(Math.Min(before.Length, after.Length) / 2, Math.Max(room, ShortestCut)));
             var entry = new MapPoint(corner.X - x1 * cut, corner.Z - z1 * cut);
             var exit = new MapPoint(corner.X + x2 * cut, corner.Z + z2 * cut);
             for (int step = 0; step <= CornerSteps; step++)
