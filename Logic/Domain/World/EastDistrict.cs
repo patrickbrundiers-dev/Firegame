@@ -139,6 +139,9 @@ namespace FireCommand.Domain.World
                 "road.east-crossing-se", "road.east-edge-south-e");
             roads.Connect("road.station-02-exit-1", "road.station-02-bay-1", isDriveway: true);
             roads.Connect("road.station-02-exit-2", "road.station-02-bay-2", isDriveway: true);
+            roads.SetKind(RoadKind.Main, "road.accident-01", "road.east-crossing-nw", "road.east-crossing-ne", "road.industrial-01", "road.east-edge-east-n");
+            roads.SetKind(RoadKind.Main, "road.quay-east", "road.east-edge-north", "road.apartments-02", "road.east-crossing-nw", "road.east-crossing-sw",
+                "road.east-edge-south-w");
         }
 
         private static void Join(RoadGraph roads, params string[] nodes)

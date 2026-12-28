@@ -214,6 +214,11 @@ namespace FireCommand.Domain.World
             roads.Connect("road.police-exit-1", "road.police-bay-1", isDriveway: true);
             roads.Connect("road.police-exit-2", "road.police-bay-2", isDriveway: true);
             roads.Connect("road.crossing-se", "road.edge-east-s");
+
+            // Hauptstraßen: die Achse über den Fluss und die Durchgangsstraße von West nach Ost
+            roads.SetKind(RoadKind.Main, "road.edge-west-n", "road.crossing-nw", "road.crossing-ne", "road.edge-east-n", "road.accident-01");
+            roads.SetKind(RoadKind.Main, "road.quay-old", "road.edge-north-e", "road.apartments-01", "road.crossing-ne", "road.clinic-exit-1",
+                "road.commercial-01", "road.clinic-exit-3", "road.crossing-se", "road.edge-south-e");
         }
     }
 }

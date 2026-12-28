@@ -216,6 +216,9 @@ namespace FireCommand.Domain.World
             roads.Connect("road.village-north-east", "road.village-lane-north-east");
             roads.Connect("road.village-lane-north-east", "road.village-lane-north-west");
             roads.Connect("road.village-lane-north-west", "road.village-north-west");
+
+            roads.SetKind(RoadKind.Country, "road.edge-west-s", "road.country-south", "road.country-crossing", "road.country-north", "road.station-edge-west");
+            roads.SetKind(RoadKind.Country, "road.country-crossing", "road.country-east", "road.edge-west-n");
         }
     }
 }

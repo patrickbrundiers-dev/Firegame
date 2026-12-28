@@ -131,6 +131,15 @@ namespace FireCommand.Domain.World
                 roads.Connect("road.quay-" + street, "road.market-" + street);
                 roads.Connect("road.market-" + street, "road.station-" + street);
             }
+
+            roads.SetKind(RoadKind.Main, "road.quay-west", "road.quay-old", "road.market-square", "road.quay-middle", "road.quay-east", "road.school",
+                "road.quay-harbour", "road.quay-edge");
+            roads.SetKind(RoadKind.Main, "road.quay-old", "road.market-old", "road.station-old", "road.railway-station", "road.station-middle", "road.station-east");
+            roads.SetKind(RoadKind.Main, "road.quay-east", "road.market-east", "road.station-east", "road.station-harbour", "road.station-edge-east");
+            roads.SetKind(RoadKind.OldTown, "road.market-west", "road.townhouse-01", "road.market-old");
+            roads.SetKind(RoadKind.Pedestrian, "road.market-old", "road.market-middle");
+            roads.SetKind(RoadKind.OldTown, "road.market-middle", "road.market-east");
+            roads.SetKind(RoadKind.OldTown, "road.quay-middle", "road.market-middle", "road.station-middle");
         }
 
         private static void Street(RoadGraph roads, double z, params (string Id, double X)[] nodes)

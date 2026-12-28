@@ -3,6 +3,21 @@ using System.Collections.Generic;
 
 namespace FireCommand.Domain.World
 {
+    /// <summary>Art einer Straße. Sie bestimmt nur das Aussehen, gefahren wird überall gleich.</summary>
+    public enum RoadKind
+    {
+        /// <summary>Wohnstraße mit Tempo 30 und Parkstreifen.</summary>
+        Side,
+        /// <summary>Hauptstraße mit Radstreifen, an großen Kreuzungen mit Ampeln.</summary>
+        Main,
+        /// <summary>Altstadtgasse mit Kopfsteinpflaster.</summary>
+        OldTown,
+        /// <summary>Fußgängerzone, für Einsatzfahrzeuge frei.</summary>
+        Pedestrian,
+        /// <summary>Landstraße ohne Gehweg.</summary>
+        Country
+    }
+
     /// <summary>
     /// Straßennetz aus Knoten und beidseitig befahrbaren Abschnitten. Unabhängig von der
     /// sichtbaren Geometrie und vom NavMesh der Personen.
@@ -15,7 +30,21 @@ namespace FireCommand.Domain.World
         private readonly Dictionary<string, List<string>> _neighbours = new Dictionary<string, List<string>>();
         private readonly List<RoadSegment> _segments = new List<RoadSegment>();
 
+        private readonly Dictionary<(string, string), RoadKind> _kinds = new Dictionary<(string, string), RoadKind>();
+
         public IReadOnlyList<RoadSegment> Segments => _segments;
+
+        /// <summary>Legt die Art aller Abschnitte entlang dieser Knoten fest. Sie dürfen auch erst später verbunden werden.</summary>
+        public void SetKind(RoadKind kind, params string[] nodes)
+        {
+            for (int i = 1; i < nodes.Length; i++)
+                _kinds[Pair(nodes[i - 1], nodes[i])] = kind;
+        }
+
+        public RoadKind KindOf(RoadSegment segment) =>
+            _kinds.TryGetValue(Pair(segment.FromId, segment.ToId), out RoadKind kind) ? kind : RoadKind.Side;
+
+        private static (string, string) Pair(string a, string b) => string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a);
 
         public bool Contains(string nodeId) => _nodes.ContainsKey(nodeId);
 

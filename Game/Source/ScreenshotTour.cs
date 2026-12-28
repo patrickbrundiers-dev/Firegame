@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using FireCommand.Application;
 using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
+using FireCommand.Application.Units;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
@@ -97,6 +98,10 @@ public partial class ScreenshotTour : Node
             await ShowControlCenter(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
+        if (IsWanted("dorf"))
+            await ShowVillage(ready);
+        if (IsWanted("aufstellung"))
+            await ShowPlaces(ready);
         if (IsWanted("schaden"))
             await ShowDamage();
         GetTree().Quit();
@@ -468,6 +473,60 @@ public partial class ScreenshotTour : Node
     }
 
     /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
+    /// <summary>Freiwillige Feuerwehr: vom Alarm über die eigenen Autos bis zur Aufstellung am Brandort.</summary>
+    private async Task ShowVillage(Deployment ready)
+    {
+        await Load(ready, "incident.house-03");
+        ControlCenter center = _district.Commands.Center;
+        IncidentOperations fire = _district.Commands.Operations;
+        await PlayUntil(() => fire.Incident.Phase == IncidentPhase.Active);
+        center.Answer(fire);
+        _district.StrategyCamera.LookAt(VolunteerPlace);
+        _district.StrategyCamera.Rotate(180);
+        Zoom(42);
+        string[] engines = { VolunteerService.Engine.Id, VolunteerService.SmallEngine.Id, VolunteerService.Tanker.Id };
+        center.Dispatch(engines, fire);
+        await PlayUntil(() => VolunteerService.Crew.Count(unit => center.Volunteers.StateOf(unit.Id) == VolunteerState.WalkingToStation) >= 2, 0.5);
+        await Save("dorf-anfahrt");
+        await PlayUntil(() => engines.Any(id => center.MissionOf(id) == VehicleMission.Driving));
+        await Play(2.5);
+        await Save("dorf-ausruecken");
+        await PlayUntil(() => engines.All(id => center.MissionOf(id) == VehicleMission.OnScene));
+        await SavePlaces(fire, "dorf-einsatz");
+    }
+
+    private static readonly MapPoint VolunteerPlace = new MapPoint(-355, 0);
+
+    private async Task ShowPlaces(Deployment ready)
+    {
+        await ShowPlacesAt(ready, "incident.townhouse-01", "aufstellung-brand");
+        await ShowPlacesAt(ready, "incident.accident-01", "aufstellung-unfall");
+    }
+
+    private async Task ShowPlacesAt(Deployment ready, string scenarioId, string name)
+    {
+        await Load(ready, scenarioId);
+        ControlCenter center = _district.Commands.Center;
+        IncidentOperations operations = _district.Commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        string[] sent =
+        {
+            StarterFleet.Engine.Id, StarterFleet.EastEngine.Id, StarterFleet.Ladder.Id, RescueService.Ambulance1.Id, PoliceService.Patrol1.Id
+        };
+        center.Dispatch(sent, operations);
+        await PlayUntil(() => sent.All(id => center.MissionOf(id) == VehicleMission.OnScene));
+        await SavePlaces(operations, name);
+    }
+
+    private async Task SavePlaces(IncidentOperations operations, string name)
+    {
+        _district.StrategyCamera.LookAt(_district.Commands.Traffic.PositionOfNode(operations.Incident.Site.RoadNodeId));
+        Zoom(62);
+        await Play(1);
+        await Save(name);
+    }
+
     private async Task ShowControlCenter(Deployment ready)
     {
         IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");

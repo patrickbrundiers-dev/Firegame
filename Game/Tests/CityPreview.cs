@@ -9,7 +9,7 @@ namespace FireCommand.Game.Tests;
 /// <summary>Kontrollbilder und Messwerte der Stadt. Aufruf mit -- --bild=Pfad --blick=x,z,Abstand,Drehung[;...], wahlweise --grafik=Low.</summary>
 public partial class CityPreview : Node3D
 {
-    private const int FramesPerView = 4;
+    private const int FramesPerView = 3;
 
     private DistrictScene _district;
     private double[][] _views;
@@ -27,6 +27,11 @@ public partial class CityPreview : Node3D
         if (quality != null)
             _district.Settings.Quality = System.Enum.Parse<GraphicsQuality>(quality);
         AddChild(_district);
+        // Nur die Stadt ist gefragt: ohne Spielablauf entsteht jedes Bild deutlich schneller.
+        ProcessMode = ProcessModeEnum.Always;
+        _district.ProcessMode = ProcessModeEnum.Pausable;
+        _district.GetNode("Kamera").ProcessMode = ProcessModeEnum.Always;
+        GetTree().Paused = true;
         foreach (CanvasLayer layer in _district.GetChildren().OfType<CanvasLayer>())
             layer.Visible = false;
     }
@@ -50,6 +55,6 @@ public partial class CityPreview : Node3D
             + $"{Count(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)} Dreiecke, {milliseconds:0} ms je Bild, Logik {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, {Count(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB Grafikspeicher");
         GetViewport().GetTexture().GetImage().SavePng($"{_path}{view}.png");
         if (view == _views.Length - 1)
-            GetTree().Quit();
+            OS.Kill(OS.GetProcessId()); // Das Abräumen der ganzen Stadt dauert sonst länger als die Aufnahme.
     }
 }

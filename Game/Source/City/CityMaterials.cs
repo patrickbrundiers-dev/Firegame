@@ -15,7 +15,9 @@ public static class CityMaterials
         Grass,
         Sheet,
         Gravel,
-        Brick
+        Brick,
+        Setts,
+        Slabs
     }
 
     private static readonly Color[] HouseColors =
@@ -40,6 +42,10 @@ public static class CityMaterials
 
     public static Material Grass => Surface("gras", Pattern.Grass, new Color(0.235f, 0.315f, 0.145f));
     public static Material Asphalt => Surface("asphalt", Pattern.Asphalt, new Color(0.265f, 0.285f, 0.30f));
+    public static Material CyclePath => Surface("radweg", Pattern.Asphalt, new Color(0.40f, 0.17f, 0.13f));
+    public static Material Setts => Surface("kopfstein", Pattern.Setts, new Color(0.36f, 0.35f, 0.345f));
+    public static Material Slabs => Surface("gehwegplatten", Pattern.Slabs, new Color(0.56f, 0.52f, 0.46f));
+    public static Material Shoulder => Surface("bankett", Pattern.Gravel, new Color(0.34f, 0.32f, 0.24f));
     public static Material Lot => Surface("hof", Pattern.Asphalt, new Color(0.345f, 0.36f, 0.365f));
     public static Material Paving => Surface("platten", Pattern.Paving, new Color(0.50f, 0.49f, 0.47f));
     public static Material Curb => Surface("bordstein", Pattern.Plaster, new Color(0.72f, 0.71f, 0.68f));
@@ -58,7 +64,7 @@ public static class CityMaterials
     public static Material MarketSheet => Surface("markt", Pattern.Sheet, new Color(0.68f, 0.67f, 0.65f));
     public static Material Gate => Surface("tor", Pattern.Sheet, new Color(0.30f, 0.36f, 0.42f));
 
-    public static Material Cobbles => Surface("pflaster", Pattern.Paving, new Color(0.47f, 0.43f, 0.38f));
+    public static Material Cobbles => Surface("pflaster", Pattern.Setts, new Color(0.50f, 0.45f, 0.40f));
     public static Material Sandstone => Surface("sandstein", Pattern.Plaster, new Color(0.62f, 0.49f, 0.36f));
     public static Material Trim => Surface("gesims", Pattern.Plaster, new Color(0.80f, 0.77f, 0.70f));
     public static Material Solar => Plain("solar", new Color(0.025f, 0.04f, 0.09f), 0.15f, 0.3f);
