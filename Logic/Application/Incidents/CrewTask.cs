@@ -103,11 +103,11 @@ namespace FireCommand.Application.Incidents
         /// <summary>Zielwohnung bei Angriff, Rettung und Nachlöschen.</summary>
         public FireCell Cell { get; internal set; }
 
-        public bool IsInside => WorksInside
+        public bool IsInside => LeadsInside
             && Phase != CrewTaskPhase.Approaching && Phase != CrewTaskPhase.Equipping && Phase != CrewTaskPhase.Finished;
 
-        /// <summary>Führt der Auftrag ins Gebäude?</summary>
-        internal bool WorksInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
+        /// <summary>Führt der Auftrag ins Gebäude? Gilt auch schon auf dem Weg dorthin.</summary>
+        public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
 
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
@@ -123,7 +123,13 @@ namespace FireCommand.Application.Incidents
         /// <summary>Wofür das Strahlrohr zuletzt geöffnet war.</summary>
         public NozzleUse NozzleUse { get; internal set; }
 
-        /// <summary>Zeit an der Tür zum Brandraum, in der der Trupp den Rauch kühlt, bevor er hineingeht.</summary>
+        /// <summary>Der Raum ist noch zu heiß. Der Trupp bleibt an der Tür und kühlt oder löscht von dort.</summary>
+        public bool IsAtDoor { get; internal set; }
+
+        /// <summary>Wartet der Trupp gerade vor einem zu heißen Raum?</summary>
+        public bool IsHeldAtDoor => IsInside && Phase == CrewTaskPhase.Working && IsAtDoor;
+
+        /// <summary>Bisherige Zeit an der Tür zum Brandraum.</summary>
         internal double SecondsAtDoor { get; set; }
 
         /// <summary>Der Trupp hockt an der Tür und kühlt mit kurzen Sprühstößen den Rauch.</summary>

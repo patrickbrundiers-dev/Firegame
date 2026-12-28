@@ -274,11 +274,14 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.RescueInside && task.Phase == CrewTaskPhase.Working), step: 0.25);
         await Play(1.5);
         await Save("innen-person");
-        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        LookAtSetup(new MapPoint(entrance.X - 4, entrance.Z + 9.5), 13);
         await PlayUntil(() => operations.Tasks.Any(task => task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
         await Play(1.9);
         await Save("innen-rauchkuehlung");
-        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying && !task.IsCoolingSmoke) || !operations.Incident.Fire.IsBurning, step: 0.25);
+        await Play(4);
+        await Save("innen-tuer");
+        LookAtSetup(new MapPoint(entrance.X - 7, entrance.Z + 4), 13);
+        await PlayUntil(() => operations.Tasks.Any(task => task.IsInside && task.IsSpraying && !task.IsAtDoor) || !operations.Incident.Fire.IsBurning, step: 0.25);
         await Play(3);
         await Save("innenangriff-nah");
         LookAtSetup(new MapPoint(entrance.X - 5, entrance.Z + 6), 24);

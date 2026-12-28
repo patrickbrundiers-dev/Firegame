@@ -20,7 +20,7 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 
 ## So arbeitet der Trupp
 
-An der Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch, bis er unter 280 °C liegt, höchstens sechs Sekunden lang. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
+In der offenen Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch. Reichen drei Sekunden nicht, richtet er den Strahl von der Tür aus auf das Feuer, das mit 85 % Wirkung getroffen wird. Hinein geht er erst, wenn der Rauch unter 280 °C liegt und nichts mehr durchzündet. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Steigt die Temperatur drinnen über 450 °C, geht er an die Tür zurück. Ohne Rohr kehrt ein Trupp vor einem heißen Brandraum um. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
 
 ## Bewusst vereinfacht
 

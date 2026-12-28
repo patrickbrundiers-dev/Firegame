@@ -5,6 +5,8 @@ namespace FireCommand.Game.City;
 /// <summary>Rußschicht über allen Teilen eines Modells. Sie wächst fleckig mit der Stärke des Schadens.</summary>
 public static class SootOverlay
 {
+    private static readonly StringName Strength = "staerke";
+
     /// <summary>Legt die Schicht über alle Netze unter <paramref name="model"/>.</summary>
     public static ShaderMaterial Cover(Node3D model)
     {
@@ -18,5 +20,5 @@ public static class SootOverlay
     }
 
     /// <param name="strength">0 sauber, 1 vollständig verrußt.</param>
-    public static void SetStrength(ShaderMaterial material, float strength) => material.SetShaderParameter("staerke", strength);
+    public static void SetStrength(ShaderMaterial material, float strength) => material.SetShaderParameter(Strength, strength);
 }

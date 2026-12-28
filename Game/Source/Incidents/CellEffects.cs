@@ -23,12 +23,15 @@ public partial class CellEffects : Node3D
         Roughness = 1
     };
 
+    private static readonly ShaderValue FireValue = new("brand");
+    private static readonly ShaderValue SootValue = new("russ");
     private readonly List<Node3D> _marks = new();
     private readonly List<Node3D> _charredFrames = new();
     private readonly List<CpuParticles3D> _flames = new();
     private readonly List<CpuParticles3D> _smoke = new();
     private readonly List<CpuParticles3D> _sparks = new();
     private readonly List<OmniLight3D> _lights = new();
+    private readonly Dictionary<ShaderValue, float> _last = new();
     private double _seconds;
     private bool _isEnclosed;
 
@@ -65,8 +68,8 @@ public partial class CellEffects : Node3D
         bool burning = cell.State == FireCellState.Burning;
         // Geplatzte Scheiben und Ruß bleiben auch nach dem Löschen.
         bool sooty = !burning && cell.Damage != DamageLevel.None;
-        _window.SetShaderParameter("brand", burning ? 0.2f + intensity * 0.8f : (float)cell.Embers * 0.10f);
-        _window.SetShaderParameter("russ", sooty ? 0.95f : 0);
+        FireValue.Set(_window, _last, burning ? 0.2f + intensity * 0.8f : (float)cell.Embers * 0.10f);
+        SootValue.Set(_window, _last, sooty ? 0.95f : 0);
         float burnt = (float)(1 - cell.Fuel);
         float marks = Mathf.Min(0.92f, burnt * 4);
         _soot.AlbedoColor = new Color(0.02f, 0.02f, 0.02f, marks);
