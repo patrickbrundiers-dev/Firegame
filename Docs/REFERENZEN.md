@@ -40,3 +40,19 @@ Der Projektinhaber wünscht sich die Mod als Vorbild für das ganze Spiel. Anges
 | Tag, Nacht, Wetter, Verkehr | Ausbau, Umfang noch offen |
 
 Die Reihenfolge „erst fertigstellen, dann Ausbau“ hat der Projektinhaber am 27.12.2026 gewählt.
+
+## Emergency 4 zweite Runde (28.12.2026)
+Grundlage: eine gemeinsame Spielrunde mit dem Projektinhaber und eine Online-Suche. Übernommen sind nur Abläufe, keine Skripte, Texte, Modelle oder Klänge.
+
+| Beobachtung | Quelle | Bei uns |
+|---|---|---|
+| Lichtmast erst nach dem Start des Stromerzeugers | Spielrunde | `LightMast`, ohne eigenen Befehl |
+| Löschfahrzeug mit Heckwarnsystem | [Bieberfelde RetroFitting](https://em-hub.de/filebase/file/61-bieberfelde-retrofitting-v1-0-3-final/) | `RearWarning` |
+| Taste springt zwischen Einsätzen | Spielrunde | Tab |
+| Nummerierte Gruppen | [Handbuch zu Emergency 2013](https://www.mogelpower.de/manuals/Emergency_2013_Manual.pdf), einem Nachfolger | Strg und 1 bis 9 |
+| Begrenzte Betten, Desinfektion | Auswertung beider Mods | `EmergencyRoom` |
+| Winkende Zeugen | Auswertung beider Mods, [Forum zur Auenburg-Mod](https://em-hub.de/forum/thread/978-auenburg-multiplayer-modifikation/?pageNo=4) | `Witness` |
+
+Bewusst nicht übernommen: Einsätze, die offen bleiben, weil ein Zeuge übersehen wurde. Im Forum hat ein Spieler genau danach gefragt. Spieler von Emergency 4 bemängeln außerdem [hängenbleibende Fahrzeuge und zu viel Kleinarbeit](https://vaporlens.app/app/757210/emergency_4_deluxe).
+
+Noch offen: Wachampel (braucht zivilen Verkehr), Wärmebild als Ansicht, Verkehrsleitkegel hinter dem letzten Fahrzeug, Polizei.

@@ -189,6 +189,7 @@ public partial class ControlCenterPanel : CanvasLayer
             button.Disabled = !Center.IsFree(id);
             string donor = Center.DonorOf(id);
             button.Text = $"{_nameOf(id)}\n" + (!Center.IsOnDuty(id) ? ConditionTexts.DutyOf(id)
+                : Center.EmergencyRoom.IsCleaning(id) ? "wird desinfiziert"
                 : button.Disabled ? "nicht verfügbar"
                 : donor != null ? $"Besatzung von {_nameOf(donor)}"
                 : $"{Center.DistanceTo(id, scenario):0} m entfernt{(VolunteerService.Owns(id) ? ", Freiwillige" : string.Empty)}");
@@ -220,6 +221,7 @@ public partial class ControlCenterPanel : CanvasLayer
         }
 
         _conditions.Text = $"{ConditionTexts.ClockOf(Center.Hour)} · {ConditionTexts.WeatherOf(Center.Weather)}"
+            + $" · Klinik {Center.EmergencyRoom.FreePlaces} von {EmergencyRoom.Places} Plätzen frei"
             + (Center.IsAlarmLevelRaised ? " · ALARMSTUFE ERHÖHT" : string.Empty);
         _raise.Visible = Center.CanRaiseAlarmLevel;
         _strip.Visible = _strip.GetChildren().OfType<Control>().Any(child => child.Visible);

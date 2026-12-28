@@ -11,6 +11,7 @@ using FireCommand.Game.City;
 using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
+using FireCommand.Game.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Stations;
 using Godot;
@@ -35,6 +36,8 @@ public partial class DispatchTest : SceneTest
         await WatchStation();
         await AnswerCalls();
         await CheckDressing();
+        await CheckGroupsAndJumps();
+        await CheckMast();
         await CheckCordon();
         await SwitchToReserve();
         await BringPatientToClinic();
@@ -83,6 +86,47 @@ public partial class DispatchTest : SceneTest
         Check(Center.VehiclesAt(Center.All[1]).Contains(StarterFleet.Engine), "Zum Brand fährt das HLF");
         StationGates rescueGates = Scene.GetChildren().OfType<StationGates>().Single(node => node.GlobalPosition.DistanceTo(Scene.Vehicles[RescueService.Ambulance1.Id].GlobalPosition) < 40);
         Check(await Until(() => rescueGates.OpeningOf(0) > 0.95f, 40), "Das Tor vor dem Rettungswagen geht auf");
+    }
+
+    private async Task CheckGroupsAndJumps()
+    {
+        string[] group = { StarterFleet.Engine.Id, RescueService.Ambulance1.Id };
+        Scene.Commands.Selection.Set(group);
+        await Press(Key.Key3, withControl: true);
+        Scene.Commands.Selection.Set(Array.Empty<string>());
+        await Press(Key.Key3);
+        Check(Scene.Commands.Selection.UnitIds.SequenceEqual(group), "Strg und Ziffer merkt eine Gruppe, die Ziffer holt sie zurück");
+        Scene.Commands.Selection.Set(Array.Empty<string>());
+
+        IncidentOperations before = Center.Focused;
+        await Press(Key.Tab);
+        Check(Center.Focused != before, "Tab wechselt zum anderen Einsatz");
+        Check(Scene.StrategyCamera.Focus.DistanceTo(Center.Focused.Incident.Entrance) < 1, "Die Kamera springt mit");
+        await Press(Key.Tab);
+        Check(Center.Focused == before, "Noch einmal Tab führt zurück");
+        Witness witness = Scene.FindChildren("Zeuge*", nameof(Node3D), true, false).OfType<Witness>().SingleOrDefault();
+        Check(witness?.Visible == (Center.All[1].Incident.HasWitness ? true : null), "Ein Zeuge steht nur dort, wo es einen gibt");
+    }
+
+    private async Task CheckMast()
+    {
+        VehicleNode engine = Scene.Vehicles[StarterFleet.Engine.Id];
+        Check(engine.HasNode("Heckwarnlicht") && engine.HasNode("Lichtmast"), "Das HLF hat Heckwarnlicht und Lichtmast");
+        Check(!Scene.Vehicles[StarterFleet.Ladder.Id].HasNode("Lichtmast"), "Die Drehleiter hat keinen Lichtmast");
+
+        LightMast mast = LightMast.Create(Vector3.Zero);
+        AddChild(mast);
+        for (int second = 0; second < 4; second++)
+            mast.Show(isWanted: true, isDriving: false, 1);
+        Check(mast.Visible && mast.Extension is > 0 and < 1 && mast.Light <= 0, "Nach dem Start des Stromerzeugers fährt der Mast aus, noch ohne Licht");
+        for (int second = 0; second < 8; second++)
+            mast.Show(isWanted: true, isDriving: false, 1);
+        Check(mast.Light >= 1 && mast.Head.Y > 3, "Ausgefahren leuchtet er");
+        for (int second = 0; second < 3; second++)
+            mast.Show(isWanted: true, isDriving: true, 1);
+        Check(!mast.Visible && mast.Light <= 0, "Beim Losfahren ist er wieder unten");
+        mast.QueueFree();
+        await Frames(1);
     }
 
     private async Task CheckCordon()

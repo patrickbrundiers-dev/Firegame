@@ -169,7 +169,7 @@ public partial class Onlookers : Node3D
                 && layout.Hydrants.All(hydrant => hydrant.Position.DistanceTo(spot) > 1.5));
     }
 
-    private static bool IsOffRoad(CityLayout layout, MapPoint point)
+    internal static bool IsOffRoad(CityLayout layout, MapPoint point)
     {
         foreach (RoadSegment segment in layout.Roads.Segments)
         {

@@ -328,7 +328,9 @@ public partial class CommandHud : CanvasLayer
         {
             IncidentNotice.Alarm => _commands.Center.HasCalls ? $"! Notruf aus: {incident.Scenario.Place}" : IncidentTexts.AlarmOf(incident.Scenario),
             IncidentNotice.CallCorrected => IncidentTexts.CorrectionOf(incident),
+            IncidentNotice.PersonLocated when incident.HasWitness => $"Zeuge: „Da ist noch jemand drin!“ {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
+            IncidentNotice.NobodyInDanger when incident.HasWitness => "Zeuge: „Es sind alle draußen.“ Niemand in Gefahr",
             _ => Describe(notice)
         };
         if (notice != IncidentNotice.Alarm && operations != _commands.Operations)
@@ -442,6 +444,9 @@ public partial class CommandHud : CanvasLayer
     {
         _ when _commands.Center.Heat.IsWrecked(id) => "ausgebrannt",
         _ when _commands.Center.All.Any(operations => operations.RescueLadder == id) => "rettet Person",
+        _ when _commands.Center.EmergencyRoom.IsCleaning(id) => $"wird desinfiziert, noch {Math.Ceiling(_commands.Center.EmergencyRoom.SecondsToClean(id)):0} s",
+        _ when _commands.Center.EmergencyRoom.IsHandingOver(id) => "Übergabe in der Klinik",
+        _ when _commands.Center.EmergencyRoom.IsWaiting(id) => "wartet vor der Notaufnahme",
         _ when _commands.Center.PatientIn(id) != null => "Fahrt in die Klinik",
         _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => DescribeTurnout(id),
         _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
@@ -541,6 +546,8 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.FanFeedsFire => "! Der Lüfter facht das Feuer an, solange dort kein Trupp löscht",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         IncidentNotice.AlarmLevelRaised => "! Alarmstufe erhöht: dienstfreie Besatzungen und alle Freiwilligen kommen, kleine Notrufe müssen warten",
+        IncidentNotice.ClinicFull => "! Notaufnahme belegt, der Rettungswagen muss warten",
+        IncidentNotice.AmbulanceCleaning => "Nach der Übergabe wird der Rettungswagen desinfiziert",
         IncidentNotice.AlarmLevelLowered => "Alarmstufe aufgehoben, normaler Dienstplan",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
