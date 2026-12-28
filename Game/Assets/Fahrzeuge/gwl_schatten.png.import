@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dve26ao0lxl6i"
-path="res://.godot/imported/gwl_schatten.png-f06782e52a85971a5d2a2bad1cbcb669.ctex"
+path.s3tc="res://.godot/imported/gwl_schatten.png-f06782e52a85971a5d2a2bad1cbcb669.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://Assets/Fahrzeuge/gwl_schatten.png"
-dest_files=["res://.godot/imported/gwl_schatten.png-f06782e52a85971a5d2a2bad1cbcb669.ctex"]
+dest_files=["res://.godot/imported/gwl_schatten.png-f06782e52a85971a5d2a2bad1cbcb669.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -24,7 +25,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
