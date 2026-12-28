@@ -22,18 +22,18 @@ public partial class MenuPreview : SceneTest
         await Shot();
         foreach (string page in new[] { "Einstellungen", "Hilfe" })
         {
-            await Press(page);
+            await PressMenu(page);
             await Shot();
             await Press(Key.Escape);
         }
 
-        await Press("Neue Feuerwehr");
+        await PressMenu("Neue Feuerwehr");
         await Shot();
-        await Press("Menü");
+        await PressMenu("Menü");
         await Shot();
     }
 
-    private async Task Press(string text)
+    private async Task PressMenu(string text)
     {
         Button button = _main.FindChildren("*", nameof(Button), true, false).Cast<Button>().First(b => b.IsVisibleInTree() && b.Text == text);
         await Click(button.GetGlobalRect().GetCenter(), MouseButton.Left);

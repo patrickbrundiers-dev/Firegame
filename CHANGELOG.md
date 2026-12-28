@@ -18,6 +18,9 @@
 - Riegelstellung: Ein Trupp kühlt, was neben dem Brand noch heil ist.
 - Vor dem Lüfter öffnet der Trupp ein Fenster. Ohne Abluftöffnung zieht der Rauch langsamer ab.
 - Die Befehlsleiste zeigt beim Gebäudebrand nur noch Aufträge, die in der Lage möglich sind.
+- Gruppenführer auf HLF und Ost-LF: Sie sitzen selbst ab, erkunden und führen. Die Trupps bauen währenddessen schon auf und arbeiten schneller.
+- Einsatzleiter mit neuem Einsatzleitwagen: Der Führungstrupp richtet am ELW die Führungsstelle ein. Trupps arbeiten noch schneller, Gefahren werden früher erkannt, ab vier Trupps schützt ein eigener Abschnitt die Nachbarn.
+- Wasserwerfer am Tanklöschfahrzeug: viel Wasser aus 55 Metern, solange kein Trupp im Gebäude ist.
 - Regeln, Quellen und offene Punkte: `Docs/EINSATZTAKTIKEN.md`.
 
 ## Leben in den Wachen 1.8.0-rc1 (in Arbeit)
@@ -27,7 +30,7 @@
 - Fährt die Kamera nah an eine Wache, öffnet sie sich im Schnitt: Halle mit Spinden, Aufenthaltsraum, Küche, Sportraum, Büro, Ruheraum, Waschraum und Schlauchturm. Wie beim Innenangriff in den Einstellungen abschaltbar.
 - Die Liste der Einsatzkräfte zeigt, wer in der Wache ist, wer sich umzieht und wie lange das noch dauert.
 - Gerätewagen Logistik und Mannschaftswagen nach dem Foto des Vorbilds neu gebaut: schweres Fahrgestell mit roten Lamellen, Koffer mit gelbem Rahmen; Kleinbus in Weiß mit rotem Band. Fremde Zeichen fehlen.
-- Neues Modell für den Einsatzleitwagen: Kastenwagen mit Schiebetür, Markise, Teleskopmast und Funkantennen. Die Führungskräfte dazu folgen.
+- Neues Modell für den Einsatzleitwagen: Kastenwagen mit Schiebetür, Markise, Teleskopmast und Funkantennen.
 
 ## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
 - Kein Trupp geht mehr in einen Raum, dessen Rauch heißer als 280 °C ist. Er bleibt in der offenen Tür, kühlt mit Sprühstößen und löscht von dort, bis der Raum zu betreten ist. Wird es drinnen wieder heißer als 450 °C, geht er an die Tür zurück. Das gilt jetzt auch in Hallen und bei der Rettung mit Rohr.

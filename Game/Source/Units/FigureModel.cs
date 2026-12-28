@@ -9,6 +9,7 @@ namespace FireCommand.Game.Units;
 /// <summary>Bewegliche Personenfigur mit Skelett. Haltung und Schritte werden zur Laufzeit berechnet.</summary>
 public partial class FigureModel : Node3D
 {
+    private const float VestThickness = 0.012f;
     private const string Folder = "res://Assets/Figuren/";
     private static readonly StringName LowerEdge = "unterkante";
     private const float BlendPerSecond = 9f;
@@ -93,7 +94,8 @@ public partial class FigureModel : Node3D
         PlaceTool(FigureActivity.Idle);
     }
 
-    public static FigureModel CreateFirefighter(bool withApparatus, double phase)
+    /// <param name="vest">Farbe der Weste über der Jacke, null ohne Weste.</param>
+    public static FigureModel CreateFirefighter(bool withApparatus, double phase, Color? vest = null)
     {
         _clothing ??= CreateClothing();
         _equipment ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Assets/Shader/geraet.gdshader") };
@@ -104,6 +106,8 @@ public partial class FigureModel : Node3D
                 mesh.MaterialOverride = mesh.Name == "Einsatzkraft" ? _clothing : _equipment;
         }
 
+        if (vest is { } color)
+            figure.AddVest(color);
         figure._nozzle = figure._skeleton.GetNode<Node3D>("Strahlrohr");
         figure.MeasureNozzle();
         figure._mask = figure._skeleton.GetNode<Node3D>("Maske");
@@ -193,6 +197,64 @@ public partial class FigureModel : Node3D
         figure.FindBones();
         figure.Apply(touchesGround: true);
         return figure;
+    }
+
+    /// <summary>
+    /// Führungskräfte tragen eine farbige Weste. Sie entsteht aus den Flächen der Jacke, die an Brust und Bauch hängen,
+    /// liegt etwas darüber und macht deshalb jede Bewegung mit.
+    /// </summary>
+    private void AddVest(Color color)
+    {
+        var body = _skeleton.GetNode<MeshInstance3D>("Einsatzkraft");
+        Godot.Collections.Array surface = body.Mesh.SurfaceGetArrays(0);
+        Vector3[] points = surface[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        Vector3[] normals = surface[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        int[] bones = surface[(int)Mesh.ArrayType.Bones].AsInt32Array();
+        float[] weights = surface[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+        int[] indices = surface[(int)Mesh.ArrayType.Index].AsInt32Array();
+        int perPoint = bones.Length / points.Length;
+        string[] torso = { "Brust", "Bauch" };
+
+        // Welcher Knochen gemeint ist, steht in der Haut des Modells, nicht im Netz.
+        bool IsTorso(int point)
+        {
+            float share = 0;
+            for (int i = point * perPoint; i < (point + 1) * perPoint; i++)
+            {
+                int bone = body.Skin.GetBindBone(bones[i]);
+                string name = bone >= 0 ? _skeleton.GetBoneName(bone) : body.Skin.GetBindName(bones[i]);
+                if (torso.Contains(name))
+                    share += weights[i];
+            }
+
+            return share > 0.6f;
+        }
+
+        bool[] covered = Enumerable.Range(0, points.Length).Select(IsTorso).ToArray();
+        for (int i = 0; i < points.Length; i++)
+            points[i] += normals[i] * VestThickness;
+        int[] faces = indices.Chunk(3).Where(face => face.All(point => covered[point])).SelectMany(face => face).ToArray();
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Bones] = bones;
+        arrays[(int)Mesh.ArrayType.Weights] = weights;
+        arrays[(int)Mesh.ArrayType.Index] = faces;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
+            flags: perPoint == 8 ? Mesh.ArrayFormat.FlagUse8BoneWeights : 0);
+        var vest = new MeshInstance3D
+        {
+            Name = "Weste",
+            Mesh = mesh,
+            Skin = body.Skin,
+            Transform = body.Transform,
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.8f, CullMode = BaseMaterial3D.CullModeEnum.Disabled }
+        };
+        _skeleton.AddChild(vest);
+        vest.Skeleton = vest.GetPathTo(_skeleton);
     }
 
     private static ShaderMaterial CreateClothing()

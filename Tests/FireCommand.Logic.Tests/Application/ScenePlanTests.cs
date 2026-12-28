@@ -27,7 +27,8 @@ namespace FireCommand.Application.Tests
 
         private static readonly CityLayout Layout = City.Create();
         private static readonly IReadOnlyList<Vehicle> Fleet =
-            StationCatalog.Main.AllVehicles.Concat(RescueService.Station.AllVehicles).Concat(PoliceService.Station.AllVehicles).ToList();
+            StationCatalog.Main.AllVehicles.Concat(RescueService.Station.AllVehicles).Concat(PoliceService.Station.AllVehicles)
+                .Concat(CommandService.Station.AllVehicles).ToList();
         private static readonly IReadOnlyList<Firefighter> Crew = StarterCrew.Members.Concat(RescueService.Crew).Concat(PoliceService.Crew).ToList();
         private static IEnumerable<string> Scenarios => IncidentCatalog.All.Concat(IncidentCatalog.Medical).Select(scenario => scenario.Id);
 
@@ -42,7 +43,7 @@ namespace FireCommand.Application.Tests
         public void EveryVehicle_HasItsOwnPlace_OnTheRoad(string scenarioId)
         {
             Begin(scenarioId);
-            string[] order = { FirstEngine, Ambulance, LadderTruck, SecondEngine, Patrol };
+            string[] order = { FirstEngine, Ambulance, LadderTruck, SecondEngine, Patrol, CommandService.CommandCar.Id };
             List<(Vehicle Vehicle, MapPoint Place)> places = order.Select(id => (Fleet.Single(v => v.Id == id), Center.StopFor(id, Operations))).ToList();
             TestContext.Out.WriteLine(string.Join(", ", places.Select(p => $"{p.Vehicle.Id} {p.Place.X:0}/{p.Place.Z:0}")));
             foreach ((Vehicle vehicle, MapPoint place) in places)

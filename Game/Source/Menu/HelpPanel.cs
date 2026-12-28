@@ -46,6 +46,8 @@ public partial class HelpPanel : Control
         "Links steht nach der Erkundung die Lagebeurteilung: größte Gefahr, geschätzte Zeit und ein Vorschlag. Entscheiden musst du.",
         "Wer am Fenster noch klettern kann, kommt über die Steckleiter heraus, vier Kräfte sind schneller als zwei. Das Sprungpolster geht am schnellsten, die Person verletzt sich aber. Beides geht ohne Atemschutz.",
         "Bei der Riegelstellung kühlt ein Trupp, was neben dem Brand noch heil ist. „Rückzug“ holt alle rechtzeitig heraus und kostet anders als ein Notrückzug keine Punkte.",
+        "Gruppenführer (GF, blaue Weste) und Einsatzleiter (EL, gelbe Weste, kommt mit dem ELW) erkunden und führen von selbst. Unter Führung arbeiten die Trupps schneller, mit Führungsstelle am ELW siehst du Gefahren früher. Hast du sie weggeschickt, holt „Einsatz führen“ sie zurück.",
+        "Das Tanklöschfahrzeug hat einen Wasserwerfer für 55 Meter. Er leert den Tank schnell und ruht, solange ein Trupp im Gebäude ist.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
 

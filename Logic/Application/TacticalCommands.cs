@@ -129,7 +129,7 @@ namespace FireCommand.Application
             }
         }
 
-        public void Board(string vehicleId) => Crew.Board(Operations.Release(TakeOverUnits()), vehicleId);
+        public void Board(string vehicleId) => Crew.Board(Operations.Release(TakeOver(SelectedUnits)), vehicleId);
 
         /// <summary>
         /// Beendet alle Aufträge, baut die Leitungen ab und schickt jeden zu dem Fahrzeug, mit dem er gekommen ist.
@@ -178,7 +178,7 @@ namespace FireCommand.Application
                 Order(TakeOverUnits(), unit => unit.IsFireService, Operations.StartFireAttack);
         }
 
-        public void Explore() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Explore);
+        public void Explore() => Order(TakeOverUnits(), unit => unit.IsFireService || unit.IsLeader, Operations.Explore);
 
         public void AttackOutside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackOutside);
 
@@ -242,6 +242,13 @@ namespace FireCommand.Application
                 Selection.Set(outside);
         }
 
+        /// <summary>Schaltet die Wasserwerfer der ausgewählten Tanklöschfahrzeuge ein oder aus.</summary>
+        public void ToggleMonitor()
+        {
+            foreach (string id in SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsTanker))
+                Operations.ToggleMonitor(id);
+        }
+
         public void ToggleLadder()
         {
             foreach (string id in SelectedVehicles)
@@ -289,9 +296,24 @@ namespace FireCommand.Application
 
         private List<string> TakeOverUnits()
         {
+            // Führungskräfte in einer gemischten Auswahl führen weiter, der Befehl gilt den Trupps.
             List<string> units = SelectedUnits;
+            List<string> squads = units.Where(id => !Center.Roster[id].IsLeader).ToList();
+            return TakeOver(squads.Count > 0 ? squads : units);
+        }
+
+        private List<string> TakeOver(List<string> units)
+        {
             Center.TakeOver(units);
             return units;
+        }
+
+        /// <summary>Überlässt den ausgewählten Führungskräften wieder selbst, wie sie den Einsatz führen.</summary>
+        public void Lead()
+        {
+            List<string> leaders = SelectedVehicles.SelectMany(Center.MembersOf).Union(SelectedUnits).Where(id => Center.Roster[id].IsLeader).ToList();
+            Operations.Release(leaders.Where(id => Crew.VehicleOf(id) == null).ToList());
+            Center.ReturnLead(leaders);
         }
 
         private List<string> TakeOverMedics() => TakeOverCrewsOf(type => type.IsMedical);

@@ -60,16 +60,22 @@ namespace FireCommand.Application.Units
             _crew = crew;
             _placement = placement;
             _random = new SeededRandom(deployment.Seed + 7919);
+            // Feuerwache und Führungsdienst teilen sich ein Gebäude, also auch Räume und Spinde.
+            var shared = new Dictionary<string, StationQuarters>();
+            var lockers = new Dictionary<StationQuarters, int>();
             foreach (var members in deployment.Crew.GroupBy(unit => StationCatalog.OfSquad(unit.SquadId)))
             {
                 StationSite site = layout.Stations.Single(station => station.Id == members.Key.Id);
                 StationQuarters quarters = without != null && without.Contains(site.Id) ? null : StationQuarters.Of(site, layout);
                 if (quarters == null)
                     continue;
+                if (shared.TryGetValue(quarters.BuildingId, out StationQuarters known))
+                    quarters = known;
+                shared[quarters.BuildingId] = quarters;
 
                 foreach (Vehicle vehicle in members.Key.Vehicles.Where(_ => site.HallId == quarters.BuildingId))
                     _halls[vehicle.Id] = quarters;
-                int locker = 0;
+                lockers.TryGetValue(quarters, out int locker);
                 foreach (Firefighter unit in members)
                 {
                     var person = new Person(unit, quarters, quarters.Lockers[locker++ % quarters.Lockers.Count]);
@@ -79,6 +85,8 @@ namespace FireCommand.Application.Units
                     person.Place = person.PreviousPlace = person.Spot.Place;
                     person.Heading = person.Spot.Heading;
                 }
+
+                lockers[quarters] = locker;
             }
 
             _crew.Station = this;
@@ -243,7 +251,7 @@ namespace FireCommand.Application.Units
         /// <summary>Zeit zum Umziehen. Die Feuerwehr legt Hose, Jacke, Stiefel und Helm an, geübte Kräfte sind schneller.</summary>
         public static double SecondsToDress(Firefighter unit)
         {
-            double seconds = unit.IsFireService ? 14 : unit.IsMedical ? 5 : 4;
+            double seconds = unit.IsFireService || unit.IsLeader ? 14 : unit.IsMedical ? 5 : 4;
             return seconds * Math.Max(0.5, 1 - LevelBonus * unit.Level);
         }
 

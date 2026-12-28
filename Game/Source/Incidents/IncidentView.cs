@@ -19,6 +19,8 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Stellt an einem Einsatzort Feuer, Rauch, Schäden, Patient, Schläuche und Wasserstrahlen dar. Verändert die Simulation nie.</summary>
 public partial class IncidentView : Node3D
 {
+    /// <summary>Wasserwerfer auf dem Dach hinter dem Fahrerhaus.</summary>
+    private static readonly Vector3 MonitorPlace = new(0, 3.3f, -1.5f);
     private const float CarFireHeight = 1.2f;
 
     private readonly Dictionary<FireCell, CellEffects> _cells = new();
@@ -413,21 +415,34 @@ public partial class IncidentView : Node3D
                 continue;
 
             active.Add(task.SquadId);
-            if (!_jets.TryGetValue(task.SquadId, out (CpuParticles3D Jet, CpuParticles3D Spray) water))
-            {
-                water = (ParticleFactory.CreateJet(), ParticleFactory.CreateSpray());
-                _jets.Add(task.SquadId, water);
-                AddChild(water.Jet);
-                AddChild(water.Spray);
-            }
+            FirefighterNode carrier = _units[task.UnitIds[0]];
+            AimJet(task.SquadId, carrier.NozzleTip, WindowFor(task.Cell, carrier.GlobalPosition));
+        }
 
-            Vector3 target = WindowFor(task.Cell, _units[task.UnitIds[0]].GlobalPosition);
-            ParticleFactory.Aim(water.Jet, _units[task.UnitIds[0]].NozzleTip, target);
-            water.Spray.GlobalPosition = target + Vector3.Back * 0.4f;
+        foreach (WaterMonitor monitor in _operations.Monitors.Where(monitor => monitor.IsSpraying))
+        {
+            active.Add(monitor.VehicleId);
+            Vector3 nozzle = _vehicles[monitor.VehicleId].ToGlobal(MonitorPlace);
+            AimJet(monitor.VehicleId, nozzle, WindowFor(monitor.Cell, nozzle));
         }
 
         foreach ((string squadId, (CpuParticles3D jet, CpuParticles3D spray)) in _jets)
             jet.Emitting = spray.Emitting = active.Contains(squadId);
+    }
+
+    /// <param name="source">Trupp oder Fahrzeug, von dem der Strahl kommt.</param>
+    private void AimJet(string source, Vector3 from, Vector3 target)
+    {
+        if (!_jets.TryGetValue(source, out (CpuParticles3D Jet, CpuParticles3D Spray) water))
+        {
+            water = (ParticleFactory.CreateJet(), ParticleFactory.CreateSpray());
+            _jets.Add(source, water);
+            AddChild(water.Jet);
+            AddChild(water.Spray);
+        }
+
+        ParticleFactory.Aim(water.Jet, from, target);
+        water.Spray.GlobalPosition = target + Vector3.Back * 0.4f;
     }
 
     private void ShowActivities()

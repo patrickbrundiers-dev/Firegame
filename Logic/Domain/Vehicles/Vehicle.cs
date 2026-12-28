@@ -5,7 +5,7 @@ namespace FireCommand.Domain.Vehicles
     {
         public VehicleType(string name, int seats, double maxSpeed, double length, double width, double ladderReach = 0, double tankLiters = 0,
             bool hasRescueTools = false, bool carriesPatients = false, bool carriesDoctor = false,
-            bool hasHeavyRescueTools = false, bool carriesAirSupply = false, bool isPolice = false)
+            bool hasHeavyRescueTools = false, bool carriesAirSupply = false, bool isPolice = false, bool isCommand = false)
         {
             Name = name;
             Seats = seats;
@@ -18,6 +18,7 @@ namespace FireCommand.Domain.Vehicles
             HasHeavyRescueTools = hasHeavyRescueTools;
             CarriesAirSupply = carriesAirSupply;
             IsPolice = isPolice;
+            IsCommand = isCommand;
             CarriesPatients = carriesPatients;
             CarriesDoctor = carriesDoctor;
         }
@@ -47,6 +48,9 @@ namespace FireCommand.Domain.Vehicles
         public bool CarriesAirSupply { get; }
 
         public bool IsPolice { get; }
+
+        /// <summary>Einsatzleitwagen, an dem die Führungsstelle entsteht.</summary>
+        public bool IsCommand { get; }
 
         /// <summary>Rettungswagen mit Platz für einen Patienten.</summary>
         public bool CarriesPatients { get; }

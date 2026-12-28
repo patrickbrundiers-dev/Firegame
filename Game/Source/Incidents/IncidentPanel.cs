@@ -108,7 +108,7 @@ public partial class IncidentPanel : CanvasLayer
             return;
 
         _stance.Text = IncidentTexts.StanceOf(report.Stance);
-        List<string> lines = report.Dangers.Take(MaxDangers).Select(danger => IncidentTexts.DangerOf(danger, Incident)).ToList();
+        List<string> lines = report.Dangers.Take(MaxDangers).Select(danger => IncidentTexts.DangerOf(danger, Incident, report.IsExact)).ToList();
         if (report.Advice != TacticalAdvice.None)
             lines.Add($"Vorschlag: {IncidentTexts.AdviceOf(report.Advice)}");
         _dangers.Text = string.Join('\n', lines);
@@ -164,6 +164,8 @@ public partial class IncidentPanel : CanvasLayer
             Incident.IsExplored ? "✓ Lage erkundet" : "○ Lage erkunden",
             DescribeCasualty()
         };
+        if (_commands.Operations.CommandLevel != CommandLevel.None)
+            lines.Add(_commands.Operations.HasCommandPost ? "✓ Führungsstelle steht am ELW" : "✓ Gruppenführer führt");
         if (burning > 0)
             lines.Add($"○ Feuer löschen: {IncidentTexts.BurningUnits(scenario.Kind, burning)}");
         else if (Incident.HasFuelLeak)
@@ -239,7 +241,7 @@ public partial class IncidentPanel : CanvasLayer
     {
         WaterSupply water = _commands.Operations.Water;
         foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
-            .Where(v => !_commands.Center.HasCalls || _commands.Center.AssignmentOf(v.Id) == _commands.Operations))
+            .Where(v => _commands.Center.HasCalls ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations : !_commands.Traffic.IsAtStation(v.Id)))
         {
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";

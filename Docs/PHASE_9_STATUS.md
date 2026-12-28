@@ -50,7 +50,7 @@ Die Grundregel bleibt: Der Spieler entscheidet, ob und wo ein Löschangriff begi
 - [IdF NRW, Brandbekämpfung zur Menschenrettung](https://www.idf.nrw.de/service/downloads/pdf/2019/fachempfehlung_brandbekaempfung_zur_menschenrettung.pdf)
 - [Landesfeuerwehrschule Baden-Württemberg, Einsatztaktik Brandeinsatz](https://www.lfs-bw.de/fileadmin/LFS-BW/themen/lernunterlagen/f3/dokumente/F3_Einsatztaktik_Brandeinsatz.pdf)
 
-Vereinfacht: Gruppenführer, Maschinist und Melder gibt es nicht als Figuren. Der Angriffstrupp erkundet selbst, die zweite Leitung liegt draußen, weil der Schlauchtrupp keinen Atemschutz trägt.
+Vereinfacht (Stand dieser Phase, inzwischen gibt es Gruppenführer, siehe EINSATZTAKTIKEN.md): Gruppenführer, Maschinist und Melder gibt es nicht als Figuren. Der Angriffstrupp erkundet selbst, die zweite Leitung liegt draußen, weil der Schlauchtrupp keinen Atemschutz trägt.
 
 ## Testbericht
 | Prüfung | Ergebnis |

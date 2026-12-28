@@ -19,6 +19,8 @@ public static class IncidentActions
             return ForMedics(commands);
         if (HasOnly(commands, unit => unit.IsPolice, type => type.IsPolice))
             return ForPolice(commands);
+        if (HasOnly(commands, unit => unit.IsLeader, type => type.IsCommand))
+            return ForLeaders(commands);
         if (HasCrew(commands))
         {
             return scenario switch
@@ -50,6 +52,8 @@ public static class IncidentActions
             actions.Add(("Nah heranfahren", commands.DriveCloser));
         if (commands.Operations.Incident.Fire.IsBurning && scenario.Kind != IncidentKind.TrafficAccident && commands.Operations.CanReachFire)
             actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
+        if (commands.Operations.Incident.Fire.IsBurning && commands.Traffic.Vehicles.Any(vehicle => vehicle.Type.IsTanker && commands.Selection.Contains(vehicle.Id)))
+            actions.Add(("Wasserwerfer an oder aus", commands.ToggleMonitor));
         if (scenario.HasInterior && HasLadder(commands))
         {
             actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));
@@ -124,6 +128,17 @@ public static class IncidentActions
         var actions = new List<(string, Action)>();
         if (!commands.Operations.Incident.IsCordoned)
             actions.Add(("Einsatzstelle absperren", commands.CordonOff));
+        if (!HasCrew(commands))
+            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+        return actions;
+    }
+
+    private static IReadOnlyList<(string Text, Action Run)> ForLeaders(TacticalCommands commands)
+    {
+        var actions = new List<(string, Action)>();
+        if (HasCrew(commands) && !commands.Operations.Incident.IsExplored)
+            actions.Add(("Lage erkunden", commands.Explore));
+        actions.Add(("Einsatz führen", commands.Lead));
         if (!HasCrew(commands))
             actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
         return actions;
