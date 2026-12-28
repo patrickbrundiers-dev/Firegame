@@ -17,6 +17,9 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Zeigt Ziele und Lage des Einsatzes und danach die Bewertung.</summary>
 public partial class IncidentPanel : CanvasLayer
 {
+    /// <summary>Wasser zeigt die Tafel nur von Fahrzeugen, die am Einsatzort stehen.</summary>
+    private const double MetersAroundSite = 80;
+
     private const int DistanceToEdge = 16;
     private const int Width = 400;
     private const int MaxDangers = 3;
@@ -130,7 +133,7 @@ public partial class IncidentPanel : CanvasLayer
         bool answered = _commands.Center.IsAnswered(_commands.Operations);
         _jump.Visible = answered && Incident.Phase != IncidentPhase.Waiting;
         _title.Text = Incident.Phase == IncidentPhase.Active
-            ? !answered ? "Notruf" : $"{IncidentTexts.NameOf(Incident.Scenario.Kind)}   {Clock(Incident.Seconds)}"
+            ? !answered ? "Notruf" : $"{IncidentTexts.NameOf(Incident)}   {Clock(Incident.Seconds)}"
             : Incident.Phase == IncidentPhase.Waiting ? "Bereitschaft" : "Einsatz beendet";
         GuideStep step = IncidentGuide.NextStep(_commands);
         ShowTactics(answered);
@@ -154,7 +157,7 @@ public partial class IncidentPanel : CanvasLayer
     private string DescribeSituation()
     {
         if (Incident.Scenario.IsMedical)
-            return $"{Incident.Scenario.Place}\n{Incident.Scenario.Complaint}\n{DescribePatient()}";
+            return $"{Incident.Scenario.Place}\n{DescribeComplaint()}\n{(Incident.IsExplored || !_commands.Center.HasCalls ? DescribePatient() : "○ Patient versorgen")}";
 
         int burning = Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning);
         IncidentScenario scenario = Incident.Scenario;
@@ -164,6 +167,12 @@ public partial class IncidentPanel : CanvasLayer
             Incident.IsExplored ? "✓ Lage erkundet" : "○ Lage erkunden",
             DescribeCasualty()
         };
+        if (!Incident.IsReached && !Incident.IsExplored && _commands.Center.HasCalls)
+        {
+            lines.Add("Noch niemand vor Ort");
+            return string.Join('\n', lines);
+        }
+
         if (_commands.Operations.CommandLevel != CommandLevel.None)
             lines.Add(_commands.Operations.HasCommandPost ? "✓ Führungsstelle steht am ELW" : "✓ Gruppenführer führt");
         if (burning > 0)
@@ -189,9 +198,18 @@ public partial class IncidentPanel : CanvasLayer
         return string.Join('\n', lines);
     }
 
+    private string DescribeComplaint()
+    {
+        if (Incident.IsExplored)
+            return Incident.Scenario.Complaint;
+        return "Laut Anrufer: " + (Incident.Call.ReportsSevere ? "Lebensgefahr" : "keine Lebensgefahr");
+    }
+
     private string DescribeCasualty()
     {
         Casualty person = Incident.Casualty;
+        if (!Incident.IsExplored && person?.IsResolved != true && _commands.Center.HasCalls)
+            return Incident.Call.ReportsPerson ? "○ Laut Anrufer ist jemand in Gefahr" : "– Laut Anrufer ist niemand in Gefahr";
         if (person == null)
             return Incident.IsExplored ? "✓ Niemand in Gefahr" : "– Keine Person gemeldet";
 
@@ -230,7 +248,9 @@ public partial class IncidentPanel : CanvasLayer
     {
         WaterSupply water = _commands.Operations.Water;
         foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
-            .Where(v => _commands.Center.HasCalls ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations : !_commands.Traffic.IsAtStation(v.Id)))
+            .Where(v => _commands.Center.HasCalls
+                ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations
+                : !_commands.Traffic.IsAtStation(v.Id) && _commands.Traffic.PoseOf(v.Id).Position.DistanceTo(Incident.Entrance) < MetersAroundSite))
         {
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";

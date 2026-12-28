@@ -45,6 +45,8 @@ namespace FireCommand.Application.Incidents
         PatientLoaded,
         PatientDied,
         VehicleTooClose,
+        /// <summary>Vor Ort sieht es anders aus, als der Anrufer es gemeldet hat.</summary>
+        CallCorrected,
         /// <summary>Schaulustige behindern die Arbeit.</summary>
         OnlookersInWay,
         SceneCordoned,
@@ -264,6 +266,23 @@ namespace FireCommand.Application.Incidents
         {
             if (IsActive(unitIds))
                 StartPerSquad(CrewTaskKind.Explore, unitIds, Incident.Entrance);
+        }
+
+        /// <summary>Das erste Fahrzeug ist da und erkennt auf Sicht, was passiert ist.</summary>
+        internal void Reach()
+        {
+            bool wasUnknown = !Incident.IsKindKnown;
+            Incident.Reach();
+            if (wasUnknown && Incident.Phase == IncidentPhase.Active)
+                Notify(IncidentNotice.CallCorrected);
+        }
+
+        private void Explore()
+        {
+            EmergencyCall known = Incident.Known;
+            Incident.Explore();
+            if (known.ReportsPerson != Incident.Known.ReportsPerson || known.ReportsSevere != Incident.Known.ReportsSevere)
+                Notify(IncidentNotice.CallCorrected);
         }
 
         /// <summary>
@@ -1028,6 +1047,8 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
+            if (!Incident.IsExplored)
+                Explore();
             patient.Treat(seconds * Incident.WorkPace, task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor));
             if (!patient.IsReadyForTransport)
                 return;
@@ -1083,7 +1104,7 @@ namespace FireCommand.Application.Incidents
         private void CompleteExploration(CrewTask task)
         {
             bool isNew = !Incident.IsExplored;
-            Incident.Explore();
+            Explore();
             Finish(task);
             if (isNew && Incident.Casualty == null)
                 Notify(IncidentNotice.NobodyInDanger);

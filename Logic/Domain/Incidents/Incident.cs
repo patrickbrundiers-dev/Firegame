@@ -97,8 +97,9 @@ namespace FireCommand.Domain.Incidents
         /// <param name="withRescueService">Gerettete müssen vom Rettungsdienst versorgt und abgeholt werden.</param>
         public Incident(
             IncidentScenario scenario, MapLocation site, SeededRandom random,
-            double secondsBeforeAlarm = DefaultSecondsBeforeAlarm, bool withRescueService = false)
+            double secondsBeforeAlarm = DefaultSecondsBeforeAlarm, bool withRescueService = false, EmergencyCall call = null)
         {
+            Call = call ?? EmergencyCall.Accurate(scenario);
             _secondsBeforeAlarm = secondsBeforeAlarm;
             _withRescueService = withRescueService;
             if (scenario.SiteId != site.Id)
@@ -114,6 +115,19 @@ namespace FireCommand.Domain.Incidents
         }
 
         public IncidentScenario Scenario { get; }
+
+        /// <summary>Meldung des Anrufers. Sie gilt, bis Kräfte vor Ort sind.</summary>
+        public EmergencyCall Call { get; }
+
+        /// <summary>Was die Leitstelle über den Einsatz weiß: zuerst die Meldung, dann die Lage vor Ort.</summary>
+        public EmergencyCall Known => IsExplored ? EmergencyCall.Accurate(Scenario) : Call;
+
+        /// <summary>Weiß die Leitstelle, was passiert ist? Auf Sicht erkennt das schon das erste Fahrzeug.</summary>
+        public bool IsKindKnown => IsReached || IsExplored || Call.IsKeywordClear;
+
+        /// <summary>Das erste Fahrzeug steht am Einsatzort.</summary>
+        public bool IsReached { get; private set; }
+
         public MapLocation Site { get; }
         public MapArea Area => Site.Area;
         public BuildingFire Fire { get; }
@@ -184,8 +198,12 @@ namespace FireCommand.Domain.Incidents
                 Patient = new Patient(Scenario.IsSevere);
         }
 
+        /// <summary>Das erste Fahrzeug trifft ein.</summary>
+        public void Reach() => IsReached = true;
+
         public void Explore()
         {
+            IsReached = true;
             IsExplored = true;
             Casualty?.Locate();
         }
