@@ -5,6 +5,7 @@
 - Der Akku eines Elektroautos muss gekühlt werden, sonst brennt es nach dem Löschen wieder.
 - Hinter dem letzten Fahrzeug an einer Einsatzstelle auf der Straße stehen Leitkegel.
 - Behoben: Autos krochen mit 11 km/h vor einer Kolonne ohne Sondersignal her, und ein Auto in der Kreuzung konnte ein ausfahrendes Fahrzeug fast eine Minute lang aufhalten.
+- Behoben: Lag ein Einsatz neben der Wache, blieb ein Fahrzeug in der Halle stehen und niemand kam an sein Gerät.
 - Behoben: Wer neben einem Wartehäuschen ausstieg, landete auf dessen Dach und kam nicht mehr weg.
 
 ## Ampeln vor den Feuerwachen (zur Abnahme)

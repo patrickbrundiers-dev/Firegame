@@ -48,6 +48,9 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Stellplätze anderer Wachen bleiben frei.</summary>
         private const double StationSize = 30;
+
+        /// <summary>Nur wer so nah an einen Stellplatz soll, darf dort halten.</summary>
+        private const double BayReach = 8;
         private const double SecondsUntilStraight = 1;
         private const double LargestSlip = 25;
 
@@ -734,8 +737,9 @@ namespace FireCommand.Application.Vehicles
             {
                 MapPoint point = _roads.PointAt(spot);
                 double distance = point.DistanceTo(target);
-                bool foreignBay = spot.Segment.IsDriveway && point.DistanceTo(driver.Home) > StationSize;
-                if (distance >= bestDistance || foreignBay || !isSuitable(point) || IsTaken(driver, spot, point, parkingGap))
+                // Zu einem Einsatz neben der Wache hält es auf der Straße, nicht auf dem eigenen Stellplatz hinter dem Tor.
+                bool wrongBay = spot.Segment.IsDriveway && (distance > BayReach || point.DistanceTo(driver.Home) > StationSize);
+                if (distance >= bestDistance || wrongBay || !isSuitable(point) || IsTaken(driver, spot, point, parkingGap))
                     continue;
 
                 best = spot;

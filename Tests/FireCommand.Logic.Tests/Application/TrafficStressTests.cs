@@ -22,6 +22,30 @@ namespace FireCommand.Application.Tests
 
         private readonly CityLayout _layout = City.Create();
 
+        /// <summary>Früher blieb der Rüstwagen in der Halle, wenn der Einsatz gleich nebenan war, und niemand kam an sein Gerät.</summary>
+        [Test]
+        public void Vehicles_LeaveTheHall_ForAnIncidentNextDoor()
+        {
+            foreach (StationProfile station in StationCatalog.WithPartners)
+            {
+                foreach (Vehicle vehicle in station.AllVehicles)
+                {
+                    var traffic = new RoadTraffic(_layout.Roads);
+                    (StationSite site, string bay) = station.PlaceOf(vehicle, _layout);
+                    traffic.Add(vehicle, bay, site.BayHeading, site.HasHall);
+                    MapPoint home = _layout.Roads.PositionOf(bay);
+                    MapPoint street = _layout.Roads.PointAt(_layout.Roads.NearestTo(home, skipDriveways: true));
+                    if (!site.HasHall || street.DistanceTo(home) < 10)
+                        continue;
+
+                    Assert.That(traffic.TryMove(vehicle.Id, street), Is.True, vehicle.Id);
+                    Assert.That(traffic.IsMoving(vehicle.Id), Is.True, vehicle.Id);
+                    Assert.That(traffic.RemainingPath(vehicle.Id).Last().DistanceTo(home), Is.GreaterThan(5), vehicle.Id); // Am Rand der Straße, nicht in der Halle
+                    Assert.That(traffic.TryMove(vehicle.Id, home), Is.True, vehicle.Id + " nach Hause");
+                }
+            }
+        }
+
         [Test]
         public void ManyVehicles_OnFewStreets_NeverOverlap_NorGetStuck([Range(1, 16)] int seed)
         {
