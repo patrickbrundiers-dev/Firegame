@@ -33,10 +33,10 @@ public partial class TacticsTest : SceneTest
         await Scene.Walkable.WaitUntilReady();
 
         Select(Attack);
-        Check(ButtonNamed("Person über Steckleiter retten") == null, "Vor der Erkundung gibt es keinen Knopf für die Leiter");
+        Check(ButtonNamed("Person über Steckleiter retten") is { Disabled: true } early && early.TooltipText.Contains("Erst die Lage erkunden"), "Vor der Erkundung ist die Leiter grau und nennt den Grund");
         Press("Lage erkunden");
         Check(await Until(() => Incident.IsExplored), "Die Lage ist erkundet");
-        await Frames(2);
+        await Frames(20);
         Check(((Control)Scene.FindChild("Lagebeurteilung", true, false)).Visible, "Die Lagebeurteilung ist zu sehen");
         await RescueByLadder();
         await RetreatAndShield();
@@ -60,7 +60,8 @@ public partial class TacticsTest : SceneTest
         Check(await Until(() => Incident.Casualty.State == CasualtyState.Rescued), "Die Person ist gerettet");
         await Frames(5);
         Check(Scene.Units.Values.All(unit => unit.FigureTransform.Origin.Y < 0.5f), "Alle stehen wieder am Boden");
-        Check(ButtonNamed("Person über Steckleiter retten") == null, "Der Knopf für die Leiter verschwindet");
+        await Frames(15);
+        Check(ButtonNamed("Person über Steckleiter retten") is { Disabled: true }, "Danach ist die Leiter wieder grau");
     }
 
     private async Task RetreatAndShield()
@@ -70,16 +71,16 @@ public partial class TacticsTest : SceneTest
         await Frames(30);
         Press("Rückzug: alle aus dem Gebäude");
         Check(await Until(() => Operations.Tasks.All(task => !task.IsInside)), "Nach dem Rückzug ist niemand mehr im Gebäude");
-        await Frames(5);
+        await Frames(20);
         Check(Attack.Concat(Water).All(id => Scene.Units[id].Visible), "Alle vier stehen vor dem Haus");
-        Check(Operations.IsDefensive && ButtonNamed("Innenangriff (Atemschutz)") == null, "Während des Rückzugs gibt es keinen Innenangriff");
+        Check(Operations.IsDefensive && ButtonNamed("Innenangriff (Atemschutz)") is { Disabled: true }, "Während des Rückzugs gibt es keinen Innenangriff");
         Check(await Until(() => Operations.CanShield), "Das Feuer droht überzuspringen");
-        await Frames(2);
+        await Frames(20);
         Press("Riegelstellung (Nachbarn kühlen)");
         Check(await Until(() => Incident.Fire.Cells.Any(cell => cell.Moisture > 0.3)), "Die Riegelstellung kühlt eine Wohnung neben dem Brand");
         Press("Innenangriff wieder freigeben");
-        await Frames(2);
-        Check(!Operations.IsDefensive && ButtonNamed("Innenangriff (Atemschutz)") != null, "Der Innenangriff ist wieder frei");
+        await Frames(20);
+        Check(!Operations.IsDefensive && ButtonNamed("Innenangriff (Atemschutz)") is { Disabled: false }, "Der Innenangriff ist wieder frei");
     }
 
     private void Select(params string[] ids) => Scene.Commands.Selection.Set(ids);

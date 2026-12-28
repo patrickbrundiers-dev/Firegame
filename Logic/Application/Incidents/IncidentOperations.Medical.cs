@@ -21,14 +21,14 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt einen Trupp alle Verletzten der Reihe nach sichten.</summary>
         public void Triage(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, !NeedsTriage, RefusalReason.NoPatient))
+            if (Allows(SiteCommand.Triage, unitIds))
                 StartPerSquad(CrewTaskKind.Triage, unitIds, Incident.PlaceOf(Incident.Unassessed));
         }
 
         /// <summary>Lässt Rettungskräfte versorgen, jeden Trupp die dringendste Person, um die sich noch niemand kümmert.</summary>
         public void Treat(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !IsPatientHere, RefusalReason.NoPatient))
+            if (!Allows(SiteCommand.Treat, unitIds))
                 return;
 
             foreach (List<string> squad in SquadsOf(unitIds))
@@ -41,8 +41,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Bringt die dringendste transportfähige Person in den nächsten freien Rettungswagen.</summary>
         public void LoadPatient(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !IsPatientHere, RefusalReason.NoPatient)
-                || RefuseAll(unitIds, !Incident.Waiting.Any(patient => patient.IsReadyForTransport), RefusalReason.PatientNotReady))
+            if (!Allows(SiteCommand.LoadPatient, unitIds))
                 return;
 
             foreach (List<string> squad in SquadsOf(unitIds))

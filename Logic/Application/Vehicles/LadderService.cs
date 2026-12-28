@@ -72,20 +72,26 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Richtet die Leiter auf das nächste Gebäude aus oder fährt sie wieder ein.</summary>
         public void Toggle(string vehicleId)
         {
-            Vehicle vehicle = _traffic.VehicleOf(vehicleId);
-            if (!vehicle.Type.HasLadder)
-                _feedback.Refuse(vehicleId, RefusalReason.NoLadder);
-            else if (_traffic.IsMoving(vehicleId))
-                _feedback.Refuse(vehicleId, RefusalReason.VehicleMoving);
-            else if (StateOf(vehicleId) == LadderState.Raised || StateOf(vehicleId) == LadderState.Raising)
+            if (ObstacleToToggle(vehicleId) is { } reason)
+                _feedback.Refuse(vehicleId, reason);
+            else if (IsUp(vehicleId))
                 _ladders[vehicleId].State = LadderState.Lowering;
-            else if (_crew.CrewOf(vehicleId).Count == 0)
-                _feedback.Refuse(vehicleId, RefusalReason.NoCrew);
-            else if (!(NearestFacade(_traffic.PoseOf(vehicleId).Position, vehicle.Type.LadderReach) is MapPoint facade))
-                _feedback.Refuse(vehicleId, RefusalReason.NoBuildingInReach);
             else
-                _ladders[vehicleId] = new Ladder(facade, ProgressOf(vehicleId));
+                _ladders[vehicleId] = new Ladder(FacadeNear(vehicleId).Value, ProgressOf(vehicleId));
         }
+
+        /// <summary>Warum sich die Leiter gerade weder auf- noch abbauen lässt, oder null.</summary>
+        public RefusalReason? ObstacleToToggle(string vehicleId) =>
+            !_traffic.VehicleOf(vehicleId).Type.HasLadder ? RefusalReason.NoLadder
+            : _traffic.IsMoving(vehicleId) ? RefusalReason.VehicleMoving
+            : IsUp(vehicleId) ? (RefusalReason?)null
+            : _crew.CrewOf(vehicleId).Count == 0 ? RefusalReason.NoCrew
+            : FacadeNear(vehicleId) == null ? RefusalReason.NoBuildingInReach : (RefusalReason?)null;
+
+        private bool IsUp(string vehicleId) => StateOf(vehicleId) is LadderState.Raised or LadderState.Raising;
+
+        private MapPoint? FacadeNear(string vehicleId) =>
+            NearestFacade(_traffic.PoseOf(vehicleId).Position, _traffic.VehicleOf(vehicleId).Type.LadderReach);
 
         public void Tick(double seconds)
         {

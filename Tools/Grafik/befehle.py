@@ -83,6 +83,14 @@ ICONS = {
     "auswahl-kraefte": setze(person(), 6, 5, 1.5),
     "auswahl-fahrzeuge": setze(fahrzeug(), 3, 12, 1.5),
 
+    # Mauszeiger: was der Rechtsklick auslöst
+    "maus-gehen": setze(person(), 0, 10, 1.25) + pfeil("M30 26h14", "M37 18l8 8-8 8"),
+    "maus-fahren": setze(fahrzeug(), 3, 4, 1.4) + pfeil("M7 38h32", "M32 31l8 7-8 7"),
+    "maus-einsteigen": flaeche("M27 6h20v34H27z") + flaeche("M31 11h12v10H31z", DUNKEL) + setze(person(GELB), -2, 3, 0.95) + pfeil("M4 37h17", "M15 30l7 7-7 7"),
+    "maus-hydrant": flaeche("M14 16a10 10 0 0 1 20 0v24H14z M8 22h32v9H8z M10 40h28v6H10z", ROT) + flaeche("M21 2h6v6h-6z", ROT) + kreis(24, 26.500, 4.5),
+    "maus-menue": linie("M18 11h25M18 24h25M18 37h25", WEISS, 5) + kreis(7, 11, 4, FEUER) + kreis(7, 24, 4, GELB) + kreis(7, 37, 4, BLAU),
+    "maus-nicht-moeglich": ring(24, 24, 18, ROT, 6) + linie("M12 12l24 24", ROT, 6),
+
     # Brand
     "loeschangriff": setze(FLAMME, 22, 1, 1.05) + setze(rohr(), 5, 31)
         + linie("M18 32L27 25M19 36l11-4M20 40h13", BLAU),

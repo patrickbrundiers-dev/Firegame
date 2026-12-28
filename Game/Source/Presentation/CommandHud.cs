@@ -545,7 +545,7 @@ public partial class CommandHud : CanvasLayer
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
 
-    private static string Describe(RefusalReason reason) => reason switch
+    public static string Describe(RefusalReason reason) => reason switch
     {
         RefusalReason.OffDuty => "Hat laut Dienstplan gerade keinen Dienst, erst die Alarmstufe erhöhen",
         RefusalReason.Contaminated => "Erst die Dekontamination abwarten, dann aufsitzen",
@@ -564,6 +564,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.HosesConnected => "Schläuche liegen noch, erst „Alle abbauen und aufsitzen“",
         RefusalReason.AllOutletsUsed => "Am Verteiler sind alle drei Rohre vergeben",
         RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
+        RefusalReason.AlreadyExplored => "Die Lage ist schon erkundet",
         RefusalReason.NotExplored => "Erst die Lage erkunden",
         RefusalReason.NobodyInTrouble => "Kein Trupp ist in Not",
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",

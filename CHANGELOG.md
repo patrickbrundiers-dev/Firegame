@@ -25,6 +25,10 @@
 - Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
 - Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.
 - Das Menü beim Rechtsklick auf den Einsatzort behält seine Texte.
+- Farben je Bereich hinter den Icons: Rot für Brandbekämpfung, Beige für Retten und Helfen, Blaugrau für alles andere.
+- Befehle, die gerade nicht gehen, bleiben an ihrem Platz und werden grau. Der Grund steht beim Verweilen der Maus unter dem Namen.
+- Ein kleines Icon am Mauszeiger zeigt, was der Rechtsklick auslöst: gehen, fahren, einsteigen, Hydrant oder den ersten möglichen Auftrag. Geht dort nichts, steht ein Verbotszeichen da.
+- „Abbrechen“ erscheint nur, solange ein Auftrag läuft.
 
 ## Schäden und Schaulustige 1.11.0-rc1 (zur Abnahme)
 - Verkehrsunfälle zeigen den Schaden: eingedrückte Karosserien mit Falten, gesplitterte Scheiben, schiefe Räder, Glas und Teile auf der Fahrbahn, Kühlwasser und Bremsspuren. Der Reisebus ist an Front und Seite beschädigt.

@@ -96,12 +96,12 @@ public abstract partial class SceneTest : Node
         .FirstOrDefault(button => button.IsVisibleInTree() && NameOf(button) == text && !button.IsQueuedForDeletion());
 
     /// <summary>Knöpfe mit Icon tragen ihren Namen nur im Hinweis.</summary>
-    protected static string NameOf(Button button) => button.Text.Length > 0 ? button.Text : button.TooltipText;
+    protected static string NameOf(Button button) => button.Text.Length > 0 ? button.Text : button.TooltipText.Split('\n')[0];
 
     protected void Press(string text)
     {
         Button button = ButtonNamed(text);
-        Check(button != null, $"Knopf „{text}“ ist da");
+        Check(button is { Disabled: false }, $"Knopf „{text}“ ist da und geht");
         button?.EmitSignal(BaseButton.SignalName.Pressed);
     }
 
