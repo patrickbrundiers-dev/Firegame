@@ -46,6 +46,42 @@ public sealed partial class BuildingBuilder
         AddSetBackFloor(wall, 2.2f);
     }
 
+    /// <summary>Einfamilienhaus der letzten Jahre: Putz und Holz, Flachdach mit Solarzellen, große Fenster zum Garten, Carport.</summary>
+    private void BuildCube()
+    {
+        Material wall = _variant % 3 == 2 ? CityMaterials.OfficeWall : CityMaterials.HouseWall(1);
+        Material accent = _variant % 2 == 0 ? CityMaterials.Timbering : CityMaterials.Anthracite;
+        Facade front = _facesNorth ? North : South;
+        Facade garden = _facesNorth ? South : North;
+        AddWalls(wall);
+        AddPlinth(0.25f);
+        AddFlatRoof(CityMaterials.Anthracite);
+        Box(front, accent, -_width * 0.24f, _walls / 2, 0.04f, _width * 0.46f, _walls, 0.08f);
+        AddDoor(front, 0.6f, 1.2f, 2.25f, CityMaterials.Anthracite, canopy: true, 0.02f);
+        AddWindow(front, -_width * 0.26f, 1.7f, new Vector2(1.6f, 1.2f), CityMaterials.Anthracite, 0.08f, false);
+        AddWindow(front, _width * 0.3f, 1.65f, new Vector2(1.9f, 1.3f), CityMaterials.Anthracite, 0, false);
+        AddWindow(front, -_width * 0.26f, 4.7f, new Vector2(3.2f, 1.4f), CityMaterials.Anthracite, 0.08f, false);
+        AddWindow(front, _width * 0.27f, 4.6f, new Vector2(1.5f, 1.9f), CityMaterials.Anthracite, 0, false);
+        AddWindow(garden, -_width * 0.2f, 1.35f, new Vector2(5.2f, 2.3f), CityMaterials.Anthracite, 0, false);
+        AddWindow(garden, _width * 0.3f, 1.5f, new Vector2(1.8f, 1.8f), CityMaterials.Anthracite, 0, false);
+        foreach (float x in new[] { -_width * 0.3f, 0, _width * 0.3f })
+            AddWindow(garden, x, 4.55f, new Vector2(1.9f, 2.1f), CityMaterials.Anthracite, 0, false);
+        foreach (Facade side in new[] { East, West })
+        {
+            AddWindow(side, 1.8f, 1.8f, new Vector2(1.1f, 1.3f), CityMaterials.Anthracite, 0, false);
+            AddWindow(side, -1.6f, 4.8f, new Vector2(1.4f, 1.3f), CityMaterials.Anthracite, 0, false);
+        }
+
+        _surfaces = _roof;
+        for (int i = 0; i < 4; i++)
+        {
+            var place = new Vector3((i - 1.5f) * 2.3f, _walls + 0.5f, _depth * 0.1f);
+            _surfaces.Box(CityMaterials.Solar, place, Vector3.Right, new Vector3(0, 0.3f, -1).Normalized(), new Vector3(2.0f, 3.2f, 0.06f));
+        }
+
+        _surfaces = _shell;
+    }
+
     /// <summary>Balkon mit Glasbrüstung und schmalen Stützen.</summary>
     private void AddBalcony(Facade side, float x, float y, float width, float depth)
     {

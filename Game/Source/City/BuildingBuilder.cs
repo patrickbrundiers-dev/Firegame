@@ -139,6 +139,12 @@ public sealed partial class BuildingBuilder
 
     private void BuildHouse()
     {
+        if (FacadePlan.IsCube(_building))
+        {
+            BuildCube();
+            return;
+        }
+
         bool isBungalow = FacadePlan.IsBungalow(_building);
         bool isVilla = FacadePlan.IsVilla(_building);
         Material wall = isBungalow || _variant % 4 == 1 ? CityMaterials.Brick : CityMaterials.HouseWall(_variant);

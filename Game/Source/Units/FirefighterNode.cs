@@ -20,10 +20,10 @@ public partial class FirefighterNode : PersonWalker
     private const float HalfBody = 0.45f;
 
     private FigureModel _figure;
-    private FigureModel _offDuty;
-    private bool _wearsGear = true;
     private FigureModel _otherClothes;
     private bool _wearsCivilianClothes;
+    private FigureModel _offDuty;
+    private bool _wearsGear = true;
     private float _heading;
     private float _speed;
     private Vector3? _focus;
@@ -115,6 +115,9 @@ public partial class FirefighterNode : PersonWalker
 
     public FigureActivity Activity { get; private set; }
 
+    /// <summary>Lage der Figur auf einer Leiter. Für die Spiellogik steht die Einsatzkraft solange an deren Fuß. null am Boden.</summary>
+    public Transform3D? OnLadder { get; set; }
+
     /// <summary>Zeigt die Person in ihrer Wache.</summary>
     /// <param name="heading">Blickrichtung im Bogenmaß, 0 blickt nach Süden.</param>
     /// <param name="isVisible">false, solange das Gebäude geschlossen ist.</param>
@@ -173,9 +176,6 @@ public partial class FirefighterNode : PersonWalker
         from.Visible = false;
         to.Visible = true;
     }
-
-    /// <summary>Lage der Figur auf einer Leiter. Für die Spiellogik steht die Einsatzkraft solange an deren Fuß. null am Boden.</summary>
-    public Transform3D? OnLadder { get; set; }
 
     /// <summary>Lage der Figur in der Welt, beim Ein- und Aussteigen abweichend von der Position der Einsatzkraft.</summary>
     public Transform3D FigureTransform => _figure.GlobalTransform;

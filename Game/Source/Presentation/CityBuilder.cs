@@ -52,10 +52,13 @@ public static class CityBuilder
 
             MapArea driveway = plan.Driveways[i];
             Building house = layout.Buildings.Where(b => b.Kind == BuildingKind.House).ElementAt(i);
-            var place = new MapPoint(driveway.Center.X, house.Center.Z);
-            StaticBody3D body = AddCollider(root, "Auto", place.ToWorld(CarModel.Height / 2), new Vector3(CarModel.Width, CarModel.Height, CarModel.Length));
+            MapPoint place = house.IsTurned ? new MapPoint(house.Center.X, driveway.Center.Z) : new MapPoint(driveway.Center.X, house.Center.Z);
+            StaticBody3D body = AddCollider(root, "Auto", place.ToWorld(CarModel.Height / 2), house.IsTurned
+                ? new Vector3(CarModel.Length, CarModel.Height, CarModel.Width)
+                : new Vector3(CarModel.Width, CarModel.Height, CarModel.Length));
             CarModel car = CarModel.Create(CarModel.Paint(CarColors[i % CarColors.Length]), i);
             car.Position = Vector3.Down * CarModel.Height / 2;
+            car.RotationDegrees = Vector3.Up * (house.IsTurned ? 90 : 0);
             body.AddChild(car);
         }
     }

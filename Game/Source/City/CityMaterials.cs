@@ -127,6 +127,11 @@ public static class CityMaterials
     public static Material Door => Plain("tuer", new Color(0.36f, 0.20f, 0.12f), 0.55f);
     public static Material Dark => Plain("dunkel", new Color(0.09f, 0.09f, 0.10f), 0.8f);
 
+    public static Material ShelterGlass => Cached("wartehaus", () => new StandardMaterial3D
+    {
+        AlbedoColor = new Color(0.62f, 0.74f, 0.76f, 0.35f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.1f
+    });
+
     public static Material Lamp => Cached("lampe", () => new StandardMaterial3D
     {
         AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color(1f, 0.95f, 0.85f), EmissionEnergyMultiplier = 1.5f

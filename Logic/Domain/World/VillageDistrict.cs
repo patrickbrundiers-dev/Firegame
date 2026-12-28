@@ -103,7 +103,7 @@ namespace FireCommand.Domain.World
                 {
                     new RoadLink("road.country-east", "road.edge-west-n"),
                     new RoadLink("road.country-south", "road.edge-west-s"),
-                    new RoadLink("road.country-north", "road.station-edge-west")
+                    new RoadLink("road.country-north", "road.park-north")
                 },
                 IncidentSites = new[]
                 {
@@ -162,8 +162,6 @@ namespace FireCommand.Domain.World
             new GroundArea("ground.field-08", GroundKind.Field, new MapPoint(-582, -78), 112, 58),
             new GroundArea("ground.field-09", GroundKind.Field, new MapPoint(-376, 208), 124, 96),
             new GroundArea("ground.field-10", GroundKind.Field, new MapPoint(-376, 310), 124, 92),
-            new GroundArea("ground.field-11", GroundKind.Field, new MapPoint(-237, 205), 102, 88),
-            new GroundArea("ground.field-12", GroundKind.Field, new MapPoint(-237, 288), 102, 64),
             new GroundArea("ground.forest-01", GroundKind.Forest, new MapPoint(-543, 257), 190, 196)
         };
 
@@ -200,10 +198,10 @@ namespace FireCommand.Domain.World
             }
 
             // Kreisstraße um das Dorf herum über den Fluss in die Nordstadt
-            roads.AddNode("road.country-south", new MapPoint(BypassRoad, SouthRoad));
-            roads.AddNode("road.country-north", new MapPoint(BypassRoad, NorthCountryRoad));
-            roads.Connect("road.country-south", "road.country-crossing");
-            roads.Connect("road.country-crossing", "road.country-north");
+            roads.AddNode("road.country-south", new MapPoint(BypassRoad + 24, SouthRoad));
+            roads.AddNode("road.country-north", new MapPoint(BypassRoad + 40, NorthCountryRoad));
+            AddBend(roads, "road.country-crossing", "road.country-south", new MapPoint(BypassRoad + 18, SouthRoad + 18), 18, 270, 180);
+            AddBend(roads, "road.country-crossing", "road.country-north", new MapPoint(BypassRoad + 32, NorthCountryRoad - 32), 32, 90, 180);
 
             // Südgasse um den Dorfplatz und Nordgasse
             roads.AddNode("road.village-lane-south-east", new MapPoint(GreenEast, SouthLane));
@@ -217,8 +215,29 @@ namespace FireCommand.Domain.World
             roads.Connect("road.village-lane-north-east", "road.village-lane-north-west");
             roads.Connect("road.village-lane-north-west", "road.village-north-west");
 
-            roads.SetKind(RoadKind.Country, "road.edge-west-s", "road.country-south", "road.country-crossing", "road.country-north", "road.station-edge-west");
+            roads.SetKind(RoadKind.Country, "road.edge-west-s", "road.country-south");
+            roads.SetKind(RoadKind.Country, "road.country-north", "road.park-north", "road.station-edge-west");
             roads.SetKind(RoadKind.Country, "road.country-crossing", "road.country-east", "road.edge-west-n");
+        }
+
+        /// <summary>Landstraße von der Kreuzung zu einer weiten Kurve und weiter zum Zielknoten.</summary>
+        /// <param name="fromAngle">Winkel des Bogenendes beim Ziel, gemessen gegen den Uhrzeigersinn ab Osten.</param>
+        private static void AddBend(RoadGraph roads, string crossing, string target, MapPoint center, double radius, double fromAngle, double toAngle)
+        {
+            const int parts = 5;
+            string last = crossing;
+            for (int i = parts; i >= 0; i--)
+            {
+                double angle = (toAngle + (fromAngle - toAngle) * (parts - i) / parts) * Math.PI / 180;
+                string id = $"{target}-bend-{i}";
+                roads.AddNode(id, new MapPoint(center.X + Math.Cos(angle) * radius, center.Z + Math.Sin(angle) * radius));
+                roads.Connect(last, id);
+                roads.SetKind(RoadKind.Country, last, id);
+                last = id;
+            }
+
+            roads.Connect(last, target);
+            roads.SetKind(RoadKind.Country, last, target);
         }
     }
 }

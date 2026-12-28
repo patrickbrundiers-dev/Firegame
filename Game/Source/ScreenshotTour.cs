@@ -521,44 +521,6 @@ public partial class ScreenshotTour : Node
         await Save("oststadt");
     }
 
-    /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>
-    private async Task ShowStationLife(Deployment ready)
-    {
-        IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");
-        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(26, fire) }));
-        TacticalCommands commands = _district.Commands;
-        ControlCenter center = commands.Center;
-        foreach ((string buildingId, string picture, double distance) in new[]
-        {
-            (_district.Layout.Stations[0].HallId ?? _district.Layout.Stations[0].BuildingId, "wache-innen", 40),
-            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.ClinicId).HallId, "rettungswache-innen", 33),
-            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.PoliceId).BuildingId, "polizeiwache-innen", 28.0)
-        })
-        {
-            _district.StrategyCamera.LookAt(_district.Layout.Buildings.Single(building => building.Id == buildingId).Center);
-            Zoom(distance);
-            await Play(3);
-            await Save(picture);
-        }
-
-        MapPoint station = _district.Layout.Buildings.Single(building => building.Id == "building.station-01").Center;
-        _district.StrategyCamera.LookAt(new MapPoint(station.X - 4, station.Z + 5));
-        Zoom(20);
-        await Play(6);
-        await Save("wache-aufenthalt");
-        _district.StrategyCamera.LookAt(new MapPoint(station.X + 5, station.Z));
-        await PlayUntil(() => center.Reported.Any());
-        Press("Annehmen");
-        await Play(0.3);
-        Press("Alarmieren");
-        await PlayUntil(() => ready.Crew.Count(unit => center.Life.IsInside(unit.Id) && center.Life.ActivityOf(unit.Id) == StationActivity.Dressing) >= 4);
-        await Play(5);
-        await Save("wache-umziehen");
-        await PlayUntil(() => ready.Crew.Any(unit => commands.Crew.VehicleOf(unit.Id) != null));
-        await Play(1);
-        await Save("wache-aufsitzen");
-    }
-
     /// <summary>Freiwillige Feuerwehr: vom Alarm über die eigenen Autos bis zur Aufstellung am Brandort.</summary>
     private async Task ShowVillage(Deployment ready)
     {
@@ -611,6 +573,44 @@ public partial class ScreenshotTour : Node
         Zoom(62);
         await Play(1);
         await Save(name);
+    }
+
+    /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>
+    private async Task ShowStationLife(Deployment ready)
+    {
+        IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(26, fire) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        foreach ((string buildingId, string picture, double distance) in new[]
+        {
+            (_district.Layout.Stations[0].HallId ?? _district.Layout.Stations[0].BuildingId, "wache-innen", 40),
+            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.ClinicId).HallId, "rettungswache-innen", 33),
+            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.PoliceId).BuildingId, "polizeiwache-innen", 28.0)
+        })
+        {
+            _district.StrategyCamera.LookAt(_district.Layout.Buildings.Single(building => building.Id == buildingId).Center);
+            Zoom(distance);
+            await Play(3);
+            await Save(picture);
+        }
+
+        MapPoint station = _district.Layout.Buildings.Single(building => building.Id == "building.station-01").Center;
+        _district.StrategyCamera.LookAt(new MapPoint(station.X - 4, station.Z + 5));
+        Zoom(20);
+        await Play(6);
+        await Save("wache-aufenthalt");
+        _district.StrategyCamera.LookAt(new MapPoint(station.X + 5, station.Z));
+        await PlayUntil(() => center.Reported.Any());
+        Press("Annehmen");
+        await Play(0.3);
+        Press("Alarmieren");
+        await PlayUntil(() => ready.Crew.Count(unit => center.Life.IsInside(unit.Id) && center.Life.ActivityOf(unit.Id) == StationActivity.Dressing) >= 4);
+        await Play(5);
+        await Save("wache-umziehen");
+        await PlayUntil(() => ready.Crew.Any(unit => commands.Crew.VehicleOf(unit.Id) != null));
+        await Play(1);
+        await Save("wache-aufsitzen");
     }
 
     /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>

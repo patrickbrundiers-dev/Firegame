@@ -106,6 +106,9 @@ public partial class DistrictScene : Node3D
         CreateUnits();
         CreateCommands();
         CreateInterface();
+        foreach (Tram tram in Tram.CreateAll(Layout, () => Units.Values.Where(unit => unit.Visible).Select(unit => unit.GlobalPosition.ToMap())
+            .Concat(Commands.Traffic.Vehicles.Select(vehicle => Commands.Traffic.PoseOf(vehicle.Id).Position))))
+            AddChild(tram);
         CreateStationInteriors();
 
         Walkable = new WalkableArea { Name = "BegehbareFlaeche" };

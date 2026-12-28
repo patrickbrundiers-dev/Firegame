@@ -41,6 +41,10 @@ namespace FireCommand.Application.Vehicles
         private const double CornerCut = 6;
         private const double ShortestCut = 0.5;
         internal const double CornerSpeed = 5;
+
+        /// <summary>Sinus des Winkels, bis zu dem eine Biegung ohne Abbiegen durchfahren wird.</summary>
+        private const double GentleBend = 0.5;
+        private const double BendSpeed = 14;
         private const double ReverseSpeed = 2.5;
         private const double BackInRadius = 6;
         private const double TurnRadius = 7;
@@ -132,6 +136,17 @@ namespace FireCommand.Application.Vehicles
             (double x1, double z1) = Direction(before);
             (double x2, double z2) = Direction(after);
             double cross = Cross(before, after);
+            if (!backIn && Math.Abs(cross) < GentleBend && x1 * x2 + z1 * z2 > 0 && !before.IsDriveway && !after.IsDriveway)
+            {
+                // Sanfte Biegung: Die Spuren sind fast parallel, das Fahrzeug folgt ihnen ohne Abbiegebogen.
+                double reach = Math.Min(3, Math.Min(before.Length, after.Length) / 3);
+                double turn = Math.Abs(cross) / GentleBend;
+                double speed = BendSpeed - (BendSpeed - CornerSpeed) * turn;
+                result.Add(new DrivingPoint(Offset(before, before.To, -reach, LaneOf(before)), speed, false));
+                result.Add(new DrivingPoint(Offset(after, after.From, laneAfter > LaneOffset ? after.Length * 0.8 : reach, laneAfter), speed, false));
+                return;
+            }
+
             // Schnittpunkt der beiden Fahrspuren.
             MapPoint a = Offset(before, before.To, 0, LaneOf(before));
             MapPoint b = Offset(after, after.From, 0, laneAfter);

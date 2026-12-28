@@ -19,7 +19,25 @@ public partial class WalkableArea : Node3D
     private const int FramesUntilMapUpdated = 3;
     private const ulong TimeoutMilliseconds = 20_000;
 
+    // Die Voreinstellung bricht nach 4096 Flächen ab. Das reicht nicht bis ans andere Ende der Stadt.
+    private const int MaxSearchedPolygons = 100_000;
+
     private readonly List<WalkableTile> _tiles = new();
+
+    /// <returns>Weg über die begehbare Fläche. Ist das Ziel unerreichbar, endet er am nächstgelegenen Punkt.</returns>
+    public static Vector3[] PathBetween(Rid map, Vector3 from, Vector3 to)
+    {
+        using var query = new NavigationPathQueryParameters3D
+        {
+            Map = map,
+            StartPosition = from,
+            TargetPosition = to,
+            PathSearchMaxPolygons = MaxSearchedPolygons
+        };
+        using var result = new NavigationPathQueryResult3D();
+        NavigationServer3D.QueryPath(query, result);
+        return result.Path;
+    }
 
     /// <summary>Berechnet die Fläche neu. <paramref name="source"/> muss bereits im Szenenbaum sein.</summary>
     public void Build(Node3D source, MapArea area)

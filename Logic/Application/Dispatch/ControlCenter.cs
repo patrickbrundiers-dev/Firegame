@@ -114,7 +114,7 @@ namespace FireCommand.Application.Dispatch
             Focused = _operations[0];
             _ladders.IsOnFire = buildingId => _operations.Any(o => o.Incident.Site.BuildingId == buildingId && o.Incident.Phase == IncidentPhase.Active);
             if (HasCalls)
-                Life = new StationLife(layout, deployment, crewOrders, traffic, crew, placement, without: new[] { VillageDistrict.StationId });
+                Life = new StationLife(layout, deployment, crewOrders, traffic, crew, placement, without: new[] { VolunteerService.Station.Id });
         }
 
         /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>

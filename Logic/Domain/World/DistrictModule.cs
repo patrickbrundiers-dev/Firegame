@@ -42,7 +42,7 @@ namespace FireCommand.Domain.World
     {
         public static CityLayout Create() => new CityLayout(new[]
         {
-            StarterDistrict.CreateModule(), EastDistrict.CreateModule(), NorthDistrict.CreateModule(), VillageDistrict.CreateModule()
+            StarterDistrict.CreateModule(), EastDistrict.CreateModule(), NorthDistrict.CreateModule(), ParkDistrict.CreateModule(), VillageDistrict.CreateModule()
         });
     }
 }

@@ -63,7 +63,8 @@ namespace FireCommand.Application.Tests
         [Test]
         public void Quarters_LieInsideTheirBuildings_AndHaveRoomForEveryone()
         {
-            foreach (StationProfile station in StationCatalog.WithPartners.Where(station => station.Id != VillageDistrict.StationId))
+            // Freiwillige wohnen nicht in ihrem Gerätehaus.
+            foreach (StationProfile station in StationCatalog.WithPartners.Where(station => station != VolunteerService.Station))
             {
                 StationQuarters quarters = StationQuarters.Of(_layout.Stations.Single(site => site.Id == station.Id), _layout);
                 Building building = _layout.Buildings.Single(b => b.Id == quarters.BuildingId);

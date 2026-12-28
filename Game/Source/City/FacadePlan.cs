@@ -74,6 +74,7 @@ public sealed class FacadePlan
         var height = (float)building.Height;
         return height - building.Kind switch
         {
+            BuildingKind.House when IsCube(building) => 0,
             BuildingKind.House or BuildingKind.ApartmentBlock or BuildingKind.RailwayStation => Mathf.Min(3f, height * 0.35f),
             BuildingKind.Townhouse => IsTerrace(building) ? 3.6f : 3.9f,
             BuildingKind.TownHall => 5f,
@@ -101,6 +102,9 @@ public sealed class FacadePlan
     public static bool IsTerrace(Building building) => building.Kind == BuildingKind.Townhouse && building.Height < 12;
 
     public static bool IsBungalow(Building building) => building.Kind == BuildingKind.House && building.Height < 6;
+
+    /// <summary>Neubau mit Flachdach.</summary>
+    public static bool IsCube(Building building) => building.Kind == BuildingKind.House && building.Height is > 6 and < 7;
 
     public static bool IsVilla(Building building) => building.Kind == BuildingKind.House && building.Height > 10;
 
