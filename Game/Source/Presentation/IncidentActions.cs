@@ -32,6 +32,7 @@ public static class IncidentActions
                     ("Feuer löschen", commands.AttackOutside)
                 },
                 { HasInterior: false } => ForOpenFire(commands),
+                _ when commands.Operations.SquadInTrouble != null => ForBuildingFire(commands).Prepend(("Trupp in Not helfen", commands.HelpSquad)).ToList(),
                 _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
                 {
                     ("Glutnester ablöschen", commands.MopUp),

@@ -20,6 +20,7 @@ namespace FireCommand.Application.Vehicles
         NoIncident,
         NotExplored,
         NobodyMissing,
+        NobodyInTrouble,
         NothingBurning,
         NoBreathingApparatus,
         SquadIncomplete,

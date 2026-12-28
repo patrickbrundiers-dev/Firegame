@@ -76,6 +76,9 @@ namespace FireCommand.Application.Incidents
             attack.Remove(squadId);
         }
 
+        /// <summary>Schließt die Reserveflasche aus der Rettungstasche an.</summary>
+        internal void GiveSpareAir(string unitId, double air) => _air[unitId] = Math.Max(_air[unitId], air);
+
         internal void Add(CrewTask task) => _tasks.Add(task);
 
         internal void Remove(CrewTask task) => _tasks.Remove(task);

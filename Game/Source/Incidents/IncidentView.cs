@@ -4,6 +4,7 @@ using FireCommand.Application;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.World;
 using FireCommand.Game.City;
 using FireCommand.Game.Presentation;
@@ -466,7 +467,7 @@ public partial class IncidentView : Node3D
 
             string names = string.Join(" + ", task.UnitIds.Select(id => _units[id].Unit.Name.Split(' ')[^1]));
             double air = task.UnitIds.Min(_operations.AirOf);
-            label.Text = $"{names}\nLuft {air * 100:0} %";
+            label.Text = $"{names}\n{BreathingAir.BarOf(air):0} bar";
             bool isSeen = _interior != null && _interior.Shows(task.UnitIds[0]);
             label.Position = isSeen ? _interior.PlaceOf(task.UnitIds[0]) + Vector3.Up * 2.9f : task.Phase == CrewTaskPhase.Working
                 ? SouthSideOf(task.Cell) + new Vector3(0, 0, 1.5f)

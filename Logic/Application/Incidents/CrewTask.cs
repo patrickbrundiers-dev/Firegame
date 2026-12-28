@@ -28,6 +28,8 @@ namespace FireCommand.Application.Incidents
         RescueByLadder,
         /// <summary>Person in das Sprungpolster springen lassen.</summary>
         RescueByCushion,
+        /// <summary>Als Sicherheitstrupp einen Trupp in Not herausholen.</summary>
+        HelpSquad,
         /// <summary>Lüfter vor den Eingang stellen.</summary>
         Ventilate,
         /// <summary>Glutnester im Gebäude suchen und ablöschen.</summary>
@@ -138,12 +140,12 @@ namespace FireCommand.Application.Incidents
             && Phase != CrewTaskPhase.Approaching && Phase != CrewTaskPhase.Equipping && Phase != CrewTaskPhase.Finished;
 
         /// <summary>Führt der Auftrag ins Gebäude? Gilt auch schon auf dem Weg dorthin.</summary>
-        public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
+        public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp or CrewTaskKind.HelpSquad;
 
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
 
-        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside or CrewTaskKind.Shield || (Kind == CrewTaskKind.RescueInside && TakesLine);
+        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside or CrewTaskKind.Shield || (Kind is CrewTaskKind.RescueInside or CrewTaskKind.HelpSquad && TakesLine);
 
         /// <summary>Im Löschangriff geht der Trupp auch zur Rettung mit Strahlrohr vor.</summary>
         internal bool TakesLine { get; set; }
@@ -199,6 +201,21 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Das Rohr draußen bleibt zu, weil im brennenden Raum ein eigener Trupp steht.</summary>
         public bool HoldsWater { get; internal set; }
+
+        /// <summary>Der Trupp hat Mayday gerufen und kommt nur noch langsam voran, bis ihm jemand hilft.</summary>
+        public bool IsTrapped { get; internal set; }
+
+        /// <summary>Der Rauch zündet durch, während der Trupp im Raum steht.</summary>
+        internal bool IsCaught { get; set; }
+
+        /// <summary>Atemluft des schwächsten Geräts beim Betreten, 0 sobald der Hinweg gemessen ist.</summary>
+        internal double AirAtEntry { get; set; }
+
+        /// <summary>Luftverbrauch je Sekunde Weg, gemessen auf dem Hinweg.</summary>
+        internal double AirPerSecondOfWay { get; set; }
+
+        /// <summary>Auf dem Weg von draußen bis hierher verbrauchte Luft. Doppelt so viel bleibt für den Rückweg.</summary>
+        public double AirUsedOnWayIn { get; internal set; }
 
         /// <summary>Bisherige Druckabfragen der Atemschutzüberwachung.</summary>
         internal int AirChecks { get; set; }

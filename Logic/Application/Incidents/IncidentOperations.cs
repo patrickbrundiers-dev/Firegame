@@ -50,6 +50,12 @@ namespace FireCommand.Application.Incidents
         AirCheckEarly,
         AirCheckLate,
         SafetySquadReady,
+        /// <summary>Ein Trupp kommt aus eigener Kraft nicht mehr heraus.</summary>
+        Mayday,
+        /// <summary>Der Sicherheitstrupp ist auf dem Weg zum Trupp in Not.</summary>
+        SafetySquadEnters,
+        /// <summary>Der Trupp in Not hat frische Luft und wird herausgebracht.</summary>
+        SquadHelped,
         /// <summary>Ein Trupp ist im Gebäude, ohne dass draußen einer zu seiner Rettung bereitsteht.</summary>
         SafetySquadMissing,
         /// <summary>Kein Wasser von außen in den Raum, in dem ein eigener Trupp arbeitet.</summary>
@@ -119,7 +125,6 @@ namespace FireCommand.Application.Incidents
         private const double SecondsPerFloor = 5;
         private const double SecondsPerColumn = 3;
         private const double MinAirToEnter = 0.5;
-        private const double RetreatAir = 0.25;
         private const double AirToMopUp = 0.35;
         private const double HeatLimit = 0.85;
 
@@ -148,8 +153,6 @@ namespace FireCommand.Application.Incidents
         private const double DistanceToFan = 3;
         private const double FanBesideEntrance = 1.4;
         private const double SecondsForLadderRescue = 15;
-        private const double EarlyAirCheck = 0.67;
-        private const double LateAirCheck = 0.34;
 
         /// <summary>So viel schneller kommt ein Trupp heraus, dem der Sicherheitstrupp entgegengeht.</summary>
         private const double PaceWithSafetySquad = 1.6;
@@ -552,24 +555,6 @@ namespace FireCommand.Application.Incidents
             }
         }
 
-        /// <summary>Atemschutzüberwachung: fragt den Druck ab und achtet auf den Sicherheitstrupp.</summary>
-        private void WatchCrewsInside()
-        {
-            foreach (CrewTask task in _tasks.Where(task => task.IsInside && HaveApparatus(task.UnitIds)))
-            {
-                double air = task.UnitIds.Min(_roster.AirOf);
-                int checks = air < LateAirCheck ? 2 : air < EarlyAirCheck ? 1 : 0;
-                if (checks > task.AirChecks)
-                    Notify(checks == 2 ? IncidentNotice.AirCheckLate : IncidentNotice.AirCheckEarly, task.SquadId);
-                task.AirChecks = Math.Max(checks, task.AirChecks);
-            }
-
-            bool isMissing = _tasks.Any(task => task.IsInside && task.UsesNozzle) && !HasSafetySquad && CompleteAttack == null;
-            if (isMissing && !_warnedOfMissingSafety)
-                Notify(IncidentNotice.SafetySquadMissing);
-            _warnedOfMissingSafety |= isMissing;
-        }
-
         internal bool HaveApparatus(IEnumerable<string> unitIds) => unitIds.All(id => _roster[id].HasBreathingApparatus);
 
         /// <summary>Darf der Trupp grundsätzlich hinein, sobald die Atemluft reicht?</summary>
@@ -725,15 +710,16 @@ namespace FireCommand.Application.Incidents
             bool isQuick = false)
         {
             // Zur Rettung nimmt der Trupp ein Rohr mit, wenn schon Wasser da ist.
-            bool takesLine = isPartOfAttack && (kind != CrewTaskKind.RescueInside || (Incident.Fire.IsBurning && IsWaterReady));
+            bool rescuing = kind is CrewTaskKind.RescueInside or CrewTaskKind.HelpSquad;
+            bool takesLine = isPartOfAttack && (!rescuing || (Incident.Fire.IsBurning && IsWaterReady));
             bool mopping = kind == CrewTaskKind.MopUp;
             bool standingBy = kind == CrewTaskKind.StandBy;
-            bool inside = kind == CrewTaskKind.AttackInside || kind == CrewTaskKind.RescueInside || standingBy || (mopping && !IsAirClear);
+            bool inside = kind == CrewTaskKind.AttackInside || kind == CrewTaskKind.RescueInside || kind == CrewTaskKind.HelpSquad || standingBy || (mopping && !IsAirClear);
             bool freeing = kind == CrewTaskKind.FreeTrapped;
             bool medical = kind == CrewTaskKind.Treat || kind == CrewTaskKind.LoadPatient;
             bool policing = kind == CrewTaskKind.CordonOff;
             bool loading = kind == CrewTaskKind.LoadPatient;
-            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing;
+            bool needsPump = kind != CrewTaskKind.Explore && (!rescuing || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing;
             string supplier = isQuick && needsPump ? PumpForQuickAttack
                 : isPartOfAttack && needsPump ? PumpForAttack
                 : needsPump ? Water.NearestPump(start)
@@ -820,13 +806,13 @@ namespace FireCommand.Application.Incidents
                     Work(task, seconds);
                     break;
                 case CrewTaskPhase.Leaving:
-                    if (Countdown(task, seconds * PaceInSmoke(task) * (task.IsInDanger && HasSafetySquad ? PaceWithSafetySquad : 1)))
+                    if (Countdown(task, seconds * PaceInSmoke(task) * PaceOfRetreat(task)))
                         StepOutside(task);
                     break;
             }
 
-            if (task.IsInside && task.Phase != CrewTaskPhase.Leaving)
-                RetreatFromDanger(task, wasWorking);
+            if (task.IsInside)
+                WatchForDanger(task, wasWorking);
         }
 
         private void Approach(CrewTask task)
@@ -884,6 +870,7 @@ namespace FireCommand.Application.Incidents
             foreach (string unitId in task.UnitIds)
                 _placement.Hide(unitId);
             task.Phase = CrewTaskPhase.Entering;
+            task.AirAtEntry = task.UnitIds.Min(_roster.AirOf);
             task.SecondsLeft = task.SecondsOnWay = SecondsToReach(cell);
             task.CameFrom = null;
             task.Cell = cell;
@@ -892,6 +879,8 @@ namespace FireCommand.Application.Incidents
         private void StartWorking(CrewTask task)
         {
             task.Phase = CrewTaskPhase.Working;
+            if (task.IsInside)
+                MeasureWayIn(task);
             if (task.UsesNozzle && task.IsInside && Incident.Fire.Floors > 1)
                 Incident.Fire.HangSmokeCurtain(task.Cell);
             if (task.IsInside)
@@ -917,6 +906,9 @@ namespace FireCommand.Application.Incidents
                     break;
                 case CrewTaskKind.RescueInside:
                     task.SecondsLeft = SecondsToPickUp;
+                    break;
+                case CrewTaskKind.HelpSquad:
+                    task.SecondsLeft = SecondsToHelpSquad;
                     break;
                 case CrewTaskKind.Ventilate:
                     task.SecondsLeft = SecondsToStartFan;
@@ -985,6 +977,9 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.AttackInside:
                 case CrewTaskKind.MopUp:
                     AttackFromInside(task, seconds);
+                    break;
+                case CrewTaskKind.HelpSquad:
+                    HelpOut(task, seconds);
                     break;
                 case CrewTaskKind.RescueInside:
                     PickUpCasualty(task, seconds);
@@ -1213,6 +1208,7 @@ namespace FireCommand.Application.Incidents
         private bool HoldAtDoor(CrewTask task, double seconds)
         {
             FireCell cell = task.Cell;
+            task.IsCaught = !task.IsAtDoor && cell.IsFlashing;
             if (!task.IsAtDoor && (cell.Temperature > SmokeTooHotToStay || cell.IsFlashing))
             {
                 task.IsAtDoor = true;
@@ -1326,24 +1322,6 @@ namespace FireCommand.Application.Incidents
             }
         }
 
-        private void RetreatFromDanger(CrewTask task, bool wasWorking)
-        {
-            bool lowAir = task.UnitIds.Any(id => _roster.AirOf(id) < RetreatAir);
-            // Mit Wasser am Rohr hält ein Trupp große Hitze aus, sonst nicht.
-            bool heat = wasWorking && task.Phase == CrewTaskPhase.Working && !task.IsSpraying && (task.Cell.Intensity > HeatLimit || task.Cell.IsFlashing);
-            bool collapse = Incident.IsUnsafe;
-            if (!lowAir && !heat && !collapse)
-                return;
-
-            Incident.EmergencyRetreats++;
-            task.IsInDanger = true;
-            StartLeaving(task);
-            // Der Einsturzalarm wird für das ganze Gebäude gemeldet.
-            if (collapse)
-                return;
-            Notify(lowAir ? IncidentNotice.RetreatLowAir : IncidentNotice.RetreatHeat, task.SquadId);
-        }
-
         private void StartLeaving(CrewTask task)
         {
             if (task.Phase == CrewTaskPhase.Leaving)
@@ -1398,6 +1376,8 @@ namespace FireCommand.Application.Incidents
 
         private FireCell NextCellInside(CrewTask task)
         {
+            if (task.Kind == CrewTaskKind.HelpSquad)
+                return SquadInTrouble?.Cell;
             if (task.Kind == CrewTaskKind.RescueInside)
                 return Incident.Casualty?.State == CasualtyState.Located ? Incident.Casualty.Cell : null;
 

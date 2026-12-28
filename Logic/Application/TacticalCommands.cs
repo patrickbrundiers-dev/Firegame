@@ -203,6 +203,9 @@ namespace FireCommand.Application
 
         public void QuickAttack() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.QuickAttack);
 
+        /// <summary>Schickt die Auswahl zu einem Trupp, der Mayday gerufen hat.</summary>
+        public void HelpSquad() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.HelpSquad);
+
         public void MopUp() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.MopUp);
 
         public void Secure() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Secure);

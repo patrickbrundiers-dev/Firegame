@@ -347,6 +347,7 @@ public partial class CommandHud : CanvasLayer
         string text = task.Kind switch
         {
             _ when task.IsFetching && task.RescueStage == WindowRescueStage.None => $"holt {IncidentTexts.NameOf(task.Tool.Value)}, {_commands.Traffic.VehicleOf(task.ToolVehicleId).Type.Name}",
+            _ when task.IsTrapped => "MAYDAY",
             CrewTaskKind.Explore => "Erkundung",
             CrewTaskKind.ConnectHydrant => "legt Leitung zum Hydranten",
             CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
@@ -370,6 +371,7 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.Ventilate => "stellt den Lüfter auf",
             CrewTaskKind.MopUp => "löscht Glutnester ab",
             CrewTaskKind.StandBy => "Sicherheitstrupp",
+            CrewTaskKind.HelpSquad => "holt den Trupp in Not heraus",
             CrewTaskKind.Secure => "Brandschutz",
             CrewTaskKind.FreeTrapped => "befreit Person",
             CrewTaskKind.Treat => "versorgt Patient",
@@ -378,7 +380,7 @@ public partial class CommandHud : CanvasLayer
             _ => "Rettung"
         };
         if (task.IsInside)
-            text += $", Luft {_commands.Center.Roster.AirOf(id) * 100:0} %";
+            text += $", {BreathingAir.BarOf(_commands.Center.Roster.AirOf(id)):0} bar";
         return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
     }
 
@@ -430,7 +432,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.MainLineLaid => "Wasser am Verteiler",
         IncidentNotice.AttackLinesLaid => "Leitung für ein Strahlrohr liegt",
         IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
-        IncidentNotice.RetreatLowAir => "! Rückzug: Atemluft knapp",
+        IncidentNotice.RetreatLowAir => "Luft reicht noch für den Rückweg, Trupp kommt heraus",
         IncidentNotice.RetreatHeat => "! Rückzug: zu heiß",
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
@@ -446,8 +448,11 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
         IncidentNotice.OnlookersInWay => "! Schaulustige behindern die Arbeit, eine Streife kann absperren",
         IncidentNotice.SceneCordoned => "Einsatzstelle ist abgesperrt",
-        IncidentNotice.AirCheckEarly => "Druckabfrage: ein Drittel der Luft ist verbraucht",
-        IncidentNotice.AirCheckLate => "! Druckabfrage: nur noch ein Drittel Luft, Rückweg antreten",
+        IncidentNotice.AirCheckEarly => "Druckabfrage: ein Drittel der Luft ist verbraucht, noch 200 bar",
+        IncidentNotice.AirCheckLate => "! Druckabfrage: nur noch ein Drittel Luft, 100 bar",
+        IncidentNotice.Mayday => "! MAYDAY, Trupp kommt nicht mehr aus eigener Kraft heraus",
+        IncidentNotice.SafetySquadEnters => "Sicherheitstrupp geht zur Rettung vor",
+        IncidentNotice.SquadHelped => "Reserveflasche angeschlossen, Trupp wird herausgebracht",
         IncidentNotice.SafetySquadReady => "Sicherheitstrupp steht bereit",
         IncidentNotice.SafetySquadMissing => "! Trupp im Gebäude ohne Sicherheitstrupp",
         IncidentNotice.OutsideWaterHeld => "Wasser halt von außen, eigener Trupp im Raum",
@@ -480,6 +485,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.AllOutletsUsed => "Am Verteiler sind alle drei Rohre vergeben",
         RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
         RefusalReason.NotExplored => "Erst die Lage erkunden",
+        RefusalReason.NobodyInTrouble => "Kein Trupp ist in Not",
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",
         RefusalReason.NothingBurning => "Hier brennt nichts",
         RefusalReason.NoBreathingApparatus => "Trupp ohne Atemschutz darf nicht hinein",

@@ -465,7 +465,15 @@ public partial class ScreenshotTour : Node
         await Load(ready, "incident.accident-01");
         TacticalCommands commands = _district.Commands;
         IncidentOperations operations = commands.Operations;
-        await DriveEveryoneToIncident();
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        string[] sent = { StarterFleet.Engine.Id, RescueService.Ambulance1.Id };
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(sent, operations);
+        await PlayUntil(() => sent.All(id => commands.Center.MissionOf(id) == VehicleMission.OnScene));
+        commands.Selection.Set(sent);
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
         string[] squad = CrewOf(ready, "squad.attack").ToArray();
         commands.Selection.Set(squad);
         commands.Explore();
@@ -755,7 +763,7 @@ public partial class ScreenshotTour : Node
             commands.Board(station.Vehicles[0].Id);
         }
 
-        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible || !FireStations.Contains(StationCatalog.OfSquad(unit.Unit.SquadId))));
         string[] engines = FireStations.Select(station => station.Vehicles[0].Id).ToArray();
         commands.Selection.Set(engines);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));
