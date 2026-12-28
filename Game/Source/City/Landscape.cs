@@ -31,6 +31,7 @@ public sealed partial class Landscape
     private readonly SurfaceBuilder _surfaces = new();
     private readonly Scatter _scatter = new();
     private readonly List<MapArea> _solids = new();
+    private readonly Node3D _signs = new() { Name = "Schilder" };
     private readonly Random _random = new(Seed);
     private const int Seed = 144;
 
@@ -40,6 +41,7 @@ public sealed partial class Landscape
         _layout = layout;
         _plan = plan;
         _surroundings = surroundings;
+        _streets = new StreetPlan(layout);
     }
 
     /// <summary>Gewässer und Bauwerke, die Personen und Fahrzeugen im Weg stehen. Gefüllt nach <see cref="Build"/>.</summary>
@@ -75,6 +77,9 @@ public sealed partial class Landscape
                 case GroundKind.Railway:
                     AddRailway(ground.Area);
                     break;
+                case GroundKind.Tramway:
+                    AddTramway(ground.Area);
+                    break;
                 case GroundKind.Allotments:
                     AddAllotments(ground.Area);
                     break;
@@ -98,10 +103,13 @@ public sealed partial class Landscape
 
         foreach ((MapArea garden, bool houseIsSouth) in _plan.Gardens)
             AddGarden(garden, houseIsSouth);
+        FurnishStreets();
 
         var root = new Node3D { Name = "Gelaende" };
         root.AddChild(_surfaces.Build("Flaechen"));
         root.AddChild(_scatter.Build("ParkendeAutos"));
+        root.AddChild(_signs);
+        root.AddChild(Signals);
         return root;
     }
 

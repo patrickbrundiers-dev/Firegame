@@ -54,6 +54,15 @@ namespace FireCommand.Domain.World
             buildings.AddRange(Row("e", 163.5, 187.5, 15.5, 16, 15, 16.5, 15));
             buildings.AddRange(Row("f", 163.5, 234.5, 15, 16.5, 15.5, 15, 16));
             buildings.AddRange(Row("g", 163.5, 265.5, 16, 15, 15.5, 16.5, 15));
+            // Seitliche Zeilen schließen die Blöcke. Lücken führen in den Innenhof.
+            buildings.AddRange(Column("k", -45.5, (193.5, 16), (213.5, 15)));
+            buildings.AddRange(Column("l", 35.5, (193.5, 15), (212.5, 16)));
+            buildings.AddRange(Column("m", -45.5, (284, 16.5)));
+            buildings.AddRange(Column("n", 35.5, (284, 17)));
+            buildings.AddRange(Column("o", 169.5, (193.5, 15.5), (213, 15.5)));
+            buildings.AddRange(Column("p", 235.5, (193.5, 16), (213.5, 15)));
+            buildings.AddRange(Column("q", 169.5, (271.5, 16), (287.5, 15)));
+            buildings.AddRange(Column("r", 235.5, (271.5, 15), (286.5, 16.5)));
             buildings.AddRange(Row("h", 59, 234.5, 20));
             buildings.AddRange(Row("i", 126, 234.5, 20));
 
@@ -67,15 +76,16 @@ namespace FireCommand.Domain.World
                 {
                     new GroundArea("ground.river", GroundKind.River, new MapPoint(-67.5, 137), 1145, 30),
                     new GroundArea("ground.railway", GroundKind.Railway, new MapPoint(-67.5, 375.5), 1145, 23),
-                    new GroundArea("ground.city-park", GroundKind.Park, new MapPoint(-120, 243), 102, 156),
-                    new GroundArea("ground.pond", GroundKind.Pond, new MapPoint(-122, 245), 54, 34),
+                    new GroundArea("ground.tramway", GroundKind.Tramway, new MapPoint(204.5, 157.4), 601, 7.6),
+                    new GroundArea("ground.city-park", GroundKind.Park, new MapPoint(-124.5, 264), 111, 114),
+                    new GroundArea("ground.pond", GroundKind.Pond, new MapPoint(-124, 262), 54, 34),
                     new GroundArea(MarketSquare, GroundKind.Plaza, new MapPoint(102.5, 209.5), 88, 59),
                     new GroundArea("ground.station-square", GroundKind.Plaza, new MapPoint(102.5, 350), 88, 25),
                     new GroundArea(Schoolyard, GroundKind.Plaza, new MapPoint(300, 200), 56, 26),
                     new GroundArea("ground.park-and-ride", GroundKind.CarPark, new MapPoint(-5, 349), 84, 27),
-                    new GroundArea("ground.courtyard-a", GroundKind.CarPark, new MapPoint(-19, 211), 70, 17),
-                    new GroundArea("ground.courtyard-c", GroundKind.CarPark, new MapPoint(-19, 296.7), 70, 17),
-                    new GroundArea("ground.courtyard-e", GroundKind.CarPark, new MapPoint(210, 211), 69, 17),
+                    new GroundArea("ground.courtyard-a", GroundKind.CarPark, new MapPoint(-5, 211), 60, 17),
+                    new GroundArea("ground.courtyard-c", GroundKind.CarPark, new MapPoint(-5, 296.7), 60, 17),
+                    new GroundArea("ground.courtyard-e", GroundKind.CarPark, new MapPoint(202.5, 211), 46, 17),
                     new GroundArea("ground.stadium-parking", GroundKind.CarPark, new MapPoint(383.5, 288), 22, 50),
                     new GroundArea("ground.sports-field", GroundKind.SportsField, new MapPoint(318, 287), 92, 46),
                     new GroundArea("ground.container-yard", GroundKind.ContainerYard, new MapPoint(455, 210), 90, 50)
@@ -114,6 +124,18 @@ namespace FireCommand.Domain.World
                 yield return new Building(
                     $"building.townhouse-{name}-{i + 1}", BuildingKind.Townhouse, new MapPoint(west + widths[i] / 2, z), widths[i], TownhouseDepth, height);
                 west += widths[i];
+            }
+        }
+
+        /// <summary>Häuser an einer Straße von Süd nach Nord, jeweils mit südlichem Rand und Länge der Straßenfront.</summary>
+        private static IEnumerable<Building> Column(string name, double x, params (double South, double Length)[] houses)
+        {
+            for (int i = 0; i < houses.Length; i++)
+            {
+                (double south, double length) = houses[i];
+                double height = 16.4 + (i * 7 + name[0] * 3) % 5 * 0.5;
+                yield return new Building(
+                    $"building.townhouse-{name}-{i + 1}", BuildingKind.Townhouse, new MapPoint(x, south + length / 2), TownhouseDepth, length, height, isTurned: true);
             }
         }
 

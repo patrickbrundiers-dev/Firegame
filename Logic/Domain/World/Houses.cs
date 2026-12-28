@@ -6,7 +6,8 @@ namespace FireCommand.Domain.World
     internal static class Houses
     {
         /// <summary>Einfamilienhaus mit zwei Geschossen und Satteldach.</summary>
-        public static Building House(string id, double x, double z) => new Building(id, BuildingKind.House, new MapPoint(x, z), 12, 10, 8);
+        public static Building House(string id, double x, double z, bool isTurned = false) =>
+            new Building(id, BuildingKind.House, new MapPoint(x, z), isTurned ? 10 : 12, isTurned ? 12 : 10, 8, isTurned: isTurned);
 
         /// <summary>Eingeschossig mit flachem Dach.</summary>
         public static Building Bungalow(string id, double x, double z) => new Building(id, BuildingKind.House, new MapPoint(x, z), 15, 11, 5.4);
@@ -15,6 +16,10 @@ namespace FireCommand.Domain.World
         public static Building Villa(string id, double x, double z) => new Building(id, BuildingKind.House, new MapPoint(x, z), 14, 12, 10.5);
 
         public static Building Cottage(string id, double x, double z) => new Building(id, BuildingKind.House, new MapPoint(x, z), 10, 9, 7.4);
+
+        /// <summary>Neubau mit Flachdach, zwei Geschosse.</summary>
+        public static Building Cube(string id, double x, double z, bool isTurned = false) =>
+            new Building(id, BuildingKind.House, new MapPoint(x, z), isTurned ? 10 : 12, isTurned ? 12 : 10, 6.5, isTurned: isTurned);
 
         /// <summary>Reihenhäuser, von West nach Ost aneinandergebaut.</summary>
         /// <param name="west">Westlicher Rand der Zeile.</param>

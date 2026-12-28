@@ -61,6 +61,56 @@ namespace FireCommand.Domain.World
             _neighbours.Add(id, new List<string>());
         }
 
+        /// <summary>
+        /// Geschwungene Straße durch die Punkte, in kurze gerade Stücke zerlegt. Benannte Punkte werden Knoten,
+        /// an denen weitere Straßen anschließen können. Bis dorthin verläuft die Straße gerade, damit Einmündungen sauber sitzen.
+        /// </summary>
+        public void AddCurve(RoadKind kind, string name, params (string Id, double X, double Z)[] points)
+        {
+            const double step = 7;
+            const double straight = 13;
+            string last = null;
+            int count = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var from = new MapPoint(points[i].X, points[i].Z);
+                if (points[i].Id != null && !Contains(points[i].Id))
+                    AddNode(points[i].Id, from);
+                Append(points[i].Id, from);
+                if (i == points.Length - 1)
+                    break;
+
+                var to = new MapPoint(points[i + 1].X, points[i + 1].Z);
+                (string _, double x, double z) = points[Math.Max(i - 1, 0)];
+                (string _, double nextX, double nextZ) = points[Math.Min(i + 2, points.Length - 1)];
+                int parts = Math.Max(1, (int)Math.Round(from.DistanceTo(to) / step));
+                for (int part = 1; part < parts; part++)
+                {
+                    double t = (double)part / parts;
+                    var point = new MapPoint(Spline(x, from.X, to.X, nextX, t), Spline(z, from.Z, to.Z, nextZ, t));
+                    if ((points[i].Id == null || point.DistanceTo(from) >= straight) && (points[i + 1].Id == null || point.DistanceTo(to) >= straight))
+                        Append(null, point);
+                }
+            }
+
+            void Append(string id, MapPoint point)
+            {
+                if (id == null)
+                    AddNode(id = $"{name}-{++count}", point);
+                if (last != null)
+                {
+                    Connect(last, id);
+                    SetKind(kind, last, id);
+                }
+
+                last = id;
+            }
+        }
+
+        /// <summary>Catmull-Rom-Kurve von b nach c.</summary>
+        private static double Spline(double a, double b, double c, double d, double t) =>
+            0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+
         /// <param name="isDriveway">Schmale Zufahrt statt zweispuriger Straße.</param>
         public void Connect(string fromId, string toId, bool isDriveway = false)
         {

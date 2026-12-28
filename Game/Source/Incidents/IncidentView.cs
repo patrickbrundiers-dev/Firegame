@@ -10,6 +10,7 @@ using FireCommand.Game.Presentation;
 using FireCommand.Game.Settings;
 using FireCommand.Game.Units;
 using FireCommand.Game.Vehicles;
+using FireCommand.Game.Navigation;
 using Godot;
 
 namespace FireCommand.Game.Incidents;
@@ -617,7 +618,7 @@ public partial class IncidentView : Node3D
     {
         Vector3 from = start.Position with { Y = 0 };
         Vector3 to = (end?.Position ?? target) with { Y = 0 };
-        IEnumerable<Vector3> path = NavigationServer3D.MapGetPath(GetWorld3D().NavigationMap, from, to, true).Prepend(from).Append(to);
+        IEnumerable<Vector3> path = WalkableArea.PathBetween(GetWorld3D().NavigationMap, from, to).Prepend(from).Append(to);
         float phase = key.Sum(letter => letter) % 7;
         return new HoseLine(key, HosePath.Create(start, path.ToList(), end, GroundOf(isMain, hasWater), phase), isMain, hasWater);
     }

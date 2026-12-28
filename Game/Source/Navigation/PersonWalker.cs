@@ -47,7 +47,7 @@ public partial class PersonWalker : Node3D
     {
         Rid map = GetWorld3D().NavigationMap;
         _mapVersion = NavigationServer3D.MapGetIterationId(map);
-        Vector3[] path = NavigationServer3D.MapGetPath(map, GlobalPosition, target, true);
+        Vector3[] path = WalkableArea.PathBetween(map, GlobalPosition, target);
         if (path.Length == 0 || path[^1].DistanceTo(target) > TargetTolerance)
         {
             Halt(MovementState.Blocked);

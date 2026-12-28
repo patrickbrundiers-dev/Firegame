@@ -63,7 +63,7 @@ namespace FireCommand.Application.Tests
         [Test]
         public void Quarters_LieInsideTheirBuildings_AndHaveRoomForEveryone()
         {
-            // Die Freiwilligen sind zu Hause, ihr Gerätehaus hat keine Aufenthaltsräume.
+            // Freiwillige wohnen nicht in ihrem Gerätehaus.
             foreach (StationProfile station in StationCatalog.WithPartners.Where(station => station != VolunteerService.Station))
             {
                 StationQuarters quarters = StationQuarters.Of(_layout.Stations.Single(site => site.Id == station.Id), _layout);
