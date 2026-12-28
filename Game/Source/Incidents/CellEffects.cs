@@ -79,7 +79,13 @@ public partial class CellEffects : Node3D
             frame.Visible = cell.Damage >= DamageLevel.Burnt;
 
         // Hinter heilen Scheiben ist das Feuer nur zu sehen, erst durch geplatzte schlagen Flammen heraus.
-        bool isOpen = !_isEnclosed || cell.HasBrokenWindows;
+        ShowFire(burning, intensity, !_isEnclosed || cell.HasBrokenWindows, (float)cell.Smoke, cell.Embers > 0);
+    }
+
+    /// <param name="isOpen">Schlagen die Flammen sichtbar heraus?</param>
+    /// <param name="smoulders">Es raucht auch ohne Flammen noch.</param>
+    public void ShowFire(bool burning, float intensity, bool isOpen, float density, bool smoulders)
+    {
         foreach (CpuParticles3D flames in _flames)
         {
             flames.Emitting = burning && isOpen;
@@ -93,8 +99,8 @@ public partial class CellEffects : Node3D
         foreach (CpuParticles3D smoke in _smoke)
         {
             // Über Glutnestern steigt auch ohne Flammen noch dünner Rauch auf.
-            smoke.Emitting = cell.Smoke > VisibleSmoke || cell.Embers > 0;
-            smoke.ScaleAmountMax = (isOpen ? 1.3f : 0.7f) + (float)cell.Smoke * (isOpen ? 1.9f : 1.0f);
+            smoke.Emitting = density > VisibleSmoke || smoulders;
+            smoke.ScaleAmountMax = (isOpen ? 1.3f : 0.7f) + density * (isOpen ? 1.9f : 1.0f);
         }
 
         float flicker = 0.85f + 0.15f * Mathf.Sin((float)_seconds * 17) * Mathf.Sin((float)_seconds * 7.3f);

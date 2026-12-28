@@ -9,6 +9,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
@@ -49,6 +50,10 @@ public partial class DistrictScene : Node3D
     private readonly Dictionary<string, string> _squadLeaders = new();
     private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
+    private readonly Dictionary<Exposure, ScatteredThing> _exposed = new();
+
+    /// <summary>Baumkrone oder Auto, vereinfacht als Quadrat.</summary>
+    private const double WidthOfExposure = 3;
     private Daylight _daylight;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Dienst.</summary>
@@ -278,6 +283,8 @@ public partial class DistrictScene : Node3D
             // Autos gehören zur Stadt, damit Personen um sie herumgehen.
             _cars[operations] = CarBody.CreateFor(operations.Incident);
             _cars[operations].ForEach(car => City.AddChild(car));
+            if (!operations.Incident.Scenario.IsMedical)
+                AddSurroundings(operations.Incident);
         }
 
         Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
@@ -289,6 +296,25 @@ public partial class DistrictScene : Node3D
             foreach ((string id, VehicleNode node) in Vehicles)
                 node.IsSelected = selection.Contains(id);
         };
+    }
+
+    /// <summary>Bäume und geparkte Autos am Einsatzort können Feuer fangen. Die Häuser kennt die Logik schon.</summary>
+    private void AddSurroundings(Incident incident)
+    {
+        foreach (string field in new[] { "Ausstattung", "ParkendeAutos" })
+        {
+            foreach (ScatteredThing thing in ((ScatterField)City.FindChild(field, true, false)).Things)
+            {
+                bool isCar = thing.Model.StartsWith("Auto", StringComparison.Ordinal);
+                if (!isCar && !CityDecoration.IsTree(thing.Model))
+                    continue;
+
+                MapPoint place = thing.Place.Origin.ToMap();
+                var exposure = new Exposure($"{thing.Model} {place.X:0}/{place.Z:0}", isCar ? ExposureKind.Car : ExposureKind.Tree, new MapArea(place, WidthOfExposure, WidthOfExposure));
+                if (incident.Surroundings.Add(incident.Area, exposure))
+                    _exposed.Add(exposure, thing);
+            }
+        }
     }
 
     /// <summary>Zeigt an der Fahrzeugtür, was die Logik gerade entschieden hat.</summary>
@@ -365,7 +391,7 @@ public partial class DistrictScene : Node3D
         {
             var incidentView = new IncidentView { Name = "Einsatz" };
             AddChild(incidentView);
-            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars, Settings);
+            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars, _exposed, Settings);
         }
 
         var inputLayer = new CanvasLayer { Layer = 0 };

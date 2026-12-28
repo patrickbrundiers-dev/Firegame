@@ -104,6 +104,8 @@ public partial class ScreenshotTour : Node
             await ShowStationLife(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
+        if (IsWanted("uebergriff"))
+            await ShowSpread(ready);
         if (IsWanted("sichtung"))
             await ShowTriage(ready);
         if (IsWanted("dorf"))
@@ -560,6 +562,33 @@ public partial class ScreenshotTour : Node
         await SaveUnit(medics[0], "geraet-trage", 0.8);
         await PlayUntil(() => operations.TaskOf(medics[0])?.CarriesStretcher == true, 0.1);
         await SaveUnit(medics[0], "geraet-transport", 1);
+    }
+
+    /// <summary>Ein Fahrzeugbrand greift auf die Umgebung über, dann hält eine Riegelstellung ihn auf.</summary>
+    private async Task ShowSpread(Deployment ready)
+    {
+        await Load(ready, "incident.parking-01");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        GD.Print("Umgebung: " + string.Join(", ", operations.Incident.Surroundings.All.Select(exposure => exposure.Id)));
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        await PlayUntil(() => operations.Incident.Surroundings.IsBurning, 0.5);
+        GD.Print($"Übergegriffen nach {operations.Incident.Seconds:0} s");
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { StarterFleet.Engine.Id }, operations);
+        LookAtIncident(zoom: 12);
+        await Play(6);
+        await Save("uebergriff");
+        await PlayUntil(() => commands.Center.MissionOf(StarterFleet.Engine.Id) == VehicleMission.OnScene);
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(ready, "squad.attack").Concat(CrewOf(ready, "squad.water")));
+        commands.Shield();
+        await PlayUntil(() => operations.Tasks.Any(task => task.Exposure != null && task.IsSpraying), 0.3);
+        await Play(1.5);
+        await Save("riegelstellung");
     }
 
     /// <summary>Unfall mit mehreren Verletzten: Sichtung, Versorgung und Transport nach Dringlichkeit.</summary>

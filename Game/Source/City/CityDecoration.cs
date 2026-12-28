@@ -67,6 +67,8 @@ public sealed class CityDecoration
         return root;
     }
 
+    public static bool IsTree(string model) => Trees.Contains(model);
+
     /// <summary>Stämme, Pfosten und Bänke, denen auch Fahrzeuge ausweichen.</summary>
     public static IEnumerable<MapArea> ObstaclesIn(Node3D city) =>
         city.FindChild("Hindernisse", true, false).GetChildren().OfType<CollisionShape3D>()

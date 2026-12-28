@@ -28,6 +28,7 @@ public partial class IncidentView : Node3D
     private readonly Dictionary<string, Label3D> _squadLabels = new();
     private readonly Node3D _casualty = new() { Visible = false };
     private readonly Dictionary<Patient, PatientFigure> _otherPatients = new();
+    private readonly Dictionary<Exposure, ExposureView> _exposures = new();
     private readonly Label3D _casualtyLabel = ParticleFactory.CreateLabel("Person", new Color(1f, 0.9f, 0.3f));
 
     /// <summary>Lage der getragenen Person vor der Einsatzkraft: Kopf nach links, Gesicht nach oben.</summary>
@@ -85,7 +86,8 @@ public partial class IncidentView : Node3D
 
     public void Initialize(
         TacticalCommands commands, IncidentOperations operations, IReadOnlyDictionary<string, FirefighterNode> units,
-        IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, Node3D city, IReadOnlyList<CarBody> cars, GameSettings settings)
+        IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, Node3D city, IReadOnlyList<CarBody> cars,
+        IReadOnlyDictionary<Exposure, ScatteredThing> scattered, GameSettings settings)
     {
         _settings = settings;
         _commands = commands;
@@ -118,6 +120,12 @@ public partial class IncidentView : Node3D
         }
 
         AddCasualty();
+        foreach (Exposure exposure in Incident.Surroundings.All)
+        {
+            var view = new ExposureView(exposure, scattered.GetValueOrDefault(exposure), city, Incident.Area.Center);
+            _exposures.Add(exposure, view);
+            AddChild(view);
+        }
 
         AddChild(Onlookers.Create(Incident, layout));
         AddChild(_hoses);
@@ -416,7 +424,7 @@ public partial class IncidentView : Node3D
 
             active.Add(task.SquadId);
             FirefighterNode carrier = _units[task.UnitIds[0]];
-            AimJet(task.SquadId, carrier.NozzleTip, WindowFor(task.Cell, carrier.GlobalPosition));
+            AimJet(task.SquadId, carrier.NozzleTip, task.Exposure == null ? WindowFor(task.Cell, carrier.GlobalPosition) : _exposures[task.Exposure].Target);
         }
 
         foreach (WaterMonitor monitor in _operations.Monitors.Where(monitor => monitor.IsSpraying))
@@ -476,7 +484,7 @@ public partial class IncidentView : Node3D
         CrewTaskKind.RescueByLadder => (FigureActivity.UseTool, FigureActivity.BraceHose, SouthSideOf(task.Cell)),
         CrewTaskKind.RescueByCushion => (FigureActivity.Idle, FigureActivity.Idle, SouthSideOf(task.Cell)),
         CrewTaskKind.AttackOutside or CrewTaskKind.Shield => (FigureActivity.Spray, FigureActivity.BraceHose,
-            task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
+            task.Exposure != null ? _exposures[task.Exposure].Target : task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
         CrewTaskKind.ConnectHydrant => (FigureActivity.Kneel, FigureActivity.BraceHose, task.Hydrant.Position.ToWorld()),
         CrewTaskKind.Secure => (FigureActivity.Spray, FigureActivity.BraceHose, Incident.Area.Center.ToWorld()),
         CrewTaskKind.Ventilate => (FigureActivity.Kneel, FigureActivity.Idle, Incident.Entrance.ToWorld()),
