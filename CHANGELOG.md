@@ -1,5 +1,12 @@
 # Changelog
 
+## Löschangriff über die Drehleiter, Innenangriff und Aufbau (zur Abnahme)
+- Neuer Befehl „Löschangriff über Drehleiter“: Die Besatzung fährt heran, fährt die Leiter aus, holt Wasser vom Löschfahrzeug und löscht aus dem Korb Fenster für Fenster. Eine Person am Fenster holt sie zuerst.
+- Der Innenangriff endet erst, wenn jede Wohnung samt Glut abgelöscht ist. Die Einsatztafel zählt die Wohnungen mit.
+- Bei mehreren Brandstellen geht ein zweiter Trupp mit hinein, sobald ein Sicherheitstrupp vor der Tür steht. Fehlt einer, sagt das Spiel es.
+- Beim Aufbau hat jeder im Trupp eine eigene Aufgabe: Einer trägt den Verteiler, der andere zieht die Leitung mit. Standrohr und Schlauchkörbe sind zu sehen.
+- Regeln und Quellen: `Docs/EINSATZTAKTIKEN.md`.
+
 ## Befehle als Icons (zur Abnahme)
 - Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
 - Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.

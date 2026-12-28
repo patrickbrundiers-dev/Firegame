@@ -14,6 +14,42 @@ Welche Taktiken der Feuerwehr es im Spiel gibt, woher sie kommen und was noch fe
 | Abluftöffnung vor dem Lüfter | Erst die Öffnung nah am Brand, dann der Lüfter. Belüftet wird erst, wenn ein Trupp am Feuer ist [1, 4]. | Der Trupp öffnet auf dem Weg ein Fenster. Ohne Öffnung zieht der Rauch nur ein Drittel so schnell ab. Brennt es noch und löscht niemand innen, warnt das Spiel. |
 | Wasserwerfer | Tanklöschfahrzeuge tragen einen Werfer für viel Wasser aus sicherer Entfernung (Spielannahme, nicht aus den Quellen unten). | Knopf am Tanklöschfahrzeug, 55 m Reichweite, 20 l/s. Ohne Hydrant ist der Tank nach gut drei Minuten leer. Solange ein Trupp im Gebäude ist, bleibt der Werfer zu. |
 
+## Löschangriff über die Drehleiter
+
+Quelltext: `IncidentOperations.Ladder.cs`.
+
+| Schritt | In Wirklichkeit | Im Spiel |
+|---|---|---|
+| Aufstellen | Die Leiter braucht freie Aufstellfläche und muss jedes Fenster erreichen, an dem gearbeitet wird [11]. | Auf den Befehl „Löschangriff über Drehleiter“ (oder „Löschangriff aufbauen“ mit der Drehleiter in der Auswahl) sitzt die Besatzung auf und fährt näher heran, wenn sie nicht jeden Brandraum erreicht. |
+| Wasser | Ein Löschfahrzeug versorgt die Leiter, der Schlauch liegt im Leiterpark. Mit gefülltem Schlauch wird vorsichtig bewegt [11]. | Die Leitung kommt vom nächsten Löschfahrzeug. Steht keines in Reichweite, wartet der Korb und das Spiel meldet es. |
+| Reihenfolge | Menschenrettung geht vor. | Wartet eine gefundene Person am Fenster, holt der Korb sie zuerst und löscht danach. |
+| Rohr im Korb | An Wohngebäuden höchstens ein C-Rohr. Das Wenderohr nur, wenn das Gebäude verloren ist [11]. | C-Rohr mit 235 l/min. Das Wenderohr mit 800 l/min öffnet erst, wenn 60 % der Wohnungen brennen oder niemand mehr hineindarf, und nur ohne Trupp im Haus. |
+| Innen und außen | Nie gleichzeitig auf dieselbe Stelle, sonst verletzen Dampf und Hitze den Trupp im Haus [1]. | Die Leiter löscht von oben nach unten, die Trupps innen von unten nach oben. Wo ein Trupp arbeitet, bleibt das Rohr im Korb zu. Ist nichts frei, kühlt der Korb, was als Nächstes Feuer fängt. |
+
+Durchfluss, Schwellen und Wirkung sind Spielwerte, die Quellen nennen dafür keine Zahlen.
+
+## Innenangriff in jeder Wohnung
+
+- Der Innenangriff endet erst, wenn in keiner Wohnung mehr Flammen oder Glut sind. Jeder Trupp nimmt sich eine eigene Wohnung vor, löscht sie ganz ab und geht zur nächsten. Geht die Luft aus, wechselt er die Flasche und geht wieder hinein. Nach einem Notfall wartet er auf einen neuen Befehl.
+- Die Einsatztafel zählt mit, zum Beispiel „Abgelöscht: 2 von 5 Wohnungen“.
+- Brennt es an mehreren Stellen, geht ein zweiter Trupp mit hinein. Vorher muss ein Sicherheitstrupp vor der Tür stehen: FwDV 7 verlangt für jeden Angriffsweg mindestens einen [5, 12]. Beide Trupps gehen durch dasselbe Treppenhaus, deshalb genügt hier einer. Fehlt ein Trupp mit Atemschutz, meldet das Spiel, dass Kräfte nachzufordern sind.
+
+## Aufgaben im Trupp beim Aufbau
+
+FwDV 3 verteilt die Arbeit auf Trupps: Verteiler setzen, B-Leitung und Wasserversorgung durch den Wassertrupp, C-Leitungen und Bedienung des Verteilers durch den Schlauchtrupp [13]. Wer im Trupp welchen Handgriff macht, legt sie nicht fest. Die Aufteilung unten ist deshalb eine eigene Annahme.
+
+| Aufgabe | Erster | Zweiter |
+|---|---|---|
+| Erkunden | sieht am Eingang nach | sieht an der Hausecke nach |
+| Verteiler | trägt und setzt ihn | zieht die B-Leitung vom Fahrzeug gleich mit und kuppelt sie an |
+| Hydrant | trägt Standrohr und Schlüssel, öffnet den Hydranten | zieht die Leitung und kuppelt sie an |
+| Leitungen für die Rohre | trägt einen Schlauchkorb, kuppelt am Verteiler | trägt einen Schlauchkorb, legt die Leitung zum Eingang aus |
+| Rohr | führt das Strahlrohr | führt den Schlauch nach |
+| Lüfter | startet ihn | hält die Tür auf |
+| Sicherheitstrupp | behält die Lage im Blick | hält Leitung und Rettungstasche bereit |
+
+Den Verteiler setzt nach FwDV 3 der Angriffstrupp. Im Spiel macht er das nur, wenn ein Gruppenführer erkundet, sonst erkundet er selbst und der Wassertrupp setzt ihn.
+
 ## Führung am Einsatzort
 
 | Wer | In Wirklichkeit | Im Spiel |
@@ -69,3 +105,6 @@ Quelltext: `BreathingAir.cs`, `TechnicalRescue.cs`, `Patient.cs`, `IncidentOpera
 8. [Hessische Landesfeuerwehrschule, Wasserförderung](https://hlfs.hessen.de/sites/hlfs.hessen.de/files/2022-09/FB-KA-Ma_4.5_LernU_Wasserf%C3%B6rderung_V001_1.pdf)
 9. [FwDV 100, Führung und Leitung im Einsatz](https://www.lfs.sachsen.de/download/fwdv100.pdf)
 10. [Bayern, Vollzug des Bayerischen Feuerwehrgesetzes, Nr. 2.10](https://www.gesetze-bayern.de/Content/Document/BayVV_2153_I_11928/True)
+11. [Landesfeuerwehrschule Baden-Württemberg, Hubrettungsfahrzeuge](https://lfs-bw.de/fileadmin/LFS-BW/themen/lernunterlagen/dokumente/Hubrettungsfahrzeuge_Fachkunde_Ausbilder.pdf)
+12. [Landesfeuerwehrschule Baden-Württemberg, Hinweise zum Sicherheitstrupp](https://www.lfs-bw.de/fileadmin/LFS-BW/themen/einsatzlehre/brand/dokumente/Hinweise_Sicherheitstrupp.pdf)
+13. [FwDV 3, Einheiten im Lösch- und Hilfeleistungseinsatz](https://hmdis.hessen.de/sites/innen.hessen.de/files/2021-09/fwdv_3_-einheiten_im_loesch-_und_hilfeleistungseinsatz-_0.pdf)

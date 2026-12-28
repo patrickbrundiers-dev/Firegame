@@ -59,7 +59,7 @@ namespace FireCommand.Application.Tests
                 }
 
                 return wereTwoInside;
-            }, 300);
+            }, 200);
             Assert.That(Notices, Does.Contain(IncidentNotice.SecondSquadEnters));
             RunUntil(() => Incident.Phase == IncidentPhase.Closed, 1200);
         }

@@ -49,6 +49,11 @@ def fahrzeug(farbe=WEISS):
         + kreis(6, 13.5, 3.8, DUNKEL) + kreis(21, 13.5, 3.8, DUNKEL) + kreis(6, 13.5, 2.4, farbe) + kreis(21, 13.5, 2.4, farbe)
 
 
+def leiterangriff():
+    """Korb an der Leiter mit Strahl auf eine Flamme."""
+    return setze(leiter(36), 21, 12, 0.95, 40) + linie("M19 5v11h10V5M19 10h10") + linie("M31 8h8M31 12l7 4", BLAU) + setze(FLAMME, 32, 13, 0.62)
+
+
 def haus(farbe=WEISS, breite=3):
     """30 breit, 28 hoch."""
     return linie("M1 14L15 2l14 12M5 11v16h20V11", farbe, breite)
@@ -104,6 +109,8 @@ ICONS = {
     "steckleiter-retten": setze(leiter(44), 7, 2) + setze(person(), 21, 3, 0.95) + pfeil("M32 31v12", "M25 37l7 7 7-7"),
     "sprungpolster": setze(person(), 13, 0, 0.9) + linie("M8 9v12M40 9v12", GRAU) + flaeche("M4 33c8 6 32 6 40 0v13H4z", FEUER)
         + linie("M4 40h40", DUNKEL, 2),
+    "drehleiter-loeschen": leiterangriff(),
+    "drehleiter-loeschen-beenden": leiterangriff() + linie("M33 33l12 12M45 33L33 45", ROT, 5),
     "drehleiter-retten": setze(leiter(34), 14, 11, 0.95, 22) + linie("M21 8v13h22V8M21 15h22") + setze(person(GELB), 24.500, 1, 0.6)
         + pfeil("M36 28v14", "M29 36l7 7 7-7"),
     "befreien": linie("M24 45v-9M17 45h14", WEISS, 4) + flaeche("M18 27h12v11H18z") + linie("M20 27L8 17l4-13M28 27l12-10-4-13", GELB, 5)

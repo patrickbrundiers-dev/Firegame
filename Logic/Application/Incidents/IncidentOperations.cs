@@ -668,6 +668,9 @@ namespace FireCommand.Application.Incidents
             }
         }
 
+        /// <summary>Verlegte Leitungen am Verteiler, an denen noch kein Trupp hängt.</summary>
+        internal int FreeLines => (Distributor?.Lines ?? 0) - _tasks.Count(task => task.UsesNozzle && !task.IsQuick);
+
         /// <summary>Beginnt die nächste Aufgabe eines Trupps im Löschangriff.</summary>
         /// <returns>null, wenn sie sich gerade nicht beginnen lässt.</returns>
         internal CrewTask Begin(CrewTaskKind kind, IReadOnlyList<string> unitIds, bool isQuick = false)

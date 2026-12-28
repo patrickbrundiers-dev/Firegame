@@ -198,7 +198,7 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.AttackOutside:
                     // Wer hineingehen kann, wartet als Erster lieber auf Atemluft, statt nach draußen auszuweichen.
                     bool waitsForAir = Goal is AttackGoal.Complete or AttackGoal.Quick && squad == _squads[0] && Owner.CouldEnter(squad.UnitIds);
-                    return burning && IsWaterReady && !waitsForAir && Owner.CellFromOutside() != null;
+                    return burning && IsWaterReady && !waitsForAir && !IsLineReservedInside && Owner.CellFromOutside() != null;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(duty));
             }
@@ -212,6 +212,15 @@ namespace FireCommand.Application.Incidents
         private bool HasSecondSection => Owner.HasCommandPost && _squads.Count > SquadsForOneSection && Owner.CanShield;
 
         private bool IsSecondSection(AttackSquad squad) => HasSecondSection && _squads.IndexOf(squad) >= SquadsForOneSection;
+
+        /// <summary>
+        /// Reichen die Trupps für zwei im Haus und einen davor, bleibt die letzte freie Leitung für innen, auch wenn der
+        /// Sicherheitstrupp noch auf dem Weg ist. Sonst nähme sie ein Rohr draußen für den ganzen Einsatz weg.
+        /// </summary>
+        private bool IsLineReservedInside => Goal == AttackGoal.Complete && Owner.Incident.IsExplored && WantsAnotherSquadInside
+            && Owner.FreeLines <= LinesForCompleteAttack - Owner.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside)
+            && _squads.Count(squad => Owner.CouldEnter(squad.UnitIds)) > SquadsForOneInside
+            && _squads.Count(squad => Owner.CanEnter(squad.UnitIds) && Owner.Tasks.All(task => task.SquadId != squad.Id || !task.LeadsInside)) >= SquadsForOneInside;
 
         private bool IsFirstInside => !IsRunning(CrewTaskKind.AttackInside);
 

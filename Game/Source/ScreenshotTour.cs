@@ -300,7 +300,9 @@ public partial class ScreenshotTour : Node
     /// <summary>Starker Brand: Ein zweiter Trupp geht mit hinein, vor der Tür steht der Sicherheitstrupp.</summary>
     private async Task ShowSecondSquad(Deployment ready)
     {
-        await Load(ready, "incident.apartments-01");
+        // Drei Trupps mit Atemschutz, so wie nach dem Eintreffen eines weiteren Löschfahrzeugs.
+        await Load(new Deployment(ready.Crew.Select(unit => new Firefighter(unit.Id, unit.Name, unit.SquadId, unit.IsFireService || unit.HasBreathingApparatus)).ToList(),
+            ready.Vehicles, ready.Seed, IncidentCatalog.All.Single(scenario => scenario.Id == "incident.apartments-01")));
         TacticalCommands commands = _district.Commands;
         await DriveEveryoneToIncident();
         IncidentOperations operations = commands.Operations;
