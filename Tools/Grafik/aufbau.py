@@ -1,6 +1,6 @@
 """Löschfahrzeuge und Gerätewagen im Stil eines echten HLF 20 (nach Fotos): kurzes Fahrerhaus, weiße Stoßstange und
 Kotflügel, Mannschaftsraum im Aufbau mit schwarzem Glasband, Ortsbild auf den Rollläden. Selbst gebaut, ohne
-Herstellerzeichen; Wappen und Ortsbild sind erfunden. Aufruf: python aufbau.py <Ausgabe> [hlf20|lf10|tlf|rw|gw]"""
+Herstellerzeichen; Wappen und Ortsbild sind erfunden. Aufruf: python aufbau.py <Ausgabe> [hlf20|lf10|tlf|rw|gw|gwl]"""
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lkw import *
 from koffer import *
@@ -154,7 +154,8 @@ def body(M,edges,label=None):
             shutter(M,s,W,a-.004,b+.004,zl,z1)
             for y in(a+.018,b-.018): M.box((e,y,(zl+z1)/2),(.012,.036,z1-zl+.07),'Alu',.003)
             for z in(zl-.018,z1+.018): M.box((e,(a+b)/2,z),(.012,a-b+.07,.036),'Alu',.003)
-        skyline(M,s,s*(H-.05+.0135),[(a-.04,b+.04) for a,b in parts],RX+1.72,art); M.text('112',(s*(H-.05+.015),(parts[-1][0]+parts[-1][1])/2,z1-.42),.24,'Plakette',fc,.50)
+        skyline(M,s,s*(H-.05+.0135),[(a-.04,b+.04) for a,b in parts],RX+1.72,art)
+        if parts: M.text('112',(s*(H-.05+.015),(parts[-1][0]+parts[-1][1])/2,z1-.42),.24,'Plakette',fc,.50)
         for a,b in walls:
             if a-b>.4: skyline(M,s,e,[(a+.012,b-.012)],RX+1.72,art)
             else: M.box((e,(a+b)/2,sum(STRIPE)/2),(.006,a-b,STRIPE[1]-STRIPE[0]),'Leuchtgelb')
@@ -216,6 +217,7 @@ JOBS={'hlf20':((8.5,2.53,3.12,1.51),dict(edges=[(.10,1.58),(1.72,3.40),(3.54,Non
       'lf10':((7.5,2.15,3.02,1.51),dict(edges=[(.10,1.00),(1.14,2.72),(2.86,None)],box=2.2,hoses=False)),
       'tlf':((8.0,2.35,2.98),dict(edges=[(.10,1.35),(4.55,None)],label=('4000 LITER',2.95,2.10,1.9),ladders=1,monitor=True,mast=False)),
       'rw':((8.2,2.45,3.15),dict(edges=[(.10,1.50),(1.64,2.94),(3.08,4.62),(4.76,None)],ladders=1,hoses=False,box=3.4)),
-      'gw':((7.4,2.20,3.10),dict(edges=[(.10,1.15),(4.10,None)],label=('ATEMSCHUTZ',2.62,2.20,2.2),ladders=0,hoses=False,box=0,mast=False))}
+      'gw':((7.4,2.20,3.10),dict(edges=[(.10,1.15),(4.10,None)],label=('ATEMSCHUTZ',2.62,2.20,2.2),ladders=0,hoses=False,box=0,mast=False)),
+      'gwl':((8.8,2.55,3.35),dict(edges=[],label=('LOGISTIK',3.40,2.35,2.6),ladders=0,hoses=False,box=0,mast=False))}
 if __name__=='__main__':
     for n in sys.argv[2:] or JOBS: size,look=JOBS[n]; layout(*size); truck(n,sys.argv[1],**look)

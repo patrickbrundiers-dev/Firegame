@@ -9,6 +9,7 @@ def more(): mat('Milchglas',(.42,.46,.48),.35); mat('Lackrot',(.52,.012,.010),.3
 
 class Van(Cab):
     """Transporterfront mit kurzer Haube. f Bug, h halbe Breite, yb Rückwand; k staucht Haube und Dach für das niedrigere Fahrzeug."""
+    farbe='Leuchtrot'    # Farbband an den Seiten
     def __init__(s,f,h,yb,top,sill,head,hood,rake):
         s.f,s.h,s.yb,s.top,s.sill,s.head,s.hood,s.stripe,s.band=f,h,yb,top,sill,head,hood,sill-.42,.09
         s.F=Curve([.26,.40,.60,sill-.42,sill-.27,sill-.10,sill,head,head+(top-head)*.55,top],[f-.05,f,f-.005,f-.03,f-.10,f-hood*.58,f-hood,f-hood-rake,f-hood-rake-.16,f-hood-rake-.55])
@@ -65,7 +66,7 @@ def cab(M,C,ax,ry,doors,wheel_z):
             else: raise RuntimeError('Türblatt fehlt: '+nm)
             boolean(S,D.cutter(M,.10,-.12),'DIFFERENCE'); Q=M if s<0 else Mesh(nm); Q.o.append(leaf); G.patch(Q,'Scheibe',-.010); G.ring(Q,.020,'Schwarz',.003)
             y=p0+.15; q=C.side(s,y,C.sill-.14); Q.box((q[0]+s*.020,y,C.sill-.14),(.026,.18,.030),'Schwarz',.010,seg=2); Q.box((s*(h-.085),(p0+p1)/2,.80),(.05,(p1-p0)*.75,.40),'Innen',.02)
-            Shape(C,s,p0+.010,p1-.010,C.stripe,C.stripe+C.band,.002,8).patch(Q,'Leuchtrot',.004,6)
+            Shape(C,s,p0+.010,p1-.010,C.stripe,C.stripe+C.band,.002,8).patch(Q,C.farbe,.004,6)
             if s>0: Q.hinge=(h-.02,p1-.02,0); leaves.append(Q)
     M.o.append(S)
     for s in(-1,1):
@@ -126,10 +127,11 @@ def ambulance():
 
 def paint(m,rgb): MATS[m].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(*rgb,1)
 
-def car(name,word,plate,police=False):
-    """Geländewagen für Notarzt oder Polizei. Die Polizei trägt Silber mit blauen statt roten Streifen."""
+def car(name,word,plate,police=False,fire=False):
+    """Kombi für Notarzt, Polizei oder Feuerwehr. Polizei: Silber mit Blau, Feuerwehr: Rot mit Leuchtgelb."""
     reset(); standard(); more(); paint('Lack',(.50,.52,.54) if police else (.74,.74,.71))
     if police: paint('Leuchtrot',(.006,.045,.40)); paint('Lackrot',(.006,.035,.30))
+    if fire: paint('Lack',(.47,.014,.010))
     r=lkw.WR=.35; L,W=4.9,2.0; f=L/2; h=.96; top=1.76; M=Mesh('Aufbau')
     class Suv(Van):
         def __init__(s):
@@ -144,17 +146,17 @@ def car(name,word,plate,police=False):
             hh,ff,b,q=s.H(z)-t,s.F(z)-t,s.B(z)+t,s.R(z)-t; e=q*.7; a=np.linspace(0,np.pi/2,9)
             P=[(hh-e+e*np.sin(k),b+e-e*np.cos(k)) for k in a]+[(hh,y) for y in np.linspace(b+e,ff-q,9)[1:-1]]+[(hh-q+q*np.cos(k),ff-q+q*np.sin(k)) for k in a]
             return [(x,y,z) for x,y in P]+[(0,ff,z)]+[(-x,y,z) for x,y in P[::-1]]+[(0,b,z)]
-    C=Suv(); C.stripe,C.band=.84,.19; top_z=C.stripe+C.band; ax,rx=f-.92,-f+.98; a=f-1.55; bp=.02; cut=lambda y,x0:(r+.02+np.sqrt(max(0,.45**2-(y-x0)**2))) if abs(y-x0)<.45 else .42
+    C=Suv(); C.stripe,C.band=.84,.19; C.farbe='Leuchtgelb' if fire else 'Leuchtrot'; top_z=C.stripe+C.band; ax,rx=f-.92,-f+.98; a=f-1.55; bp=.02; cut=lambda y,x0:(r+.02+np.sqrt(max(0,.45**2-(y-x0)**2))) if abs(y-x0)<.45 else .42
     slope=lambda y:1.19+(a-.12-y)*1.05+.06; full=lambda y:9
     leaves=cab(M,C,[ax,rx],.42,[(bp,a,lambda y:max(.42,cut(y,ax)),slope,.07,'TuerVorn'),(bp-1.0,bp-.03,lambda y:max(.42,cut(y,rx)),full,.09,'TuerHinten'),(rx-.42,bp-1.05,.9,lambda y:1.56-max(0,(rx-.05-y))*.55,.12,None)],1.24)
     front(M,C,plate,(.64,.84))
     w=Shape(C,2,-.66,.66,1.12,1.57,.05,14); w.patch(M,'Glas',.008); w.ring(M,.020,'Schwarz',.007)
     for s in(-1,1):
         fc='+x' if s>0 else '-x'
-        l=Shape(C,2,*sorted((s*.66,s*.88)),.78,1.08,.03,8); l.patch(M,'Ruecklicht',.010,4); l.ring(M,.008,'Schwarz',.009); Shape(C,s,rx-.44,bp-1.02,C.stripe,top_z,.002,6).patch(M,'Leuchtrot',.004,6); Shape(C,s,a+.012,f-.56,C.stripe,lambda y:top_z-.13*np.clip((y-(f-1.5))/.5,0,1),.002,8).patch(M,'Leuchtrot',.004,6)
+        l=Shape(C,2,*sorted((s*.66,s*.88)),.78,1.08,.03,8); l.patch(M,'Ruecklicht',.010,4); l.ring(M,.008,'Schwarz',.009); Shape(C,s,rx-.44,bp-1.02,C.stripe,top_z,.002,6).patch(M,C.farbe,.004,6); Shape(C,s,a+.012,f-.56,C.stripe,lambda y:top_z-.13*np.clip((y-(f-1.5))/.5,0,1),.002,8).patch(M,C.farbe,.004,6)
         for y in(ax,rx): well(M,y,.418,h)
         for x in(-.55,.55): M.tube((s*.60,-1.55,top-.02),(s*.60,.35,top+.01),.016,'Alu',7)
-    chevrons(M,0,-f+.012,.58,.98,1.10,1); q=C.back(0,.48)[1]; M.box((0,q-.012,.48),(.54,.016,.115),'Schwarz',.004); M.box((0,q-.022,.48),(.52,.006,.105),'Weiss'); M.box((-.238,q-.0255,.48),(.045,.002,.10),'Plakette'); M.text(plate,(.02,q-.0265,.48),.070,'Schwarz','-y',.36)
+    chevrons(M,0,-f-.004,.58,.98,1.10,1); q=C.back(0,.48)[1]; M.box((0,q-.012,.48),(.54,.016,.115),'Schwarz',.004); M.box((0,q-.022,.48),(.52,.006,.105),'Weiss'); M.box((-.238,q-.0255,.48),(.045,.002,.10),'Plakette'); M.text(plate,(.02,q-.0265,.48),.070,'Schwarz','-y',.36)
     Shape(C,2,-.80,.80,.28,.37,.03,10).patch(M,'Schwarz',.010,3)
     yb=.10; M.box((0,yb,top+.055),(.30,.24,.09),'Weiss',.02); M.text(word,(0,yb+.122,top+.055),.055,'Lackrot','+y',.27)
     for i,s in enumerate((-1,1)):
@@ -163,9 +165,9 @@ def car(name,word,plate,police=False):
     M.box((0,(rx+ax)/2,.34),(1.1,ax-rx,.12),'Unterboden'); M.lathe((0,-1.3,top-.03),'z',[(.03,0),(.02,.04),(.006,.05),(.004,.30),(.0005,.30)],'Schwarz',8); seat(M,-.45,-.62,.74); seat(M,.45,-.62,.74)
     M.join(); alloy('RadVorn',h-.12,ax,r); alloy('RadHinten',h-.12,rx,r)
     for d in leaves:
-        if d.name=='TuerVorn': d.text(word,tuple(C.side(1,(bp+a)/2+.09,.935,.010)),.125,'Weiss','+x',.66)
+        if d.name=='TuerVorn': d.text(word,tuple(C.side(1,(bp+a)/2+.09,.935,.010)),.125,'Lackrot' if fire else 'Weiss','+x',.66)
         part(d,d.hinge)
     finish(name,f'{OUT}/{name}.glb',OUT,('RadVorn','RadHinten'))
 
-JOBS={'rtw':ambulance,'nef':lambda:car('nef','NOTARZT','FC  821'),'streifenwagen':lambda:car('streifenwagen','POLIZEI','FC  110',True)}
+JOBS={'rtw':ambulance,'nef':lambda:car('nef','NOTARZT','FC  821'),'streifenwagen':lambda:car('streifenwagen','POLIZEI','FC  110',True),'mtw':lambda:car('mtw','FEUERWEHR','FC  119',fire=True)}
 for n in sys.argv[2:] or JOBS: JOBS[n]()
