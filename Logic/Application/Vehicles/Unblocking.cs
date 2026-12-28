@@ -130,7 +130,13 @@ namespace FireCommand.Application.Vehicles
                     driver.Pose.HeadingDegrees + RoadTraffic.AngleBetween(driver.Pose.HeadingDegrees, last.Pose.HeadingDegrees) * share);
                 driver.BlockedBy = BlockerOf(driver, next, all);
                 if (driver.BlockedBy != null)
-                    break;
+                {
+                    // Dicht an dicht schwenkt beim Zurückdrehen die Front ins andere Fahrzeug. Gerade zurück geht es oft trotzdem.
+                    next = new VehiclePose(next.Position, driver.Pose.HeadingDegrees);
+                    if (BlockerOf(driver, next, all) != null)
+                        break;
+                    driver.BlockedBy = null;
+                }
 
                 if (!driver.IsRetracing)
                 {
