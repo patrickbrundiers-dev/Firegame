@@ -18,6 +18,10 @@ public sealed class StreetBuilder
     private const float CurbTop = 0.034f;
     private const float RoadTop = 0.046f;
     private const float MarkingTop = 0.068f;
+
+    /// <summary>Haltlinien liegen knapp über den übrigen Markierungen.</summary>
+    public const float StopLineTop = MarkingTop + 0.004f;
+
     /// <summary>Kennungen der Einsatzorte, die auf einem Parkplatz oder auf einem Feld liegen.</summary>
     private const string ParkingSite = "location.parking";
     private const string FieldSite = "location.field";

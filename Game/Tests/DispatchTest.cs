@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
@@ -38,6 +39,7 @@ public partial class DispatchTest : SceneTest
         await CheckDressing();
         await CheckGroupsAndJumps();
         await CheckMast();
+        CheckStationSignals();
         await CheckCordon();
         await SwitchToReserve();
         await BringPatientToClinic();
@@ -106,6 +108,20 @@ public partial class DispatchTest : SceneTest
         Check(Center.Focused == before, "Noch einmal Tab führt zurück");
         Witness witness = Scene.FindChildren("Zeuge*", nameof(Node3D), true, false).OfType<Witness>().SingleOrDefault();
         Check(witness?.Visible == (Center.All[1].Incident.HasWitness ? true : null), "Ein Zeuge steht nur dort, wo es einen gibt");
+    }
+
+    private void CheckStationSignals()
+    {
+        var signals = (TrafficSignals)Scene.City.FindChild("Ampeln", true, false);
+        foreach (StationSignal signal in Scene.Civil.StationSignals)
+        {
+            Node3D[] lamps = Enumerable.Range(0, 2).Select(color => signals.GetNodeOrNull<Node3D>($"Wachampel{color}-{signal.StationId}".ValidateNodeName())).ToArray();
+            signals.ShowStation(signal.StationId, StationSignalPhase.Red);
+            Check(lamps[0]?.Visible == true && lamps[1]?.Visible == false, $"Die Ampel vor {signal.StationId} zeigt Rot");
+            signals.ShowStation(signal.StationId, StationSignalPhase.Dark);
+            Check(lamps.All(lamp => lamp?.Visible == false), "Ohne Alarm ist sie dunkel");
+            signals.ShowStation(signal.StationId, signal.Phase);
+        }
     }
 
     private async Task CheckMast()

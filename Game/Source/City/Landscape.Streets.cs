@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Game.Presentation;
 using Godot;
@@ -28,6 +29,12 @@ public sealed partial class Landscape
         {
             foreach (StreetPlan.Arm arm in junction.Arms)
                 AddTrafficControl(junction, arm);
+        }
+
+        foreach (StationSignal signal in StationSignal.CreateAll(_layout))
+        {
+            foreach (StopLine line in signal.StopLines)
+                AddStationSignal(signal.StationId, line);
         }
 
         foreach (StreetPlan.Street street in _streets.Streets.Where(street => street.Kind is RoadKind.Main or RoadKind.Side))
@@ -224,17 +231,44 @@ public sealed partial class Landscape
         }
 
         Signals.AddJunction(junction.NodeId);
-        // Peitschenmast mit Ausleger über der ankommenden Spur, dazu ein Signalgeber am Mast
-        const float height = 5.6f;
-        _surfaces.Box(CityMaterials.Metal, pole + Vector3.Up * height / 2, new Vector3(0.16f, height, 0.16f));
-        float reach = half - 1.6f;
-        _surfaces.Box(CityMaterials.Metal, pole + Vector3.Up * height - left * reach / 2, left, Vector3.Up, new Vector3(reach, 0.12f, 0.12f));
         bool isFirstPhase = Mathf.Abs(arm.Direction.X) > 0.7f;
-        AddSignalHead(pole - left * reach + Vector3.Up * (height - 0.35f), left, outward, isFirstPhase);
-        AddSignalHead(pole + Vector3.Up * 2.9f, left, outward, isFirstPhase);
+        AddSignalMast(pole, half - 1.6f, left, outward, (place, color) => Signals.AddLamp(place, left, outward, color, isFirstPhase));
     }
 
-    private void AddSignalHead(Vector3 center, Vector3 right, Vector3 outward, bool isFirstPhase)
+    /// <summary>Ampel vor der Ausfahrt einer Feuerwache mit eigener Haltlinie. Sie zeigt nur Gelb und Rot, sonst ist sie dunkel.</summary>
+    private void AddStationSignal(string stationId, StopLine line)
+    {
+        float half = StreetPlan.SizeOf(_layout.Roads.KindOf(_layout.Roads.NearestTo(line.Position, true).Segment), StreetPlan.Layer.Road).Half;
+        var center = new VehiclePose(new VehiclePose(line.Position, line.HeadingDegrees).Local(0, -DrivingPath.LaneOffset), line.HeadingDegrees);
+        Vector3 origin = center.Position.ToWorld();
+        Vector3 right = center.Local(0, 1).ToWorld() - origin;
+        Vector3 outward = center.Local(-1, 0).ToWorld() - origin;
+
+        Vector3 middle = origin + right * half / 2 + Vector3.Up * StreetBuilder.StopLineTop;
+        Vector3 across = right * (half - 0.3f) / 2;
+        Vector3 along = outward * 0.225f;
+        _surfaces.Quad(CityMaterials.Marking, middle + across + along, middle + across - along, middle - across - along, middle - across + along);
+
+        Vector3 pole = origin + right * (Mathf.Max(half, 6) + 0.6f) - outward * 0.8f;
+        _solids.Add(new MapArea(pole.ToMap(), 0.25, 0.25));
+        AddSignalMast(pole, half - 1.6f, right, outward, (place, color) =>
+        {
+            if (color < 2)
+                Signals.AddStationLamp(stationId, place, outward, color);
+        });
+    }
+
+    /// <summary>Peitschenmast mit Ausleger über der ankommenden Spur, dazu ein Signalgeber am Mast.</summary>
+    private void AddSignalMast(Vector3 pole, float reach, Vector3 right, Vector3 outward, Action<Vector3, int> addLamp)
+    {
+        const float height = 5.6f;
+        _surfaces.Box(CityMaterials.Metal, pole + Vector3.Up * height / 2, new Vector3(0.16f, height, 0.16f));
+        _surfaces.Box(CityMaterials.Metal, pole + Vector3.Up * height - right * reach / 2, right, Vector3.Up, new Vector3(reach, 0.12f, 0.12f));
+        AddSignalHead(pole - right * reach + Vector3.Up * (height - 0.35f), right, outward, addLamp);
+        AddSignalHead(pole + Vector3.Up * 2.9f, right, outward, addLamp);
+    }
+
+    private void AddSignalHead(Vector3 center, Vector3 right, Vector3 outward, Action<Vector3, int> addLamp)
     {
         _surfaces.Box(CityMaterials.Dark, center + outward * 0.12f, right, Vector3.Up, new Vector3(0.36f, 1.02f, 0.22f));
         _surfaces.Box(CityMaterials.White, center + outward * 0.02f, right, Vector3.Up, new Vector3(0.62f, 1.3f, 0.03f));
@@ -242,7 +276,7 @@ public sealed partial class Landscape
         {
             Vector3 place = center + outward * 0.24f + Vector3.Up * (0.32f - lamp * 0.32f);
             _surfaces.Box(CityMaterials.Anthracite, place, right, Vector3.Up, new Vector3(0.26f, 0.26f, 0.03f));
-            Signals.AddLamp(place + outward * 0.02f, right, outward, lamp, isFirstPhase);
+            addLamp(place + outward * 0.02f, lamp);
         }
     }
 

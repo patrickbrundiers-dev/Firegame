@@ -1,5 +1,9 @@
 # Changelog
 
+## Ampeln vor den Feuerwachen (zur Abnahme)
+- Vor den Wachen West und Ost und dem Gerätehaus im Dorf steht je Richtung eine Ampel mit Haltlinie. Sie ist dunkel, bis ein Fahrzeug mit Sondersignal ausrückt, zeigt dann Gelb und Rot und geht danach wieder aus.
+- Autos halten davor und lassen die Ausfahrt frei. Wer schon zwischen den Linien ist, fährt weiter, statt dort am Rand zu halten.
+
 ## Fahrverhalten und Verkehr (zur Abnahme)
 - Einsatzfahrzeuge beschleunigen nach Gewicht, bremsen rechtzeitig und fahren weite Bögen. Die Hinterachse rollt hinterher, nichts rutscht mehr seitlich.
 - Der Aufbau nickt beim Bremsen und neigt sich in Kurven. Bremslichter und Blinker leuchten.

@@ -23,6 +23,7 @@ namespace FireCommand.Application.Vehicles
         private const double SideStepPerMeter = 0.45;
         private const double SideStepSpeed = 3;
         private const double Braking = 3;
+        private const double HardestBraking = 5;
         private const double SampleMeters = 2;
         private const double Margin = 0.35;
         private const double StandingGap = 2.5;
@@ -55,7 +56,7 @@ namespace FireCommand.Application.Vehicles
         private readonly List<Car> _cars = new List<Car>();
         private readonly List<Emergency> _emergencies = new List<Emergency>();
         private readonly Dictionary<string, double> _blockedSeconds = new Dictionary<string, double>();
-        private readonly List<MapPoint> _holds = new List<MapPoint>();
+        private readonly List<StopLine> _holds = new List<StopLine>();
         private readonly List<MapPoint> _closed = new List<MapPoint>();
 
         /// <param name="count">So viele Autos sind unterwegs.</param>
@@ -81,8 +82,8 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Personen, vor denen Autos anhalten, wenn sie auf der Fahrbahn stehen.</summary>
         public Func<IEnumerable<MapPoint>> People { get; set; } = () => Enumerable.Empty<MapPoint>();
 
-        /// <summary>Stellen auf der Fahrbahn, vor denen Autos gerade halten müssen, etwa an einer Ampel vor der Wache.</summary>
-        public Func<IEnumerable<MapPoint>> Holds { get; set; } = () => Enumerable.Empty<MapPoint>();
+        /// <summary>Haltlinien, vor denen Autos gerade warten müssen, etwa an der Ampel vor einer Wache.</summary>
+        public Func<IEnumerable<StopLine>> Holds { get; set; } = () => Enumerable.Empty<StopLine>();
 
         public VehiclePose PoseOf(int car) => _cars[car].Pose;
 
@@ -222,8 +223,8 @@ namespace FireCommand.Application.Vehicles
             car.WaitsForSignal = false;
             List<Sample> ahead = SamplesAhead(car);
             double free = Math.Min(SpeedOnPath(car), Math.Min(SpeedBehindOthers(car, ahead), SpeedBeforePeople(car, ahead, people)));
-            double byRules = Math.Min(SpeedAtJunction(car), Math.Min(SpeedBeforeClosure(ahead, car), SpeedBeforeHold(ahead, car)));
-            double allowed = MakeWay(car, ahead, free, byRules, seconds);
+            double byRules = Math.Min(SpeedAtJunction(car), SpeedBeforeClosure(ahead, car));
+            double allowed = MakeWay(car, ahead, free, byRules, SpeedBeforeHold(ahead, car), seconds);
 
             car.Motion.Approach(allowed < 0.2 ? 0 : allowed, CarType, _traffic.Grip, seconds);
             double meters = car.Motion.Speed * seconds;
@@ -414,18 +415,30 @@ namespace FireCommand.Application.Vehicles
 
         private double SpeedBeforeHold(List<Sample> ahead, Car car)
         {
-            const double distance = 6;
-            foreach (MapPoint hold in _holds)
+            const double front = 2.2;
+            const double gap = 0.8;
+            car.IsInExit = false;
+            foreach (StopLine hold in _holds)
             {
-                // Wer schon an der Haltelinie vorbei ist, fährt weiter.
-                if (hold.DistanceTo(car.Pose.Position) < distance - 1.5)
+                if (RoadTraffic.AngleBetween(car.Pose.HeadingDegrees, hold.HeadingDegrees) is < 45 and > -45)
+                {
+                    var line = new VehiclePose(hold.Position, hold.HeadingDegrees);
+                    double beyond = RoadTraffic.ForwardDistance(line, car.Pose.Position);
+                    car.IsInExit |= beyond > -front && beyond < hold.MetersToClear && hold.Position.DistanceTo(car.Pose.Position) < hold.MetersToClear + 2;
+                }
+
+                // Wer schon über der Linie ist oder nicht mehr rechtzeitig halten kann, fährt weiter.
+                double room = RoadTraffic.ForwardDistance(car.Pose, hold.Position) - front;
+                if (room < -0.3 || car.Motion.Speed * car.Motion.Speed > 2 * HardestBraking * Math.Max(0.3, room))
                     continue;
                 foreach (Sample sample in ahead)
                 {
-                    if (hold.DistanceTo(sample.Pose.Position) > distance)
+                    double forward = RoadTraffic.ForwardDistance(sample.Pose, hold.Position);
+                    if (forward > front + gap + SampleMeters || forward < 0 || hold.Position.DistanceTo(sample.Pose.Position) > front + gap + SampleMeters + 0.5
+                        || RoadTraffic.AngleBetween(sample.Pose.HeadingDegrees, hold.HeadingDegrees) is > 45 or < -45)
                         continue;
                     car.WaitsForSignal = true;
-                    return Math.Sqrt(2 * Braking * Math.Max(0, sample.Meters - 0.5));
+                    return Math.Sqrt(2 * Braking * Math.Max(0, sample.Meters + forward - front - gap));
                 }
             }
 
@@ -460,7 +473,8 @@ namespace FireCommand.Application.Vehicles
         /// </summary>
         /// <param name="free">Geschwindigkeit, bei der es niemanden anfährt.</param>
         /// <param name="byRules">Geschwindigkeit, die Ampel, Vorfahrt und Sperrung zulassen.</param>
-        private double MakeWay(Car car, List<Sample> ahead, double free, double byRules, double seconds)
+        /// <param name="byHold">Geschwindigkeit vor der Ampel einer Wache. Auch beim Platzmachen rollt es dort nicht in die Ausfahrt.</param>
+        private double MakeWay(Car car, List<Sample> ahead, double free, double byRules, double byHold, double seconds)
         {
             bool isInTheWay = false;
             bool hearsSiren = false;
@@ -492,16 +506,18 @@ namespace FireCommand.Application.Vehicles
 
             car.SecondsMakingWay = hearsSiren ? SecondsAfterSiren : Math.Max(0, car.SecondsMakingWay - seconds);
             bool isInJunction = car.Junctions.Count > 0 && car.HasEntered;
-            car.WantedOffset = (car.SecondsMakingWay > 0 || car.IsNearClosure) && !isInJunction ? SideStep : 0;
+            car.WantedOffset = (car.SecondsMakingWay > 0 || car.IsNearClosure) && !isInJunction && !car.IsInExit ? SideStep : 0;
             if (isInTheWay)
                 return Math.Min(free, Math.Max(SideStepSpeed, isInJunction ? 5 : 0));
+            if (car.IsInExit && !isInJunction)
+                return Math.Min(free, beforeCrossing);
             if (car.SecondsMakingWay > 0 && !isInJunction)
             {
                 bool isAside = car.Offset > SideStep - 0.3;
-                return Math.Min(Math.Min(free, beforeCrossing), isAside ? 0 : SideStepSpeed + 2);
+                return Math.Min(Math.Min(free, byHold), Math.Min(beforeCrossing, isAside ? 0 : SideStepSpeed + 2));
             }
 
-            return isInJunction ? free : Math.Min(Math.Min(free, byRules), beforeCrossing);
+            return isInJunction ? Math.Min(free, byHold) : Math.Min(Math.Min(free, byRules), Math.Min(byHold, beforeCrossing));
         }
 
         private static List<Sample> SamplesAhead(Car car)
@@ -708,6 +724,9 @@ namespace FireCommand.Application.Vehicles
             public bool IsQueuing { get; set; }
             public bool IsNearClosure { get; set; }
             public bool WaitsForSignal { get; set; }
+
+            /// <summary>Steht es zwischen den Haltlinien vor einer Wache, aus der gerade jemand ausrückt?</summary>
+            public bool IsInExit { get; set; }
             public double SecondsMakingWay { get; set; }
             public double SecondsStanding { get; set; }
             public double SecondsTouching { get; set; }
