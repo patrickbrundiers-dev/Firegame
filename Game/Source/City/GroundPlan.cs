@@ -61,6 +61,9 @@ public sealed class GroundPlan
     /// <summary>Gärten hinter Wohnhäusern mit der Seite, an der das Haus liegt.</summary>
     public List<(MapArea Area, bool HouseIsSouth)> Gardens { get; } = new();
 
+    /// <summary>Bäume auf den Inseln zwischen Parkbuchten.</summary>
+    public List<MapPoint> IslandTrees { get; } = new();
+
     /// <summary>Hält einen Platz für ein Bauwerk frei, das nicht als Gebäude zählt.</summary>
     public void Reserve(MapArea area) => _paved.Add(area);
 
@@ -217,6 +220,9 @@ public sealed class GroundPlan
         double west = house.Area.East + 0.8;
         return southward ? Between(west, west + 3.2, road, house.Center.Z + 3) : Between(west, west + 3.2, house.Center.Z - 3, road);
     }
+
+    /// <inheritdoc cref="NearestRoadLine"/>
+    public double RoadLineOf(Building building) => NearestRoadLine(_layout, building);
 
     /// <summary>Liegt die nächste Straße vor dem Gebäude südlich, bei einem gedrehten Haus östlich davon?</summary>
     public static bool IsRoadSouthOf(CityLayout layout, Building building) => building.IsTurned

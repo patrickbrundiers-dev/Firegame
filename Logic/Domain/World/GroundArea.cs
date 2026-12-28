@@ -35,6 +35,9 @@ namespace FireCommand.Domain.World
         /// <summary>Freie Stellplätze für die Autos der Freiwilligen Feuerwehr.</summary>
         AlarmParking,
 
+        /// <summary>Straßenbahn auf Rasengleisen am Fluss.</summary>
+        Tramway,
+
         /// <summary>Gleise quer durch die ganze Karte.</summary>
         Railway
     }

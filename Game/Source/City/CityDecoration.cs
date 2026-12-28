@@ -75,6 +75,8 @@ public sealed class CityDecoration
 
     private void LineRoads()
     {
+        foreach (MapPoint tree in _plan.IslandTrees)
+            PlantTree(tree.ToWorld(), "Linde", 0.55f, 0.68f);
         float half = (float)_layout.RoadWidth / 2;
         foreach (RoadSegment segment in _layout.Roads.Segments.Where(segment => !segment.IsDriveway))
         {
