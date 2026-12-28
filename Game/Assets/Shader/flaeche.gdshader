@@ -5,9 +5,12 @@ uniform vec3 farbe : source_color = vec3(0.6);
 uniform float rauheit = 0.9;
 uniform int muster = 0; // 0 Putz, 1 Dachziegel, 2 Asphalt, 3 Platten, 4 Gras, 5 Trapezblech, 6 Kies, 7 Klinker, 8 Kopfsteine, 9 Gehwegplatten
 varying vec3 world;
+varying float upward;
+global uniform float naesse;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	upward = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 }
 
 float line(float x, float width) {
@@ -112,8 +115,12 @@ void fragment() {
 		c = mix(c, vec3(0.32, 0.30, 0.27), joint * 0.7 * fade);
 		h = -joint * 0.004;
 	}
-	ALBEDO = c;
-	ROUGHNESS = rough;
+	// Nasse Flächen sind dunkler und spiegeln, senkrechte Wände bleiben fast trocken. Auf Asphalt stehen Pfützen.
+	float wet = naesse * smoothstep(0.2, 0.8, upward) * (muster == 4 ? 0.35 : 1.0);
+	float puddle = wet * smoothstep(0.52, 0.66, texture(rauschen, g * 0.021).r);
+	ALBEDO = c * (1.0 - 0.38 * wet);
+	ROUGHNESS = mix(rough, mix(0.45, 0.08, puddle), wet);
+	h *= 1.0 - puddle;
 	SPECULAR = 0.35;
 
 	vec3 dx = dFdx(VERTEX);

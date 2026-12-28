@@ -35,6 +35,7 @@ namespace FireCommand.Domain.World
             _random = new SeededRandom(seed);
             WindSpeed = WindOf(kind);
             Rain = RainOf(kind);
+            Clouds = CloudsOf(kind);
         }
 
         /// <summary>Windstill und trocken, für einzelne Einsätze und Vergleiche.</summary>
@@ -53,6 +54,9 @@ namespace FireCommand.Domain.World
 
         /// <summary>Regenstärke, 0 bis 1.</summary>
         public double Rain { get; private set; }
+
+        /// <summary>Bewölkung, 0 bis 1.</summary>
+        public double Clouds { get; private set; }
 
         /// <summary>Anteil des Winds, der nach Osten drückt, bezogen auf Sturm: -1 bis 1.</summary>
         public double PushEast => Math.Sin(WindTowards * Math.PI / 180) * Math.Min(1, WindSpeed / WindOf(WeatherKind.Storm));
@@ -78,6 +82,7 @@ namespace FireCommand.Domain.World
             double share = Math.Min(1, seconds / SecondsOfTransition);
             WindSpeed += (WindOf(Kind) - WindSpeed) * share;
             Rain += (RainOf(Kind) - Rain) * share;
+            Clouds += (CloudsOf(Kind) - Clouds) * share;
             WindTowards += (_targetDirection - WindTowards) * share;
         }
 
@@ -87,6 +92,14 @@ namespace FireCommand.Domain.World
             WeatherKind.Cloudy => 4,
             WeatherKind.Rain => 6,
             _ => 13
+        };
+
+        private static double CloudsOf(WeatherKind kind) => kind switch
+        {
+            WeatherKind.Clear => 0,
+            WeatherKind.Cloudy => 0.6,
+            WeatherKind.Rain => 0.85,
+            _ => 1
         };
 
         private static double RainOf(WeatherKind kind) => kind switch

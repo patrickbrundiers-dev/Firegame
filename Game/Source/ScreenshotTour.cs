@@ -22,7 +22,7 @@ namespace FireCommand.Game;
 
 /// <summary>
 /// Nimmt Spielbilder für Berichte auf und beendet das Spiel. Aufruf mit "-- --screenshot=Pfad.png",
-/// dazu wahlweise "--only=wohnhaus" für einen einzelnen Teil.
+/// dazu wahlweise "--only=wohnhaus" für einen einzelnen Teil, "--hour=22" und "--weather=Storm".
 /// </summary>
 public partial class ScreenshotTour : Node
 {
@@ -789,11 +789,26 @@ public partial class ScreenshotTour : Node
     private Task Load(Deployment ready, string scenarioId) => Load(new Deployment(
         ready.Crew, ready.Vehicles, ready.Seed, IncidentCatalog.All.Single(s => s.Id == scenarioId)));
 
+    /// <summary>Uhrzeit und Wetter aus "--hour=22" und "--weather=Storm" oder null.</summary>
+    private static ShiftConditions RequestedConditions()
+    {
+        string hour = ValueOf("--hour=");
+        string weather = ValueOf("--weather=");
+        return hour == null && weather == null
+            ? null
+            : new ShiftConditions(hour?.ToFloat() ?? ShiftConditions.DefaultHour, Enum.Parse<WeatherKind>(weather ?? nameof(WeatherKind.Clear)), 60, CityEvent.None, 1);
+
+        static string ValueOf(string name) =>
+            OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+    }
+
     private async Task Load(Deployment deployment)
     {
         _district?.QueueFree();
         _district = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
-        _district.Deployment = deployment;
+        _district.Deployment = RequestedConditions() is { } conditions
+            ? new Deployment(deployment.Crew, deployment.Vehicles, deployment.Seed, deployment.Calls, conditions)
+            : deployment;
         AddChild(_district);
         await _district.Walkable.WaitUntilReady();
     }

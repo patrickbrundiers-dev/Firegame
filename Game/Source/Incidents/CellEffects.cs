@@ -62,7 +62,8 @@ public partial class CellEffects : Node3D
 
     public override void _Process(double delta) => _seconds += delta;
 
-    public void Show(FireCell cell)
+    /// <param name="drift">Beschleunigung des Rauchs durch den Wind.</param>
+    public void Show(FireCell cell, Vector3 drift)
     {
         var intensity = (float)cell.Intensity;
         bool burning = cell.State == FireCellState.Burning;
@@ -92,6 +93,7 @@ public partial class CellEffects : Node3D
 
         foreach (CpuParticles3D smoke in _smoke)
         {
+            smoke.Gravity = drift;
             // Über Glutnestern steigt auch ohne Flammen noch dünner Rauch auf.
             smoke.Emitting = cell.Smoke > VisibleSmoke || cell.Embers > 0;
             smoke.ScaleAmountMax = (isOpen ? 1.3f : 0.7f) + (float)cell.Smoke * (isOpen ? 1.9f : 1.0f);

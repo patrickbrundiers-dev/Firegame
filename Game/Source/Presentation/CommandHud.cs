@@ -67,6 +67,8 @@ public partial class CommandHud : CanvasLayer
         _commands.Center.Notified += ReportNotice;
         _commands.Center.WorkCompleted += ReportWork;
         ProcessMode = ProcessModeEnum.Always;
+        if (ConditionTexts.NewsOf(_commands.Center.Conditions.Event) is { } news)
+            _messages.Add(news);
 
         if (!commands.Center.HasCalls)
         {
@@ -354,6 +356,8 @@ public partial class CommandHud : CanvasLayer
         CrewTask task = _commands.Center.Roster.TaskOf(id);
         if (task == null)
         {
+            if (_commands.Center.Roster.IsContaminated(id))
+                return $"wird dekontaminiert, noch {Math.Ceiling(_commands.Center.Roster.SecondsToClean(id)):0} s";
             if (_commands.Center.Life is { } life && life.IsInside(id))
                 return DescribeInside(life, id);
             Firefighter unit = _units.First(unit => unit.Id == id);
@@ -483,11 +487,15 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PersonTooWeak => "! Die Person ist zu schwach für Leiter und Sprungpolster",
         IncidentNotice.FanFeedsFire => "! Der Lüfter facht das Feuer an, solange dort kein Trupp löscht",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
+        IncidentNotice.AlarmLevelRaised => "! Alarmstufe erhöht: dienstfreie Besatzungen und alle Freiwilligen kommen, kleine Notrufe übernehmen die Nachbarn",
+        IncidentNotice.AlarmLevelLowered => "Alarmstufe aufgehoben, normaler Dienstplan",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
 
     private static string Describe(RefusalReason reason) => reason switch
     {
+        RefusalReason.OffDuty => "Hat laut Dienstplan gerade keinen Dienst, erst die Alarmstufe erhöhen",
+        RefusalReason.Contaminated => "Erst die Dekontamination abwarten, dann aufsitzen",
         RefusalReason.NoCrew => "Keine Besatzung an Bord",
         RefusalReason.NoRoadNearby => "Kein freier Halteplatz in der Nähe",
         RefusalReason.LadderRaised => "Erst die Drehleiter abbauen",

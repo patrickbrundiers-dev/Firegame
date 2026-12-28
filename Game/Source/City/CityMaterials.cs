@@ -137,6 +137,17 @@ public static class CityMaterials
         AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color(1f, 0.95f, 0.85f), EmissionEnergyMultiplier = 1.5f
     });
 
+    /// <summary>Licht hinter den Fenstern und in den Lampen. Ohne Aufruf sieht die Stadt aus wie am frühen Abend.</summary>
+    /// <param name="night">0 heller Tag, 1 Nacht.</param>
+    /// <param name="occupied">Anteil der Fenster, hinter denen Licht brennt.</param>
+    public static void ShowLights(float night, float occupied)
+    {
+        var glass = (ShaderMaterial)Glass;
+        glass.SetShaderParameter("licht", Mathf.Lerp(1, 2.4f, night));
+        glass.SetShaderParameter("bewohnt", occupied);
+        ((StandardMaterial3D)Lamp).EmissionEnergyMultiplier = Mathf.Lerp(1.5f, 3.5f, night);
+    }
+
     /// <summary>Durchsichtige Scheibe für Innenräume.</summary>
     public static Material ClearGlass => Cached("klarglas", () => new StandardMaterial3D
     {

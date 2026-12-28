@@ -22,6 +22,7 @@ public partial class IncidentView : Node3D
     private static readonly Vector3 MonitorPlace = new(0, 3.3f, -1.5f);
     private const float ObjectHeight = 1.2f;
 
+    private OmniLight3D _floodlight;
     private readonly Dictionary<FireCell, CellEffects> _cells = new();
     private readonly Dictionary<string, (CpuParticles3D Jet, CpuParticles3D Spray)> _jets = new();
     private readonly Dictionary<string, Label3D> _squadLabels = new();
@@ -110,6 +111,7 @@ public partial class IncidentView : Node3D
             AddChild(effects);
         }
 
+        AddFloodlight();
         AddCasualty();
         AddChild(SiteProps.Create(Incident, _building));
 
@@ -122,13 +124,34 @@ public partial class IncidentView : Node3D
         _operations.Notified += OnNotified;
     }
 
+    /// <summary>Lichtmast der Feuerwehr über der Einsatzstelle.</summary>
+    public void ShowFloodlight(bool isDark) => _floodlight.Visible = isDark && Incident.Phase == IncidentPhase.Active
+        && _commands.Center.VehiclesAt(_operations).Any(vehicle => vehicle.Type.IsFireService && _commands.Center.MissionOf(vehicle.Id) == VehicleMission.OnScene);
+
+    private void AddFloodlight()
+    {
+        MapPoint entrance = Incident.Entrance;
+        _floodlight = new OmniLight3D
+        {
+            Position = new MapPoint(entrance.X, entrance.Z - 4).ToWorld() + Vector3.Up * 9,
+            LightColor = new Color(0.95f, 0.97f, 1f),
+            LightEnergy = 5,
+            OmniRange = 30,
+            OmniAttenuation = 0.8f,
+            ShadowEnabled = true,
+            Visible = false
+        };
+        AddChild(_floodlight);
+    }
+
     public override void _ExitTree() => _operations.Notified -= OnNotified;
 
     public override void _Process(double delta)
     {
+        Vector3 drift = ParticleFactory.DriftOf(RainView.WindOf(_commands.Center.Weather));
         foreach ((FireCell cell, CellEffects effects) in _cells)
         {
-            effects.Show(cell);
+            effects.Show(cell, drift);
             // Über dem Schnitt gibt es keine Fenster, aus denen Flammen schlagen könnten.
             effects.Visible = _interior?.OpenFloor == null || cell.Floor < _interior.OpenFloor;
         }

@@ -102,7 +102,7 @@ public static class ParticleFactory
         CpuParticles3D particles = Create(30, 7f, 1.9f, Puff, glowing: false);
         particles.Direction = Vector3.Up;
         particles.Spread = 13;
-        particles.Gravity = new Vector3(0.32f, 0.22f, 0);
+        particles.Gravity = DriftOf(Vector3.Zero);
         particles.InitialVelocityMin = 1.3f;
         particles.InitialVelocityMax = 2.3f;
         particles.AngleMin = -180;
@@ -113,6 +113,31 @@ public static class ParticleFactory
         particles.ScaleAmountCurve = Shape((0, 0.35f), (0.3f, 0.9f), (1, 1.9f));
         particles.ColorRamp = Ramp((0, new Color(0.10f, 0.09f, 0.09f, 0)), (0.08f, new Color(0.10f, 0.09f, 0.09f, 0.72f)),
             (0.5f, new Color(0.20f, 0.19f, 0.19f, 0.48f)), (1, new Color(0.42f, 0.42f, 0.43f, 0)));
+        return particles;
+    }
+
+    /// <summary>Beschleunigung des Rauchs. Bei Windstille zieht er träge nach Osten ab.</summary>
+    /// <param name="wind">Meter je Sekunde.</param>
+    public static Vector3 DriftOf(Vector3 wind) => new Vector3(0.32f, 0.22f, 0).Lerp(wind * 0.16f + Vector3.Up * 0.12f, Mathf.Min(1, wind.Length() / 2));
+
+    /// <summary>Fallende Tropfen in einem Kasten um den Knoten, an dem sie hängen.</summary>
+    public static CpuParticles3D CreateRain(float speed)
+    {
+        const float Seconds = 0.9f;
+        CpuParticles3D particles = Create(900, Seconds, 0.45f, Puff, glowing: false);
+        particles.Mesh = CreateStreak();
+        particles.LocalCoords = true;
+        particles.ParticleFlagAlignY = true;
+        particles.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
+        particles.EmissionBoxExtents = new Vector3(20, 3, 20);
+        particles.Position = Vector3.Up * speed * Seconds / 2;
+        particles.Direction = Vector3.Down;
+        particles.Spread = 1;
+        particles.Gravity = Vector3.Zero;
+        particles.InitialVelocityMin = speed * 0.9f;
+        particles.InitialVelocityMax = speed * 1.1f;
+        particles.ColorRamp = Ramp((0, new Color(0.75f, 0.82f, 0.92f, 0)), (0.15f, new Color(0.75f, 0.82f, 0.92f, 0.38f)), (1, new Color(0.75f, 0.82f, 0.92f, 0.38f)));
+        particles.Emitting = false;
         return particles;
     }
 

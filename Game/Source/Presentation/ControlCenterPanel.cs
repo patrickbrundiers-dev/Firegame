@@ -36,6 +36,8 @@ public partial class ControlCenterPanel : CanvasLayer
     private Label _dispatchText;
     private Button _alarm;
     private Button _more;
+    private Button _raise;
+    private Label _conditions;
     private IncidentOperations _dispatchFor;
     private double _sinceRing;
 
@@ -60,9 +62,13 @@ public partial class ControlCenterPanel : CanvasLayer
         var strip = new VBoxContainer();
         _stripPanel.AddChild(strip);
         UiStyle.AddLabel(strip, "LEITSTELLE", 13, UiStyle.Warning).HorizontalAlignment = HorizontalAlignment.Center;
+        _conditions = UiStyle.AddLabel(strip, string.Empty, 15);
+        _conditions.HorizontalAlignment = HorizontalAlignment.Center;
         _strip = new HFlowContainer { CustomMinimumSize = new Vector2(DialogWidth, 0), Alignment = FlowContainer.AlignmentMode.Center };
         strip.AddChild(_strip);
         _more = UiStyle.AddButton(_strip, "Kräfte nachalarmieren", () => OpenDispatch(_commands.Operations));
+        _raise = UiStyle.AddButton(_strip, "Alarmstufe erhöhen", Center.RaiseAlarmLevel);
+        UiStyle.Highlight(_raise);
 
         CreateCall();
         CreateDispatch();
@@ -182,7 +188,8 @@ public partial class ControlCenterPanel : CanvasLayer
         {
             button.Disabled = !Center.IsFree(id);
             string donor = Center.DonorOf(id);
-            button.Text = $"{_nameOf(id)}\n" + (button.Disabled ? "nicht verfügbar"
+            button.Text = $"{_nameOf(id)}\n" + (!Center.IsOnDuty(id) ? ConditionTexts.DutyOf(id)
+                : button.Disabled ? "nicht verfügbar"
                 : donor != null ? $"Besatzung von {_nameOf(donor)}"
                 : $"{Center.DistanceTo(id, scenario):0} m entfernt{(VolunteerService.Owns(id) ? ", Freiwillige" : string.Empty)}");
         }
@@ -201,6 +208,7 @@ public partial class ControlCenterPanel : CanvasLayer
                 UiStyle.Style(button);
                 _incidentButtons.Add(operations, button);
                 _strip.MoveChild(_more, -1);
+                _strip.MoveChild(_raise, -1);
             }
 
             Incident incident = operations.Incident;
@@ -211,7 +219,10 @@ public partial class ControlCenterPanel : CanvasLayer
             button.Text = $"{IncidentTexts.NameOf(incident)} {(int)incident.Seconds / 60:00}:{(int)incident.Seconds % 60:00}\n{incident.Scenario.Place} · {state}";
         }
 
-        _stripPanel.Visible = _incidentButtons.Values.Any(button => button.Visible);
+        _conditions.Text = $"{ConditionTexts.ClockOf(Center.Hour)} · {ConditionTexts.WeatherOf(Center.Weather)}"
+            + (Center.IsAlarmLevelRaised ? " · ALARMSTUFE ERHÖHT" : string.Empty);
+        _raise.Visible = Center.CanRaiseAlarmLevel;
+        _strip.Visible = _strip.GetChildren().OfType<Control>().Any(child => child.Visible);
         _more.Visible = _dispatchFor == null && Center.IsAnswered(_commands.Operations) && _commands.Operations.Incident.Phase == IncidentPhase.Active;
     }
 

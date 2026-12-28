@@ -41,6 +41,8 @@ public partial class VehicleNode : AnimatableBody3D
     private readonly Node3D _selectionFrame = new() { Visible = false };
     private StandardMaterial3D[] _beacons;
     private OmniLight3D _beaconLight;
+    private Headlights _headlights;
+    private OmniLight3D _floodlight;
     private Node3D _turntable;
     private Node3D _ladder;
     private Node3D[] _extensions;
@@ -142,6 +144,14 @@ public partial class VehicleNode : AnimatableBody3D
         _beaconLight.LightEnergy = (int)(time / BlinkSeconds) % 2 == 0 ? BeaconLightEnergy : BeaconLightEnergy * 0.35f;
     }
 
+    /// <param name="driving">Abblendlicht für die Fahrt im Dunkeln.</param>
+    /// <param name="onScene">Umfeldbeleuchtung rund um das Fahrzeug an der Einsatzstelle.</param>
+    public void ShowLights(bool driving, bool onScene)
+    {
+        _headlights.Visible = driving || onScene;
+        _floodlight.Visible = onScene && Vehicle.Type.IsFireService;
+    }
+
     /// <param name="progress">0 eingefahren, 1 in Stellung.</param>
     /// <param name="target">Fenster in der Welt. Ohne Bedeutung bei eingefahrener Leiter.</param>
     public void ShowLadder(double progress, Vector3 target)
@@ -226,6 +236,11 @@ public partial class VehicleNode : AnimatableBody3D
             Position = new Vector3(0, Height + 0.5f, -_length / 2 + 0.6f), LightColor = Blue, OmniRange = 14, Visible = false
         };
         AddChild(_beaconLight);
+        AddChild(_headlights = Headlights.Create(_length / 2, IsVan || !Vehicle.Type.IsFireService ? 0.75f : 0.95f));
+        AddChild(_floodlight = new OmniLight3D
+        {
+            Position = Vector3.Up * (Height + 2.2f), LightColor = new Color(0.92f, 0.95f, 1f), LightEnergy = 3, OmniRange = 19, OmniAttenuation = 0.9f, Visible = false
+        });
 
         if (Vehicle.Type.HasLadder)
             BuildLadder(model);

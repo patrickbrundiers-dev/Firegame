@@ -22,6 +22,7 @@ public sealed class CityDecoration
     private readonly Random _random = new(Seed);
     private readonly Scatter _scatter = new();
     private readonly List<MapPoint> _trees = new();
+    private readonly List<Transform3D> _lamps = new();
     private readonly StaticBody3D _obstacles = new() { Name = "Hindernisse", CollisionLayer = ObstacleLayer, CollisionMask = 0 };
     private readonly CityLayout _layout;
     private readonly GroundPlan _plan;
@@ -64,6 +65,7 @@ public sealed class CityDecoration
 
         Node3D root = decoration._scatter.Build("Ausstattung");
         root.AddChild(decoration._obstacles);
+        root.AddChild(StreetLamps.Create(decoration._lamps));
         return root;
     }
 
@@ -102,11 +104,17 @@ public sealed class CityDecoration
                 Vector3 place = from + along * at + across * side * (half + 0.55f);
                 if (_plan.IsFree(place.ToMap(), half + 0.3f, 1))
                 {
-                    _scatter.Add("Laterne", place, Mathf.Atan2(across.X * side, across.Z * side));
+                    AddLamp(place, Mathf.Atan2(across.X * side, across.Z * side));
                     Block(place, 0.2f, 0.2f);
                 }
             }
         }
+    }
+
+    private void AddLamp(Vector3 place, float angle)
+    {
+        _scatter.Add("Laterne", place, angle);
+        _lamps.Add(new Transform3D(new Basis(Vector3.Up, angle), place));
     }
 
     private void PlantGardens()
@@ -213,7 +221,7 @@ public sealed class CityDecoration
                     MapPoint lamp = alongX ? new MapPoint(bench.X + 5, path.South - 0.5) : new MapPoint(path.West - 0.5, bench.Z + 5);
                     float angle = alongX ? 0 : Mathf.Pi / 2;
                     _scatter.Add("Bank", bench.ToWorld(), angle);
-                    _scatter.Add("Laterne", lamp.ToWorld(), alongX ? Mathf.Pi : -Mathf.Pi / 2);
+                    AddLamp(lamp.ToWorld(), alongX ? Mathf.Pi : -Mathf.Pi / 2);
                     Block(bench.ToWorld(), alongX ? 1.7f : 0.5f, alongX ? 0.5f : 1.7f);
                     Block(lamp.ToWorld(), 0.2f, 0.2f);
                 }

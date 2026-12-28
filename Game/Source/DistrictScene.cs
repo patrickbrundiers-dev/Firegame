@@ -38,6 +38,9 @@ public partial class DistrictScene : Node3D
 
     private const int MaxStepsPerFrame = 10;
 
+    /// <summary>Ab dieser Dunkelheit brennen Scheinwerfer.</summary>
+    private const float NightForLights = 0.3f;
+
     private readonly SimulationClock _clock = new(SimulationStep, MaxStepsPerFrame);
     private readonly CommandFeedback _feedback = new();
     private List<string> _parkedVehicles = new();
@@ -46,9 +49,13 @@ public partial class DistrictScene : Node3D
     private const double GateRange = 40;
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
+    private readonly List<IncidentView> _incidentViews = new();
     private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<SiteObject>> _objects = new();
+    private readonly RainView _rain = new() { Name = "Regen" };
     private Daylight _daylight;
+    private StreetLamps _streetLamps;
+    private StrategyCameraController _view;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Dienst.</summary>
     public event Action Left;
@@ -83,6 +90,8 @@ public partial class DistrictScene : Node3D
         AddChild(City);
         _daylight = new Daylight();
         AddChild(_daylight);
+        AddChild(_rain);
+        _streetLamps = StreetLamps.In(City);
         ApplySettings();
         Settings.Changed += ApplySettings;
         foreach (StationSite site in Layout.BayGroups)
@@ -98,9 +107,9 @@ public partial class DistrictScene : Node3D
         StrategyCamera = new StrategyCamera(Layout.Area, 9, 160);
         StrategyCamera.LookAt(Layout.Stations[0].CrewStart);
         StrategyCamera.Zoom(14);
-        var view = new StrategyCameraController { Name = "Kamera" };
-        AddChild(view);
-        view.Initialize(StrategyCamera, Settings);
+        _view = new StrategyCameraController { Name = "Kamera" };
+        AddChild(_view);
+        _view.Initialize(StrategyCamera, Settings);
 
         CreateUnits();
         CreateCommands();
@@ -109,6 +118,7 @@ public partial class DistrictScene : Node3D
             .Concat(Commands.Traffic.Vehicles.Select(vehicle => Commands.Traffic.PoseOf(vehicle.Id).Position))))
             AddChild(tram);
         CreateStationInteriors();
+        ShowConditions();
 
         Walkable = new WalkableArea { Name = "BegehbareFlaeche" };
         AddChild(Walkable);
@@ -140,9 +150,26 @@ public partial class DistrictScene : Node3D
         foreach (string id in Commands.Center.Volunteers.UnitIds)
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
+        ShowConditions();
         MoveGates(delta);
         ShowStationLife();
         UpdateObstacles();
+    }
+
+    /// <summary>Tageslicht, Regen, Laternen und Scheinwerfer nach Uhrzeit und Wetter.</summary>
+    private void ShowConditions()
+    {
+        ControlCenter center = Commands.Center;
+        _rain.Show(center.Weather, _view);
+        if (_daylight.Show(center.Hour, center.Weather))
+            _streetLamps.Show(_daylight.Night);
+
+        bool isDark = _daylight.Night > NightForLights;
+        foreach ((string id, VehicleNode node) in Vehicles)
+            node.ShowLights(isDark && Commands.Traffic.IsMoving(id), isDark && center.MissionOf(id) == VehicleMission.OnScene);
+        _incidentViews.ForEach(view => view.ShowFloodlight(isDark));
+        foreach ((string id, PrivateCarNode node) in PrivateCars)
+            node.ShowHeadlights(isDark && Commands.Traffic.IsMoving(id));
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -352,6 +379,7 @@ public partial class DistrictScene : Node3D
         foreach ((IncidentOperations operations, List<SiteObject> objects) in _objects)
         {
             var incidentView = new IncidentView { Name = "Einsatz" };
+            _incidentViews.Add(incidentView);
             AddChild(incidentView);
             incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, objects, Settings);
         }
