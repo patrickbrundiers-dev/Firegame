@@ -684,6 +684,10 @@ public partial class ScreenshotTour : Node
         Zoom(Math.Max(8, incident.Area.Width * 0.9));
         await Play(0.5);
         await Save(name + "-nah");
+        _district.StrategyCamera.Rotate(205);
+        await Play(0.5);
+        await Save(name + "-vorn");
+        _district.StrategyCamera.Rotate(-205);
         Onlookers onlookers = _district.FindChildren("Schaulustige*", nameof(Node3D), true, false).Cast<Onlookers>().FirstOrDefault(group => group.Visible);
         if (onlookers == null)
             return;

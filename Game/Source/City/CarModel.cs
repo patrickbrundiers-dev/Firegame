@@ -52,6 +52,17 @@ public partial class CarModel : MeshInstance3D
         return car;
     }
 
+    /// <summary>Entfernt ein Rad. Vom Rad bleibt nichts übrig, das Radhaus ist leer.</summary>
+    /// <param name="hub">Mitte des Rads.</param>
+    public void DropWheel(Vector3 hub)
+    {
+        ShadowCaster.Restore(this);
+        Material[] materials = Enumerable.Range(0, Mesh.GetSurfaceCount()).Select(i => GetSurfaceOverrideMaterial(i) ?? Mesh.SurfaceGetMaterial(i)).ToArray();
+        for (int i = 0; i < materials.Length; i++)
+            SetSurfaceOverrideMaterial(i, null);
+        Mesh = CrashDamage.WithoutWheel(Mesh, materials, hub);
+    }
+
     /// <summary>Schneidet das Dach mitsamt Säulen und Scheiben ab. Zurück bleibt der offene Wagen, geliefert wird das Dach als eigenes Teil.</summary>
     public MeshInstance3D CutRoof(float height)
     {

@@ -117,6 +117,7 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.animal-01", new MapArea(new MapPoint(-112, 316), 3, 3), "road.city-park"),
                     new MapLocation("location.water-01", new MapArea(new MapPoint(-124, 243.5), 3, 2), "road.park-last"),
                     new MapLocation("location.collision-01", new MapArea(new MapPoint(322, 187.5), 9, 4.5), "road.school"),
+                    new MapLocation("location.sidewalk-01", new MapArea(new MapPoint(70, 181), 4.5, 4.5), "road.quay-old"),
                     new MapLocation("location.medical-07", new MapArea(new MapPoint(88, 192), 2, 2), "road.market-square"),
                     new MapLocation("location.medical-08", new MapArea(new MapPoint(66, 351), 2, 2), "road.railway-station"),
                     new MapLocation("location.medical-09", new MapArea(new MapPoint(-108, 312), 2, 2), "road.city-park"),
