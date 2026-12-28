@@ -17,6 +17,10 @@ public sealed class SceneEquipment
     /// <summary>Weiter weg würde der Mast nur die Straße beleuchten.</summary>
     private const double MaxDistance = 45;
 
+    private const float UpperPart = 0.8f;
+    private const float RearDepth = 0.25f;
+    private const float BelowEdge = 0.16f;
+
     private readonly Dictionary<string, LightMast> _masts = new();
     private readonly Dictionary<string, RearWarning> _warnings = new();
     private readonly Dictionary<IncidentOperations, string> _chosen = new();
@@ -37,7 +41,7 @@ public sealed class SceneEquipment
             var mast = LightMast.Create(new Vector3(0, bounds.End.Y - 0.12f, bounds.Position.Z + bounds.Size.Z * 0.36f));
             node.AddChild(mast);
             _masts.Add(id, mast);
-            var warning = RearWarning.Create(new Vector3(0, bounds.End.Y - 0.35f, bounds.End.Z + 0.03f));
+            var warning = RearWarning.Create(RearEdgeOf(body, bounds.End.Y));
             node.AddChild(warning);
             _warnings.Add(id, warning);
         }
@@ -64,6 +68,15 @@ public sealed class SceneEquipment
             mast.Show(_chosen.ContainsValue(id), _commands.Traffic.IsMoving(id), delta);
         foreach ((string id, RearWarning warning) in _warnings)
             warning.Show(center.AssignmentOf(id) is { } operations && Stands(id, operations), seconds);
+    }
+
+    /// <summary>Oberkante der Rückwand. Haspeln und Anbauten weiter unten stehen bei manchen Modellen über das Heck hinaus.</summary>
+    private static Vector3 RearEdgeOf(MeshInstance3D body, float roof)
+    {
+        List<Vector3> upper = body.Mesh.GetFaces().Select(point => body.Transform * point).Where(point => point.Y > roof - UpperPart).ToList();
+        float rear = upper.Max(point => point.Z);
+        float edge = upper.Where(point => point.Z > rear - RearDepth).Max(point => point.Y);
+        return new Vector3(0, edge - BelowEdge, rear + 0.03f);
     }
 
     private void Choose(IncidentOperations operations)
