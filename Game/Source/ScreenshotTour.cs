@@ -996,13 +996,13 @@ public partial class ScreenshotTour : Node
         ControlCenter center = commands.Center;
         IncidentOperations operations = center.All[0];
         _district.StrategyCamera.LookAt(new MapPoint(27, -75));
-        _district.StrategyCamera.Rotate(205);
+        _district.StrategyCamera.Rotate(150);
         Zoom(28);
         await PlayUntil(() => center.Reported.Any());
         await Save("polizeiwache");
         Press("Annehmen");
         _district.StrategyCamera.LookAt(new MapPoint(-70, -39));
-        _district.StrategyCamera.Rotate(205);
+        _district.StrategyCamera.Rotate(150);
         Zoom(24);
         await Play(0.3);
         await Save("alarmierung");
