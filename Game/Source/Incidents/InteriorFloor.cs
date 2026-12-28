@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.Fire;
+using FireCommand.Domain.World;
+using FireCommand.Domain.World.Homes;
 using FireCommand.Game.City;
 using Godot;
 
@@ -15,34 +17,31 @@ public partial class InteriorFloor : Node3D
     private const float WallWidth = 0.16f;
     private const float Cap = 0.03f;
 
-    private static readonly Color Wood = new(0.44f, 0.31f, 0.20f);
     private static readonly Color Concrete = new(0.42f, 0.43f, 0.43f);
     private static readonly Color Plaster = new(0.80f, 0.78f, 0.73f);
-    private static readonly Color TileWhite = new(0.78f, 0.82f, 0.83f);
-    private static readonly Color[] Wallpapers = { new(0.78f, 0.75f, 0.66f), new(0.68f, 0.74f, 0.72f), new(0.80f, 0.70f, 0.60f), new(0.74f, 0.74f, 0.76f) };
-    private const float BathWidth = 2.6f;
-    private const float WidthForBath = 6.5f;
 
     private readonly InteriorPlan _plan;
     private readonly int _floor;
-    private readonly bool _isShop;
+    private readonly Building _building;
     private readonly List<RoomLook> _rooms = new();
     private readonly List<(Vector3 Normal, Node3D High, Node3D Low)> _outer = new();
     private double _seconds;
 
-    private InteriorFloor(InteriorPlan plan, int floor, bool isShop)
+    private bool IsShop => _building.Kind == BuildingKind.Commercial;
+
+    private InteriorFloor(InteriorPlan plan, int floor, Building building)
     {
         _plan = plan;
         _floor = floor;
-        _isShop = isShop;
+        _building = building;
     }
 
     // Godot braucht für den Editor einen Konstruktor ohne Angaben.
     private InteriorFloor() { }
 
-    public static InteriorFloor Create(InteriorPlan plan, int floor, BuildingFire fire, bool isShop)
+    public static InteriorFloor Create(InteriorPlan plan, int floor, BuildingFire fire, Building building)
     {
-        var node = new InteriorFloor(plan, floor, isShop) { Name = $"Geschoss{floor}", Position = Vector3.Up * plan.HeightOf(floor) };
+        var node = new InteriorFloor(plan, floor, building) { Name = $"Geschoss{floor}", Position = Vector3.Up * plan.HeightOf(floor) };
         for (int column = 0; column < plan.Columns; column++)
             node.AddUnit(fire.CellAt(floor, column));
         if (!plan.IsHall)
@@ -90,73 +89,118 @@ public partial class InteriorFloor : Node3D
         (float west, float east) = _plan.RoomOf(room.Cell.Column, true);
         Material wall = room.Paint(Plaster, RoomPattern.Smooth, -1, 0.9f);
         var middle = new Vector3((west + east) / 2, 0.03f, 0);
-        surfaces.Floor(room.Paint(Concrete, _isShop ? RoomPattern.Tiles : RoomPattern.Smooth, -1, 0.7f), middle, east - west, _plan.Depth);
+        surfaces.Floor(room.Paint(Concrete, IsShop ? RoomPattern.Tiles : RoomPattern.Smooth, -1, 0.7f), middle, east - west, _plan.Depth);
         AddGoods(surfaces, room, west, east);
         room.AddSmokeLayer(middle, new Vector2(east - west, _plan.Depth));
-        AddOuterWall(room, Vector3.Back, west, east, wall);
-        AddOuterWall(room, Vector3.Forward, west, east, wall);
-        AddGables(room, wall, wall, -_plan.Depth / 2, _plan.Depth / 2);
+        AddOuterWall(room, Vector3.Back, west, east, wall, WindowsOf(west, east), 0);
+        AddOuterWall(room, Vector3.Forward, west, east, wall, WindowsOf(west, east), 0);
+        foreach (Vector3 normal in new[] { Vector3.Left, Vector3.Right }.Where(normal => room.Cell.Column == (normal.X < 0 ? 0 : _plan.Columns - 1)))
+            AddOuterWall(room, normal, -_plan.Depth / 2, _plan.Depth / 2, wall, WindowsOf(-_plan.Depth / 2, _plan.Depth / 2), 0);
     }
 
-    private void AddFlat(SurfaceBuilder surfaces, RoomLook room)
+    private void AddFlat(SurfaceBuilder surfaces, RoomLook look)
     {
-        FireCell cell = room.Cell;
-        int variant = cell.Column + _floor;
-        Material parquet = room.Paint(Wood, RoomPattern.Parquet, -1, 0.45f);
-        Material wallpaper = room.Paint(Wallpapers[variant % Wallpapers.Length], RoomPattern.Wallpaper, -1, 0.9f);
-        Material plain = room.Paint(Plaster, RoomPattern.Smooth, -1, 0.9f);
-        Material tiles = room.Paint(TileWhite, RoomPattern.Tiles, -1, 0.3f);
+        FireCell cell = look.Cell;
         float depth = _plan.Depth / 2 - InteriorPlan.CorridorHalf;
+        HomePlan home = HomePlan.Create(_building.Id, _floor, cell.Column, SideOf(cell, true), SideOf(cell, false), _building.Kind == BuildingKind.House && _floor > 0);
         foreach (bool south in new[] { true, false })
         {
             (float west, float east) = _plan.RoomOf(cell.Column, south);
             float away = south ? 1 : -1;
             float near = away * InteriorPlan.CorridorHalf;
             float far = away * _plan.Depth / 2;
-            float width = east - west;
             float door = _plan.DoorOf(cell.Column, south);
-            Material wall = south ? wallpaper : plain;
-            var middle = new Vector3((west + east) / 2, 0.03f, (near + far) / 2);
-            surfaces.Floor(parquet, middle, width, depth);
-            AddWall(surfaces, wall, new Vector3(west, 0, near), new Vector3(door - InteriorPlan.DoorWidth / 2, 0, near));
-            AddWall(surfaces, wall, new Vector3(door + InteriorPlan.DoorWidth / 2, 0, near), new Vector3(east, 0, near));
+            bool doorIsWest = IsDoorWest(cell, south);
+            float corner = doorIsWest ? west : east;
+            float along = doorIsWest ? 1 : -1;
+            float[] windows = WindowsOf(west, east);
+            IReadOnlyList<HomeRoom> rooms = south ? home.FrontRooms : home.BackRooms;
+            var furniture = new HomeFurniture(surfaces, look, home, corner, along, away, depth);
+            furniture.AddDoor(door);
+            foreach (HomeRoom room in rooms)
+            {
+                float start = corner + along * (float)room.From;
+                float end = corner + along * (float)(room.From + room.Width);
+                (float left, float right) = (Mathf.Min(start, end), Mathf.Max(start, end));
+                var middle = new Vector3((left + right) / 2, 0.03f, (near + far) / 2);
+                Material wall = WallOf(look, room);
+                surfaces.Floor(FloorOf(look, room), middle, right - left, depth);
+                if (room.From > 0)
+                {
+                    AddWall(surfaces, wall, new Vector3(start, 0, near), new Vector3(start, 0, near + away * (float)HomePlan.PassageFrom));
+                    AddWall(surfaces, wall, new Vector3(start, 0, near + away * (float)HomePlan.PassageTo), new Vector3(start, 0, far));
+                    AddWall(surfaces, wall, new Vector3(left, 0, near), new Vector3(right, 0, near));
+                }
+                else
+                {
+                    AddWall(surfaces, wall, new Vector3(left, 0, near), new Vector3(door - InteriorPlan.DoorWidth / 2, 0, near));
+                    AddWall(surfaces, wall, new Vector3(door + InteriorPlan.DoorWidth / 2, 0, near), new Vector3(right, 0, near));
+                }
+
+                float[] own = windows.Where(x => x > left && x < right).ToArray();
+                AddOuterWall(look, Vector3.Back * away, left, right, wall, own, home.Pictures);
+                furniture.Furnish(room);
+                furniture.AddWindows(own.Select(x => (double)Mathf.Abs(x - corner)), south && room.From == 0 ? 3 : -1);
+                look.AddSmokeLayer(middle, new Vector2(right - left, depth));
+            }
+
             foreach (float x in new[] { west, east }.Where(x => Mathf.Abs(x) < _plan.Width / 2 - 0.1f))
             {
                 // Jede Trennwand gehört zu beiden Einheiten, gebaut wird sie nur einmal.
                 if (x == west || Mathf.Abs(x) == InteriorPlan.StairHalf)
-                    AddWall(surfaces, wall, new Vector3(x, 0, near), new Vector3(x, 0, far));
+                    AddWall(surfaces, WallOf(look, doorIsWest == (x == west) ? rooms[0] : rooms[^1]), new Vector3(x, 0, near), new Vector3(x, 0, far));
             }
 
-            // Eingerichtet wird von der Türseite aus.
-            bool doorIsWest = Mathf.Abs(door - west) < Mathf.Abs(east - door);
-            float along = doorIsWest ? 1 : -1;
-            var furniture = new RoomFurniture(surfaces, room, doorIsWest ? west : east, along, away, width, depth, variant);
-            furniture.AddDoor(door);
             if (south)
-            {
-                furniture.AddLivingRoom(_plan.SeatOf(cell) with { Y = 0 }, WindowsOf(west, east));
                 furniture.AddHallway(door);
-            }
-            else
-            {
-                float bath = width > WidthForBath ? BathWidth : 0;
-                furniture.AddBackRooms(variant % 2 == 0, bath);
-                if (bath > 0)
-                {
-                    float x = (doorIsWest ? west : east) + along * (width - bath);
-                    surfaces.Floor(tiles, new Vector3(x + along * bath / 2, 0.036f, middle.Z), bath, depth);
-                    AddWall(surfaces, tiles, new Vector3(x, 0, near), new Vector3(x, 0, near + away * 2.2f));
-                    AddWall(surfaces, tiles, new Vector3(x, 0, near + away * 3.1f), new Vector3(x, 0, far));
-                }
-            }
-
-            room.AddSmokeLayer(middle, new Vector2(width, depth));
-            AddOuterWall(room, Vector3.Back * away, west, east, wall);
+            furniture.AddLights();
         }
 
-        (float left, float right) = _plan.RoomOf(cell.Column, false);
-        surfaces.Floor(room.Paint(Concrete, RoomPattern.Tiles, -1, 0.5f), new Vector3((left + right) / 2, 0.025f, 0), right - left, InteriorPlan.CorridorHalf * 2);
-        AddGables(room, wallpaper, plain, 0, _plan.Depth / 2);
+        (float hallWest, float hallEast) = _plan.RoomOf(cell.Column, false);
+        surfaces.Floor(look.Paint(Concrete, RoomPattern.Tiles, -1, 0.5f), new Vector3((hallWest + hallEast) / 2, 0.025f, 0), hallEast - hallWest, InteriorPlan.CorridorHalf * 2);
+        foreach (Vector3 normal in new[] { Vector3.Left, Vector3.Right }.Where(normal => cell.Column == (normal.X < 0 ? 0 : _plan.Columns - 1)))
+        {
+            foreach (bool south in new[] { true, false })
+            {
+                IReadOnlyList<HomeRoom> rooms = south ? home.FrontRooms : home.BackRooms;
+                HomeRoom outer = IsDoorWest(cell, south) == normal.X < 0 ? rooms[0] : rooms[^1];
+                (float from, float to) = south ? (0f, _plan.Depth / 2) : (-_plan.Depth / 2, 0f);
+                AddOuterWall(look, normal, from, to, WallOf(look, outer), WindowsOf(from, to), 0);
+            }
+        }
+    }
+
+    private bool IsDoorWest(FireCell cell, bool south)
+    {
+        (float west, float east) = _plan.RoomOf(cell.Column, south);
+        float door = _plan.DoorOf(cell.Column, south);
+        return Mathf.Abs(door - west) < Mathf.Abs(east - door);
+    }
+
+    /// <summary>Maße einer Wohnungsseite für den Wohnungsplan, gemessen ab der Ecke neben der Tür.</summary>
+    private HomeSide SideOf(FireCell cell, bool south)
+    {
+        (float west, float east) = _plan.RoomOf(cell.Column, south);
+        float corner = IsDoorWest(cell, south) ? west : east;
+        Vector3 casualty = _plan.CasualtyPlaceOf(cell);
+        return new HomeSide(east - west, _plan.Depth / 2 - InteriorPlan.CorridorHalf, Mathf.Abs(_plan.DoorOf(cell.Column, south) - corner),
+            WindowsOf(west, east).Select(x => (double)Mathf.Abs(x - corner)).ToArray(),
+            south ? (Mathf.Abs(casualty.X - corner), casualty.Z - InteriorPlan.CorridorHalf) : null);
+    }
+
+    private static Material WallOf(RoomLook look, HomeRoom room) => look.Paint(HomeFurniture.ToColor(room.WallColor),
+        room.Kind == HomeRoomKind.Bath ? RoomPattern.Tiles : room.HasStripes ? RoomPattern.Wallpaper : RoomPattern.Smooth, -1, room.Kind == HomeRoomKind.Bath ? 0.3f : 0.9f);
+
+    private static Material FloorOf(RoomLook look, HomeRoom room)
+    {
+        (RoomPattern pattern, float roughness) = room.Floor switch
+        {
+            HomeFloor.Parquet => (RoomPattern.Parquet, 0.45f),
+            HomeFloor.Tiles => (RoomPattern.Tiles, 0.3f),
+            HomeFloor.Carpet => (RoomPattern.Fabric, 1f),
+            _ => (RoomPattern.Wood, 0.55f)
+        };
+        return look.Paint(HomeFurniture.ToColor(room.FloorColor), pattern, -1, roughness);
     }
 
     /// <summary>Lage der Fenster zwischen zwei Wänden, gleichmäßig verteilt.</summary>
@@ -208,13 +252,13 @@ public partial class InteriorFloor : Node3D
             index++;
             var place = new Vector3(middle + side * width, 0, z * _plan.Depth);
             Color color = colors[index % colors.Length];
-            if (_isShop)
+            if (IsShop)
                 AddShowroom(surfaces, room, place, color, seat);
             else
                 AddPallets(surfaces, room, place, color, seat, index);
             if (room.SeatPlaces[seat] == Vector3.Zero)
                 room.SeatPlaces[seat] = place + Vector3.Up * 0.6f;
-            room.AddFlames(seat, place + Vector3.Up * (_isShop ? 0.5f : 1.0f), new Vector3(_isShop ? 0.9f : 1.1f, 0.15f, 0.4f), side > 0 ? 0.4f : 0);
+            room.AddFlames(seat, place + Vector3.Up * (IsShop ? 0.5f : 1.0f), new Vector3(IsShop ? 0.9f : 1.1f, 0.15f, 0.4f), side > 0 ? 0.4f : 0);
         }
 
         room.AddLight(0, room.SeatPlaces[0] + Vector3.Up);
@@ -271,25 +315,9 @@ public partial class InteriorFloor : Node3D
         }
     }
 
-    private void AddGables(RoomLook room, Material south, Material north, float northEdge, float southEdge)
-    {
-        int column = room.Cell.Column;
-        foreach (Vector3 normal in new[] { Vector3.Left, Vector3.Right }.Where(normal => column == (normal.X < 0 ? 0 : _plan.Columns - 1)))
-        {
-            if (_plan.IsHall)
-            {
-                AddOuterWall(room, normal, northEdge, southEdge, south);
-                continue;
-            }
-
-            AddOuterWall(room, normal, 0, _plan.Depth / 2, south);
-            AddOuterWall(room, normal, -_plan.Depth / 2, 0, north);
-        }
-    }
-
     /// <summary>Außenwand mit Fenstern, einmal hoch und einmal niedrig für die Seite zur Kamera.</summary>
     /// <param name="from">Anfang und Ende entlang der Wand, in Richtung +X oder +Z.</param>
-    private void AddOuterWall(RoomLook room, Vector3 normal, float from, float to, Material material)
+    private void AddOuterWall(RoomLook room, Vector3 normal, float from, float to, Material material, float[] windows, int pictures)
     {
         bool isLong = normal.Z != 0;
         Vector3 origin = normal * ((isLong ? _plan.Depth : _plan.Width) / 2 - WallWidth / 2);
@@ -311,7 +339,7 @@ public partial class InteriorFloor : Node3D
             float sill = Mathf.Min(0.85f, top);
             float lintel = top - 0.3f;
             Material frame = room.Paint(new Color(0.88f, 0.88f, 0.86f), RoomPattern.Smooth, -1, 0.4f);
-            foreach (float center in WindowsOf(from, to))
+            foreach (float center in windows)
             {
                 // Der Eingang bleibt frei, dort ist keine Wand und kein Fenster.
                 if (_floor == 0 && normal.Z > 0 && Mathf.Abs(center) < 1.6f)
@@ -334,6 +362,8 @@ public partial class InteriorFloor : Node3D
             }
 
             Box(surfaces, material, edge, to, 0, top, WallWidth);
+            if (top > sill)
+                AddPictures(surfaces, room, origin - normal * (WallWidth / 2 + 0.02f), along, right, from, windows, pictures);
             Box(surfaces, CityMaterials.Dark, from, to, top, top + Cap, WallWidth + 0.02f);
             var node = new Node3D { Name = "Aussenwand" };
             node.AddChild(surfaces.Build("Wand"));
@@ -351,6 +381,26 @@ public partial class InteriorFloor : Node3D
         }
 
         _outer.Add((normal, Build(height), Build(LowWall)));
+    }
+
+    /// <summary>Bilder links neben den Fenstern, abwechselnd groß und klein.</summary>
+    private static void AddPictures(SurfaceBuilder surfaces, RoomLook room, Vector3 origin, Vector3 along, Vector3 right, float from, float[] windows, int count)
+    {
+        float edge = from;
+        for (int i = 0; i < windows.Length && i < count; i++)
+        {
+            float free = windows[i] - 1.25f - edge;
+            float width = Mathf.Min(free - 0.2f, 0.38f + (i + count) % 3 * 0.16f);
+            if (width > 0.25f)
+            {
+                Vector3 middle = origin + along * (edge + free / 2) + Vector3.Up * 1.55f;
+                Color color = Color.FromHsv((room.Cell.Column * 0.37f + room.Cell.Floor * 0.23f + i * 0.31f + count * 0.11f) % 1, 0.35f, 0.55f);
+                surfaces.Box(room.Paint(new Color(0.16f, 0.12f, 0.09f), RoomPattern.Smooth), middle, right, Vector3.Up, new Vector3(width, width * 0.75f, 0.03f));
+                surfaces.Box(room.Paint(color, RoomPattern.Fabric), middle, right, Vector3.Up, new Vector3(width - 0.07f, width * 0.75f - 0.07f, 0.036f));
+            }
+
+            edge = windows[i] + 1.25f;
+        }
     }
 
     /// <summary>Reste einer geplatzten Scheibe im Rahmen und Scherben am Boden.</summary>
