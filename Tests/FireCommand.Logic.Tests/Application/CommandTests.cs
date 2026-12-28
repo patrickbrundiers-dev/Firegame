@@ -196,6 +196,38 @@ namespace FireCommand.Application.Tests
             Assert.That(Operations.Tasks, Is.Empty);
         }
 
+        [Test]
+        public void Monitor_FightsTheFireFromTheTanker_ButRestsWhileCrewsAreInside()
+        {
+            Begin(Apartments);
+            string tanker = StarterFleet.Tanker.Id;
+            Center.Dispatch(new[] { Engine, tanker }, Operations);
+            RunUntil(() => Center.MissionOf(tanker) == VehicleMission.OnScene && Center.MissionOf(Engine) == VehicleMission.OnScene, 400);
+            _commands.Selection.Set(new[] { tanker });
+            _commands.DriveCloser();
+            RunFor(2);
+            RunUntil(() => !_traffic.IsMoving(tanker), 90);
+            _commands.ToggleMonitor();
+            double before = Operations.Water.LitersIn(tanker);
+            RunFor(5);
+            Assert.That(Operations.Monitors.Single().IsSpraying, Is.True, string.Join(", ", _refusals));
+            Assert.That(before - Operations.Water.LitersIn(tanker), Is.EqualTo(100).Within(5));
+
+            _commands.Selection.Set(new[] { Engine });
+            _commands.StartFireAttack();
+            RunUntil(() => Operations.Tasks.Any(task => task.IsInside) || !Operations.Incident.Fire.IsBurning, 300);
+            RunFor(1);
+            Assert.That(Operations.Monitors.All(monitor => !monitor.IsSpraying), Is.True);
+        }
+
+        [Test]
+        public void Monitor_NeedsATanker()
+        {
+            Begin(Apartments);
+            Operations.ToggleMonitor(Engine);
+            Assert.That(_refusals.Last(), Is.EqualTo(RefusalReason.NoMonitor));
+        }
+
         private double SecondsToReadyLine(params string[] vehicles)
         {
             Begin(Apartments);

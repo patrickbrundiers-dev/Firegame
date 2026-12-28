@@ -118,7 +118,7 @@ public partial class DistrictSound : Node3D
         double heat = nearest.Incident.Phase == IncidentPhase.Waiting ? 0 : nearest.Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning).Sum(cell => cell.Intensity);
         Sound.Keep(_fire, heat > 0);
         _fire.VolumeDb = Mathf.LinearToDb(Mathf.Clamp(0.25f + (float)heat * 0.35f, 0, 1.3f));
-        Sound.Keep(_water, nearest.Tasks.Any(task => task.IsSpraying));
+        Sound.Keep(_water, nearest.Tasks.Any(task => task.IsSpraying) || nearest.Monitors.Any(monitor => monitor.IsSpraying));
         Sound.Keep(_tools, nearest.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
     }
 

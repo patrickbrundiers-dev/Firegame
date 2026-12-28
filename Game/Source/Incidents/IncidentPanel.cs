@@ -230,7 +230,7 @@ public partial class IncidentPanel : CanvasLayer
     {
         WaterSupply water = _commands.Operations.Water;
         foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
-            .Where(v => !_commands.Center.HasCalls || _commands.Center.AssignmentOf(v.Id) == _commands.Operations))
+            .Where(v => _commands.Center.HasCalls ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations : !_commands.Traffic.IsAtStation(v.Id)))
         {
             string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";

@@ -419,6 +419,24 @@ public partial class ScreenshotTour : Node
         MapPoint entrance = operations.Incident.Entrance;
         LookAtSetup(new MapPoint(entrance.X + 2, entrance.Z - 8), 34);
         await Save("einsatz-gefuehrt");
+
+        string tanker = StarterFleet.Tanker.Id;
+        await Load(ready, "incident.commercial-01");
+        commands = _district.Commands;
+        operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { tanker, StarterFleet.Engine.Id }, operations);
+        await PlayUntil(() => commands.Center.MissionOf(tanker) == VehicleMission.OnScene);
+        commands.Selection.Set(new[] { tanker });
+        commands.DriveCloser();
+        await Play(2);
+        await PlayUntil(() => !commands.Traffic.IsMoving(tanker));
+        commands.ToggleMonitor();
+        await Play(3);
+        MapPoint place = commands.Traffic.PoseOf(tanker).Position;
+        LookAtSetup(new MapPoint((place.X + operations.Incident.Entrance.X) / 2, (place.Z + operations.Incident.Entrance.Z) / 2), 34);
+        await Save("wasserwerfer");
     }
 
     /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>

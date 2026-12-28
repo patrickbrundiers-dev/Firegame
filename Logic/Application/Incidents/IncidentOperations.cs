@@ -15,6 +15,8 @@ namespace FireCommand.Application.Incidents
     {
         Alarm,
         CommandPostReady,
+        /// <summary>Der Wasserwerfer ruht, weil ein Trupp im Gebäude ist.</summary>
+        MonitorHeld,
         PersonLocated,
         NobodyInDanger,
         SiteSecured,
@@ -534,6 +536,7 @@ namespace FireCommand.Application.Incidents
 
             foreach (CrewTask task in _tasks.ToList())
                 Advance(task, seconds);
+            AdvanceMonitors(seconds);
             WatchCrewsInside();
             AdvanceAttacks();
             AdvanceLadderRescue(seconds);

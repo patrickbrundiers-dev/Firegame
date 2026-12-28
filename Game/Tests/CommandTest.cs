@@ -32,9 +32,9 @@ public partial class CommandTest : SceneTest
         Center.Answer(Operations);
         Center.Dispatch(new[] { Engine, Car }, Operations);
         Check(await Until(() => Operations.Tasks.Any(task => task.Kind == CrewTaskKind.Explore), 150), "Die erste Führungskraft am Ort sitzt ab und erkundet");
-        Check(Scene.Commands.Crew.CrewOf(Engine).Count == 4, "Die Trupps bleiben bis zum Befehl sitzen");
         Check(await Until(() => Operations.Incident.IsExplored, 90), "Die Lage ist erkundet");
         Check(await Until(() => Operations.TaskOf(Leader) is { Kind: CrewTaskKind.Lead, Phase: CrewTaskPhase.Working }, 60), "Danach führt er");
+        Check(Scene.Commands.Crew.CrewOf(Engine).Count == 4, "Die Trupps bleiben bis zum Befehl sitzen");
         Check(await Until(() => Operations.HasCommandPost, 90), "Die Führungsstelle steht am ELW");
         var vest = (MeshInstance3D)Scene.Units[Leader].FindChild("Weste", true, false);
         Check(vest != null && vest.Mesh.GetSurfaceCount() == 1 && vest.IsVisibleInTree(), "Die Weste des Gruppenführers ist zu sehen");

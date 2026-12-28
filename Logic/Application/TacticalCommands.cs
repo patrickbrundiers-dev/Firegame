@@ -234,6 +234,13 @@ namespace FireCommand.Application
                 Selection.Set(outside);
         }
 
+        /// <summary>Schaltet die Wasserwerfer der ausgewählten Tanklöschfahrzeuge ein oder aus.</summary>
+        public void ToggleMonitor()
+        {
+            foreach (string id in SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsTanker))
+                Operations.ToggleMonitor(id);
+        }
+
         public void ToggleLadder()
         {
             foreach (string id in SelectedVehicles)

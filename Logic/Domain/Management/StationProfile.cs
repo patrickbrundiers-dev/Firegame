@@ -24,7 +24,7 @@ namespace FireCommand.Domain.Management
         public Firefighter Leader { get; init; }
 
         /// <summary>Trupps der Wache und dazu der Gruppenführer als eigene Einheit.</summary>
-        public IEnumerable<Squad> AllSquads => Leader == null ? Squads : Squads.Prepend(new Squad(Leader.SquadId, Leader.Name));
+        public IEnumerable<Squad> AllSquads => Leader == null ? Squads : Squads.Prepend(new Squad(Leader.SquadId, "Gruppenführung"));
 
         /// <summary>
         /// Fahrzeuge ohne eigene Besatzung. Rücken sie aus, wechselt ein Trupp der Wache herüber. Den Unterhalt
