@@ -6,10 +6,9 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 
 | Skript | Ergebnis |
 | --- | --- |
-| `hlf.py <Ausgabe>` | `Fahrzeuge/hlf20.glb` mit Verschattungskarte, nach Fotos eines echten Fahrzeugs |
-| `fahrzeuge.py <Ausgabe> [lf10\|dlk\|tlf\|rw\|gw]` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, einige Minuten je Fahrzeug |
+| `aufbau.py <Ausgabe> [hlf20\|lf10\|tlf\|rw\|gw\|gwl]`, `drehleiter.py <Ausgabe>` | `Fahrzeuge/*.glb` und je eine Verschattungskarte `*_schatten.png`, im Stil eines echten HLF 20 nach Fotos |
 | `rettungskraft.py <Figuren-Ordner>` | `Figuren/rettungskraft_*.png` und `polizei_*.png` aus den Zivilpersonen |
-| `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen]` | dasselbe für Rettungswagen, Notarztfahrzeug und Streifenwagen |
+| `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen\|mtw]` | dasselbe für Rettungswagen, Notarztfahrzeug und Streifenwagen |
 | `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |
 | `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `laub.png`, `rauschen.png` |
 | `effekte.py <Ausgabe>` | `Effekte/rauch.png`, `flamme.png` |
@@ -19,4 +18,4 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 Die Figuren brauchen außerdem die MakeHuman-Daten aus dem npm-Paket `ara3d-data` 1.4.0. Die Umgebungsvariable `ARA3D_ASSETS`
 zeigt auf dessen Ordner `assets/` (mit Schrägstrich am Ende). Mit `PROBEN=8` rechnen die Verschattungskarten schneller und gröber. Die Bilder der Zivilpersonen sind im Spiel auf 1024 Pixel verkleinert.
 
-`teile.py`, `lkw.py`, `pack.py`, `body.py` und `pose.py` sind gemeinsame Bausteine. Herkunft und Lizenzen stehen in `Docs/ASSET_LICENSES.md`.
+`teile.py`, `lkw.py`, `koffer.py`, `pack.py`, `body.py` und `pose.py` sind gemeinsame Bausteine. Herkunft und Lizenzen stehen in `Docs/ASSET_LICENSES.md`.
