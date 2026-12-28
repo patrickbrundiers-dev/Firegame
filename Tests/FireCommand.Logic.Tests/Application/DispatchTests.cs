@@ -396,6 +396,72 @@ namespace FireCommand.Application.Tests
             }
         }
 
+        /// <summary>Wer wild durcheinander befiehlt, darf nichts kaputt machen: Danach führen die Hinweise trotzdem zum Ende.</summary>
+        [TestCase(2UL)]
+        [TestCase(3UL)]
+        [TestCase(4UL)]
+        [TestCase(5UL)]
+        [TestCase(6UL)]
+        [TestCase(7UL)]
+        [TestCase(8UL)]
+        [TestCase(9UL)]
+        public void RandomOrders_NeverLeaveADeadEnd(ulong seed)
+        {
+            const double secondsOfChaos = 420;
+            Begin(ShiftPlan.Create(5, 1, null, seed).ToArray());
+            var random = new SeededRandom(seed);
+            T Pick<T>(IReadOnlyList<T> items) => items[random.NextInt(0, items.Count)];
+            var orders = new List<System.Action>
+            {
+                _commands.DriveToIncident, _commands.DriveCloser, _commands.ReturnToStation, _commands.Treat, _commands.Triage, _commands.LoadPatient,
+                _commands.CordonOff, _commands.RecallAll, _commands.StartFireAttack, _commands.Explore, _commands.AttackOutside, _commands.AttackInside,
+                _commands.RescueInside, _commands.Shield, _commands.RescueByLadder, _commands.RescueByCushion, _commands.OrderRetreat, _commands.AllowEntry,
+                _commands.Ventilate, _commands.StandBy, _commands.QuickAttack, _commands.HelpSquad, _commands.MopUp, _commands.Secure, _commands.FreeTrapped,
+                _commands.FreeAtOnce, _commands.RescueWithLadder, _commands.Leave, _commands.ToggleMonitor, _commands.FetchWater, _commands.ToggleLadder,
+                _commands.Cancel, _commands.Lead, _commands.Leave, _commands.Leave,
+                () => _commands.ToggleHydrant(Pick(_layout.Hydrants)),
+                () => _commands.Board(Pick(_traffic.Vehicles.ToList()).Id),
+                () => _commands.Move(Pick(_layout.IncidentSites).Area.Center)
+            };
+            var units = Center.Roster.Units.Select(u => u.Id).ToList();
+            var vehicles = _traffic.Vehicles.Select(v => v.Id).ToList();
+            for (double t = 0; t < secondsOfChaos; t += Step)
+            {
+                Advance();
+                if (t % 2 >= Step)
+                    continue;
+
+                foreach (IncidentOperations call in Center.Reported.Where(o => o.Incident.Phase == IncidentPhase.Active).ToList())
+                {
+                    Center.Answer(call);
+                    if (random.NextInt(0, 5) == 0)
+                        Center.Dispatch(Enumerable.Range(0, 3).Select(_ => Pick(vehicles)).Distinct().ToList(), call);
+                    if (random.NextInt(0, 2) == 0)
+                        Center.Focus(call);
+                }
+
+                switch (random.NextInt(0, 3))
+                {
+                    case 0:
+                        _commands.Selection.Set(Enumerable.Range(0, 2).Select(_ => Pick(vehicles)).Distinct());
+                        break;
+                    case 1:
+                        string squad = Pick(Center.Roster.Units.ToList()).SquadId;
+                        _commands.Selection.Set(Center.Roster.Units.Where(u => u.SquadId == squad).Select(u => u.Id));
+                        break;
+                    default:
+                        _commands.Selection.Set(Enumerable.Range(0, 3).Select(_ => Pick(units)).Distinct());
+                        break;
+                }
+
+                Pick(orders)();
+            }
+
+            FollowUntil(() => Center.IsOver, 6, MaxSeconds);
+            TestContext.Out.WriteLine($"BALANCE Durcheinander {seed}: {_seconds:0} s");
+            Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
+        }
+
         private void Begin(params PlannedCall[] calls)
         {
             _seconds = 0;

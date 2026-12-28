@@ -9,6 +9,9 @@
 - Hydrantenleitungen reichen bis 300 Meter. Sehr lange Leitungen bringen weniger Wasser und brauchen länger. An den Höfen am Dorfrand steht kein Hydrant mehr.
 - Das Tanklöschfahrzeug speist das Löschfahrzeug und holt im Pendelverkehr Wasser, wenn kein Hydrant erreichbar ist.
 - Geräte und Wasser kommen nicht mehr aus Fahrzeugen, die hinter einem geschlossenen Hallentor stehen.
+- Rettungsdienst und Streife arbeiten von selbst weiter, wenn sie von Hand geführt wurden und dann 20 Sekunden untätig sind.
+- Sitzen fremde Kräfte auf den Plätzen der eigenen Besatzung, steigen sie beim Alarm aus. Vorher blieb das Fahrzeug stehen.
+- Die Trage erreicht den Rettungswagen auch dann, wenn er wegen vieler Fahrzeuge weiter hinten hält.
 
 ## Neue Stadt, Dorf und Freiwillige Feuerwehr 1.9.0-rc1 (zur Abnahme)
 - Die Stadt ist neu gebaut. Altbau-Blöcke mit geschlossenen Ecken und Innenhöfen, Neubauten, Bürohäuser, Stadtvillen und Lückenbebauung in gedeckten Farben lösen die einzelnen Würfel der Demo ab.
