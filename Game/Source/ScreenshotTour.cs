@@ -321,6 +321,12 @@ public partial class ScreenshotTour : Node
         await Save("wiese-am-ziel");
         LookAtSetup(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Position, 13);
         await Save("hlf-nah");
+        double yaw = _district.StrategyCamera.YawDegrees;
+        commands.Selection.Set(Array.Empty<string>());
+        _district.StrategyCamera.Rotate(commands.Traffic.PoseOf(StarterFleet.Engine.Id).HeadingDegrees + 215 - yaw);
+        LookAtSetup(commands.Traffic.PoseOf(StarterFleet.Engine.Id).Position, 11);
+        await Save("hlf-vorn");
+        _district.StrategyCamera.Rotate(yaw - _district.StrategyCamera.YawDegrees);
         await _district.Walkable.WaitUntilReady();
         commands.Selection.Set(new[] { StarterFleet.Engine.Id });
         commands.Leave();

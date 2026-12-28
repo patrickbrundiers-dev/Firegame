@@ -11,14 +11,15 @@ def chassis(M,W,L,ax,rx,front_end):
 
 def shutter(M,s,W,ya,yb,z0,z1,depth=.05):
     """Rollladen in seiner Nische, mit Führungsschienen, Griffstange und Schloss."""
-    x=s*(W/2-depth); n=int(round((z1-z0-.10)/.062)); zs=np.linspace(z0+.10,z1,n+1); v=[]
+    x=s*(W/2-depth); n=int(round((z1-z0-.07)/.040)); zs=np.linspace(z0+.07,z1,n+1); v=[]
     for a,b in zip(zs[:-1],zs[1:]):
         d=b-a
-        for z,o in((a,-.007),(a+.10*d,.004),(a+.35*d,.011),(a+.65*d,.011),(a+.90*d,.004),(b,-.007)): v+=[(x+s*o,ya,z),(x+s*o,yb,z)]
+        for z,o in((a,.001),(a+.12*d,.006),(a+.88*d,.006),(b,.001)): v+=[(x+s*o,ya,z),(x+s*o,yb,z)]
     k=len(v)//2; M.raw(v,[(2*i,2*i+1,2*i+3,2*i+2)[::1 if s<0 else -1] for i in range(k-1)],'Rollladen')
-    M.box((x+s*.004,(ya+yb)/2,z0+.05),(.030,ya-yb,.10),'Alu',.006)
+    M.box((x+s*.004,(ya+yb)/2,z0+.035),(.030,ya-yb,.07),'Dunkelgrau',.006)
     for y in(ya-.018,yb+.018): M.box((x+s*.022,y,(z0+z1)/2),(.045,.036,z1-z0),'Alu',.004)
-    M.tube((x+s*.048,ya-.10,z0+.055),(x+s*.048,yb+.10,z0+.055),.013,'Schwarz',8); M.box((x+s*.024,(ya+yb)/2,z0+.055),(.03,.09,.05),'Schwarz',.008)
+    for y in(ya-.14,(ya+yb)/2,yb+.14): M.box((x+s*.034,y,z0+.035),(.05,.07,.055),'Schwarz',.010)
+    M.tube((x+s*.048,ya-.08,z0+.035),(x+s*.048,yb+.08,z0+.035),.014,'Schwarz',8)
 
 def shell(M,W,ya,r,roof,rx,floor,niches,skirt=.52,arch=.66):
     """Aufbau als Körper mit gerundeten Kanten, Radausschnitt und Nischen."""
