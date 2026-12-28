@@ -14,6 +14,7 @@ Anrufer irren sich teilweise (`EmergencyCall`): Das Stichwort bleibt unklar, ein
 | Brandmeldeanlage | prüfen, zurückstellen | in jedem fünften Fall brennt es |
 | Rauchmelder | abschalten | in jedem zweiten Fall brennt es wirklich |
 | Mülltonnen, Container, Stoppelfeld | löschen | springt auf Nachbarn über |
+| Garagenbrand | Tor aufschneiden, löschen | nur mit bereitem Rohr öffnen, sonst Stichflamme |
 | Dachstuhl | wie Gebäudebrand | beginnt im obersten Geschoss |
 | Kaminbrand, Gasgeruch | kehren; absperren und messen | entzündet sich, wenn der erste Schritt zu lange dauert |
 | Tür öffnen, Aufzug | öffnen, befreien | dahinter kann ein Patient sein |

@@ -79,6 +79,24 @@ Quelltext: `BreathingAir.cs`, `TechnicalRescue.cs`, `Patient.cs`, `IncidentOpera
 | Lange Leitung | Druckverlust je 100 m B-Schlauch: 1,0 bar bei 800 l/min, 2,0 bei 1200 [8]. | Hydranten bis 300 m. Bis 250 m kommen 780 l/min an, darüber weniger. Ab 80 m dauert das Verlegen je Meter länger. Verstärkerpumpen gibt es nicht. |
 | Pendelverkehr | Tankwagen holen Wasser, wenn keine Leitung reicht [8]. | Das Tanklöschfahrzeug speist das Löschfahrzeug am Verteiler. Ist es leer und kein Hydrant in Reichweite, füllt es am nächsten freien Hydranten und kommt zurück. Auf Knopfdruck fährt es auch sonst. |
 
+## Pumpe, leerer Tank, Garagen und verletzte Einsatzkräfte
+
+Quelltext: `WaterSupply.cs`, `IncidentOperations.Pump.cs`, `Garage.cs`, `PumpOperator.cs`. Anregung: Abläufe in Emergency 4, nur beobachtet, ohne übernommene Dateien.
+
+| Thema | In Wirklichkeit | Im Spiel |
+|---|---|---|
+| Maschinist | Er fährt und bedient die Feuerlöschkreiselpumpe und die eingebauten Aggregate [13]. | Er steht hinten am Löschfahrzeug, sobald Wasser gebraucht wird. Bis die Pumpe läuft, vergehen 7 s. Er ist eine sichtbare Figur, aber keine auswählbare Kraft. |
+| Leerer Tank | Ohne Nachschub reicht der Tank nur wenige Minuten. | Bei 25 % kommt eine Warnung. Ist er leer, reißt der Strahl ab, die Schläuche liegen flach und das Feuer wächst weiter. Ein Trupp im Gebäude geht nach 6 s hinaus. Mit Hydrant oder Tankwagen läuft das Wasser von selbst weiter. |
+| Ohne Aufgabe | – | Trupps im Löschangriff warten am Fahrzeug, sobald der Aufbau fertig ist und es nichts zu tun gibt. |
+| Verschlossene Garage | – | Von außen lässt sich nur kühlen. Einer schneidet das Tor in 14 s auf, ein zweiter Trupp steht mit Wasser bereit. Beim Öffnen kann eine Stichflamme kommen. „Löschangriff aufbauen“ hält die sichere Reihenfolge von selbst ein. |
+| Verletzte Einsatzkraft | – | Wer ein Tor einzeln, ohne Atemschutz und bereites Rohr öffnet, kann verletzt werden. Der zweite im Trupp bringt die Person weg, der Rettungsdienst übernimmt. Sie fällt für diesen Dienst aus. |
+
+Zeiten, die 25 % und der Ablauf an der Garage sind Spielwerte. Für das Vorgehen an Garagen ist hier keine Quelle geprüft.
+
+## Rohre im Außenangriff
+
+Ein Rohr bleibt an einem Raum, bis Feuer oder Glut dort aus sind, und nimmt danach einen, an dem noch niemand löscht. Bei Glut kommt zuerst der Raum dran, der am längsten schwelt. Auf Glut, die gerade Wasser bekommt, flammt nichts wieder auf. Nach einem Dacheinsturz wird alles von außen abgelöscht.
+
 ## Noch offen
 
 | Taktik | Regel aus den Quellen | Wo sie hingehört |
@@ -91,7 +109,7 @@ Quelltext: `BreathingAir.cs`, `TechnicalRescue.cs`, `Patient.cs`, `IncidentOpera
 - Der Schaden durch den Sprung und die Grenze von 35 % Gesundheit sind Spielwerte, keine Messwerte.
 - Leiter und Sprungpolster kommen immer an die Südseite, dort halten die Fahrzeuge die Fläche frei.
 - Solange eine Person über das Fenster gerettet wird, bleibt das Haus geschlossen, auch wenn innen ein Trupp arbeitet.
-- Die Prozentwerte für die Führung sind Spielwerte. Maschinist und Melder gibt es nicht als eigene Personen, die Freiwillige Feuerwehr hat keinen eigenen Gruppenführer.
+- Die Prozentwerte für die Führung sind Spielwerte. Der Maschinist ist nur eine Figur an der Pumpe, einen Melder gibt es nicht, die Freiwillige Feuerwehr hat keinen eigenen Gruppenführer.
 
 ## Quellen
 
