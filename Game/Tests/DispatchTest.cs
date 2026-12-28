@@ -97,6 +97,8 @@ public partial class DispatchTest : SceneTest
         Check(await Until(() => operations.Incident.IsCordoned, 120), "Die Streife sperrt von selbst ab");
         await Frames(2);
         Check(onlookers.Visible && tape.Visible, "Die Schaulustigen stehen hinter dem Absperrband");
+        MapArea area = operations.Incident.Area;
+        Check(!GroundPlan.Contains(area, onlookers.GlobalPosition.ToMap(), 12), "Sie halten Abstand zur Einsatzstelle");
     }
 
     private async Task SwitchToReserve()

@@ -30,6 +30,8 @@ public partial class SiteProps : Node3D
         var props = new SiteProps { Name = "Lage", _incident = incident };
         props.Position = incident.Area.Center.ToWorld();
         props.Build(building);
+        if (CrashScene.CreateFor(incident) is { } traces)
+            props.AddChild(traces);
         props._show(0);
         return props;
     }
@@ -133,7 +135,8 @@ public partial class SiteProps : Node3D
         return puddle;
     }
 
-    private static void AddBlot(SurfaceBuilder surfaces, Material material, Vector3 center, float radiusX, float radiusZ, int seed)
+    /// <summary>Unregelmäßige Lache auf dem Boden.</summary>
+    internal static void AddBlot(SurfaceBuilder surfaces, Material material, Vector3 center, float radiusX, float radiusZ, int seed)
     {
         const int points = 28;
         Vector3 At(int i)

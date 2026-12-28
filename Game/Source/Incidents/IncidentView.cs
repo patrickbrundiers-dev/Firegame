@@ -73,6 +73,7 @@ public partial class IncidentView : Node3D
     private InteriorView _interior;
     private GameSettings _settings;
     private MeshInstance3D _shell;
+    private RoofHoles _roofHoles;
     private Building _building;
     private bool _showsCollapse;
 
@@ -106,6 +107,7 @@ public partial class IncidentView : Node3D
             _shell = (MeshInstance3D)body.FindChild("Huelle", true, false);
             _interior = InteriorView.Create(commands, operations, _building, _plan, _shell);
             AddChild(_interior);
+            _roofHoles = new RoofHoles(Incident, _shell);
             _door = EntranceDoor.Create(_building);
             AddChild(_door);
         }
@@ -131,7 +133,8 @@ public partial class IncidentView : Node3D
             AddChild(view);
         }
 
-        AddChild(Onlookers.Create(Incident, layout));
+        MapPoint[] parkedCars = ((ScatterField)city.FindChild("ParkendeAutos", true, false)).Things.Select(thing => thing.Place.Origin.ToMap()).ToArray();
+        AddChild(Onlookers.Create(Incident, layout, parkedCars));
         AddChild(_hoses);
         AddChild(_distributor);
         AddChild(_blower);
@@ -174,6 +177,7 @@ public partial class IncidentView : Node3D
             effects.Visible = _interior?.OpenFloor == null || cell.Floor < _interior.OpenFloor;
         }
 
+        _roofHoles?.Show();
         for (int i = 0; i < _objects.Count; i++)
         {
             _objects[i].ShowDamage(Incident.Fire.CellAt(0, i));

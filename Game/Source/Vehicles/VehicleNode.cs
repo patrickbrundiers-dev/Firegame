@@ -55,6 +55,7 @@ public partial class VehicleNode : AnimatableBody3D
     private float _wheelbase;
     private float _wheelRadius;
     private ShaderMaterial _soot;
+    private GlassDamage _glass;
     private float _steering;
     private float _roll;
     private float _doorOpening;
@@ -130,6 +131,7 @@ public partial class VehicleNode : AnimatableBody3D
 
         _soot ??= SootOverlay.Cover(this);
         SootOverlay.SetStrength(_soot, (float)damage);
+        (_glass ??= new GlassDamage(this)).Show((float)damage);
     }
 
     public void ShowBeacons(bool on, double time)

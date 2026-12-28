@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.World;
 using Godot;
@@ -32,10 +33,14 @@ public sealed partial class Landscape
             // Alle paar Bahnen bleibt eine Fahrgasse für den Traktor frei.
             if (crop is 0 or 2 && i % 8 == 4)
                 continue;
-            if (alongX)
-                Box(row, area.Center.X, area.Center.Z + at, height / 2, area.Width - 2, width, height);
-            else
-                Box(row, area.Center.X + at, area.Center.Z, height / 2, width, area.Depth - 2, height);
+            double line = (alongX ? area.Center.Z : area.Center.X) + at;
+            foreach ((double from, double to) in FreePartsOf(area, alongX, line, width / 2))
+            {
+                if (alongX)
+                    Box(row, (from + to) / 2, line, height / 2, to - from, width, height);
+                else
+                    Box(row, line, (from + to) / 2, height / 2, width, to - from, height);
+            }
         }
 
         if (crop != 1)
@@ -44,8 +49,38 @@ public sealed partial class Landscape
         for (double x = area.West + 9; x < area.East - 6; x += 17)
         {
             for (double z = area.South + 8; z < area.North - 6; z += 15)
-                AddBale(x + _random.NextDouble() * 5, z + _random.NextDouble() * 5, BaleRadius);
+            {
+                var place = new MapPoint(x + _random.NextDouble() * 5, z + _random.NextDouble() * 5);
+                if (!_plan.Lots.Any(lot => GroundPlan.Contains(lot, place, 2)))
+                    AddBale(place.X, place.Z, BaleRadius);
+            }
         }
+    }
+
+    /// <summary>Teile einer Bahn, die nicht unter dem Platz eines Einsatzorts liegen.</summary>
+    private List<(double From, double To)> FreePartsOf(MapArea field, bool alongX, double line, double halfWidth)
+    {
+        const double headland = 1.2;
+        const double shortest = 1.5;
+        double start = (alongX ? field.West : field.South) + 1;
+        double end = (alongX ? field.East : field.North) - 1;
+        var parts = new List<(double, double)>();
+        IEnumerable<(double From, double To)> gaps = _plan.Lots
+            .Where(lot => alongX
+                ? line + halfWidth > lot.South - headland && line - halfWidth < lot.North + headland
+                : line + halfWidth > lot.West - headland && line - halfWidth < lot.East + headland)
+            .Select(lot => alongX ? (lot.West - headland, lot.East + headland) : (lot.South - headland, lot.North + headland))
+            .OrderBy(gap => gap.Item1);
+        foreach ((double from, double to) in gaps)
+        {
+            if (Math.Min(from, end) - start > shortest)
+                parts.Add((start, Math.Min(from, end)));
+            start = Math.Max(start, to);
+        }
+
+        if (end - start > shortest)
+            parts.Add((start, end));
+        return parts;
     }
 
     /// <summary>Liegender Rundballen.</summary>
