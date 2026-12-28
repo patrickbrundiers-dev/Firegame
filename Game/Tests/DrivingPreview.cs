@@ -97,7 +97,7 @@ public partial class DrivingPreview : Node
         CivilTraffic civil = _district.Civil.Traffic;
         IEnumerable<string> near = Enumerable.Range(0, civil.Count).Where(i => civil.PoseOf(i).Position.DistanceTo(pose.Position) < 50)
             .Select(i => $"{i}:{civil.PoseOf(i).Position.X:0}/{civil.PoseOf(i).Position.Z:0}{(civil.IsMakingWay(i) ? " macht Platz" : "")}{(civil.IsQueuing(i) ? " Stau" : "")}");
-        GD.Print($"{_seconds:0} s {pose.Position.X:0}/{pose.Position.Z:0} {pose.HeadingDegrees:0}° {traffic.MotionOf(_followed).Speed:0.0} m/s | {string.Join(", ", near)}");
+        GD.Print($"{_seconds:0} s, Wachampeln {string.Join("/", _district.Civil.StationSignals.Select(signal => signal.Phase))}, bewegt {traffic.IsMoving(_followed)}, {pose.Position.X:0}/{pose.Position.Z:0} {pose.HeadingDegrees:0}° {traffic.MotionOf(_followed).Speed:0.0} m/s | {string.Join(", ", near)}");
     }
 
     private static string Value(string name) => OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(name + "="))?.Split('=')[1];

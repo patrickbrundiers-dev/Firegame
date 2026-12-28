@@ -26,7 +26,11 @@ Der Aufbau nickt beim Bremsen und neigt sich in Kurven (`BodySway`), Räder und 
 - Vor Einsatzstellen halten sie im Umkreis von 70 m an und stauen sich. Bei rein medizinischen Notfällen bleibt die Straße offen.
 - Für Menschen auf der Fahrbahn bremsen sie.
 
-Anschlüsse für spätere Ausbauten: `MayEnter` (Ampeln), `People` (Menschen auf der Straße), `Close` (gesperrte Bereiche), `Holds` (Punkte, vor denen Autos anhalten, zum Beispiel für eine Ampel vor der Wache, noch von niemandem genutzt).
+Anschlüsse für spätere Ausbauten: `MayEnter` (Ampeln), `People` (Menschen auf der Straße), `Close` (gesperrte Bereiche), `Holds` (Haltlinien, vor denen Autos anhalten, genutzt von den Ampeln vor den Wachen).
+
+## Ampel vor der Feuerwache
+
+`StationSignal` schaltet je Wache mit Halle eine Ampel von allein: dunkel, 2 s Gelb, Rot, bis das letzte Fahrzeug mit Sondersignal die Ausfahrt verlassen hat, 2 s später wieder dunkel. Sie wird rot, während das Tor noch öffnet. Die Haltlinien liegen 14 m neben der äußersten Ausfahrt, damit ein Löschfahrzeug ausschwenken kann. Liegt dort gleich eine Kreuzung, entfällt die Linie auf dieser Seite. Zwischen den Linien hält kein Auto am Rand. Reserve, Polizei, Klinik und der Platz des ELW haben keine eigene Ampel. Zeiten und Abstände sind Spielwerte. Masten baut `Landscape`, die Lampen gehören zu `TrafficSignals`.
 
 ## Vereinfachungen
 
@@ -38,4 +42,5 @@ Anschlüsse für spätere Ausbauten: `MayEnter` (Ampeln), `People` (Menschen auf
 
 - `DrivingBehaviourTests`: Rutschen, Bremsen, Anfahren, Gangwechsel.
 - `CivilTrafficTests`: freie Fahrt für Einsatzfahrzeuge, Sperrung, Ampeln, Menschen.
+- `StationSignalTests`: Haltlinien, Schaltfolge, Halten und Weiterfahren.
 - `Game/Tests/DrivingPreview.tscn` filmt eine Alarmfahrt, `VehiclePreview.tscn` mit `--leuchten` zeigt die Lampen. Aufruf jeweils in der Datei.

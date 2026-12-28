@@ -18,9 +18,14 @@ public partial class CivilTrafficView : Node3D
 
     private readonly List<PrivateCarNode> _cars = new();
     private ControlCenter _center;
+    private RoadTraffic _vehicles;
+    private TrafficSignals _signals;
     private double _step;
 
     public CivilTraffic Traffic { get; private set; }
+
+    /// <summary>Ampeln vor den Feuerwachen.</summary>
+    public IReadOnlyList<StationSignal> StationSignals { get; private set; }
 
     /// <param name="signals">Ampeln der Stadt.</param>
     /// <param name="people">Einsatzkräfte, vor denen Autos anhalten.</param>
@@ -30,7 +35,8 @@ public partial class CivilTrafficView : Node3D
     {
         var civil = new CivilTraffic(layout.Roads, traffic, CountFor(quality), Seed) { MayEnter = signals.MayEnter, People = people };
         traffic.SpeedLimitOf = civil.SpeedBehindCars;
-        var view = new CivilTrafficView { Name = "Zivilverkehr", Traffic = civil, _center = center, _step = step };
+        var view = new CivilTrafficView { Name = "Zivilverkehr", Traffic = civil, _center = center, _step = step, _vehicles = traffic, _signals = signals, StationSignals = StationSignal.CreateAll(layout) };
+        civil.Holds = () => view.StationSignals.Where(signal => signal.Phase != StationSignalPhase.Dark).SelectMany(signal => signal.StopLines);
         for (int i = 0; i < civil.Count; i++)
         {
             PrivateCarNode car = PrivateCarNode.Create("civil." + i, i * 7 + i / 5);
@@ -45,6 +51,12 @@ public partial class CivilTrafficView : Node3D
     /// <summary>Ein Schritt der Simulation.</summary>
     public void Advance()
     {
+        foreach (StationSignal signal in StationSignals)
+        {
+            signal.Advance(_vehicles, _step);
+            _signals.ShowStation(signal.StationId, signal.Phase);
+        }
+
         // Bei einem Notfall im Haus bleibt die Straße offen, bei allen anderen Einsätzen ist sie dicht.
         Traffic.Close(_center.Reported.Select(operations => operations.Incident)
             .Where(incident => incident.Phase == IncidentPhase.Active && !incident.Scenario.IsMedical)
