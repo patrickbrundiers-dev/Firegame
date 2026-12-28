@@ -15,6 +15,8 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 | Unverbrannte Rauchgase | Sammeln sich, solange Luft fehlt. Öffnet sich die Tür oder ein Fenster, bevor sie gekühlt sind, zünden sie durch. |
 | Rauchgrenze und Sicht | Folgen aus der Füllung mit Rauch und Dampf. |
 | Löschen | Rund 100 Liter müssen den Vollbrand einer Einheit erreichen. Das entspricht 2,6 MJ je Liter bei knapp der Hälfte Wirkung. Nasses Material entzündet sich erst wieder, wenn es getrocknet ist. |
+| Nasse Nachbarn | Unversehrtes, das von außen gekühlt wird, fängt bis zu zehnmal langsamer Feuer. 25 Liter durchnässen eine Einheit, nach rund einer Minute ist sie wieder trocken. |
+| Lüfter | Zieht den Rauch mit offenem Fenster fast dreimal so schnell ab wie ohne. Einem offenen Feuer gibt er Luft. |
 | Rauchkühlung | Kurze Sprühstöße senken die Temperatur und nehmen den Rauchgasen die Zündfähigkeit, löschen aber nichts. |
 | Strahlrohr | 235 Liter je Minute, im Schnellangriff 150. |
 

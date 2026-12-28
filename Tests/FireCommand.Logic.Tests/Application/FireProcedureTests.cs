@@ -138,6 +138,7 @@ namespace FireCommand.Application.Tests
                     fire.Tick(1);
                 if (!burning)
                     fire.ApplyWater(fire.CellAt(0, 0), 1000);
+                fire.OpenWindows(fire.CellAt(0, 0));
                 fire.IsVentilated = fan;
                 for (int i = 0; i < 40; i++)
                     fire.Tick(1);

@@ -19,6 +19,7 @@ public partial class ActionBar : CanvasLayer
     private HFlowContainer _buttons;
     private IncidentPhase _shownPhase;
     private bool _shownPatient;
+    private string _shownActions = string.Empty;
 
     public void Initialize(TacticalCommands commands, Func<string, string> nameOf)
     {
@@ -49,12 +50,19 @@ public partial class ActionBar : CanvasLayer
 
     public override void _Process(double delta)
     {
-        if (_shownPhase != _commands.Operations.Incident.Phase || _shownPatient != _commands.Operations.IsPatientHere)
+        if (_shownPhase != _commands.Operations.Incident.Phase || _shownPatient != _commands.Operations.IsPatientHere
+            || _shownActions != NamesOfActions())
             Rebuild();
     }
 
+    /// <summary>Welche Aufträge gerade möglich sind, ändert sich auch ohne neue Auswahl mit der Lage.</summary>
+    private string NamesOfActions() => _commands.Selection.UnitIds.Count == 0 || _commands.Operations.Incident.Phase != IncidentPhase.Active
+        ? string.Empty
+        : string.Join('|', IncidentActions.For(_commands).Select(action => action.Text));
+
     private void Rebuild()
     {
+        _shownActions = NamesOfActions();
         _shownPhase = _commands.Operations.Incident.Phase;
         _shownPatient = _commands.Operations.IsPatientHere;
         IReadOnlyList<string> selected = _commands.Selection.UnitIds;

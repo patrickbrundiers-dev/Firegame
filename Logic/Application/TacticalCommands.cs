@@ -184,6 +184,18 @@ namespace FireCommand.Application
 
         public void RescueInside() => Operations.RescueInside(TakeOverUnits());
 
+        /// <summary>Riegelstellung: kühlt von außen, was neben dem Brand noch nicht brennt.</summary>
+        public void Shield() => Operations.Shield(TakeOverUnits());
+
+        public void RescueByLadder() => Operations.RescueByLadder(TakeOverUnits());
+
+        public void RescueByCushion() => Operations.RescueByCushion(TakeOverUnits());
+
+        /// <summary>Holt alle Trupps aus dem Gebäude. Gilt ohne Auswahl für den ganzen Einsatzort.</summary>
+        public void OrderRetreat() => Operations.OrderRetreat();
+
+        public void AllowEntry() => Operations.AllowEntry();
+
         public void Ventilate() => Operations.Ventilate(TakeOverUnits());
 
         /// <summary>Stellt die Auswahl als Sicherheitstrupp vor den Eingang.</summary>

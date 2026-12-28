@@ -86,6 +86,8 @@ public partial class ScreenshotTour : Node
             await ShowRescue();
         if (IsWanted("innen"))
             await ShowInterior();
+        if (IsWanted("taktik"))
+            await ShowTactics();
         if (IsWanted("gelaende"))
             await ShowGround();
         if (IsWanted("unfall"))
@@ -307,6 +309,79 @@ public partial class ScreenshotTour : Node
         await Play(1);
         LookAtSetup(entrance, 11);
         await Save("luefter");
+    }
+
+    /// <summary>Lagebeurteilung, Rettung über Steckleiter und Sprungpolster, danach Rückzug und Riegelstellung.</summary>
+    private async Task ShowTactics()
+    {
+        foreach (bool byLadder in new[] { true, false })
+        {
+            Deployment starter = Deployment.Starter();
+            await ArriveAtApartments(starter);
+            TacticalCommands commands = _district.Commands;
+            IncidentOperations operations = commands.Operations;
+            commands.Selection.Set(CrewOf(starter, "squad.attack"));
+            commands.Explore();
+            await PlayUntil(() => operations.Incident.IsExplored, step: 0.5);
+            await Play(1);
+            MapPoint window = operations.Incident.SouthSideOf(operations.Incident.Casualty.Cell);
+            _district.StrategyCamera.Rotate(50);
+            LookAtSetup(new MapPoint(window.X - 1, window.Z - 1), 21);
+            if (byLadder)
+                await Save("lagebeurteilung");
+            commands.Selection.Set(CrewOf(starter, "squad.water").Concat(byLadder ? CrewOf(starter, "squad.attack") : Array.Empty<string>()));
+            if (byLadder)
+                commands.RescueByLadder();
+            else
+                commands.RescueByCushion();
+            CrewTask task = operations.Tasks.Single();
+            string name = byLadder ? "steckleiter" : "sprungpolster";
+            await PlayUntil(() => task.HasEquipment, step: 0.2);
+            await Play(2);
+            await Save(name + "-tragen");
+            await PlayUntil(() => task.RescueStage == WindowRescueStage.SettingUp && task.WayShare > 0.6, step: 0.1);
+            await Save(name + "-aufbau");
+            await PlayUntil(() => task.RescueStage == WindowRescueStage.ComingDown && task.WayShare > 0.35, step: 0.1);
+            await Save(name);
+            await PlayUntil(() => operations.Incident.Casualty.State == CasualtyState.Rescued, step: 0.2);
+            await Play(1);
+            await Save(name + "-danach");
+            if (byLadder)
+                continue;
+
+            commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+            commands.StartFireAttack();
+            await PlayUntil(() => operations.Tasks.Any(crew => crew.IsInside) || !operations.Incident.Fire.IsBurning, step: 0.25);
+            await Play(1);
+            commands.OrderRetreat();
+            await Play(2.5);
+            _district.StrategyCamera.Rotate(-50);
+            LookAtSetup(new MapPoint(operations.Incident.Entrance.X - 8, operations.Incident.Entrance.Z - 1), 34);
+            await Save("rueckzug");
+            commands.Selection.Set(CrewOf(starter, "squad.water").Concat(CrewOf(starter, "squad.attack")));
+            commands.Shield();
+            await PlayUntil(() => operations.Tasks.Any(crew => crew.Kind == CrewTaskKind.Shield && crew.IsSpraying) || !operations.Incident.Fire.IsBurning, step: 0.25);
+            await Play(5);
+            await Save("riegelstellung");
+        }
+    }
+
+    /// <summary>Beide Fahrzeuge stehen vor dem Wohnhaus, die Besatzungen sind abgesessen.</summary>
+    private async Task ArriveAtApartments(Deployment starter)
+    {
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        string[] vehicles = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id };
+        commands.Selection.Set(vehicles);
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
     }
 
     /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>

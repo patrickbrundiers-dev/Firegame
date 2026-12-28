@@ -457,6 +457,9 @@ namespace FireCommand.Application.Tests
                 case GuideStep.RescuePerson:
                     _commands.RescueInside();
                     return true;
+                case GuideStep.RescueByWindow:
+                    _commands.RescueByLadder();
+                    return true;
                 case GuideStep.ConnectHydrant:
                     _commands.ToggleHydrant(_layout.Hydrants.OrderBy(h => h.Position.DistanceTo(operations.Incident.Entrance)).First());
                     return true;

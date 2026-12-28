@@ -99,12 +99,25 @@ namespace FireCommand.Domain.Fire
         private const double LeakThroughCurtain = 0.35;
         private const double SmokeClearingWithFan = 0.035;
 
+        /// <summary>Ohne Abluftöffnung drückt der Lüfter den Rauch nur umher.</summary>
+        private const double SmokeClearingWithoutExhaust = 0.012;
+
         /// <summary>Der Lüfter führt auch dem Feuer Luft zu.</summary>
         private const double GrowthWithFan = 1.6;
         private const double SecondsToRekindle = 220;
         private const double RekindledIntensity = 0.1;
         private const double FuelToRekindle = 0.15;
         private const double LitersToCool = 100;
+
+        private const double LitersToSoak = 25;
+        private const double SecondsToDryFacade = 60;
+        private const double HeatPerLiterOfShield = 0.004;
+
+        /// <summary>So viel Hitze hält eine durchnässte Fassade ab.</summary>
+        private const double ShieldOfMoisture = 0.9;
+
+        /// <summary>Ab diesem Rest an Brennstoff gilt eine Einheit als ausgebrannt, siehe <see cref="FireCell.Damage"/>.</summary>
+        private const double GuttedFuel = 0.35;
 
         private const double SecondsToIgniteAbove = 85;
         private const double SecondsToIgniteBeside = 140;
@@ -148,6 +161,30 @@ namespace FireCommand.Domain.Fire
         /// Ausgebrannte Einheiten tragen das Dach nicht mehr. Ab einem Drittel ohne Halt droht der Einsturz.
         /// </summary>
         public bool IsUnstable => Columns > 1 && _cells.Count(cell => cell.Floor == Floors - 1 && cell.Damage >= DamageLevel.Gutted) * 3 >= Columns;
+
+        /// <summary>
+        /// Geschätzte Zeit, bis das Dach nicht mehr sicher trägt, wenn das Feuer so weiterbrennt. Unendlich, solange nichts
+        /// darauf hindeutet.
+        /// </summary>
+        public double SecondsToUnstable
+        {
+            get
+            {
+                if (Columns <= 1)
+                    return double.PositiveInfinity;
+
+                // Der Reihe nach brennen die Einheiten unter dem Dach aus, ab einem Drittel wird es kritisch.
+                int critical = (Columns + 2) / 3;
+                return _cells.Where(cell => cell.Floor == Floors - 1).Select(SecondsToGutted).OrderBy(seconds => seconds).ElementAt(critical - 1);
+            }
+        }
+
+        private static double SecondsToGutted(FireCell cell)
+        {
+            if (cell.Damage >= DamageLevel.Gutted)
+                return 0;
+            return cell.Intensity <= 0 ? double.PositiveInfinity : (cell.Fuel - GuttedFuel) / (cell.Intensity * FuelPerSecond);
+        }
 
         /// <summary>Lässt das Dach einstürzen. Was darunter noch brennt, wird teilweise erstickt.</summary>
         public void Collapse()
@@ -205,6 +242,36 @@ namespace FireCommand.Domain.Fire
         {
             Evaporate(cell, liters, DegreesPerLiterOfFog);
             cell.UnburntGas = Math.Max(0, cell.UnburntGas - liters * GasPerLiterOfFog);
+        }
+
+        /// <summary>
+        /// Riegelstellung: Wasser auf eine noch unversehrte Einheit neben dem Brand. Es nimmt ihr Hitze und hält neue ab,
+        /// solange die Fassade nass ist.
+        /// </summary>
+        public void Protect(FireCell cell, double liters)
+        {
+            if (cell.State != FireCellState.Intact || liters <= 0)
+                return;
+
+            cell.Moisture = Math.Min(1, cell.Moisture + liters / LitersToSoak);
+            cell.Heat = Math.Max(0, cell.Heat - liters * HeatPerLiterOfShield);
+        }
+
+        /// <summary>Geschätzte Zeit, bis das Feuer auf eine unversehrte Einheit überspringt. Unendlich ohne Feuer daneben.</summary>
+        public double SecondsToSpread(FireCell cell)
+        {
+            double rate = cell.State == FireCellState.Intact ? HeatRateAt(cell) : 0;
+            return rate <= 0 ? double.PositiveInfinity : Math.Max(0, cell.HeatResistance - cell.Heat) / rate;
+        }
+
+        /// <summary>Kann Rauch durch ein Fenster oder das offene Dach abziehen?</summary>
+        public bool HasExhaust => HasCollapsed || _cells.Any(cell => cell.HasBrokenWindows);
+
+        /// <summary>Schafft eine Abluftöffnung. In einem Brandraum bekommt damit auch das Feuer Luft.</summary>
+        public void OpenWindows(FireCell cell)
+        {
+            if (_isEnclosed)
+                BreakWindows(cell);
         }
 
         /// <summary>Öffnet die Tür zum Brandraum. Frische Luft kann angesammelte Rauchgase durchzünden lassen.</summary>
@@ -381,17 +448,22 @@ namespace FireCommand.Domain.Fire
             if (cell.State != FireCellState.Intact)
                 return;
 
-            double heat = IntensityAt(cell.Floor - 1, cell.Column) * SpreadUpFrom(cell.Floor - 1, cell.Column) / SecondsToIgniteAbove
-                + IntensityAt(cell.Floor + 1, cell.Column) / SecondsToIgniteBelow
-                + (IntensityAt(cell.Floor, cell.Column - 1) + IntensityAt(cell.Floor, cell.Column + 1)) / SecondsToIgniteBeside;
-            cell.Heat += heat * seconds;
+            cell.Heat += HeatRateAt(cell) * seconds;
+            cell.Moisture = Math.Max(0, cell.Moisture - seconds / SecondsToDryFacade);
             if (cell.Heat >= cell.HeatResistance)
                 Ignite(cell, 0.1);
         }
 
+        /// <summary>Hitze, die eine Einheit von ihren brennenden Nachbarn je Sekunde aufnimmt.</summary>
+        private double HeatRateAt(FireCell cell) => (1 - ShieldOfMoisture * cell.Moisture)
+            * (IntensityAt(cell.Floor - 1, cell.Column) * SpreadUpFrom(cell.Floor - 1, cell.Column) / SecondsToIgniteAbove
+                + IntensityAt(cell.Floor + 1, cell.Column) / SecondsToIgniteBelow
+                + (IntensityAt(cell.Floor, cell.Column - 1) + IntensityAt(cell.Floor, cell.Column + 1)) / SecondsToIgniteBeside);
+
         private void SpreadSmoke(double seconds)
         {
-            double clearing = HasCollapsed ? SmokeClearingWithoutRoof : IsVentilated ? SmokeClearingWithFan : SmokeClearingPerSecond;
+            double clearing = HasCollapsed ? SmokeClearingWithoutRoof : !IsVentilated ? SmokeClearingPerSecond
+                : HasExhaust ? SmokeClearingWithFan : SmokeClearingWithoutExhaust;
             var before = _cells.Select(cell => cell.Smoke).ToArray();
             for (int i = 0; i < _cells.Length; i++)
             {

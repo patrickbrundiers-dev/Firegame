@@ -1,5 +1,14 @@
 # Changelog
 
+## Einsatztaktiken (in Arbeit)
+- Nach der Erkundung steht links eine Lagebeurteilung: Haltung, dringendste Gefahren mit geschätzter Zeit und ein Vorschlag.
+- Personen am Fenster lassen sich über Steckleiter oder Schiebleiter retten, im Notfall mit dem Sprungpolster. Beides ist im Spiel zu sehen.
+- „Rückzug“ holt alle Trupps auf einmal aus dem Gebäude, gelöscht wird dann von außen. Punkte kostet das nicht.
+- Riegelstellung: Ein Trupp kühlt, was neben dem Brand noch heil ist.
+- Vor dem Lüfter öffnet der Trupp ein Fenster. Ohne Abluftöffnung zieht der Rauch langsamer ab.
+- Die Befehlsleiste zeigt beim Gebäudebrand nur noch Aufträge, die in der Lage möglich sind.
+- Regeln, Quellen und offene Punkte: `Docs/EINSATZTAKTIKEN.md`.
+
 ## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
 - Kein Trupp geht mehr in einen Raum, dessen Rauch heißer als 280 °C ist. Er bleibt in der offenen Tür, kühlt mit Sprühstößen und löscht von dort, bis der Raum zu betreten ist. Wird es drinnen wieder heißer als 450 °C, geht er an die Tür zurück. Das gilt jetzt auch in Hallen und bei der Rettung mit Rohr.
 - Die Liste der Einsatzkräfte zeigt, wer an der Tür wartet und wie heiß es drinnen ist.

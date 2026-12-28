@@ -105,6 +105,10 @@ namespace FireCommand.Application.Tests
                     Select(Attack);
                     Commands.RescueInside();
                     break;
+                case GuideStep.RescueByWindow:
+                    SelectFreeSquad();
+                    Commands.RescueByLadder();
+                    break;
                 case GuideStep.ConnectHydrant:
                     Select(HoseSquad);
                     Commands.ToggleHydrant(NearestHydrant());
