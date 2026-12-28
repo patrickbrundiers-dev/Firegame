@@ -98,7 +98,7 @@ public sealed class GroundPlan
 
     /// <summary>An Einsatzorten versperrt keine Hecke den Weg um das Haus.</summary>
     private bool HasGarden(Building building) =>
-        (building.Kind == BuildingKind.House || FacadePlan.IsTerrace(building)) && _layout.IncidentSites.All(site => site.BuildingId != building.Id);
+        (building.Kind == BuildingKind.House || FacadePlan.IsTerrace(building)) && !building.IsTurned && _layout.IncidentSites.All(site => site.BuildingId != building.Id);
 
     /// <summary>Grundstück auf der von der Straße abgewandten Seite, so tief, wie Platz ist. null, wenn er nicht reicht.</summary>
     private (MapArea, bool)? GardenOf(Building house)
@@ -167,6 +167,13 @@ public sealed class GroundPlan
 
     private MapArea PathOf(Building house)
     {
+        if (house.IsTurned)
+        {
+            (double street, bool eastward) = SideRoad(house);
+            double z = house.Center.Z;
+            return eastward ? Between(house.Area.East, street, z - 0.8, z + 0.8) : Between(street, house.Area.West, z - 0.8, z + 0.8);
+        }
+
         (double road, bool southward) = NearestRoad(house);
         double x = house.Center.X;
         return southward ? Between(x - 0.8, x + 0.8, road, house.Area.South) : Between(x - 0.8, x + 0.8, house.Area.North, road);
@@ -177,11 +184,10 @@ public sealed class GroundPlan
     {
         if (house.IsTurned)
         {
-            double street = NearestRoadLine(_layout, house);
-            double curb = _layout.RoadWidth / 2 - 0.5;
-            return street < house.Center.X
-                ? Between(street + curb, house.Area.East + 2, house.Area.South, house.Area.North)
-                : Between(house.Area.West - 2, street - curb, house.Area.South, house.Area.North);
+            (double street, bool eastward) = SideRoad(house);
+            return eastward
+                ? Between(house.Area.West - 2, street, house.Area.South, house.Area.North)
+                : Between(street, house.Area.East + 2, house.Area.South, house.Area.North);
         }
 
         (double road, bool southward) = NearestRoad(house);
@@ -216,6 +222,13 @@ public sealed class GroundPlan
 
     private MapArea DrivewayOf(Building house)
     {
+        if (house.IsTurned)
+        {
+            (double street, bool eastward) = SideRoad(house);
+            double south = house.Area.North + 0.8;
+            return eastward ? Between(house.Center.X - 3, street, south, south + 3.2) : Between(street, house.Center.X + 3, south, south + 3.2);
+        }
+
         (double road, bool southward) = NearestRoad(house);
         double west = house.Area.East + 0.8;
         return southward ? Between(west, west + 3.2, road, house.Center.Z + 3) : Between(west, west + 3.2, house.Center.Z - 3, road);
@@ -229,21 +242,20 @@ public sealed class GroundPlan
         ? NearestRoadLine(layout, building) > building.Center.X
         : NearestRoadLine(layout, building) < building.Center.Z;
 
-    /// <summary>Lage der nächsten Straße, an der das Gebäude steht: Z einer Straße von West nach Ost, bei gedrehten Häusern X.</summary>
-    private static double NearestRoadLine(CityLayout layout, Building building) => building.IsTurned
-        ? layout.Roads.Segments.Where(segment => !segment.IsDriveway)
-            .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
-            .Where(ends => Math.Abs(ends.From.X - ends.To.X) < 0.1
-                && Math.Min(ends.From.Z, ends.To.Z) <= building.Center.Z && Math.Max(ends.From.Z, ends.To.Z) >= building.Center.Z)
-            .Select(ends => ends.From.X)
-            .MinBy(x => Math.Abs(x - building.Center.X))
-        : layout.Roads.Segments
-        .Where(segment => !segment.IsDriveway)
-        .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
-        .Where(ends => Math.Abs(ends.From.Z - ends.To.Z) < 0.1
-            && Math.Min(ends.From.X, ends.To.X) <= building.Center.X && Math.Max(ends.From.X, ends.To.X) >= building.Center.X)
-        .Select(ends => ends.From.Z)
-        .MinBy(z => Math.Abs(z - building.Center.Z));
+    /// <summary>
+    /// Lage der nächsten Straße, an der das Gebäude steht, auf Höhe seiner Mitte: Z einer Straße von West nach Ost, bei gedrehten Häusern X.
+    /// </summary>
+    private static double NearestRoadLine(CityLayout layout, Building building)
+    {
+        (double Along, double Across) Turned(MapPoint point) => building.IsTurned ? (point.Z, point.X) : (point.X, point.Z);
+        (double along, double across) = Turned(building.Center);
+        return layout.Roads.Segments.Where(segment => !segment.IsDriveway)
+            .Select(segment => (From: Turned(layout.Roads.PositionOf(segment.FromId)), To: Turned(layout.Roads.PositionOf(segment.ToId))))
+            .Where(ends => Math.Abs(ends.From.Across - ends.To.Across) <= Math.Abs(ends.From.Along - ends.To.Along) * 0.8
+                && Math.Min(ends.From.Along, ends.To.Along) <= along && Math.Max(ends.From.Along, ends.To.Along) >= along)
+            .Select(ends => ends.From.Across + (ends.To.Across - ends.From.Across) * (along - ends.From.Along) / (ends.To.Along - ends.From.Along))
+            .MinBy(line => Math.Abs(line - across));
+    }
 
     /// <returns>Rand der nächsten Straße in Ost-West-Richtung und ob sie südlich des Hauses liegt.</returns>
     private (double Edge, bool Southward) NearestRoad(Building house)
@@ -252,6 +264,15 @@ public sealed class GroundPlan
         bool southward = road < house.Center.Z;
         double edge = _layout.RoadWidth / 2 - 0.5;
         return (southward ? road + edge : road - edge, southward);
+    }
+
+    /// <returns>Rand der Straße neben einem gedrehten Haus und ob sie östlich liegt.</returns>
+    private (double Edge, bool Eastward) SideRoad(Building house)
+    {
+        double road = NearestRoadLine(_layout, house);
+        bool eastward = road > house.Center.X;
+        double edge = _layout.RoadWidth / 2 - 0.5;
+        return (eastward ? road - edge : road + edge, eastward);
     }
 
     private static double DistanceTo(CityLayout layout, RoadSegment segment, MapPoint point)
