@@ -65,8 +65,8 @@ namespace FireCommand.Domain.World
                 Buildings = buildings,
                 Grounds = new[]
                 {
-                    new GroundArea("ground.river", GroundKind.River, new MapPoint(165, 137), 680, 30),
-                    new GroundArea("ground.railway", GroundKind.Railway, new MapPoint(165, 375.5), 680, 23),
+                    new GroundArea("ground.river", GroundKind.River, new MapPoint(-67.5, 137), 1145, 30),
+                    new GroundArea("ground.railway", GroundKind.Railway, new MapPoint(-67.5, 375.5), 1145, 23),
                     new GroundArea("ground.city-park", GroundKind.Park, new MapPoint(-120, 243), 102, 156),
                     new GroundArea("ground.pond", GroundKind.Pond, new MapPoint(-122, 245), 54, 34),
                     new GroundArea(MarketSquare, GroundKind.Plaza, new MapPoint(102.5, 209.5), 88, 59),

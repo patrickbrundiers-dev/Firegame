@@ -169,7 +169,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Trupps am Boden, die gerade keinen Auftrag haben.</summary>
         public static IEnumerable<string> FreeSquads(TacticalCommands commands)
         {
-            return commands.Operations.Units.GroupBy(unit => unit.SquadId)
+            return commands.Operations.Units.Where(unit => !commands.Center.Volunteers.IsAway(unit.Id)).GroupBy(unit => unit.SquadId)
                 .Where(squad => squad.All(unit => unit.IsFireService
                     && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
                     && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null)

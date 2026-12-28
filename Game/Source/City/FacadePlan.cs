@@ -48,6 +48,8 @@ public sealed class FacadePlan
             BuildingKind.Townhouse when IsTerrace(building) => new Vector2(1.35f, 1.35f),
             BuildingKind.Townhouse => new Vector2(1.25f, 1.85f),
             BuildingKind.TownHall => new Vector2(1.45f, 2.30f),
+            BuildingKind.Farmhouse => new Vector2(1.10f, 1.25f),
+            BuildingKind.Barn => new Vector2(1.50f, 1.00f),
             _ => new Vector2(2.20f, 1.60f)
         };
         return new FacadePlan(floors, columns, WallHeightOf(building) / floors, spacing, size);
@@ -73,6 +75,8 @@ public sealed class FacadePlan
             BuildingKind.House or BuildingKind.ApartmentBlock or BuildingKind.RailwayStation => Mathf.Min(3f, height * 0.35f),
             BuildingKind.Townhouse => IsTerrace(building) ? 3.6f : 3.9f,
             BuildingKind.TownHall => 5f,
+            BuildingKind.Farmhouse => height * 0.45f,
+            BuildingKind.Barn => height * 0.42f,
             BuildingKind.Church => 8f,
             _ => 0
         };
@@ -111,6 +115,8 @@ public sealed class FacadePlan
         BuildingKind.Townhouse when IsTerrace(building) => (2, 1),
         BuildingKind.Townhouse => (4, 2),
         BuildingKind.TownHall => (3, 5),
+        BuildingKind.Farmhouse => (2, 3),
+        BuildingKind.Barn => (1, 4),
         BuildingKind.School => (3, 7),
         BuildingKind.RailwayStation => (2, 6),
         _ => (1, 5)

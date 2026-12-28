@@ -15,6 +15,8 @@ public partial class FirefighterNode : PersonWalker
 
     private MeshInstance3D _ring;
     private FigureModel _figure;
+    private FigureModel _otherClothes;
+    private bool _wearsCivilianClothes;
     private float _heading;
     private Vector3? _focus;
     private VehicleTransfer _transfer;
@@ -25,6 +27,29 @@ public partial class FirefighterNode : PersonWalker
     {
         get => _ring.Visible;
         set => _ring.Visible = value;
+    }
+
+    /// <summary>Freiwillige kommen in Alltagskleidung und ziehen sich erst am Gerätehaus um.</summary>
+    public bool WearsCivilianClothes
+    {
+        get => _wearsCivilianClothes;
+        set
+        {
+            if (value == _wearsCivilianClothes)
+                return;
+
+            _wearsCivilianClothes = value;
+            EndTransfer();
+            if (_otherClothes == null)
+            {
+                _otherClothes = FigureModel.CreateCivilian(Unit.Id[^1]);
+                AddChild(_otherClothes);
+            }
+
+            (_figure, _otherClothes) = (_otherClothes, _figure);
+            _figure.Visible = true;
+            _otherClothes.Visible = false;
+        }
     }
 
     public static FirefighterNode Create(Firefighter unit, Vector3 position)

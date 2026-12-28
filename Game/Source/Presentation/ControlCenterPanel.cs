@@ -6,6 +6,7 @@ using FireCommand.Application.CameraControl;
 using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Game.Audio;
 using FireCommand.Game.Incidents;
@@ -183,7 +184,7 @@ public partial class ControlCenterPanel : CanvasLayer
             string donor = Center.DonorOf(id);
             button.Text = $"{_nameOf(id)}\n" + (button.Disabled ? "nicht verfügbar"
                 : donor != null ? $"Besatzung von {_nameOf(donor)}"
-                : $"{Center.DistanceTo(id, scenario):0} m entfernt");
+                : $"{Center.DistanceTo(id, scenario):0} m entfernt{(VolunteerService.Owns(id) ? ", Freiwillige" : string.Empty)}");
         }
 
         _alarm.Disabled = !Chosen.Any();

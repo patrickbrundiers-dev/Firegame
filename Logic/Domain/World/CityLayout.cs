@@ -25,7 +25,14 @@ namespace FireCommand.Domain.World
         RailwayStation,
 
         /// <summary>Zuschauertribüne.</summary>
-        Stand
+        Stand,
+
+        /// <summary>Anbau des Gerätehauses mit Umkleide und Schulungsraum.</summary>
+        VolunteerStation,
+
+        /// <summary>Fachwerkhaus, als Gasthaus oder Laden mit eigener Aufschrift.</summary>
+        Farmhouse,
+        Barn
     }
 
     /// <summary>Rechteckige, an den Achsen ausgerichtete Grundfläche. Alle Maße in Metern.</summary>

@@ -40,6 +40,9 @@ namespace FireCommand.Domain.World
     /// <summary>Alle Stadtteile des Spiels.</summary>
     public static class City
     {
-        public static CityLayout Create() => new CityLayout(new[] { StarterDistrict.CreateModule(), EastDistrict.CreateModule(), NorthDistrict.CreateModule() });
+        public static CityLayout Create() => new CityLayout(new[]
+        {
+            StarterDistrict.CreateModule(), EastDistrict.CreateModule(), NorthDistrict.CreateModule(), VillageDistrict.CreateModule()
+        });
     }
 }

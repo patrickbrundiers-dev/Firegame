@@ -78,6 +78,18 @@ public sealed partial class Landscape
                 case GroundKind.Allotments:
                     AddAllotments(ground.Area);
                     break;
+                case GroundKind.Field:
+                    AddField(ground.Area);
+                    break;
+                case GroundKind.Farmyard:
+                    AddFarmyard(ground.Area);
+                    break;
+                case GroundKind.AlarmParking:
+                    AddAlarmParking(ground.Area);
+                    break;
+                case GroundKind.Forest:
+                    _solids.Add(ground.Area);
+                    break;
                 case GroundKind.FuelStation:
                     AddFuelStation(ground.Area);
                     break;
@@ -241,6 +253,10 @@ public sealed partial class Landscape
                 AddFountain(area.West + 40, area.South + 26);
                 for (int i = 0; i < 7; i++)
                     AddMarketStall(area.West + 8 + i % 4 * 7.5, area.South + 34 + i / 4 * 8, i);
+                break;
+            case VillageDistrict.VillageSquare:
+                AddFountain(area.West + 9, area.Center.Z);
+                AddMaypole(area.East - 9, area.Center.Z + 3);
                 break;
             case NorthDistrict.Schoolyard:
                 AddCourt(new MapArea(new MapPoint(area.West + 13, area.Center.Z - 1), 18, 12));

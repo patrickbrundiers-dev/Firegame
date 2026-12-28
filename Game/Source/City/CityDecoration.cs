@@ -53,6 +53,7 @@ public sealed class CityDecoration
         decoration.PlantGardens();
         decoration.PlantBuildings();
         decoration.PlantSurroundings();
+        decoration.PlantForests();
         decoration.FurnishParks();
         foreach (MapArea lot in plan.Lots)
         {
@@ -177,6 +178,22 @@ public sealed class CityDecoration
                 continue;
 
             _scatter.Add(Trees[_random.Next(Trees.Length)], place, AnyAngle(), Range(0.95f, 1.4f));
+        }
+    }
+
+    private void PlantForests()
+    {
+        const double spacing = 6.5;
+        foreach (MapArea forest in _layout.Grounds.Where(ground => ground.Kind == GroundKind.Forest).Select(ground => ground.Area))
+        {
+            for (double x = forest.West + 2; x < forest.East - 1; x += spacing)
+            {
+                for (double z = forest.South + 2; z < forest.North - 1; z += spacing)
+                {
+                    var place = new MapPoint(x + Range(0, 3.6f), z + Range(0, 3.6f));
+                    _scatter.Add(Trees[_random.Next(Trees.Length)], place.ToWorld(), AnyAngle(), Range(0.95f, 1.45f));
+                }
+            }
         }
     }
 

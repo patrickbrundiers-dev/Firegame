@@ -70,6 +70,9 @@ public partial class DistrictScene : Node3D
     public IReadOnlyDictionary<string, FirefighterNode> Units { get; private set; }
     public IReadOnlyDictionary<string, VehicleNode> Vehicles { get; private set; }
 
+    /// <summary>Autos der freiwilligen Einsatzkräfte.</summary>
+    public IReadOnlyDictionary<string, PrivateCarNode> PrivateCars { get; private set; }
+
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
@@ -125,6 +128,11 @@ public partial class DistrictScene : Node3D
             double ladder = Commands.Ladders.ProgressOf(id);
             node.ShowLadder(ladder, ladder > 0 ? LadderAim.At(Layout, Commands.Ladders.TargetOf(id), FloorFor(id)) : default);
         }
+
+        foreach ((string id, PrivateCarNode node) in PrivateCars)
+            node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction);
+        foreach (string id in Commands.Center.Volunteers.UnitIds)
+            Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
         MoveGates(delta);
         UpdateObstacles();
@@ -201,6 +209,9 @@ public partial class DistrictScene : Node3D
         var selection = new UnitSelection(Units.Keys.Concat(Vehicles.Keys));
         var vehicleOrders = new OrderService(traffic);
         var center = new ControlCenter(Layout, Deployment, crewOrders, vehicleOrders, world, traffic, crew, ladders, _feedback);
+        PrivateCars = traffic.PrivateCars.Select((car, i) => PrivateCarNode.Create(car.Id, i)).ToDictionary(node => node.Id);
+        foreach (PrivateCarNode node in PrivateCars.Values)
+            AddChild(node);
         foreach (IncidentOperations operations in center.All)
         {
             // Autos gehören zur Stadt, damit Personen um sie herumgehen.
@@ -346,7 +357,7 @@ public partial class DistrictScene : Node3D
     /// <summary>Stehende Fahrzeuge versperren Personen den Weg, fahrende nicht.</summary>
     private void UpdateObstacles()
     {
-        List<string> parked = Vehicles.Keys.Where(id => !Commands.Traffic.IsMoving(id)).ToList();
+        List<string> parked = Vehicles.Keys.Concat(PrivateCars.Keys).Where(id => !Commands.Traffic.IsMoving(id)).ToList();
         if (parked.SequenceEqual(_parkedVehicles))
             return;
 

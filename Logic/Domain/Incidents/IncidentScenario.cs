@@ -97,7 +97,18 @@ namespace FireCommand.Domain.Incidents
                 Id = "incident.industrial-03", Kind = IncidentKind.CommercialFire, SiteId = "location.industrial-03",
                 Place = "Hafenlager, Nordstadt", Columns = 6, FireStart = (0, 4), InitialIntensity = 0.5, CasualtyAt = (0, 1)
             },
-            CarPark("incident.parking-03", "location.parking-03", "Parkplatz am Bahnhof, Nordstadt")
+            CarPark("incident.parking-03", "location.parking-03", "Parkplatz am Bahnhof, Nordstadt"),
+            House("incident.house-03", "location.house-03", "Wiesenbrück"),
+            new IncidentScenario
+            {
+                Id = "incident.barn-01", Kind = IncidentKind.CommercialFire, SiteId = "location.barn-01",
+                Place = "Scheune, Wiesenbrück", Columns = 4, FireStart = (0, 1), InitialIntensity = 0.5
+            },
+            new IncidentScenario
+            {
+                Id = "incident.accident-02", Kind = IncidentKind.TrafficAccident, SiteId = "location.accident-02",
+                Place = "Landstraße vor Wiesenbrück", Columns = 2, FireStart = (0, 1), InitialIntensity = 0, CasualtyAt = (0, 1)
+            }
         };
 
         /// <summary>Notfälle allein für den Rettungsdienst.</summary>
@@ -112,7 +123,9 @@ namespace FireCommand.Domain.Incidents
             Emergency("incident.medical-07", "location.medical-07", "Marktplatz, Innenstadt", "Ohnmacht am Marktstand, die Person ist ansprechbar", false),
             Emergency("incident.medical-08", "location.medical-08", "Bahnhofsvorplatz, Nordstadt", "Krampfanfall, die Person reagiert nicht", true),
             Emergency("incident.medical-09", "location.medical-09", "Stadtpark, Nordstadt", "Beim Joggen zusammengebrochen, kein Puls", true),
-            Emergency("incident.medical-10", "location.medical-10", "Schulhof, Nordstadt", "Vom Klettergerüst gefallen, das Bein ist gebrochen", false)
+            Emergency("incident.medical-10", "location.medical-10", "Schulhof, Nordstadt", "Vom Klettergerüst gefallen, das Bein ist gebrochen", false),
+            Emergency("incident.medical-11", "location.medical-11", "Dorfplatz, Wiesenbrück", "Hitzschlag, die Person ist verwirrt", false),
+            Emergency("incident.medical-12", "location.medical-12", "Bauernhof, Wiesenbrück", "Von der Leiter gestürzt, die Person ist bewusstlos", true)
         };
 
         public static bool Contains(string id) => All.Any(scenario => scenario.Id == id);

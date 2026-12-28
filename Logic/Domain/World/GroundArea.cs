@@ -23,6 +23,18 @@ namespace FireCommand.Domain.World
         /// <summary>Zapfsäulen unter einem Dach.</summary>
         FuelStation,
 
+        /// <summary>Acker mit Getreide, Rüben oder Stoppeln.</summary>
+        Field,
+
+        /// <summary>Dichter Wald, den Fahrzeuge nicht befahren.</summary>
+        Forest,
+
+        /// <summary>Hof mit Silo und Strohballen.</summary>
+        Farmyard,
+
+        /// <summary>Freie Stellplätze für die Autos der Freiwilligen Feuerwehr.</summary>
+        AlarmParking,
+
         /// <summary>Gleise quer durch die ganze Karte.</summary>
         Railway
     }

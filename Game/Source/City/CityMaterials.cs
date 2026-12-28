@@ -74,6 +74,18 @@ public static class CityMaterials
     public static Material CraneYellow => Plain("krangelb", new Color(0.78f, 0.52f, 0.05f), 0.5f);
     public static Material TrainRed => Plain("zugrot", new Color(0.55f, 0.06f, 0.05f), 0.3f, 0.1f);
 
+    public static Material Timber => Surface("balken", Pattern.Plaster, new Color(0.17f, 0.11f, 0.07f));
+    public static Material TimberInfill => Surface("gefach", Pattern.Plaster, new Color(0.80f, 0.77f, 0.69f));
+    public static Material BarnWood => Surface("scheune", Pattern.Sheet, new Color(0.34f, 0.20f, 0.12f));
+    public static Material ShutterGreen => Plain("gruen", new Color(0.09f, 0.22f, 0.13f), 0.6f);
+    public static Material StationRed => Surface("geraetehaus", Pattern.Plaster, new Color(0.50f, 0.085f, 0.065f));
+    public static Material LightBrick => Surface("klinker-hell", Pattern.Brick, new Color(0.66f, 0.60f, 0.50f));
+    public static Material DarkSheet => Surface("halle-dunkel", Pattern.Sheet, new Color(0.17f, 0.185f, 0.20f));
+    public static Material Wheat => Surface("weizen", Pattern.Grass, new Color(0.58f, 0.45f, 0.20f));
+    public static Material WheatRow => Surface("aehren", Pattern.Grass, new Color(0.66f, 0.52f, 0.24f));
+    public static Material Stubble => Surface("stoppeln", Pattern.Grass, new Color(0.47f, 0.40f, 0.23f));
+    public static Material Furrow => Surface("furche", Pattern.Gravel, new Color(0.26f, 0.185f, 0.12f));
+
     public static Material Water => Cached("wasser", () =>
     {
         var material = new ShaderMaterial { Shader = ShaderOf("wasser") };

@@ -58,7 +58,7 @@ namespace FireCommand.Application
 
         private List<string> SelectedVehicles => Selection.UnitIds.Where(_vehicleIds.Contains).ToList();
 
-        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id)).ToList();
+        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id) && !Center.Volunteers.IsAway(id)).ToList();
 
         public void Move(MapPoint target)
         {
@@ -135,7 +135,7 @@ namespace FireCommand.Application
         public void RecallAll()
         {
             List<string> outside = Operations.Units.Select(unit => unit.Id)
-                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null)
+                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null && !Center.Volunteers.IsAway(id))
                 .Where(id => !Center.HasCalls || Center.AssignmentOfUnit(id) == Operations).ToList();
             Center.TakeOver(outside);
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
@@ -158,10 +158,10 @@ namespace FireCommand.Application
 
                 List<string> units = SelectedUnits;
                 units.AddRange(vehicles.SelectMany(Crew.CrewOf));
-                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id))));
+                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id)) && !Center.Volunteers.IsAway(id)));
                 // Liegt der Brand gleich neben der Wache, ist die Mannschaft vielleicht noch gar nicht eingestiegen.
                 if (units.Count == 0)
-                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
+                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && !Center.Volunteers.IsAway(unit.Id) && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
                         .Select(unit => unit.Id));
                 if (RefuseIf(units.Count == 0, vehicles[0], RefusalReason.NoCrew))
                     return;

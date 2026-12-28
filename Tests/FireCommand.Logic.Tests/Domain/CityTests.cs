@@ -78,7 +78,7 @@ namespace FireCommand.Domain.Tests
         public void Water_AndTracks_AreOnlyCrossedOnBridges()
         {
             GroundArea river = _layout.Grounds.Single(ground => ground.Kind == GroundKind.River);
-            Assert.That(_layout.BridgesOver(river).Count(), Is.EqualTo(4));
+            Assert.That(_layout.BridgesOver(river).Count(), Is.EqualTo(5));
             foreach (MapArea barrier in _layout.Barriers)
             {
                 foreach (Building building in _layout.Buildings)

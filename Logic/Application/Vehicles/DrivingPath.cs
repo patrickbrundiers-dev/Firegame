@@ -53,8 +53,10 @@ namespace FireCommand.Application.Vehicles
         /// <param name="headingDegrees">Blickrichtung des Fahrzeugs am Start.</param>
         /// <param name="metersBeforeTurn">Muss es wenden, fährt es vorher so weit geradeaus weiter.</param>
         /// <param name="leaveAt">Hier verlässt das Fahrzeug die Fahrspur, statt am Rand zu halten.</param>
+        /// <param name="parkForward">Am Ende vorwärts statt rückwärts in die Zufahrt fahren.</param>
         public static List<DrivingPoint> Build(
-            MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0, MapPoint? leaveAt = null)
+            MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0, MapPoint? leaveAt = null,
+            bool parkForward = false)
         {
             List<RoadLeg> legs = JoinStraight(route);
             var result = new List<DrivingPoint> { new DrivingPoint(start, double.MaxValue, false) };
@@ -66,7 +68,7 @@ namespace FireCommand.Application.Vehicles
 
             RoadLeg first = legs[0];
             RoadLeg last = legs[legs.Count - 1];
-            bool backIn = last.IsDriveway && legs.Count > 1;
+            bool backIn = last.IsDriveway && legs.Count > 1 && !parkForward;
 
             if (!first.IsDriveway && first.Length > 2 * MergeLength)
                 result.Add(Free(Offset(first, first.From, MergeLength, LaneOffset)));

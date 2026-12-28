@@ -90,6 +90,8 @@ public partial class MiniMap : Control
             {
                 GroundKind.River or GroundKind.Pond => new Color(0.16f, 0.32f, 0.42f),
                 GroundKind.Park or GroundKind.SportsField => new Color(0.20f, 0.36f, 0.17f),
+                GroundKind.Forest => new Color(0.13f, 0.25f, 0.12f),
+                GroundKind.Field => new Color(0.37f, 0.33f, 0.19f),
                 GroundKind.Railway => new Color(0.30f, 0.25f, 0.22f),
                 _ => new Color(0.36f, 0.35f, 0.32f)
             });
@@ -106,7 +108,7 @@ public partial class MiniMap : Control
             var size = new Vector2((float)building.Width, (float)building.Depth) * scale;
             DrawRect(new Rect2(PlaceOf(building.Center) - size / 2, size), building.Kind switch
             {
-                BuildingKind.FireStation => StationColor,
+                BuildingKind.FireStation or BuildingKind.VolunteerStation => StationColor,
                 BuildingKind.Clinic => ClinicColor,
                 BuildingKind.Police => PoliceColor,
                 _ => BuildingColor

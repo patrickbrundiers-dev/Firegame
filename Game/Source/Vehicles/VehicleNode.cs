@@ -32,6 +32,9 @@ public partial class VehicleNode : AnimatableBody3D
     /// <summary>Ab so vielen Litern ist es ein Tanklöschfahrzeug.</summary>
     private const int LargeTank = 3000;
 
+    private const string CrewVan = "MTW";
+    private const string LogisticsTruck = "GW-L";
+
     private static readonly Color Blue = new(0.05f, 0.20f, 1f);
     private static readonly Color SelectionGreen = new(0.15f, 1f, 0.25f);
 
@@ -58,10 +61,12 @@ public partial class VehicleNode : AnimatableBody3D
     public Vehicle Vehicle { get; private set; }
 
     /// <summary>Ungefähre Höhe des Aufbaus.</summary>
-    private float Height => Vehicle.Type.CarriesDoctor || Vehicle.Type.IsPolice ? 1.9f : 3;
+    private float Height => Vehicle.Type.CarriesDoctor || Vehicle.Type.IsPolice ? 1.9f : IsVan ? 2.1f : 3;
 
     /// <summary>Höhe des Kabinenbodens über der Straße.</summary>
-    public float FloorHeight => Vehicle.Type.IsFireService ? 1.05f : 0.45f;
+    public float FloorHeight => Vehicle.Type.IsFireService && !IsVan ? 1.05f : 0.45f;
+
+    private bool IsVan => Vehicle.Type.Name == CrewVan;
 
     /// <summary>Länge eines Leiterteils, vom Drehkranz bis zur Fahrzeugfront.</summary>
     private float LadderLength => _length - 1.5f;
@@ -237,6 +242,8 @@ public partial class VehicleNode : AnimatableBody3D
     {
         string name = type switch
         {
+            { Name: CrewVan } => "mtw",
+            { Name: LogisticsTruck } => "gwl",
             { IsPolice: true } => "streifenwagen",
             { CarriesPatients: true } => "rtw",
             { CarriesDoctor: true } => "nef",

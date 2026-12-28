@@ -98,7 +98,10 @@ namespace FireCommand.Application.Vehicles
             _spots = FindSpots(roads);
         }
 
-        public IEnumerable<Vehicle> Vehicles => _drivers.Values.Select(d => d.Vehicle);
+        public IEnumerable<Vehicle> Vehicles => _drivers.Values.Where(d => !d.IsPrivate).Select(d => d.Vehicle);
+
+        /// <summary>Autos der Freiwilligen. Sie fahren im selben Verkehr, der Spieler führt sie aber nicht.</summary>
+        public IEnumerable<Vehicle> PrivateCars => _drivers.Values.Where(d => d.IsPrivate).Select(d => d.Vehicle);
 
         /// <summary>Ist das Tor vor dem Stellplatz so weit offen, dass das Fahrzeug hindurchpasst?</summary>
         public Func<string, bool> IsGateOpen { get; set; } = _ => true;
@@ -116,6 +119,58 @@ namespace FireCommand.Application.Vehicles
             RoadSegment segment = _roads.NearestTo(pose.Position).Segment;
             bool longExit = segment.IsDriveway && _roads.LengthOf(segment) > YardClearance;
             _drivers.Add(vehicle.Id, new Driver(vehicle, pose, segment.IsDriveway, inHall, longExit));
+        }
+
+        public void AddPrivateCar(Vehicle car, VehiclePose home) => _drivers.Add(car.Id, new Driver(car, home, true, false, false) { IsPrivate = true });
+
+        /// <summary>
+        /// Fährt ein privates Auto zwischen seiner Einfahrt zu Hause und einem Parkplatz mit Fahrgasse.
+        /// </summary>
+        /// <param name="homePlace">Stellplatz zu Hause, mit Blick zur Straße.</param>
+        /// <param name="entrance">Einfahrt des Parkplatzes, die Fahrgasse führt von dort geradeaus nach Süden.</param>
+        /// <param name="aisle">Stelle der Fahrgasse vor dem Stellplatz auf dem Parkplatz.</param>
+        /// <param name="place">Stellplatz auf dem Parkplatz.</param>
+        /// <param name="isGoingHome">Vom Parkplatz nach Hause statt umgekehrt.</param>
+        public void DrivePrivately(string carId, VehiclePose homePlace, MapPoint entrance, MapPoint aisle, MapPoint place, bool isGoingHome)
+        {
+            const double radius = 4;
+            const double toRoad = 11;
+            MapPoint goal = isGoingHome ? homePlace.Position : place;
+            Driver car = _drivers[carId];
+            MapPoint start = car.Pose.Position;
+            RoadPosition home = _roads.NearestTo(homePlace.Local(toRoad, 0), skipDriveways: true);
+            RoadPosition parking = _roads.NearestTo(entrance, skipDriveways: true);
+            var way = new List<DrivingPoint>();
+            var legs = new List<RoadLeg>();
+            if (isGoingHome)
+            {
+                // Rückwärts aus der Parkbucht, bis das Auto in der Fahrgasse nach Norden zeigt.
+                double side = Math.Sign(start.X - aisle.X);
+                double lane = aisle.X + DrivingPath.LaneOffset;
+                for (int step = 0; step <= 6; step++)
+                {
+                    double angle = Math.PI / 2 * step / 6;
+                    way.Add(new DrivingPoint(new MapPoint(lane + side * radius * (1 - Math.Sin(angle)), start.Z - radius * (1 - Math.Cos(angle))), step < 6 ? 2.5 : 0.5, true));
+                }
+
+                start = way[way.Count - 1].Position;
+                legs.Add(new RoadLeg(new MapPoint(aisle.X, start.Z), _roads.PointAt(parking), false));
+                legs.AddRange(_roads.FindPath(parking, home, 0, TurnPenalty));
+                legs.Add(new RoadLeg(_roads.PointAt(home), goal, true));
+                way.AddRange(DrivingPath.Build(start, legs, 0));
+            }
+            else
+            {
+                legs.Add(new RoadLeg(start, _roads.PointAt(home), true));
+                legs.AddRange(_roads.FindPath(home, parking, car.Pose.HeadingDegrees, TurnPenalty));
+                legs.Add(new RoadLeg(_roads.PointAt(parking), aisle, false));
+                legs.Add(new RoadLeg(aisle, goal, true));
+                way.AddRange(DrivingPath.Build(start, legs, car.Pose.HeadingDegrees, parkForward: true));
+            }
+
+            car.Goal = goal;
+            Follow(car, way);
+            car.State = MovementState.Moving;
         }
 
         public Vehicle VehicleOf(string vehicleId) => _drivers[vehicleId].Vehicle;
@@ -222,6 +277,7 @@ namespace FireCommand.Application.Vehicles
                 driver.PreviousPose = driver.Pose;
             List<Driver> driving = _drivers.Values.Where(driver => driver.IsMoving && !MustWaitInYard(driver)).ToList();
             RightOfWay.Settle(driving, HasPriority, seconds);
+            Unblocking.Resolve(driving, _drivers.Values, HasPriority, seconds);
             foreach (Driver driver in driving)
                 Advance(driver, seconds);
         }
@@ -239,6 +295,7 @@ namespace FireCommand.Application.Vehicles
             VehiclePose start = PoseAfter(begun, driver.Pose);
             IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start), spot, start.HeadingDegrees, TurnPenalty);
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
+            driver.IsRetracing = false;
             driver.Path = new List<DrivingPoint>();
             if (!alreadyThere)
             {
@@ -330,6 +387,7 @@ namespace FireCommand.Application.Vehicles
 
         private static void Follow(Driver driver, List<DrivingPoint> way)
         {
+            driver.IsRetracing = false;
             driver.Path = way;
             driver.NextPoint = 0;
         }
@@ -436,13 +494,22 @@ namespace FireCommand.Application.Vehicles
         {
             if (IsInHall(driver.Vehicle.Id) && !IsGateOpen(driver.Vehicle.Id))
                 return true;
-            return driver.Speed == 0 && driver.HomeOnDriveway && driver.Pose.Position.DistanceTo(driver.Home) < 1
-                && _drivers.Values.Any(other => other != driver && other.IsMoving && other.Speed > 0
+            return !driver.IsPrivate && driver.Speed == 0 && driver.HomeOnDriveway && driver.Pose.Position.DistanceTo(driver.Home) < 1
+                && _drivers.Values.Any(other => other != driver && !other.IsPrivate && other.IsMoving && other.Speed > 0
                     && other.Pose.Position.DistanceTo(driver.Pose.Position) < (driver.HasLongExit ? HallClearance : YardClearance));
         }
 
         private void Advance(Driver driver, double seconds)
         {
+            driver.BlockedBy = null;
+            if (driver.IsBacking || driver.HoldsFor != null)
+            {
+                driver.Speed = 0;
+                if (driver.IsBacking)
+                    Unblocking.StepBack(driver, _drivers.Values, seconds);
+                return;
+            }
+
             double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), driver.YieldSpeed);
             driver.Speed = driver.Speed < allowed
                 ? Math.Min(allowed, driver.Speed + Acceleration * seconds)
@@ -451,6 +518,8 @@ namespace FireCommand.Application.Vehicles
             double remaining = driver.Speed * seconds;
             MapPoint position = driver.Pose.Position;
             double heading = driver.Pose.HeadingDegrees;
+            int nextPoint = driver.NextPoint;
+            DrivingPoint towards = driver.Path[nextPoint];
             while (driver.IsMoving)
             {
                 DrivingPoint next = driver.Path[driver.NextPoint];
@@ -476,7 +545,18 @@ namespace FireCommand.Application.Vehicles
                 driver.NextPoint++;
             }
 
-            driver.Pose = new VehiclePose(position, heading);
+            var pose = new VehiclePose(position, heading);
+            driver.BlockedBy = Unblocking.BlockerOf(driver, pose, _drivers.Values);
+            if (driver.BlockedBy != null)
+            {
+                driver.NextPoint = nextPoint;
+                driver.Speed = 0;
+                return;
+            }
+
+            VehiclePose before = driver.Pose;
+            driver.Pose = pose;
+            Unblocking.Remember(driver, before, towards);
             if (driver.IsMoving)
                 return;
 
@@ -622,7 +702,7 @@ namespace FireCommand.Application.Vehicles
             return spots;
         }
 
-        private static double ForwardDistance(VehiclePose pose, MapPoint point)
+        internal static double ForwardDistance(VehiclePose pose, MapPoint point)
         {
             double radians = pose.HeadingDegrees * Math.PI / 180;
             return (point.X - pose.Position.X) * Math.Sin(radians) + (point.Z - pose.Position.Z) * Math.Cos(radians);
@@ -633,7 +713,7 @@ namespace FireCommand.Application.Vehicles
             return Math.Atan2(to.X - from.X, to.Z - from.Z) * 180 / Math.PI;
         }
 
-        private static double AngleBetween(double from, double to)
+        internal static double AngleBetween(double from, double to)
         {
             double angle = (to - from) % 360;
             if (angle > 180) angle -= 360;
@@ -663,6 +743,7 @@ namespace FireCommand.Application.Vehicles
             }
 
             public Vehicle Vehicle { get; }
+            public bool IsPrivate { get; set; }
             public MapPoint Home { get; }
             public VehiclePose Pose { get; set; }
             public VehiclePose PreviousPose { get; set; }
@@ -682,6 +763,23 @@ namespace FireCommand.Application.Vehicles
             /// <summary>Fahrzeug, dem gerade Vorfahrt gewährt wird.</summary>
             public Driver YieldsTo { get; set; }
             public double SecondsYielding { get; set; }
+
+            /// <summary>Fahrzeug, das der letzte Schritt berührt hätte.</summary>
+            public Driver BlockedBy { get; set; }
+            public double SecondsStanding { get; set; }
+
+            /// <summary>So weit setzt das Fahrzeug noch zurück, um Platz zu machen.</summary>
+            public double MetersToBack { get; set; }
+            public int TimesBacked { get; set; }
+            public bool IsBacking => MetersToBack > 0;
+
+            /// <summary>Ist es beim Zurücksetzen zwischen zwei Punkten seiner Spur?</summary>
+            public bool IsRetracing { get; set; }
+
+            /// <summary>Nach dem Zurücksetzen wartet es, bis dieses Fahrzeug vorbei ist.</summary>
+            public Driver HoldsFor { get; set; }
+            public double SecondsHolding { get; set; }
+            public List<TrailPoint> Trail { get; } = new List<TrailPoint>();
             public MovementState State { get; set; }
             public List<DrivingPoint> Path { get; set; } = new List<DrivingPoint>();
             public int NextPoint { get; set; }

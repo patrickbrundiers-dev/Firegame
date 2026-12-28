@@ -25,13 +25,13 @@ public sealed class GroundPlan
         _paved.AddRange(Forecourts);
         foreach (Building building in layout.Buildings)
         {
-            if (building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock)
+            if (building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock or BuildingKind.Farmhouse)
                 Paths.Add(PathOf(building));
             if (building.Kind == BuildingKind.Townhouse)
                 Paths.Add(FrontOf(building));
             if (building.Kind == BuildingKind.House)
                 Driveways.Add(DrivewayOf(building));
-            if (building.Kind is BuildingKind.Commercial or BuildingKind.Industrial)
+            if (building.Kind is BuildingKind.Commercial or BuildingKind.Industrial or BuildingKind.Barn)
                 Yards.AddRange(YardOf(building));
         }
 

@@ -30,6 +30,7 @@ public sealed partial class BuildingBuilder
     private readonly bool _facesNorth;
     private readonly bool _isSite;
     private int _windowCount;
+    private Material _gateWall = CityMaterials.StationWall;
 
     private BuildingBuilder(CityLayout layout, Building building)
     {
@@ -90,6 +91,15 @@ public sealed partial class BuildingBuilder
                 break;
             case BuildingKind.Stand:
                 builder.BuildStand();
+                break;
+            case BuildingKind.VolunteerStation:
+                builder.BuildVolunteerStation();
+                break;
+            case BuildingKind.Farmhouse:
+                builder.BuildFarmhouse();
+                break;
+            case BuildingKind.Barn:
+                builder.BuildBarn();
                 break;
             case BuildingKind.VehicleHall:
                 builder.BuildVehicleHall(layout.BayGroups.Single(site => site.HallId == building.Id), layout.Roads);
@@ -236,13 +246,13 @@ public sealed partial class BuildingBuilder
         foreach (float place in places.Append(front.Width / 2 + half))
         {
             float width = place - half - edge;
-            Wall(CityMaterials.StationWall, edge, place - half, 0, StationGates.Height, 0);
+            Wall(_gateWall, edge, place - half, 0, StationGates.Height, 0);
             Wall(CityMaterials.White, edge, place - half, 0, StationGates.Height, -0.3f, inside: true);
             Box(front, CityMaterials.Plinth, edge + width / 2, 0.25f, 0.02f, width, 0.5f, 0.04f);
             edge = place + half;
         }
 
-        Wall(CityMaterials.StationWall, -front.Width / 2, front.Width / 2, StationGates.Height, _walls, 0);
+        Wall(_gateWall, -front.Width / 2, front.Width / 2, StationGates.Height, _walls, 0);
         Wall(CityMaterials.White, -front.Width / 2, front.Width / 2, StationGates.Height, hallHeight, -0.3f, inside: true);
         foreach (float place in places)
         {
@@ -280,8 +290,10 @@ public sealed partial class BuildingBuilder
     private void BuildVehicleHall(StationSite station, RoadGraph roads)
     {
         bool isRescue = station.Id == StarterDistrict.ClinicId;
-        Material wall = isRescue ? CityMaterials.ClinicWall : CityMaterials.StationWall;
-        Material trim = isRescue ? CityMaterials.ClinicAccent : CityMaterials.Red;
+        bool isVolunteer = station.Id == VillageDistrict.StationId;
+        Material wall = isRescue ? CityMaterials.ClinicWall : isVolunteer ? CityMaterials.DarkSheet : CityMaterials.StationWall;
+        Material trim = isRescue ? CityMaterials.ClinicAccent : isVolunteer ? CityMaterials.Anthracite : CityMaterials.Red;
+        _gateWall = isVolunteer ? wall : CityMaterials.StationWall;
         Facade[] sides = { South, North, East, West };
         Vector3 ahead = Vector3.Forward.Rotated(Vector3.Down, Mathf.DegToRad((float)station.BayHeading));
         Facade front = sides.MaxBy(side => side.Normal.Dot(ahead));
@@ -310,6 +322,12 @@ public sealed partial class BuildingBuilder
         }
 
         float center = (places[0] + places[^1]) / 2;
+        if (isVolunteer)
+        {
+            AddVolunteerSign(front, center);
+            return;
+        }
+
         Box(front, trim, center, _walls + 0.45f, 0.15f, isRescue ? 15 : 9, 1.3f, 0.3f);
         AddSign(front, isRescue ? "NOTAUFNAHME" : "FEUERWEHR", center, _walls + 0.45f, 1.0f, new Color(0.95f, 0.95f, 0.93f), 0.36f);
     }
