@@ -191,7 +191,7 @@ public partial class IncidentPanel : CanvasLayer
         if (Incident.Patients.Count > 0)
             lines.Add(DescribePatients());
         if (Incident.Fire.HasCollapsed)
-            lines.Add("✖ Das Dach ist eingestürzt, Betreten verboten");
+            lines.Add(Incident.IsUnsafe ? "✖ Das Dach ist eingestürzt, Betreten verboten" : "Das Dach ist eingestürzt, Rettung aus den Trümmern ist möglich");
         else if (Incident.IsCollapseImminent)
             lines.Add("! Einsturzgefahr, Betreten verboten");
         if (Incident.Scenario.HasInterior && Incident.Fire.Damage > 0.01)

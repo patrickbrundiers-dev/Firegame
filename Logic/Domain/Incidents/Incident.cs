@@ -197,8 +197,8 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Das Gebäude droht einzustürzen, niemand darf mehr hinein.</summary>
         public bool IsCollapseImminent => Scenario.HasInterior && !Fire.HasCollapsed && Fire.IsUnstable;
 
-        /// <summary>Einsturzgefahr oder schon eingestürzt.</summary>
-        public bool IsUnsafe => IsCollapseImminent || Fire.HasCollapsed;
+        /// <summary>Einsturzgefahr oder eingestürzt. Ist danach alles gelöscht, dürfen Trupps die Trümmer nach Vermissten absuchen.</summary>
+        public bool IsUnsafe => IsCollapseImminent || (Fire.HasCollapsed && (Fire.IsBurning || Fire.HasEmbers));
 
         public IncidentPhase Phase { get; private set; }
         public bool IsExplored { get; private set; }

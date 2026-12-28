@@ -67,7 +67,7 @@ namespace FireCommand.Application.Incidents
             double air = HaveApparatus(task.UnitIds) ? task.UnitIds.Min(_roster.AirOf) : 1;
             // Mit Wasser am Rohr hält ein Trupp große Hitze aus, sonst nicht.
             bool isExposed = wasWorking && task.Phase == CrewTaskPhase.Working && !task.IsSpraying && task.Kind != CrewTaskKind.HelpSquad;
-            if (!task.IsTrapped && (task.IsCaught || (isExposed && task.Cell.IsFlashing) || air < AirForMayday || Incident.Fire.HasCollapsed))
+            if (!task.IsTrapped && (task.IsCaught || (isExposed && task.Cell.IsFlashing) || air < AirForMayday || (Incident.Fire.HasCollapsed && Incident.IsUnsafe)))
             {
                 CallMayday(task);
                 return;

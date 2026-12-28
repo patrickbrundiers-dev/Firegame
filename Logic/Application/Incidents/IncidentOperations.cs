@@ -569,7 +569,7 @@ namespace FireCommand.Application.Incidents
                 Advance(task, seconds);
             AdvanceMonitors(seconds);
             WatchCrewsInside();
-            AdvanceAttacks();
+            AdvanceAttacks(seconds);
             AdvanceLadderRescue(seconds);
 
             if (Incident.Fire.Flashes > flashes)
@@ -591,6 +591,8 @@ namespace FireCommand.Application.Incidents
         /// <summary>Darf der Trupp grundsätzlich hinein, sobald die Atemluft reicht?</summary>
         internal bool CouldEnter(IReadOnlyList<string> unitIds) =>
             NeedsDistributor && !Incident.IsUnsafe && !IsDefensive && unitIds.Count >= MinSquadSize && HaveApparatus(unitIds);
+
+        internal bool HasEnoughAir(string unitId) => !_roster[unitId].HasBreathingApparatus || _roster.AirOf(unitId) >= MinAirToEnter;
 
         internal bool CanEnter(IReadOnlyList<string> unitIds) =>
             CouldEnter(unitIds) && Incident.IsExplored && unitIds.All(id => _roster.AirOf(id) >= MinAirToEnter);
@@ -696,14 +698,14 @@ namespace FireCommand.Application.Incidents
             AdvanceAttacks();
         }
 
-        private void AdvanceAttacks()
+        private void AdvanceAttacks(double seconds = 0)
         {
             foreach (FireAttack attack in _roster.Attacks.Where(attack => attack.Owner == this).ToList())
             {
                 if (attack.IsOver)
                     attack.SquadIds.ToList().ForEach(_roster.Dismiss);
                 else
-                    attack.Tick();
+                    attack.Tick(seconds);
             }
         }
 

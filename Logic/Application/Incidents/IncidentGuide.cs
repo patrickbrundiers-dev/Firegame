@@ -17,6 +17,8 @@ namespace FireCommand.Application.Incidents
         DispatchVehicles,
         /// <summary>Es fehlt noch ein Rettungswagen.</summary>
         DispatchAmbulance,
+        /// <summary>Vor Ort fehlt ein Trupp mit Atemschutz.</summary>
+        CallBackup,
         LoadPatient,
         BoardCrew,
         DriveToIncident,
@@ -146,7 +148,7 @@ namespace FireCommand.Application.Incidents
             else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !operations.IsDefensive
                 && !operations.IsWindowRescueRunning && !IsRunning(operations, CrewTaskKind.RescueInside))
             {
-                return GuideStep.RescuePerson;
+                return NeedsBackup(commands) ? GuideStep.CallBackup : GuideStep.RescuePerson;
             }
 
             if (!incident.Fire.IsBurning && incident.Surroundings.IsBurning)
@@ -165,6 +167,17 @@ namespace FireCommand.Application.Incidents
             bool spreading = incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning) > 1;
             bool alone = operations.Tasks.Count(task => task.UsesNozzle) == 1;
             return spreading && alone && FreeSquads(commands).Any() ? GuideStep.ReinforceAttack : GuideStep.WaitForCrews;
+        }
+
+        /// <summary>Für die Rettung fehlt ein Trupp mit Atemschutz, und es ist auch keiner unterwegs.</summary>
+        private static bool NeedsBackup(TacticalCommands commands)
+        {
+            ControlCenter center = commands.Center;
+            if (!center.HasCalls)
+                return false;
+            var here = new HashSet<string>(center.VehiclesAt(commands.Operations).Select(vehicle => vehicle.Id));
+            return !center.Roster.Units.Any(unit => unit.IsFireService && unit.HasBreathingApparatus && here.Any(id => center.MembersOf(id).Contains(unit.Id)))
+                && center.FreeVehicles.Any(vehicle => center.MembersOf(vehicle.Id).Any(id => center.Roster[id].HasBreathingApparatus));
         }
 
         private static GuideStep StepAfterFire(TacticalCommands commands)

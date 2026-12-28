@@ -12,6 +12,9 @@
 - Rettungsdienst und Streife arbeiten von selbst weiter, wenn sie von Hand geführt wurden und dann 20 Sekunden untätig sind.
 - Sitzen fremde Kräfte auf den Plätzen der eigenen Besatzung, steigen sie beim Alarm aus. Vorher blieb das Fahrzeug stehen.
 - Die Trage erreicht den Rettungswagen auch dann, wenn er wegen vieler Fahrzeuge weiter hinten hält.
+- Ist die Straße am Einsatzort voll, hält ein Fahrzeug in der nächsten Querstraße statt weit weg.
+- Nach einem Dacheinsturz dürfen Trupps wieder hinein, sobald alles gelöscht ist. Vorher blieb eine vermisste Person unerreichbar und der Einsatz endete nie.
+- Kann im Löschangriff kein Trupp mehr etwas tun, sind die Trupps wieder frei für andere Aufträge.
 
 ## Neue Stadt, Dorf und Freiwillige Feuerwehr 1.9.0-rc1 (zur Abnahme)
 - Die Stadt ist neu gebaut. Altbau-Blöcke mit geschlossenen Ecken und Innenhöfen, Neubauten, Bürohäuser, Stadtvillen und Lückenbebauung in gedeckten Farben lösen die einzelnen Würfel der Demo ab.

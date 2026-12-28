@@ -33,7 +33,10 @@ namespace FireCommand.Application.Incidents
         /// <summary>Ab dem vierten Trupp kann der Einsatzleiter einen zweiten Abschnitt bilden.</summary>
         private const int SquadsForOneSection = 3;
 
+        private const double MaxSecondsStuck = 20;
+
         private readonly List<AttackSquad> _squads;
+        private double _secondsStuck;
 
         internal FireAttack(IncidentOperations owner, AttackGoal goal, IReadOnlyList<(string SquadId, IReadOnlyList<string> UnitIds)> squads)
         {
@@ -70,8 +73,17 @@ namespace FireCommand.Application.Incidents
         internal void Remove(string squadId) => _squads.RemoveAll(squad => squad.Id == squadId);
 
         /// <summary>Gibt jedem Trupp ohne laufenden Auftrag die nächste offene Aufgabe.</summary>
-        internal void Tick()
+        internal void Tick(double seconds)
         {
+            // Das Feuer ist aus, aber keiner der Trupps kann den Rest erledigen, etwa weil ihm Leute fehlen: dann sind sie wieder frei.
+            bool isStuck = !Owner.NeedsWater && _squads.All(squad => squad.UnitIds.All(id => Owner.TaskOf(id) == null && Owner.HasEnoughAir(id)));
+            _secondsStuck = isStuck ? _secondsStuck + seconds : 0;
+            if (_secondsStuck > MaxSecondsStuck)
+            {
+                SquadIds.ToList().ForEach(Owner.Dismiss);
+                return;
+            }
+
             foreach (AttackSquad squad in _squads.ToList())
             {
                 if (squad.UnitIds.Any(id => Owner.TaskOf(id) != null && Owner.TaskOf(id).Kind != CrewTaskKind.StandBy))

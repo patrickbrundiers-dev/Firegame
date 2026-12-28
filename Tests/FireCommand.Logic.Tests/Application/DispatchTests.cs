@@ -405,6 +405,9 @@ namespace FireCommand.Application.Tests
         [TestCase(7UL)]
         [TestCase(8UL)]
         [TestCase(9UL)]
+        [TestCase(21UL)]
+        [TestCase(44UL)]
+        [TestCase(121UL)]
         public void RandomOrders_NeverLeaveADeadEnd(ulong seed)
         {
             const double secondsOfChaos = 420;
@@ -541,7 +544,17 @@ namespace FireCommand.Application.Tests
                 }
             }
 
-            Assert.That(condition(), Is.True, string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + string.Join("\n", Center.VehiclesAt(Center.Focused).Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
+            Assert.That(condition(), Is.True, () => string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n"
+                + $"offen: {Center.Focused.Incident.Scenario.Id}, Hinweis {IncidentGuide.NextStep(_commands)}\n" + string.Join("\n", _traffic.Vehicles.Select(StateOf)));
+        }
+
+        private string StateOf(Vehicle vehicle)
+        {
+            MapPoint at = _traffic.PoseOf(vehicle.Id).Position;
+            return $"{vehicle.Id} {Center.MissionOf(vehicle.Id)} {Center.AssignmentOf(vehicle.Id)?.Incident.Scenario.Id} {at.X:0}/{at.Z:0}"
+                + $"{(_traffic.IsMoving(vehicle.Id) ? " faehrt" : "")}{(Center.PatientIn(vehicle.Id) != null ? " Patient" : "")}, an Bord {_commands.Crew.CrewOf(vehicle.Id).Count}: "
+                + string.Join(", ", Center.MembersOf(vehicle.Id).Select(
+                    id => $"{id.Substring(id.IndexOf('.') + 1)}={_commands.Crew.VehicleOf(id)?.Substring(8) ?? (Center.Roster.TaskOf(id) is { } task ? $"{task.Kind}-{task.Phase}" : "frei")}"));
         }
 
         private bool Follow(GuideStep step, IncidentOperations operations)
@@ -558,6 +571,7 @@ namespace FireCommand.Application.Tests
                     return true;
                 case GuideStep.DispatchVehicles:
                 case GuideStep.DispatchAmbulance:
+                case GuideStep.CallBackup:
                     IReadOnlyList<string> advice = DispatchAdvice.For(operations.Incident.Scenario, Center);
                     Center.Dispatch(advice, operations);
                     return advice.Count > 0;
