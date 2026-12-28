@@ -313,7 +313,7 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => operations.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside && task.IsInside && task.IsSpraying) > 1
             || !operations.Incident.Fire.IsBurning, step: 0.25);
         MapPoint entrance = operations.Incident.Entrance;
-        LookAtSetup(new MapPoint(entrance.X - 2, entrance.Z + 4), 27);
+        LookAtSetup(new MapPoint(entrance.X - 9, entrance.Z + 5), 27);
         await Save("zweiter-trupp");
         await Play(25);
         await Save("zweiter-trupp-spaeter");

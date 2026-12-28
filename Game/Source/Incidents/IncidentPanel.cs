@@ -216,10 +216,11 @@ public partial class IncidentPanel : CanvasLayer
 
         yield return $"{(open.Count == 0 ? "✓" : "○")} Abgelöscht: {affected.Count - open.Count} von {affected.Count} {IncidentTexts.UnitsOf(Incident.Scenario.Kind, affected.Count)}";
         var places = open.OrderBy(cell => cell.Floor).ThenBy(cell => cell.Column).GroupBy(cell => IncidentTexts.PlaceOf(cell, Incident)).ToList();
-        foreach (var place in places.Take(MostPlacesShown))
+        int shown = places.Count > MostPlacesShown ? MostPlacesShown - 1 : places.Count;
+        foreach (var place in places.Take(shown))
             yield return $"    {place.Key}: {(place.Any(cell => cell.State == FireCellState.Burning) ? "brennt" : "Glut")}";
-        if (places.Count > MostPlacesShown)
-            yield return places.Count == MostPlacesShown + 1 ? "    und an 1 weiteren Stelle" : $"    und an {places.Count - MostPlacesShown} weiteren Stellen";
+        if (places.Count > shown)
+            yield return $"    und an {places.Count - shown} weiteren Stellen";
     }
 
     /// <summary>Bei Ölspur, Aufzug oder Katze fragt niemand nach Feuer.</summary>
