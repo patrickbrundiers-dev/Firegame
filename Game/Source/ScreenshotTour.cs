@@ -88,6 +88,8 @@ public partial class ScreenshotTour : Node
             await ShowInterior();
         if (IsWanted("taktik"))
             await ShowTactics();
+        if (IsWanted("fuehrung"))
+            await ShowCommand(ready);
         if (IsWanted("gelaende"))
             await ShowGround();
         if (IsWanted("unfall"))
@@ -96,6 +98,8 @@ public partial class ScreenshotTour : Node
             await ShowWarehouse(ready);
         if (IsWanted("leitstelle"))
             await ShowControlCenter(ready);
+        if (IsWanted("wachleben"))
+            await ShowStationLife(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
         if (IsWanted("dorf"))
@@ -384,6 +388,39 @@ public partial class ScreenshotTour : Node
         await _district.Walkable.WaitUntilReady();
     }
 
+    /// <summary>Gruppenführer erkundet, der Einsatzleiter richtet am ELW die Führungsstelle ein, dann führt er den Löschangriff.</summary>
+    private async Task ShowCommand(Deployment ready)
+    {
+        await Load(ready, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        IncidentOperations operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        string leader = StationCatalog.Main.Leader.Id;
+        string car = CommandService.CommandCar.Id;
+        string[] sent = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id, car };
+        center.Dispatch(sent, operations);
+        await PlayUntil(() => operations.TaskOf(leader)?.Phase == CrewTaskPhase.Working, step: 0.25);
+        LookAtSetup(_district.Units[leader].GlobalPosition.ToMap(), 13);
+        await Save("gruppenfuehrer-erkundet");
+        await PlayUntil(() => operations.TaskOf(CommandService.Crew[0].Id)?.Kind == CrewTaskKind.SetUpCommandPost
+            && operations.TaskOf(CommandService.Crew[0].Id).Phase == CrewTaskPhase.Working, step: 0.25);
+        commands.Selection.Set(CommandService.Crew.Select(unit => unit.Id));
+        LookAtSetup(_district.Units[CommandService.Crew[0].Id].GlobalPosition.ToMap(), 15);
+        await Play(1);
+        await Save("fuehrungsstelle-aufbau");
+        await PlayUntil(() => operations.HasCommandPost);
+        await Play(2);
+        await Save("fuehrungsstelle");
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.StartFireAttack();
+        await PlayUntil(() => operations.Tasks.Any(task => task.UsesNozzle && task.IsSpraying), step: 0.5);
+        MapPoint entrance = operations.Incident.Entrance;
+        LookAtSetup(new MapPoint(entrance.X + 2, entrance.Z - 8), 34);
+        await Save("einsatz-gefuehrt");
+    }
+
     /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>
     private async Task ShowGround()
     {
@@ -472,7 +509,6 @@ public partial class ScreenshotTour : Node
         await Save("oststadt");
     }
 
-    /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
     /// <summary>Freiwillige Feuerwehr: vom Alarm über die eigenen Autos bis zur Aufstellung am Brandort.</summary>
     private async Task ShowVillage(Deployment ready)
     {
@@ -527,6 +563,45 @@ public partial class ScreenshotTour : Node
         await Save(name);
     }
 
+    /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>
+    private async Task ShowStationLife(Deployment ready)
+    {
+        IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(26, fire) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        foreach ((string buildingId, string picture, double distance) in new[]
+        {
+            (_district.Layout.Stations[0].HallId ?? _district.Layout.Stations[0].BuildingId, "wache-innen", 40),
+            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.ClinicId).HallId, "rettungswache-innen", 33),
+            (_district.Layout.Stations.Single(site => site.Id == StarterDistrict.PoliceId).BuildingId, "polizeiwache-innen", 28.0)
+        })
+        {
+            _district.StrategyCamera.LookAt(_district.Layout.Buildings.Single(building => building.Id == buildingId).Center);
+            Zoom(distance);
+            await Play(3);
+            await Save(picture);
+        }
+
+        MapPoint station = _district.Layout.Buildings.Single(building => building.Id == "building.station-01").Center;
+        _district.StrategyCamera.LookAt(new MapPoint(station.X - 4, station.Z + 5));
+        Zoom(20);
+        await Play(6);
+        await Save("wache-aufenthalt");
+        _district.StrategyCamera.LookAt(new MapPoint(station.X + 5, station.Z));
+        await PlayUntil(() => center.Reported.Any());
+        Press("Annehmen");
+        await Play(0.3);
+        Press("Alarmieren");
+        await PlayUntil(() => ready.Crew.Count(unit => center.Life.IsInside(unit.Id) && center.Life.ActivityOf(unit.Id) == StationActivity.Dressing) >= 4);
+        await Play(5);
+        await Save("wache-umziehen");
+        await PlayUntil(() => ready.Crew.Any(unit => commands.Crew.VehicleOf(unit.Id) != null));
+        await Play(1);
+        await Save("wache-aufsitzen");
+    }
+
+    /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
     private async Task ShowControlCenter(Deployment ready)
     {
         IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");

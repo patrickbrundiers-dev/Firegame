@@ -87,12 +87,13 @@ public partial class StationTest : SceneTest
     private async Task RespondWithReadyCrew()
     {
         string[] expected = Department.Members.Where(m => m.IsDeployable).Select(m => m.Id)
-            .Concat(RescueService.Crew.Concat(PoliceService.Crew).Concat(VolunteerService.Crew).Select(unit => unit.Id)).ToArray();
+            .Concat(RescueService.Crew.Concat(PoliceService.Crew).Concat(VolunteerService.Crew)
+                .Append(StationCatalog.Main.Leader).Concat(CommandService.Crew).Select(unit => unit.Id)).ToArray();
         await ClickButton("Dienst beginnen");
         await _main.District.Walkable.WaitUntilReady();
         Check(!_main.Station.Visible, "Die Wache macht dem Einsatz Platz");
-        Check(_main.District.Units.Keys.SequenceEqual(expected), "Nur einsatzbereite Kräfte rücken aus");
-        int expectedVehicles = new[] { StationCatalog.Main, RescueService.Station, PoliceService.Station, VolunteerService.Station }.Sum(station => station.AllVehicles.Count());
+        Check(_main.District.Units.Keys.ToHashSet().SetEquals(expected), "Nur einsatzbereite Kräfte rücken aus");
+        int expectedVehicles = new[] { StationCatalog.Main, RescueService.Station, PoliceService.Station, VolunteerService.Station, CommandService.Station }.Sum(station => station.AllVehicles.Count());
         Check(_main.District.Vehicles.Count == expectedVehicles, "Alle Fahrzeuge stehen bereit, auch Reserve, Polizei und Freiwillige");
     }
 
@@ -164,7 +165,7 @@ public partial class StationTest : SceneTest
         await ClickButton("Dienst beginnen");
         Check(_main.District.Deployment.Calls[0].Scenario != IncidentCatalog.First, "Es folgt eine andere Einsatzlage");
         StationSite east = _main.District.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
-        Check(_main.District.Units["unit.03"].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 5, "Zugeteilte Kräfte starten an der Ostwache");
+        Check(_main.District.Commands.Center.Life.PlaceOf("unit.03").DistanceTo(east.CrewStart) < 45, "Zugeteilte Kräfte sind zu Dienstbeginn in der Ostwache");
     }
 
     private Button SlotButton(string name) => _main.FindChild("Platz_1", true, false).GetNode<Button>(name);

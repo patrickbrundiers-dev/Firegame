@@ -123,7 +123,7 @@ public partial class MiniMap : Control
             DrawIncident(operations);
         foreach ((string id, FirefighterNode unit) in _units)
         {
-            if (unit.Visible)
+            if (unit.Visible || unit.IsIndoors)
                 DrawMarker(PlaceOf(unit.GlobalPosition.ToMap()), 2.2f, id, CrewColor);
         }
 

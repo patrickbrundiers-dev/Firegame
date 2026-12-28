@@ -11,6 +11,8 @@ using FireCommand.Game.City;
 using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
+using FireCommand.Domain.World;
+using FireCommand.Game.Stations;
 using Godot;
 
 namespace FireCommand.Game.Tests;
@@ -30,11 +32,38 @@ public partial class DispatchTest : SceneTest
 
     protected override async Task Run()
     {
+        await WatchStation();
         await AnswerCalls();
+        await CheckDressing();
         await CheckCordon();
         await SwitchToReserve();
         await BringPatientToClinic();
         await ShowDamage();
+    }
+
+    private Building Station => Scene.Layout.Buildings.Single(building => building.Kind == BuildingKind.FireStation && building.Id == "building.station-01");
+
+    private FirefighterNode[] StationCrew => Scene.Units.Where(entry => Center.Life.IsInside(entry.Key) && Center.Life.BuildingOf(entry.Key) == Station.Id)
+        .Select(entry => entry.Value).ToArray();
+
+    private async Task WatchStation()
+    {
+        StationInterior interior = Scene.GetChildren().OfType<StationInterior>().Single(node => node.BuildingId == Station.Id);
+        Scene.StrategyCamera.LookAt(new MapPoint(150, 80));
+        await Frames(3);
+        Check(!interior.IsOpen && StationCrew.Length > 0 && StationCrew.All(node => !node.Visible), "Aus der Ferne ist die Wache geschlossen");
+        Scene.StrategyCamera.LookAt(Station.Center);
+        await Frames(6);
+        Check(interior.IsOpen && StationCrew.All(node => node.Visible && !node.WearsGear), "Aus der Nähe ist das Personal in Dienstkleidung zu sehen");
+    }
+
+    private async Task CheckDressing()
+    {
+        FirefighterNode[] crew = StationCrew;
+        Check(await Until(() => crew.Any(node => node.Activity == FigureActivity.Dress), 40), "Nach dem Alarm zieht sich die Besatzung am Spind um");
+        Check(await Until(() => crew.Any(node => Scene.Commands.Crew.VehicleOf(node.Unit.Id) != null), 40), "Danach steigt sie ein");
+        await Frames(2);
+        Check(crew.Where(node => Scene.Commands.Crew.VehicleOf(node.Unit.Id) != null).All(node => node.WearsGear), "Aufgesessen wird in Einsatzkleidung");
     }
 
     private async Task AnswerCalls()

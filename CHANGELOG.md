@@ -9,6 +9,14 @@
 - Die Befehlsleiste zeigt beim Gebäudebrand nur noch Aufträge, die in der Lage möglich sind.
 - Regeln, Quellen und offene Punkte: `Docs/EINSATZTAKTIKEN.md`.
 
+## Leben in den Wachen 1.8.0-rc1 (in Arbeit)
+- Feuerwehr, Rettungsdienst und Polizei halten sich zwischen den Einsätzen in ihren Wachen auf: Sie essen, kochen, trainieren, ruhen, arbeiten am Schreibtisch oder reden miteinander und wechseln von Zeit zu Zeit den Platz. In der Wache tragen sie Dienstkleidung.
+- Nach dem Alarm laufen sie zum Spind, ziehen sich um und sitzen erst dann auf. Die Feuerwehr braucht dafür 14 Sekunden, der Rettungsdienst 5, die Polizei 4. Jede Ausbildungsstufe spart ein Zehntel. Das Fahrzeug fährt erst, wenn alle sitzen.
+- Nach der Rückkehr legen sie die Einsatzkleidung ab und gehen zurück in die Räume. Wird ein Einsatz abgebrochen, kehren sie um.
+- Fährt die Kamera nah an eine Wache, öffnet sie sich im Schnitt: Halle mit Spinden, Aufenthaltsraum, Küche, Sportraum, Büro, Ruheraum, Waschraum und Schlauchturm. Wie beim Innenangriff in den Einstellungen abschaltbar.
+- Die Liste der Einsatzkräfte zeigt, wer in der Wache ist, wer sich umzieht und wie lange das noch dauert.
+- Neues Modell für den Einsatzleitwagen: Kastenwagen mit Schiebetür, Markise, Teleskopmast und Funkantennen. Die Führungskräfte dazu folgen.
+
 ## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
 - Kein Trupp geht mehr in einen Raum, dessen Rauch heißer als 280 °C ist. Er bleibt in der offenen Tür, kühlt mit Sprühstößen und löscht von dort, bis der Raum zu betreten ist. Wird es drinnen wieder heißer als 450 °C, geht er an die Tür zurück. Das gilt jetzt auch in Hallen und bei der Rettung mit Rohr.
 - Die Liste der Einsatzkräfte zeigt, wer an der Tür wartet und wie heiß es drinnen ist.

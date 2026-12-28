@@ -16,6 +16,19 @@ namespace FireCommand.Application.Vehicles
         void Show(string unitId, MapPoint position);
     }
 
+    /// <summary>Personal, das sich in der Wache aufhält und vor dem Aufsitzen umziehen muss.</summary>
+    public interface IStationCrew
+    {
+        bool IsInside(string unitId);
+
+        /// <summary>Steht das Fahrzeug in einer Halle, in der sich das Personal bewegen kann?</summary>
+        bool HasHall(string vehicleId);
+
+        void Board(string unitId, string vehicleId, MapPoint door);
+
+        void Welcome(string unitId, string vehicleId, MapPoint place);
+    }
+
     /// <summary>Verwaltet, wer in welchem Fahrzeug sitzt. Zum Einsteigen gehen die Kräfte zuerst zum Fahrzeug.</summary>
     public sealed class CrewService
     {
@@ -44,6 +57,9 @@ namespace FireCommand.Application.Vehicles
             _feedback = feedback;
             _crewOrders.StatusChanged += OnCrewOrderChanged;
         }
+
+        /// <summary>Leben in den Wachen, null in einem Einzeleinsatz.</summary>
+        public IStationCrew Station { get; set; }
 
         /// <summary>Wird ausgelöst, wenn eine Einsatzkraft ein- oder ausgestiegen ist.</summary>
         public event Action<string> Changed;
@@ -78,6 +94,10 @@ namespace FireCommand.Application.Vehicles
                     continue;
                 }
 
+                bool isInside = Station?.IsInside(unitId) == true;
+                if (isInside && _boarding.TryGetValue(unitId, out Boarding current) && current.VehicleId == vehicleId)
+                    continue;
+
                 Vehicle vehicle = _traffic.VehicleOf(vehicleId);
                 int reserved = _boarding.Count(entry => entry.Value.VehicleId == vehicleId && entry.Key != unitId);
                 int place = CrewOf(vehicleId).Count + reserved;
@@ -88,9 +108,22 @@ namespace FireCommand.Application.Vehicles
                 }
 
                 VehiclePose pose = _traffic.PoseOf(vehicleId);
-                _crewOrders.Move(new[] { unitId }, PlaceFor(vehicleId, reserved));
+                if (isInside)
+                    Station.Board(unitId, vehicleId, PlaceFor(vehicleId, reserved));
+                else
+                    _crewOrders.Move(new[] { unitId }, PlaceFor(vehicleId, reserved));
                 _boarding[unitId] = new Boarding(vehicleId, pose.Position);
             }
+        }
+
+        /// <summary>Wer in der Wache bleiben oder etwas anderes tun soll, steigt nicht mehr ein.</summary>
+        public void CallOff(string unitId) => _boarding.Remove(unitId);
+
+        /// <summary>Jemand kommt umgezogen aus der Wache und geht zu einem Fahrzeug, das woanders steht.</summary>
+        internal void BoardFromOutside(string unitId, string vehicleId)
+        {
+            _boarding.Remove(unitId);
+            Board(new[] { unitId }, vehicleId);
         }
 
         /// <summary>Lässt die ganze Besatzung auf der rechten Fahrzeugseite aussteigen.</summary>
@@ -106,7 +139,9 @@ namespace FireCommand.Application.Vehicles
             foreach (string unitId in CrewOf(vehicleId))
             {
                 _aboard.Remove(unitId);
-                _placement.Show(unitId, PlaceFor(vehicleId, place++));
+                MapPoint beside = PlaceFor(vehicleId, place++);
+                _placement.Show(unitId, beside);
+                Station?.Welcome(unitId, vehicleId, beside);
                 Changed?.Invoke(unitId);
             }
         }
@@ -125,33 +160,43 @@ namespace FireCommand.Application.Vehicles
 
         private void OnCrewOrderChanged(MoveOrder order)
         {
-            if (!order.IsFinished || !_boarding.TryGetValue(order.UnitId, out Boarding boarding))
+            if (!order.IsFinished || !_boarding.ContainsKey(order.UnitId) || Station?.IsInside(order.UnitId) == true)
                 return;
 
-            _boarding.Remove(order.UnitId);
-            if (order.Status != OrderStatus.Completed)
-                return;
+            if (order.Status == OrderStatus.Completed)
+                Arrive(order.UnitId);
+            else
+                _boarding.Remove(order.UnitId);
+        }
+
+        /// <summary>Die Einsatzkraft steht am Fahrzeug und steigt ein.</summary>
+        /// <returns>false, wenn das Fahrzeug nicht mehr dort steht.</returns>
+        internal bool Arrive(string unitId)
+        {
+            if (!_boarding.Remove(unitId, out Boarding boarding))
+                return false;
 
             bool stillThere = !_traffic.IsMoving(boarding.VehicleId)
                 && _traffic.PoseOf(boarding.VehicleId).Position.DistanceTo(boarding.VehiclePosition) < MaxVehicleShift;
             if (!stillThere)
             {
-                _feedback.Refuse(order.UnitId, RefusalReason.VehicleLeft);
-                return;
+                _feedback.Refuse(unitId, RefusalReason.VehicleLeft);
+                return false;
             }
 
-            _aboard.Add(order.UnitId, boarding.VehicleId);
-            _lastVehicle[order.UnitId] = boarding.VehicleId;
-            _placement.Hide(order.UnitId);
-            Changed?.Invoke(order.UnitId);
+            _aboard.Add(unitId, boarding.VehicleId);
+            _lastVehicle[unitId] = boarding.VehicleId;
+            _placement.Hide(unitId);
+            Changed?.Invoke(unitId);
+            return true;
         }
 
-        /// <summary>Neben dem Fahrzeug. Steht es in der Halle, treffen sich alle vor dem Tor.</summary>
+        /// <summary>Neben dem Fahrzeug. Steht es in einer Halle ohne eigenes Personal, treffen sich alle vor dem Tor.</summary>
         private MapPoint PlaceFor(string vehicleId, int index)
         {
             Vehicle vehicle = _traffic.VehicleOf(vehicleId);
             VehiclePose pose = _traffic.PoseOf(vehicleId);
-            if (_traffic.IsInHall(vehicleId))
+            if (_traffic.IsInHall(vehicleId) && Station?.HasHall(vehicleId) != true)
                 return pose.Local(DistanceToGate + index / PlacesAcrossGate * PlaceSpacing, (index % PlacesAcrossGate - 1) * PlaceSpacing);
 
             double forward = vehicle.Type.Length / 2 - 1 - index * PlaceSpacing;

@@ -20,6 +20,7 @@ using FireCommand.Game.Incidents;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Settings;
+using FireCommand.Game.Stations;
 using FireCommand.Game.Units;
 using FireCommand.Game.Vehicles;
 using Godot;
@@ -45,6 +46,7 @@ public partial class DistrictScene : Node3D
     private const double GateRange = 40;
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
+    private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
     private Daylight _daylight;
 
@@ -103,6 +105,7 @@ public partial class DistrictScene : Node3D
         CreateUnits();
         CreateCommands();
         CreateInterface();
+        CreateStationInteriors();
 
         Walkable = new WalkableArea { Name = "BegehbareFlaeche" };
         AddChild(Walkable);
@@ -135,6 +138,7 @@ public partial class DistrictScene : Node3D
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
         MoveGates(delta);
+        ShowStationLife();
         UpdateObstacles();
     }
 
@@ -158,6 +162,48 @@ public partial class DistrictScene : Node3D
     }
 
     public override void _ExitTree() => Settings.Changed -= ApplySettings;
+
+    /// <summary>Nur im Dienst mit Leitstelle hält sich das Personal in den Wachen auf.</summary>
+    private void CreateStationInteriors()
+    {
+        if (Commands.Center.Life == null)
+            return;
+
+        foreach (StationSite site in Layout.Stations)
+        {
+            StationQuarters quarters = StationQuarters.Of(site, Layout);
+            if (quarters == null || _interiors.Any(interior => interior.BuildingId == quarters.BuildingId) || !Commands.Center.Life.HasPeopleIn(quarters.BuildingId))
+                continue;
+
+            StationGates gates = _gates.Where(entry => entry.Site.HallId == quarters.BuildingId).Select(entry => entry.Gates).FirstOrDefault();
+            var interior = StationInterior.Create(Layout.Buildings.Single(building => building.Id == quarters.BuildingId), City, gates);
+            _interiors.Add(interior);
+            AddChild(interior);
+        }
+    }
+
+    private void ShowStationLife()
+    {
+        if (Commands.Center.Life is not { } life)
+            return;
+
+        foreach (StationInterior interior in _interiors)
+            interior.Follow(StrategyCamera, Settings.ShowInterior);
+        foreach ((string id, FirefighterNode node) in Units)
+        {
+            if (!life.IsInside(id))
+            {
+                node.GoOutside();
+                continue;
+            }
+
+            Vector3 place = life.PreviousPlaceOf(id).ToWorld().Lerp(life.PlaceOf(id).ToWorld(), (float)_clock.StepFraction);
+            bool isOpen = _interiors.Any(interior => interior.IsOpen && interior.BuildingId == life.BuildingOf(id));
+            float heading = Mathf.Pi - Mathf.DegToRad((float)life.HeadingOf(id));
+            (FigureActivity activity, float speed) = StationPose.Of(life, id);
+            node.StayInside(place, heading, speed, activity, life.WearsGear(id), isOpen);
+        }
+    }
 
     private void ApplySettings()
     {

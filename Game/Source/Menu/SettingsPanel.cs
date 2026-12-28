@@ -32,7 +32,7 @@ public partial class SettingsPanel : Control
         panel.AddSwitch(table, "Bildrate an den Monitor anpassen", settings.VSync, value => settings.VSync = value);
         panel.AddSwitch(table, "Bildrate anzeigen", settings.ShowFrameRate, value => settings.ShowFrameRate = value);
         panel.AddSwitch(table, "Karte am Bildrand verschieben", settings.EdgeScrolling, value => settings.EdgeScrolling = value);
-        panel.AddSwitch(table, "Haus beim Innenangriff öffnen", settings.ShowInterior, value => settings.ShowInterior = value);
+        panel.AddSwitch(table, "Häuser und Wachen innen zeigen", settings.ShowInterior, value => settings.ShowInterior = value);
         panel.AddSwitch(table, "Hinweise zum nächsten Schritt", settings.ShowHints, value => settings.ShowHints = value);
         UiStyle.AddMenuButton(list, "Fertig", onClose).SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         return panel;

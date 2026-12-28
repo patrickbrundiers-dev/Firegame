@@ -83,14 +83,4 @@ public partial class TacticsTest : SceneTest
     }
 
     private void Select(params string[] ids) => Scene.Commands.Selection.Set(ids);
-
-    private void Press(string text)
-    {
-        Button button = ButtonNamed(text);
-        Check(button != null, $"Knopf „{text}“ ist da");
-        button?.EmitSignal(BaseButton.SignalName.Pressed);
-    }
-
-    private Button ButtonNamed(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(button => button.IsVisibleInTree() && button.Text == text && !button.IsQueuedForDeletion());
 }

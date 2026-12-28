@@ -617,8 +617,8 @@ public sealed class HomeFurniture
     private void AddShower()
     {
         Box(Fixed(Main, 0.15f), 0, 0, 0, _w, 0.08f, _d);
-        Box(CityMaterials.Glass, 0, -_d / 2 + 0.02f, 0.08f, _w, 1.05f, 0.015f);
-        Box(CityMaterials.Glass, -_w / 2 + 0.02f, 0, 0.08f, 0.015f, 1.05f, _d);
+        Box(CityMaterials.ClearGlass, 0, -_d / 2 + 0.02f, 0.08f, _w, 1.05f, 0.015f);
+        Box(CityMaterials.ClearGlass, -_w / 2 + 0.02f, 0, 0.08f, 0.015f, 1.05f, _d);
         Box(CityMaterials.Metal, -_w / 2 + 0.02f, -_d / 2 + 0.02f, 0.08f, 0.04f, 1.06f, 0.04f);
         Box(CityMaterials.Metal, 0.1f, _d / 2 - 0.03f, 0.08f, 0.03f, 1.05f, 0.03f);
     }
