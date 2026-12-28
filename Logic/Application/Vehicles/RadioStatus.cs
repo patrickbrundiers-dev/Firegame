@@ -29,7 +29,9 @@ namespace FireCommand.Application.Vehicles
             bool active = incident?.Phase == IncidentPhase.Active;
             if (active && traffic.IsMoving(vehicleId))
                 return RadioStatus.OnTheWay;
-            if (active && traffic.PoseOf(vehicleId).Position.DistanceTo(incident.Entrance) <= WaterSupply.MaxHoseLength)
+            // Wer in der Halle steht und nicht alarmiert ist, bleibt einsatzbereit, auch wenn es nebenan brennt.
+            bool waitsAtStation = center.AssignmentOf(vehicleId) == null && traffic.IsAtStation(vehicleId);
+            if (active && !waitsAtStation && traffic.PoseOf(vehicleId).Position.DistanceTo(incident.Entrance) <= WaterSupply.MaxHoseLength)
                 return RadioStatus.AtIncident;
             return traffic.IsAtStation(vehicleId) ? RadioStatus.ReadyAtStation : RadioStatus.ReadyOnRadio;
         }
