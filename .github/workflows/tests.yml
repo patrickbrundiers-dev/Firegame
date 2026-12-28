@@ -1,0 +1,97 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Tests/FireCommand.Logic.Tests
+
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Godot laden
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_mono"
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "${base}_linux_x86_64.zip"
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "${base}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}.mono"
+          mkdir -p "$templates"
+          unzip -qj "$RUNNER_TEMP/templates.tpz" 'templates/windows_*_x86_64*.exe' templates/version.txt -d "$templates"
+          echo "GODOT=$(ls "$RUNNER_TEMP"/godot/*/Godot_*.x86_64)" >> "$GITHUB_ENV"
+      - run: dotnet build Game/FireCommand.sln
+      - run: '"$GODOT" --path Game --headless --import'
+      - name: Integrationstests
+        shell: bash
+        run: |
+          # Der Stadttest läuft in drei Teilen, zusammen dauern sie länger als die zwei Minuten je Lauf.
+          for run in WalkerTest ControlTest VehicleTest IncidentTest TacticsTest CommandTest DispatchTest StationTest "CityTest fahrten" "CityTest lagen-1" "CityTest lagen-2" "CityTest wege-1" "CityTest wege-2" "CityTest wege-3" "CityTest wege-4" MenuTest; do
+            read -r test part <<< "$run"
+            timeout 120 "$GODOT" --path Game --headless --fixed-fps 60 "res://Tests/$test.tscn" -- $part 2>&1 | tee test.log
+            if grep -q 'ERROR: System\.' test.log; then echo "Ausnahme in $run"; exit 1; fi
+          done
+      - name: Windows-Build
+        run: |
+          mkdir -p Builds/Windows
+          "$GODOT" --path Game --headless --export-release Windows ../Builds/Windows/FireCommand.exe
+          test -f Builds/Windows/FireCommand.exe
+          ls Builds/Windows/data_*
+      - name: Installationsprogramm
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis > /dev/null
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' Game/project.godot)
+          makensis -V2 -NOCD "-DVERSION=$version" -DAUSGABE=Builds/FireCommand-Setup.exe Tools/Installer/FireCommand.nsi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FireCommand-Setup
+          path: Builds/FireCommand-Setup.exe
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FireCommand-Windows
+          path: Builds/Windows
+          retention-days: 14
+
+  windows-start:
+    needs: game
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: FireCommand-Setup
+          path: setup
+      - name: Installiert, startet und entfernt das Spiel unter Windows
+        shell: pwsh
+        run: |
+          Start-Process setup/FireCommand-Setup.exe -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\Fire Command"
+          if (-not (Test-Path "$dir\FireCommand.exe")) { throw 'Das Spiel wurde nicht installiert.' }
+          $p = Start-Process "$dir\FireCommand.exe" -ArgumentList '--headless','--','--start-incident','--quit-after-seconds=5' -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Das Spiel hat sich nicht beendet.' }
+          Get-Content out.txt, err.txt
+          if (-not (Select-String -Path out.txt -Pattern 'Testszene bereit' -Quiet)) { throw 'Die Testszene wurde nicht geladen.' }
+          if (Select-String -Path out.txt, err.txt -Pattern 'ERROR|Exception' -Quiet) { throw 'Fehler im Protokoll.' }
+          Start-Process "$dir\Deinstallieren.exe" -ArgumentList '/S',"_?=$dir" -Wait
+          if (Test-Path "$dir\FireCommand.exe") { throw 'Das Spiel wurde nicht entfernt.' }

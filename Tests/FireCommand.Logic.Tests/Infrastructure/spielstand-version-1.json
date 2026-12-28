@@ -1,0 +1,140 @@
+{
+  "Version": 1,
+  "Day": 2,
+  "Budget": 13280,
+  "IncidentCount": 1,
+  "NextMemberNumber": 8,
+  "RandomState": 635340061525167384,
+  "Members": [
+    {
+      "Id": "unit.01",
+      "Name": "Kaya Brandt",
+      "SquadId": "squad.attack",
+      "HasBreathingApparatus": true,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.02",
+      "Name": "Jonas Weber",
+      "SquadId": "squad.attack",
+      "HasBreathingApparatus": true,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.03",
+      "Name": "Mira Schulz",
+      "SquadId": "squad.water",
+      "HasBreathingApparatus": true,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.04",
+      "Name": "Emre Yilmaz",
+      "SquadId": "squad.water",
+      "HasBreathingApparatus": true,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.05",
+      "Name": "Lena Vogt",
+      "SquadId": "squad.hose",
+      "HasBreathingApparatus": false,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 1,
+      "CourseDaysLeft": 2,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.06",
+      "Name": "Tim Kr\u00FCger",
+      "SquadId": "squad.hose",
+      "HasBreathingApparatus": false,
+      "Level": 0,
+      "Fatigue": 0.25,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 1
+    },
+    {
+      "Id": "unit.07",
+      "Name": "Greta Albers",
+      "SquadId": null,
+      "HasBreathingApparatus": false,
+      "Level": 0,
+      "Fatigue": 0,
+      "Course": 0,
+      "CourseDaysLeft": 0,
+      "IncidentCount": 0
+    }
+  ],
+  "Vehicles": [
+    {
+      "Id": "vehicle.hlf-01",
+      "Condition": 0.86,
+      "WorkshopDaysLeft": 0
+    },
+    {
+      "Id": "vehicle.dlk-01",
+      "Condition": 0.86,
+      "WorkshopDaysLeft": 1
+    }
+  ],
+  "Applicants": [
+    {
+      "Name": "Jannik Huber",
+      "HasBreathingApparatus": true
+    },
+    {
+      "Name": "Hannes Fuchs",
+      "HasBreathingApparatus": true
+    },
+    {
+      "Name": "Ben Richter",
+      "HasBreathingApparatus": false
+    }
+  ],
+  "Ledger": [
+    {
+      "Day": 1,
+      "Text": "Einstellung Greta Albers",
+      "Amount": -800
+    },
+    {
+      "Day": 1,
+      "Text": "Einsatz mit 88 Punkten",
+      "Amount": 4140
+    },
+    {
+      "Day": 1,
+      "Text": "Zuschuss, Geh\u00E4lter und Fahrzeuge",
+      "Amount": 0
+    },
+    {
+      "Day": 2,
+      "Text": "Lehrgang Lena Vogt",
+      "Amount": -1500
+    },
+    {
+      "Day": 2,
+      "Text": "Werkstatt DLK 23/12",
+      "Amount": -560
+    }
+  ]
+}

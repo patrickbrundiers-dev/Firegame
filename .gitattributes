@@ -1,0 +1,7 @@
+* text=auto
+*.cs text diff=csharp
+*.png binary
+*.fbx binary
+*.wav binary
+*.ogg binary
+*.glb binary

@@ -1,0 +1,19 @@
+# Godot
+/Game/.godot/
+/Builds/
+
+# .NET
+bin/
+obj/
+
+# Python
+__pycache__/
+TestResults/
+
+# IDE / Betriebssystem
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db
