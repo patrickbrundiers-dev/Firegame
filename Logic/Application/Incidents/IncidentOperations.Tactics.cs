@@ -4,6 +4,7 @@ using System.Linq;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
@@ -189,7 +190,9 @@ namespace FireCommand.Application.Incidents
             var task = new CrewTask(this, kind, _roster[crew[0]].SquadId, crew, supplier, null)
             {
                 Destination = new MapPoint(window.X, window.Z - (byLadder ? DistanceBehindLadder : DistanceBehindCushion)),
-                Cell = cell
+                Cell = cell,
+                Tool = byLadder ? Tool.PortableLadder : Tool.JumpCushion,
+                ToolVehicleId = supplier
             };
             task.Stops.Enqueue((RearOf(supplier), SecondsToEquip));
             _orders.Move(crew, task.CurrentPlace);
@@ -197,9 +200,9 @@ namespace FireCommand.Application.Incidents
             _roster.Add(task);
         }
 
-        /// <summary>Sprungpolster liegen auf HLF und Drehleiter.</summary>
+        /// <summary>Sprungpolster liegen auf HLF, Drehleiter und Rüstwagen.</summary>
         private string NearestCushion(MapPoint point) => _traffic.Vehicles
-            .Where(vehicle => (vehicle.Type.HasLadder || (vehicle.Type.TankLiters > 0 && vehicle.Type.HasRescueTools)) && Water.Reaches(vehicle.Id, point))
+            .Where(vehicle => VehicleLoad.Of(vehicle.Type).Contains(Tool.JumpCushion) && Water.Reaches(vehicle.Id, point))
             .OrderBy(vehicle => DistanceTo(vehicle.Id, point)).FirstOrDefault()?.Id;
 
         private void BeginStage(CrewTask task, WindowRescueStage stage)

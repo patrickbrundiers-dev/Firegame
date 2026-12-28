@@ -1,5 +1,6 @@
 using FireCommand.Application.Orders;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Game.Navigation;
 using FireCommand.Game.Vehicles;
 using FireCommand.Game.Incidents;
@@ -103,6 +104,13 @@ public partial class FirefighterNode : PersonWalker
         _focus = focus;
         _figure.HoldsNozzle = activity == FigureActivity.Spray;
         _figure.WearsMask = Unit.HasBreathingApparatus && activity is FigureActivity.Spray or FigureActivity.BraceHose;
+    }
+
+    /// <summary>Gerät, das der Trupp vom Fahrzeug geholt hat, null mit leeren Händen.</summary>
+    public void Carry(Tool? tool, bool isSecond)
+    {
+        if (!_wearsCivilianClothes)
+            _figure.Carry(tool, isSecond);
     }
 
     public FigureActivity Activity { get; private set; }

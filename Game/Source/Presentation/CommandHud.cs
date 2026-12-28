@@ -196,7 +196,11 @@ public partial class CommandHud : CanvasLayer
         UiStyle.AddButton(head, "Menü", onMenu);
 
         foreach (Vehicle vehicle in _vehicles)
+        {
             AddEntry(list, vehicle.Id);
+            _buttons[vehicle.Id].TooltipText = "An Bord: " + string.Join(", ", VehicleLoad.Of(vehicle.Type).Select(IncidentTexts.NameOf));
+        }
+
         list.AddChild(new HSeparator());
 
         foreach (Squad squad in squads.Where(squad => _units.Any(unit => unit.SquadId == squad.Id)))
@@ -342,6 +346,7 @@ public partial class CommandHud : CanvasLayer
 
         string text = task.Kind switch
         {
+            _ when task.IsFetching && task.RescueStage == WindowRescueStage.None => $"holt {IncidentTexts.NameOf(task.Tool.Value)}, {_commands.Traffic.VehicleOf(task.ToolVehicleId).Type.Name}",
             CrewTaskKind.Explore => "Erkundung",
             CrewTaskKind.ConnectHydrant => "legt Leitung zum Hydranten",
             CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
@@ -356,12 +361,12 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.Shield => "Riegelstellung, kühlt die Nachbarn",
             CrewTaskKind.RescueByLadder => task.RescueStage switch
             {
-                WindowRescueStage.None => "holt die Steckleiter",
+                WindowRescueStage.None => "bringt die Leiter",
                 WindowRescueStage.SettingUp => "richtet die Leiter auf",
                 WindowRescueStage.Climbing => "steigt zur Person auf",
                 _ => "hilft der Person herunter"
             },
-            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "holt das Sprungpolster" : "Sprungpolster",
+            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "bringt das Sprungpolster" : "Sprungpolster",
             CrewTaskKind.Ventilate => "stellt den Lüfter auf",
             CrewTaskKind.MopUp => "löscht Glutnester ab",
             CrewTaskKind.StandBy => "Sicherheitstrupp",

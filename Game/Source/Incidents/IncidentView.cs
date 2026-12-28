@@ -38,6 +38,7 @@ public partial class IncidentView : Node3D
     /// <summary>So weit reichen die Beine einer Person am Fenster unter die Fensterbank.</summary>
     private const float HeightBelowSill = 0.88f;
     private const float StretcherDistance = 1.55f;
+    private static readonly Vector3 BesidePatient = new(0.95f, 0, 0.7f);
 
     private const float PumpHeight = 0.72f;
     private const float LongestReach = 2.2f;
@@ -255,13 +256,23 @@ public partial class IncidentView : Node3D
     /// <summary>Wer kann, geht selbst zum Behandlungsplatz, sonst liegt die Person dort. Danach geht es auf der Trage weiter.</summary>
     private (FigureActivity Activity, float Speed) ShowPatient(Patient patient, float delta)
     {
-        CrewTask carrying = _operations.Tasks.FirstOrDefault(task => task.CarriesStretcher);
+        CrewTask carrying = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.LoadPatient && task.HasEquipment);
         _stretcher.Visible = carrying != null && patient.State == PatientState.OnScene;
         _casualty.Visible = _figure.Visible = patient.State == PatientState.OnScene;
         if (_stretcher.Visible)
         {
             Transform3D bearer = _units[carrying.UnitIds[0]].FigureTransform;
             _stretcher.GlobalTransform = bearer.TranslatedLocal(new Vector3(0, 0, StretcherDistance));
+        }
+
+        if (_stretcher.Visible && !carrying.CarriesStretcher)
+        {
+            // Zum Umlagern steht die Trage neben der Person.
+            if (carrying.Phase == CrewTaskPhase.Working)
+                _stretcher.GlobalTransform = new Transform3D(new Basis(Vector3.Up, 0.7f), Incident.PatientPlace.ToWorld() + new Basis(Vector3.Up, 0.7f) * BesidePatient);
+        }
+        else if (_stretcher.Visible)
+        {
             _casualty.Position = Vector3.Zero;
             _figure.GlobalTransform = _stretcher.GlobalTransform
                 * new Transform3D(new Basis(Vector3.Up, Mathf.Pi) * OnBack, new Vector3(0, Stretcher.Height + LyingHeight, -0.85f));
@@ -403,6 +414,7 @@ public partial class IncidentView : Node3D
 
     private (FigureActivity First, FigureActivity Second, Vector3 Focus) ActivityOf(CrewTask task) => task.Kind switch
     {
+        _ when task.Phase == CrewTaskPhase.Equipping && task.IsFetching => (FigureActivity.TakeOut, FigureActivity.TakeOut, FocusWhileEquipping(task)),
         _ when task.Phase == CrewTaskPhase.Equipping => (FigureActivity.Kneel, FigureActivity.Kneel, FocusWhileEquipping(task)),
         CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.LayAttackLines =>
             (FigureActivity.Kneel, FigureActivity.Kneel, Incident.Entrance.ToWorld()),
@@ -463,7 +475,9 @@ public partial class IncidentView : Node3D
     }
 
     private Vector3 FocusWhileEquipping(CrewTask task) =>
-        task.UsesNozzle ? Incident.Entrance.ToWorld() : _vehicles[task.SupplierId].GlobalPosition;
+        _vehicles.TryGetValue(task.ToolVehicleId ?? task.SupplierId ?? string.Empty, out VehicleNode vehicle) && !task.UsesNozzle
+            ? vehicle.GlobalPosition
+            : Incident.Entrance.ToWorld();
 
     /// <summary>Der Verteiler zeigt mit seinen Abgängen zum Gebäude.</summary>
     private Transform3D PlaceOf(HoseDistributor distributor)
@@ -524,7 +538,7 @@ public partial class IncidentView : Node3D
         }
 
         // Auch der Brandschutz am Unfallort und das Rettungsgerät hängen an einer Leitung zum Fahrzeug.
-        foreach (CrewTask task in _operations.Tasks.Where(task => task.Kind is CrewTaskKind.Secure or CrewTaskKind.FreeTrapped
+        foreach (CrewTask task in _operations.Tasks.Where(task => (task.HasEquipment && (task.Kind is CrewTaskKind.Secure or CrewTaskKind.FreeTrapped))
             || (task.UsesNozzle && (task.IsQuick ? task.HasEquipment : !_operations.NeedsDistributor))))
         {
             FirefighterNode carrier = _units[task.UnitIds[0]];

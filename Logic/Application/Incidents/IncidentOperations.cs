@@ -7,6 +7,7 @@ using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
@@ -786,7 +787,9 @@ namespace FireCommand.Application.Incidents
 
         private void AddStops(CrewTask task)
         {
-            if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Ventilate)
+            if (ToolFor(task) is { } tool)
+                FetchTool(task, tool);
+            else if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToEquip));
             else if (task.IsQuick && task.UsesNozzle)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToTakeLine));
@@ -830,6 +833,8 @@ namespace FireCommand.Application.Incidents
         {
             List<MoveOrder> orders = task.UnitIds.Select(_orders.LatestOrderOf).ToList();
             bool failed = orders.Any(order => order.Status == OrderStatus.Failed || order.Status == OrderStatus.Cancelled);
+            if (failed && task.IsFetching && GetsAroundObstacle(task))
+                return;
             if (failed && !task.CarriesStretcher)
             {
                 _orders.Cancel(task.UnitIds);
@@ -854,9 +859,10 @@ namespace FireCommand.Application.Incidents
         private void GoOn(CrewTask task)
         {
             task.Stops.Dequeue();
+            bool hasTool = !task.IsFetching || TakeTool(task);
             if (task.ExhaustCell != null && task.Stops.Count == 0)
                 Incident.Fire.OpenWindows(task.ExhaustCell);
-            task.HasEquipment = true;
+            task.HasEquipment = hasTool;
             task.Phase = CrewTaskPhase.Approaching;
             if (task.Stops.Count > 0)
                 _orders.Move(task.UnitIds, task.Stops.Peek().Place);
@@ -1014,7 +1020,7 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
-            patient.Treat(seconds * Incident.WorkPace, task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor));
+            patient.Treat(seconds * Incident.WorkPace * (task.HasEquipment ? 1 : PaceWithoutTools), task.UnitIds.Any(id => _roster[id].Role == CrewRole.Doctor));
             if (!patient.IsReadyForTransport)
                 return;
 

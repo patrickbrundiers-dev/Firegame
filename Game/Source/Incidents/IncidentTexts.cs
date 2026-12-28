@@ -2,6 +2,7 @@ using System;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Game.Incidents;
 
@@ -17,6 +18,26 @@ public static class IncidentTexts
         IncidentKind.TrafficAccident => "Verkehrsunfall",
         IncidentKind.MedicalEmergency => "Medizinischer Notfall",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    public static string NameOf(Tool tool) => tool switch
+    {
+        Tool.EntryTools => "Axt und Brechwerkzeug",
+        Tool.RescueTools => "Spreizer und Schere",
+        Tool.Hoses => "Schläuche",
+        Tool.Fan => "Lüfter",
+        Tool.Extinguisher => "Feuerlöscher",
+        Tool.SafetyBag => "Rettungstasche",
+        Tool.PortableLadder => "Steckleiter",
+        Tool.JumpCushion => "Sprungpolster",
+        Tool.Cones => "Leitkegel",
+        Tool.Chainsaw => "Kettensäge",
+        Tool.Absorbent => "Bindemittel",
+        Tool.LockKit => "Türöffnungssatz",
+        Tool.EmergencyBag => "Notfallrucksack und EKG",
+        Tool.DoctorCase => "Notarztkoffer",
+        Tool.Stretcher => "Trage",
+        _ => throw new ArgumentOutOfRangeException(nameof(tool))
     };
 
     public static string AlarmOf(IncidentScenario scenario)

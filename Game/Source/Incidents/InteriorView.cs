@@ -144,6 +144,7 @@ public partial class InteriorView : Node3D
             person.Figure.Crouch = Mathf.MoveToward(person.Figure.Crouch, IsLowSmokeAt(person.Place) ? 1 : 0, delta * 2);
             person.Figure.HoldsNozzle = i == 0 && task.UsesNozzle;
             person.Figure.WearsMask = true;
+            person.Figure.Carry(_commands.Center.Roster.ToolOf(id), i > 0);
             person.Figure.Position = person.Place;
             person.Figure.Rotation = new Vector3(0, person.Heading, 0);
             person.Figure.Animate(activity, person.Speed, delta);

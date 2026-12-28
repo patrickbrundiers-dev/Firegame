@@ -94,6 +94,8 @@ public partial class ScreenshotTour : Node
             await ShowAccident(ready);
         if (IsWanted("lagerhalle"))
             await ShowWarehouse(ready);
+        if (IsWanted("geraete"))
+            await ShowTools(ready);
         if (IsWanted("leitstelle"))
             await ShowControlCenter(ready);
         if (IsWanted("wachleben"))
@@ -455,6 +457,51 @@ public partial class ScreenshotTour : Node
         LookAtIncident(zoom: 17);
         await Play(3);
         await Save("unfall");
+    }
+
+    /// <summary>Geräte vom Fahrzeug bis zur Arbeit: Spreizer und Schere am Unfall, danach Notfallrucksack und Trage.</summary>
+    private async Task ShowTools(Deployment ready)
+    {
+        await Load(ready, "incident.accident-01");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        await DriveEveryoneToIncident();
+        string[] squad = CrewOf(ready, "squad.attack").ToArray();
+        commands.Selection.Set(squad);
+        commands.Explore();
+        await PlayUntil(() => operations.TaskOf(squad[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(squad[0], "geraet-axt", 0.8);
+        await PlayUntil(() => operations.Incident.IsExplored);
+        commands.FreeTrapped();
+        await PlayUntil(() => operations.TaskOf(squad[0])?.Phase == CrewTaskPhase.Equipping, 0.1);
+        await SaveUnit(squad[0], "geraet-holen", 0.6);
+        await PlayUntil(() => operations.TaskOf(squad[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(squad[0], "geraet-spreizer", 0.8);
+        await PlayUntil(() => operations.TaskOf(squad[0])?.Phase == CrewTaskPhase.Working, 0.1);
+        await SaveUnit(squad[0], "geraet-befreiung", 2);
+        await PlayUntil(() => operations.Incident.Casualty.State == CasualtyState.Rescued);
+
+        string[] medics = CrewOf(ready, RescueService.Crew[0].SquadId).ToArray();
+        commands.Selection.Set(medics);
+        commands.Treat();
+        await PlayUntil(() => operations.TaskOf(medics[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(medics[0], "geraet-rucksack", 0.8);
+        await PlayUntil(() => operations.TaskOf(medics[0])?.Phase == CrewTaskPhase.Working, 0.1);
+        await SaveUnit(medics[0], "geraet-versorgung", 2);
+        await PlayUntil(() => operations.TaskOf(medics[0]) == null);
+        commands.LoadPatient();
+        await PlayUntil(() => operations.TaskOf(medics[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(medics[0], "geraet-trage", 0.8);
+        await PlayUntil(() => operations.TaskOf(medics[0])?.CarriesStretcher == true, 0.1);
+        await SaveUnit(medics[0], "geraet-transport", 1);
+    }
+
+    private async Task SaveUnit(string unitId, string name, double seconds)
+    {
+        await Play(seconds);
+        Vector3 place = _district.Units[unitId].GlobalPosition;
+        LookAtSetup(new MapPoint(place.X, -place.Z), 9.5);
+        await Save(name);
     }
 
     private async Task ShowWarehouse(Deployment ready)

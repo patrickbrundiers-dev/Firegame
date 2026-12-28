@@ -421,8 +421,10 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Wer von Hand in ein anderes Fahrzeug geschickt wird, gehört bis zur Rückkehr zu dessen Besatzung.</summary>
         private void OnCrewChanged(string unitId)
         {
-            if (_crew.VehicleOf(unitId) is { } vehicleId)
-                _homeVehicle[unitId] = vehicleId;
+            if (!(_crew.VehicleOf(unitId) is { } vehicleId))
+                return;
+            _homeVehicle[unitId] = vehicleId;
+            Roster.PutAwayOf(unitId);
         }
 
         /// <summary>Steht am selben Einsatzort ein besetzter Gerätewagen Atemschutz?</summary>

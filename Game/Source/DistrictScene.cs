@@ -46,6 +46,7 @@ public partial class DistrictScene : Node3D
     private const double GateRange = 40;
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
+    private readonly Dictionary<string, string> _squadLeaders = new();
     private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
     private Daylight _daylight;
@@ -137,9 +138,19 @@ public partial class DistrictScene : Node3D
         foreach (string id in Commands.Center.Volunteers.UnitIds)
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
+        ShowTools();
         MoveGates(delta);
         ShowStationLife();
         UpdateObstacles();
+    }
+
+    private void ShowTools()
+    {
+        foreach ((string id, FirefighterNode node) in Units)
+        {
+            string squadId = node.Unit.SquadId;
+            node.Carry(Commands.Center.Roster.ToolOf(id), _squadLeaders[squadId] != id);
+        }
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -223,6 +234,7 @@ public partial class DistrictScene : Node3D
             {
                 FirefighterNode node = FirefighterNode.Create(members[i], places[i].ToWorld());
                 units.Add(members[i].Id, node);
+                _squadLeaders.TryAdd(members[i].SquadId, members[i].Id);
                 AddChild(node);
             }
         }

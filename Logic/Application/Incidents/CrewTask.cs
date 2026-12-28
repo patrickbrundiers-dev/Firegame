@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
@@ -100,6 +101,18 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Der Trupp hat am Zwischenhalt aufgenommen, was er braucht, und zieht eine Leitung hinter sich her.</summary>
         public bool HasEquipment { get; internal set; }
+
+        /// <summary>Gerät, das der Trupp für diese Aufgabe am Fahrzeug holt oder schon bei sich hat, sonst null.</summary>
+        public Tool? Tool { get; internal set; }
+
+        /// <summary>Fahrzeug, an dem der Trupp das Gerät holt. null, wenn er es schon bei sich hat oder keines in der Nähe ist.</summary>
+        public string ToolVehicleId { get; internal set; }
+
+        /// <summary>Holt der Trupp gerade sein Gerät?</summary>
+        public bool IsFetching => ToolVehicleId != null && !HasEquipment;
+
+        /// <summary>Der Weg an die Fahrzeugseite war versperrt, der Trupp versucht es am Heck.</summary>
+        internal bool TriesRear { get; set; }
 
         /// <summary>Das Ziel war nicht zu erreichen.</summary>
         internal bool HasFailed { get; set; }

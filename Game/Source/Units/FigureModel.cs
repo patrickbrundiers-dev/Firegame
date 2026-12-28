@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -19,6 +20,11 @@ public partial class FigureModel : Node3D
     /// <summary>Höhe des Kniegelenks über dem Boden, wenn die Figur kniet.</summary>
     private const float KneeRadius = 0.07f;
     private const float AnkleHeight = 0.10f;
+    private const float PalmBelowWrist = 0.09f;
+
+    /// <summary>Platz neben dem Knie, an dem eine Tasche bei der Arbeit steht, und Platz am Gürtel für die Axt.</summary>
+    private static readonly Vector3 BesideKnee = new(-0.48f, 0, 0.42f);
+    private static readonly Transform3D OnBelt = new(new Basis(Vector3.Right, Mathf.Pi / 2), new Vector3(0.25f, 0.86f, -0.10f));
 
     private static ShaderMaterial _clothing;
     private static ShaderMaterial _equipment;
@@ -31,6 +37,11 @@ public partial class FigureModel : Node3D
     private ShaderMaterial _person;
     private Node3D _mask;
     private Vector3 _nozzleTip;
+    private (Tool Tool, bool IsSecond)? _carried;
+    private HandTool _tool;
+    private MeshInstance3D _toolNode;
+    private Vector3 _palmLeft;
+    private Vector3 _palmRight;
     private Vector3 _nozzleRear;
     private FigurePose _pose;
     private float _cycle;
@@ -61,6 +72,25 @@ public partial class FigureModel : Node3D
     {
         get => _mask?.Visible ?? false;
         set => SetVisible(_mask, value);
+    }
+
+    /// <summary>Gibt der Figur ein Gerät in die Hand oder nimmt es ihr weg.</summary>
+    /// <param name="isSecond">Der zweite im Trupp trägt das Gegenstück, etwa das Schneidgerät zum Spreizer.</param>
+    public void Carry(Tool? tool, bool isSecond)
+    {
+        (Tool, bool)? wanted = tool is { } some ? (some, isSecond) : null;
+        if (wanted == _carried)
+            return;
+
+        _carried = wanted;
+        _toolNode?.QueueFree();
+        _tool = tool is { } chosen ? HandTool.Of(chosen, isSecond) : null;
+        _toolNode = _tool?.CreateNode();
+        if (_toolNode == null)
+            return;
+
+        AddChild(_toolNode);
+        PlaceTool(FigureActivity.Idle);
     }
 
     public static FigureModel CreateFirefighter(bool withApparatus, double phase)
@@ -133,6 +163,25 @@ public partial class FigureModel : Node3D
         float rate = metersPerSecond > 0.2f ? BlendPerSecond * 3 : BlendPerSecond;
         _pose = _pose.Lerp(target, 1 - Mathf.Exp(-rate * delta));
         Apply(touchesGround: activity is not (FigureActivity.BeCarried or FigureActivity.Lie));
+        if (_toolNode != null)
+            PlaceTool(metersPerSecond > 0.2f ? FigureActivity.Idle : activity);
+    }
+
+    /// <summary>In der Hand, bei der Arbeit vor dem Körper oder am Boden neben dem Knie.</summary>
+    private void PlaceTool(FigureActivity activity)
+    {
+        Transform3D toFigure = GlobalTransform.AffineInverse() * _skeleton.GlobalTransform;
+        Vector3 right = toFigure * (_handRight.FromRest * _palmRight);
+        bool needsHands = HoldsNozzle || activity is not (FigureActivity.Idle or FigureActivity.UseTool);
+        _toolNode.Visible = activity is not (FigureActivity.Carry or FigureActivity.Climb) || _tool.IsLong;
+        if (needsHands && _tool.IsLong)
+            _toolNode.Transform = OnBelt;
+        else if (needsHands)
+            _toolNode.Transform = new Transform3D(Basis.Identity, BesideKnee + Vector3.Up * _tool.Drop);
+        else if (activity == FigureActivity.UseTool)
+            _toolNode.Transform = new Transform3D(new Basis(Vector3.Right, 0.25f), (right + toFigure * (_handLeft.FromRest * _palmLeft)) / 2);
+        else
+            _toolNode.Transform = new Transform3D(Basis.Identity, right);
     }
 
     private static FigureModel Load(string name, double phase)
@@ -179,6 +228,8 @@ public partial class FigureModel : Node3D
         (_thighRight, _shinRight, _footRight) = (Find("OberschenkelR"), Find("UnterschenkelR"), Find("FussR"));
         _thighLength = _thighLeft.Height - _shinLeft.Height;
         _shinLength = _shinLeft.Height - _footLeft.Height;
+        _palmLeft = _handLeft.Beyond(_lowerArmLeft, PalmBelowWrist);
+        _palmRight = _handRight.Beyond(_lowerArmRight, PalmBelowWrist);
     }
 
     private void Apply(bool touchesGround)
@@ -219,6 +270,7 @@ public partial class FigureModel : Node3D
         private readonly Quaternion _toParent;
         private readonly Quaternion _own;
         private readonly Vector3 _restPosition;
+        private readonly Vector3 _restPlace;
 
         public Bone(Skeleton3D skeleton, string name)
         {
@@ -229,10 +281,13 @@ public partial class FigureModel : Node3D
             _own = rest.Basis.GetRotationQuaternion();
             _toParent = parent < 0 ? Quaternion.Identity : skeleton.GetBoneGlobalRest(parent).Basis.GetRotationQuaternion().Inverse();
             _restPosition = skeleton.GetBoneRest(_index).Origin;
-            Height = rest.Origin.Y;
+            _restPlace = rest.Origin;
         }
 
-        public float Height { get; }
+        public float Height => _restPlace.Y;
+
+        /// <summary>Punkt der Grundhaltung hinter diesem Gelenk, in Verlängerung des vorigen Knochens.</summary>
+        public Vector3 Beyond(Bone previous, float distance) => _restPlace + (_restPlace - previous._restPlace).Normalized() * distance;
 
         /// <summary>Bringt einen Punkt aus der Grundhaltung an seinen jetzigen Platz.</summary>
         public Transform3D FromRest => _skeleton.GetBoneGlobalPose(_index) * _skeleton.GetBoneGlobalRest(_index).AffineInverse();
