@@ -14,6 +14,10 @@ public partial class VehicleLamps : Node3D
 {
     private const double BlinkPeriod = 0.7;
     private const float Lift = 0.008f;
+    private const float LampWidth = 0.16f;
+
+    /// <summary>So weit darf die Wand hinter dem äußersten Anbauteil liegen, etwa hinter den Haspeln.</summary>
+    private const float DeepestWall = 1.4f;
 
     private static readonly Material Braking = Glow(new Color(1, 0, 0), 2.6f);
     private static readonly Material Tail = Glow(new Color(0.7f, 0, 0), 0.9f);
@@ -65,21 +69,45 @@ public partial class VehicleLamps : Node3D
     {
         public static LampMeshes Of(Mesh body)
         {
-            Aabb size = body.GetAabb();
-            float width = size.Size.X / 2 - 0.12f;
-            float height = size.Position.Y + Mathf.Min(1, size.Size.Y * 0.55f);
-            Vector3 Corner(float side, bool front) => new(side * Mathf.Min(width, 1.1f), height, front ? size.Position.Z + 0.12f : size.End.Z - 0.02f);
+            TriangleMesh hull = body.GenerateTriangleMesh();
+            Vector3 Corner(float side, bool front) => CornerOf(hull, body.GetAabb(), side, front);
             return new LampMeshes(
                 Skin(body, "Ruecklicht", 0) ?? Boxes(Corner(-1, false), Corner(1, false)),
                 Skin(body, "Blinker", -1) ?? Boxes(Corner(-1, false), Corner(-1, true)),
                 Skin(body, "Blinker", 1) ?? Boxes(Corner(1, false), Corner(1, true)));
         }
 
+        /// <summary>
+        /// Äußerste Stelle, an der die Wand des Aufbaus eine Leuchte trägt. Gesucht wird von außen nach innen, denn Spiegel,
+        /// Haspeln und Griffe machen das Modell breiter und länger als den Aufbau.
+        /// </summary>
+        private static Vector3 CornerOf(TriangleMesh hull, Aabb size, float side, bool front)
+        {
+            float end = front ? size.Position.Z : size.End.Z;
+            float outward = front ? -1 : 1;
+            float height = size.Position.Y + (front ? Mathf.Clamp(size.Size.Y * 0.33f, 0.55f, 0.9f) : Mathf.Clamp(size.Size.Y * 0.42f, 0.7f, 1.05f));
+            for (float x = size.Size.X / 2; x > size.Size.X / 4; x -= 0.03f)
+            {
+                // Die Leuchte sitzt ganz auf der Wand, also muss auch ihr äußerer Rand noch aufliegen.
+                if (WallAt(x) is { } outer && WallAt(x - LampWidth) is { } inner && Mathf.Abs(outer - inner) < 0.25f)
+                    return new Vector3(side * (x - LampWidth / 2), height, front ? Mathf.Min(outer, inner) : Mathf.Max(outer, inner));
+            }
+
+            return new Vector3(side * (size.Size.X / 2 - 0.2f), height, end);
+
+            float? WallAt(float x)
+            {
+                Godot.Collections.Dictionary hit = hull.IntersectRay(new Vector3(side * x, height, end + outward), new Vector3(0, 0, -outward));
+                float? depth = hit.Count > 0 ? hit["position"].AsVector3().Z : null;
+                return depth is { } z && Mathf.Abs(z - end) < DeepestWall ? depth : null;
+            }
+        }
+
         private static Mesh Boxes(params Vector3[] places)
         {
             var surfaces = new SurfaceBuilder();
             foreach (Vector3 place in places)
-                surfaces.Box(Amber, place, new Vector3(0.18f, 0.12f, 0.06f));
+                surfaces.Box(Amber, place, new Vector3(LampWidth, 0.1f, 0.05f));
             return surfaces.Build("Leuchte").Mesh;
         }
 
