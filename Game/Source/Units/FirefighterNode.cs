@@ -14,12 +14,25 @@ public partial class FirefighterNode : PersonWalker
     private static readonly Color Ring = new(0.10f, 0.95f, 0.25f);
 
     private MeshInstance3D _ring;
+    private const float SeatBlendPerSecond = 6f;
+    private const float MattressHeight = 0.62f;
+    private const float HalfBody = 0.45f;
+
     private FigureModel _figure;
+    private FigureModel _offDuty;
+    private bool _wearsGear = true;
     private float _heading;
+    private float _speed;
     private Vector3? _focus;
     private VehicleTransfer _transfer;
 
     public Firefighter Unit { get; private set; }
+
+    /// <summary>Hält sich in der Wache auf und wird von dort aus bewegt.</summary>
+    public bool IsIndoors { get; private set; }
+
+    /// <summary>Trägt die Figur gerade Einsatzkleidung?</summary>
+    public bool WearsGear => _wearsGear;
 
     public bool IsSelected
     {
@@ -68,6 +81,65 @@ public partial class FirefighterNode : PersonWalker
     }
 
     public FigureActivity Activity { get; private set; }
+
+    /// <summary>Zeigt die Person in ihrer Wache.</summary>
+    /// <param name="heading">Blickrichtung im Bogenmaß, 0 blickt nach Süden.</param>
+    /// <param name="isVisible">false, solange das Gebäude geschlossen ist.</param>
+    public void StayInside(Vector3 place, float heading, float speed, FigureActivity activity, bool wearsGear, bool isVisible)
+    {
+        bool wasVisible = Visible && IsIndoors;
+        IsIndoors = true;
+        GlobalPosition = place;
+        Visible = isVisible;
+        (Activity, _speed) = (activity, speed);
+        Wear(wearsGear);
+        if (_transfer != null || !isVisible)
+            return;
+
+        float delta = wasVisible ? (float)GetProcessDeltaTime() : 1;
+        _heading = Mathf.LerpAngle(_heading, heading, 1 - Mathf.Exp(-TurnPerSecond * delta));
+        bool lies = activity == FigureActivity.Lie;
+        Vector3 seat = lies ? new Vector3(0, MattressHeight, 0) - new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading)) * HalfBody : Vector3.Zero;
+        Quaternion turn = lies
+            ? Quaternion.FromEuler(new Vector3(-Mathf.Pi / 2, heading + Mathf.Pi, 0))
+            : Quaternion.FromEuler(new Vector3(0, _heading, 0));
+        float share = speed > 0 && _figure.Position.Y < 0.05f ? 1 : 1 - Mathf.Exp(-SeatBlendPerSecond * delta);
+        FigureModel figure = _wearsGear ? _figure : _offDuty;
+        figure.Position = figure.Position.Lerp(seat, share);
+        figure.Quaternion = figure.Quaternion.Normalized().Slerp(turn, share);
+    }
+
+    /// <summary>Die Person ist draußen und bewegt sich wieder selbst.</summary>
+    public void GoOutside()
+    {
+        if (!IsIndoors)
+            return;
+
+        IsIndoors = false;
+        Wear(true);
+        Activity = FigureActivity.Idle;
+        if (_transfer == null)
+            _figure.Position = Vector3.Zero;
+    }
+
+    private void Wear(bool gear)
+    {
+        if (gear == _wearsGear)
+            return;
+
+        _wearsGear = gear;
+        if (!gear && _offDuty == null)
+        {
+            _offDuty = FigureModel.CreateOffDuty(Unit, Unit.Id.GetHashCode() % 100 / 10.0);
+            AddChild(_offDuty);
+        }
+
+        (FigureModel from, FigureModel to) = gear ? (_offDuty, _figure) : (_figure, _offDuty);
+        if (_transfer == null)
+            to.Transform = from.Transform;
+        from.Visible = false;
+        to.Visible = true;
+    }
 
     /// <summary>Lage der Figur in der Welt, beim Ein- und Aussteigen abweichend von der Position der Einsatzkraft.</summary>
     public Transform3D FigureTransform => _figure.GlobalTransform;
@@ -126,6 +198,12 @@ public partial class FirefighterNode : PersonWalker
 
         if (!Visible)
             return;
+
+        if (IsIndoors)
+        {
+            (_wearsGear ? _figure : _offDuty).Animate(Activity, _speed, (float)delta);
+            return;
+        }
 
         bool moving = State == MovementState.Moving;
         Vector3 direction = moving ? GlobalPosition - before : (_focus ?? GlobalPosition) - GlobalPosition;

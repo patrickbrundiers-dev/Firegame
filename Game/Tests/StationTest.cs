@@ -164,7 +164,7 @@ public partial class StationTest : SceneTest
         await ClickButton("Dienst beginnen");
         Check(_main.District.Deployment.Calls[0].Scenario != IncidentCatalog.First, "Es folgt eine andere Einsatzlage");
         StationSite east = _main.District.Layout.Stations.Single(s => s.Id == StationCatalog.East.Id);
-        Check(_main.District.Units["unit.03"].GlobalPosition.ToMap().DistanceTo(east.CrewStart) < 5, "Zugeteilte Kräfte starten an der Ostwache");
+        Check(_main.District.Commands.Center.Life.PlaceOf("unit.03").DistanceTo(east.CrewStart) < 45, "Zugeteilte Kräfte sind zu Dienstbeginn in der Ostwache");
     }
 
     private Button SlotButton(string name) => _main.FindChild("Platz_1", true, false).GetNode<Button>(name);

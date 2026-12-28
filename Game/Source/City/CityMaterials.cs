@@ -61,6 +61,12 @@ public static class CityMaterials
         AlbedoColor = Colors.White, EmissionEnabled = true, Emission = new Color(1f, 0.95f, 0.85f), EmissionEnergyMultiplier = 1.5f
     });
 
+    /// <summary>Durchsichtige Scheibe für Innenräume.</summary>
+    public static Material ClearGlass => Cached("klarglas", () => new StandardMaterial3D
+    {
+        AlbedoColor = new Color(0.72f, 0.84f, 0.88f, 0.28f), Roughness = 0.08f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+    });
+
     public static Material Glass => Cached("glas", () => new ShaderMaterial { Shader = ShaderOf("fenster") });
 
     public static Material Foliage => Cached("laub", () =>

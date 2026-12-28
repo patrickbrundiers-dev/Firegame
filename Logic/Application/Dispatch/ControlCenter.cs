@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
+using FireCommand.Application.Units;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
 using FireCommand.Domain.Incidents;
@@ -103,6 +104,8 @@ namespace FireCommand.Application.Dispatch
             }
 
             Focused = _operations[0];
+            if (HasCalls)
+                Life = new StationLife(layout, deployment, crewOrders, traffic, crew, placement);
         }
 
         /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>
@@ -117,6 +120,9 @@ namespace FireCommand.Application.Dispatch
 
         /// <summary>Notrufe laufen über die Leitstelle. Ohne sie rückt der Spieler wie in einem Einzeleinsatz selbst aus.</summary>
         public bool HasCalls { get; }
+
+        /// <summary>Personal in den Wachen, null in einem Einzeleinsatz.</summary>
+        public StationLife Life { get; }
 
         /// <summary>Alle Einsätze des Dienstes, auch noch nicht gemeldete.</summary>
         public IReadOnlyList<IncidentOperations> All => _operations;
@@ -265,6 +271,7 @@ namespace FireCommand.Application.Dispatch
             }
 
             Roster.Breathe(seconds, HasAirSupply);
+            Life?.Tick(seconds);
             foreach ((string id, Assignment assignment) in _assignments)
                 Advance(id, assignment, seconds);
         }
@@ -419,7 +426,11 @@ namespace FireCommand.Application.Dispatch
                 if (_crew.CrewOf(id).Count > 0)
                     _crew.Leave(id);
                 foreach (string unitId in MembersOf(id).ToList())
+                {
+                    StandDown(unitId);
                     _homeVehicle[unitId] = _regularVehicle.TryGetValue(unitId, out string regular) ? regular : id;
+                }
+
                 Water.Refill(id);
                 assignment.Begin(VehicleMission.None, null);
             }
@@ -428,6 +439,15 @@ namespace FireCommand.Application.Dispatch
                 _vehicleOrders.Move(new[] { id }, _traffic.HomeOf(id));
                 assignment.IsHeadingHome = true;
             }
+        }
+
+        /// <summary>Wer noch in der Wache ist, muss nicht mehr ausrücken.</summary>
+        internal void StandDown(string unitId)
+        {
+            if (Life?.IsInside(unitId) != true)
+                return;
+            _crew.CallOff(unitId);
+            Life.StandDown(new[] { unitId });
         }
 
         /// <summary>Holt fehlende Kräfte an Bord und macht das Fahrzeug fahrbereit.</summary>

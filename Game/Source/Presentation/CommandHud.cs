@@ -6,6 +6,7 @@ using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Vehicles;
+using FireCommand.Application.Units;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
@@ -295,6 +296,8 @@ public partial class CommandHud : CanvasLayer
         CrewTask task = _commands.Center.Roster.TaskOf(id);
         if (task == null)
         {
+            if (_commands.Center.Life is { } life && life.IsInside(id))
+                return DescribeInside(life, id);
             Firefighter unit = _units.First(unit => unit.Id == id);
             return _commands.Center.Roster.AttackOf(unit.SquadId) != null
                 ? "steht im Löschangriff bereit"
@@ -328,6 +331,15 @@ public partial class CommandHud : CanvasLayer
             text += $", Luft {_commands.Center.Roster.AirOf(id) * 100:0} %";
         return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
     }
+
+    private static string DescribeInside(StationLife life, string id) => life.ActivityOf(id) switch
+    {
+        StationActivity.RunningToLocker => "läuft zum Spind",
+        StationActivity.Dressing => $"zieht sich um, noch {Math.Ceiling(life.SecondsToChange(id)):0} s",
+        StationActivity.RunningOut => "umgezogen, rückt aus",
+        StationActivity.Undressing => "legt die Einsatzkleidung ab",
+        _ => "in der Wache"
+    };
 
     private string DescribeDamage(string id)
     {
