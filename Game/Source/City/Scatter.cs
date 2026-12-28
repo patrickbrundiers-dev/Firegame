@@ -14,7 +14,7 @@ public sealed class Scatter
     private const float FieldSize = 110;
 
     private readonly Dictionary<(string Model, int X, int Z), List<Transform3D>> _places = new();
-    private readonly Dictionary<string, Mesh[]> _models = new();
+    private readonly Dictionary<string, (Mesh Mesh, bool IsFoliage)[]> _models = new();
 
     /// <param name="model">Name des Modells, unter dem es <see cref="Register"/> kennt.</param>
     public void Add(string model, Vector3 position, float angle = 0, float scale = 1)
@@ -27,9 +27,19 @@ public sealed class Scatter
 
     /// <summary>Übernimmt Netze aus einer Modelldatei. Mehrere Teile bilden gemeinsam ein Modell.</summary>
     public void Register(Node scene, string model, params string[] parts) =>
-        _models.Add(model, parts.Select(part => scene.GetNode<MeshInstance3D>(part).Mesh).ToArray());
+        _models.Add(model, parts.Select(part => Inspect(scene.GetNode<MeshInstance3D>(part).Mesh)).ToArray());
 
-    public void Register(string model, Mesh mesh) => _models.Add(model, new[] { mesh });
+    public void Register(string model, Mesh mesh) => _models.Add(model, new[] { Inspect(mesh) });
+
+    /// <summary>
+    /// Fragt den Werkstoff je Modell nur einmal ab. Bei vielen Abfragen hintereinander ist Godot schon einmal
+    /// abgestürzt („Handle is not initialized“), vermutlich weil die Speicherbereinigung dazwischenkam.
+    /// </summary>
+    private static (Mesh Mesh, bool IsFoliage) Inspect(Mesh mesh)
+    {
+        Material material = mesh.SurfaceGetMaterial(0);
+        return (mesh, material?.ResourceName == "Laub");
+    }
 
     public ScatterField Build(string name)
     {
@@ -39,31 +49,31 @@ public sealed class Scatter
             var origin = new Vector3((x + 0.5f) * FieldSize, 0, (z + 0.5f) * FieldSize);
             List<ScatteredThing> things = places.Select(place => new ScatteredThing(model, place)).ToList();
             root.Things.AddRange(things);
-            foreach (Mesh mesh in _models[model])
+            foreach ((Mesh mesh, bool isFoliage) in _models[model])
             {
-                MultiMesh multi = Place(mesh, isShadow: false);
+                MultiMesh multi = Place(mesh, isFoliage, isShadow: false);
                 var instance = new MultiMeshInstance3D { Multimesh = multi, Position = origin };
                 if (ShadowCaster.Of(mesh) is { } shadow)
                 {
                     instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                     root.AddChild(new MultiMeshInstance3D
                     {
-                        Multimesh = Place(shadow, isShadow: true), Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+                        Multimesh = Place(shadow, isFoliage, isShadow: true), Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
                     });
                 }
 
-                if (mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub")
+                if (isFoliage)
                     instance.MaterialOverride = CityMaterials.Foliage;
                 root.AddChild(instance);
             }
 
-            MultiMesh Place(Mesh mesh, bool isShadow)
+            MultiMesh Place(Mesh mesh, bool isFoliage, bool isShadow)
             {
                 var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = places.Count };
                 for (int i = 0; i < places.Count; i++)
                 {
                     multi.SetInstanceTransform(i, new Transform3D(places[i].Basis, places[i].Origin - origin));
-                    things[i].Add(multi, i, isShadow);
+                    things[i].Add(multi, i, isFoliage, isShadow);
                 }
 
                 return multi;
@@ -83,7 +93,7 @@ public partial class ScatterField : Node3D
 /// <summary>Ein einzelnes verteiltes Modell, etwa ein Baum oder ein geparktes Auto.</summary>
 public sealed class ScatteredThing
 {
-    private readonly List<(MultiMesh Mesh, int Index, bool IsShadow)> _parts = new();
+    private readonly List<(MultiMesh Mesh, int Index, bool IsFoliage, bool IsShadow)> _parts = new();
 
     public ScatteredThing(string model, Transform3D place)
     {
@@ -94,19 +104,18 @@ public sealed class ScatteredThing
     public string Model { get; }
     public Transform3D Place { get; }
 
-    internal void Add(MultiMesh mesh, int index, bool isShadow) => _parts.Add((mesh, index, isShadow));
+    internal void Add(MultiMesh mesh, int index, bool isFoliage, bool isShadow) => _parts.Add((mesh, index, isFoliage, isShadow));
 
     /// <summary>Ersetzt das Modell durch ein eigenständiges, das für sich verrußen und brennen kann.</summary>
     public Node3D TakeOut()
     {
         var single = new Node3D { Name = Model, Transform = Place };
-        foreach ((MultiMesh mesh, int index, bool isShadow) in _parts)
+        foreach ((MultiMesh mesh, int index, bool isFoliage, bool isShadow) in _parts)
         {
             mesh.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), Vector3.Down * 50));
             if (isShadow)
                 continue;
 
-            bool isFoliage = mesh.Mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub";
             single.AddChild(new MeshInstance3D { Name = isFoliage ? Foliage : "Teil", Mesh = mesh.Mesh, MaterialOverride = isFoliage ? CityMaterials.Foliage : null });
         }
 

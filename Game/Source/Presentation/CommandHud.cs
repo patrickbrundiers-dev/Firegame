@@ -321,6 +321,8 @@ public partial class CommandHud : CanvasLayer
             ?? _commands.Traffic.VehicleOf(id).Type.Name + (VolunteerService.Owns(id) ? " Wiesenbrück" : string.Empty);
     }
 
+    private static bool IsUnderLoad(Incident incident) => incident.Scenario.Kind is IncidentKind.PersonUnderLoad or IncidentKind.ScaffoldCollapse;
+
     private void ReportNotice(IncidentOperations operations, IncidentNotice notice, string id)
     {
         Incident incident = operations.Incident;
@@ -331,6 +333,8 @@ public partial class CommandHud : CanvasLayer
             IncidentNotice.PersonLocated when incident.HasWitness => $"Zeuge: „Da ist noch jemand drin!“ {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             IncidentNotice.NobodyInDanger when incident.HasWitness => "Zeuge: „Es sind alle draußen.“ Niemand in Gefahr",
+            IncidentNotice.VehicleStabilised when IsUnderLoad(incident) => "Last ist gesichert und unterbaut",
+            IncidentNotice.PersonReached when IsUnderLoad(incident) => "Erstzugang geschafft, die Person wird betreut",
             _ => Describe(notice)
         };
         if (notice != IncidentNotice.Alarm && operations != _commands.Operations)
