@@ -30,12 +30,13 @@ namespace FireCommand.Domain.Incidents
     /// <summary>Verletzte oder erkrankte Person, um die sich der Rettungsdienst kümmert.</summary>
     public sealed class Patient
     {
+        /// <summary>Darunter ist auch ein harmloser Fall lebensbedrohlich geworden.</summary>
+        private const double HealthOfSevere = 0.6;
         private const double SecondsToLiveSevere = 540;
         private const double SecondsToLive = 1500;
         private const double SecondsOfCare = 40;
         private const double CareWithoutDoctor = 0.5;
         private const double WeightOfHealth = 0.6;
-        private const double HealthOfImmediate = 0.35;
         private const double HealthOfDelayed = 0.75;
 
         private bool _isTreated;
@@ -48,7 +49,8 @@ namespace FireCommand.Domain.Incidents
             CanSit = !isSevere && health >= HealthOfDelayed;
         }
 
-        public bool IsSevere { get; }
+        /// <summary>Lebensbedrohlich. Bleibt Hilfe zu lange aus, wird es jeder Fall.</summary>
+        public bool IsSevere { get; private set; }
 
         /// <summary>Leicht verletzt genug, um zu sitzen und selbst zu gehen.</summary>
         public bool CanSit { get; }
@@ -80,7 +82,7 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Ordnet die Person nach ihrem jetzigen Zustand ein. Eine zweite Sichtung stuft nie herunter.</summary>
         public void Assess()
         {
-            TriageCategory now = IsSevere || Health < HealthOfImmediate ? TriageCategory.Immediate
+            TriageCategory now = IsSevere ? TriageCategory.Immediate
                 : Health < HealthOfDelayed ? TriageCategory.Delayed : TriageCategory.Minor;
             if (Category == null || now < Category)
                 Category = now;
@@ -118,6 +120,7 @@ namespace FireCommand.Domain.Incidents
             if (!_isTreated && Care < 1)
                 Health -= seconds * (1 - Care) / (IsSevere ? SecondsToLiveSevere : SecondsToLive);
             _isTreated = false;
+            IsSevere |= Health < HealthOfSevere && Care < 1;
             if (Health > 0)
                 return;
 

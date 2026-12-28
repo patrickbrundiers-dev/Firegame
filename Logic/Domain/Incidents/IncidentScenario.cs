@@ -54,9 +54,6 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Weitere Verletzte, um die sich der Rettungsdienst kümmert. Bei einem Notfall ersetzen sie die eine Person.</summary>
         public IReadOnlyList<Injury> Injured { get; init; } = Array.Empty<Injury>();
 
-        /// <summary>Alle Personen, für die ein Rettungswagen nötig sein kann.</summary>
-        public int PeopleHurt => Injured.Count + (CasualtyAt != null || (IsMedical && Injured.Count == 0) ? 1 : 0);
-
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
         public bool IsCasualtyTrapped => Kind == IncidentKind.TrafficAccident;
 

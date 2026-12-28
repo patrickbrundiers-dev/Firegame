@@ -81,6 +81,8 @@ namespace FireCommand.Application.Incidents
             if (next != null && !Countdown(task, seconds * Incident.WorkPace))
                 return;
 
+            if (Incident.Scenario.IsMedical && !Incident.IsExplored)
+                Explore();
             next?.Assess();
             if (NeedsTriage)
             {
@@ -104,6 +106,8 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
+            if (Incident.Scenario.IsMedical && !Incident.IsExplored)
+                Explore();
             patient.Treat(seconds * Incident.WorkPace * (task.HasEquipment ? 1 : PaceWithoutTools), task.UnitIds.Any(IsDoctor));
             if (!patient.IsReadyForTransport)
                 return;

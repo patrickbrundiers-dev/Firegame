@@ -5,6 +5,7 @@ using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
+using FireCommand.Core;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
@@ -56,6 +57,41 @@ namespace FireCommand.Application.Tests
             IEnumerable<string> fire = DispatchAdvice.For(IncidentCatalog.First, Center);
             Assert.That(fire, Is.SupersetOf(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id }));
             Assert.That(fire.Count(), Is.EqualTo(4), "Dazu kommen eine Streife und ein Rettungswagen für die vermisste Person");
+        }
+
+        [Test]
+        public void NextCall_WaitsUntilTheWorkloadAllowsIt()
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.First), new PlannedCall(60, Fracture, canWait: true));
+            Run(200);
+            Assert.That(Center.Workload.Points, Is.GreaterThan(Workload.NormalLimit));
+            Assert.That(Center.Reported.Count(), Is.EqualTo(1), "Während des Wohnungsbrands kommt nichts dazu");
+
+            Center.Workload.Limit = 1000;
+            Run(1);
+            Assert.That(Center.Reported.Count(), Is.EqualTo(2), "Wer mehr aushält, bekommt den Notruf sofort");
+        }
+
+        [Test]
+        public void UnclearCall_IsCorrectedByTheFirstVehicle()
+        {
+            IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.parking-01");
+            var random = new SeededRandom(1);
+            EmergencyCall call;
+            do
+                call = EmergencyCall.Of(fire, random);
+            while (call.IsKeywordClear);
+            Begin(new PlannedCall(1, fire, report: call));
+            Run(2);
+            IncidentOperations operations = Center.Reported.Single();
+            var notices = new List<IncidentNotice>();
+            operations.Notified += (notice, _) => notices.Add(notice);
+            Center.Answer(operations);
+            Center.Dispatch(new[] { StarterFleet.Engine.Id }, operations);
+            Assert.That(operations.Incident.IsKindKnown, Is.False);
+            RunUntil(() => operations.Incident.IsReached, 300);
+            Assert.That(operations.Incident.IsKindKnown, Is.True);
+            Assert.That(notices, Has.Member(IncidentNotice.CallCorrected));
         }
 
         [Test]
@@ -217,7 +253,7 @@ namespace FireCommand.Application.Tests
             var scenario = new IncidentScenario
             {
                 Id = "incident.test-many", Kind = IncidentKind.MedicalEmergency, SiteId = Collapse.SiteId, Place = "Test", InitialIntensity = 0,
-                Injured = new[] { new Injury(false, 0.95), new Injury(true, 0.6), new Injury(false, 0.6) }
+                Injured = new[] { new Injury(false, 0.95), new Injury(true, 0.6), new Injury(false, 0.72) }
             };
             Begin(new PlannedCall(1, scenario));
             Run(2);

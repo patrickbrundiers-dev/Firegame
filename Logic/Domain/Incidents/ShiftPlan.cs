@@ -8,8 +8,13 @@ namespace FireCommand.Domain.Incidents
     /// <summary>Einsatz, der zu einem festen Zeitpunkt des Dienstes beginnt.</summary>
     public sealed class PlannedCall
     {
-        public PlannedCall(double startsAt, IncidentScenario scenario, bool viaControlCenter = true)
+        /// <param name="report">Meldung des Anrufers. Fehlt sie, stimmt sie mit der Lage überein.</param>
+        /// <param name="canWait">Kommt erst durch, wenn die Leitstelle nicht schon überlastet ist.</param>
+        public PlannedCall(
+            double startsAt, IncidentScenario scenario, bool viaControlCenter = true, EmergencyCall report = null, bool canWait = false)
         {
+            Report = report ?? EmergencyCall.Accurate(scenario);
+            CanWait = canWait;
             StartsAt = startsAt;
             Scenario = scenario;
             ViaControlCenter = viaControlCenter;
@@ -19,6 +24,8 @@ namespace FireCommand.Domain.Incidents
         public double StartsAt { get; }
 
         public IncidentScenario Scenario { get; }
+        public EmergencyCall Report { get; }
+        public bool CanWait { get; }
 
         /// <summary>Der Notruf muss angenommen werden. Sonst wird direkt alarmiert, etwa in Tests.</summary>
         public bool ViaControlCenter { get; }
@@ -51,7 +58,7 @@ namespace FireCommand.Domain.Incidents
                     scenario = IncidentCatalog.Next(last, random.NextUInt64());
                 while (!used.Add(scenario.Id));
                 last = scenario.Id;
-                calls.Add(new PlannedCall(FirstCall + i * gap + (i == 0 ? 0 : random.NextDouble() * MaxDelay), scenario));
+                calls.Add(Plan(FirstCall + i * gap + (i == 0 ? 0 : random.NextDouble() * MaxDelay), scenario, random));
             }
 
             List<IncidentScenario> medical = IncidentCatalog.Medical.ToList();
@@ -59,11 +66,15 @@ namespace FireCommand.Domain.Incidents
             {
                 IncidentScenario scenario = medical[random.NextInt(0, medical.Count)];
                 medical.Remove(scenario);
-                calls.Add(new PlannedCall(SecondsToFirstMedical + i * (gap / 2) + random.NextDouble() * MaxDelay, scenario));
+                calls.Add(Plan(SecondsToFirstMedical + i * (gap / 2) + random.NextDouble() * MaxDelay, scenario, random));
             }
 
             return calls.OrderBy(call => call.StartsAt).ToList();
         }
+
+        /// <summary>Der erste Einsatz einer neuen Wache ist immer richtig gemeldet.</summary>
+        private static PlannedCall Plan(double startsAt, IncidentScenario scenario, SeededRandom random) => new PlannedCall(
+            startsAt, scenario, report: scenario == IncidentCatalog.First ? null : EmergencyCall.Of(scenario, random), canWait: true);
 
         /// <summary>Ein einzelner Einsatz, bei dem der Spieler ohne Leitstelle ausrückt.</summary>
         public static IReadOnlyList<PlannedCall> Single(IncidentScenario scenario) =>

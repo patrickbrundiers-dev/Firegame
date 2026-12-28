@@ -9,11 +9,18 @@ namespace FireCommand.Application.Dispatch
     /// <summary>Alarm- und Ausrückeordnung: welche Fahrzeuge die Leitstelle für eine Meldung vorschlägt.</summary>
     public static class DispatchAdvice
     {
+        /// <summary>Vorschlag nach allem, was über den Einsatz bekannt ist.</summary>
+        public static IReadOnlyList<string> For(Incident incident, ControlCenter center) => For(incident.Scenario, incident.Known, center);
+
+        /// <summary>Vorschlag für eine Lage, die genau so gemeldet ist.</summary>
+        public static IReadOnlyList<string> For(IncidentScenario scenario, ControlCenter center) =>
+            For(scenario, EmergencyCall.Accurate(scenario), center);
+
         /// <returns>Freie Fahrzeuge, je Aufgabe das nächste.</returns>
-        public static IReadOnlyList<string> For(IncidentScenario scenario, ControlCenter center)
+        private static IReadOnlyList<string> For(IncidentScenario scenario, EmergencyCall call, ControlCenter center)
         {
             var chosen = new List<string>();
-            foreach (var isSuitable in NeedsOf(scenario))
+            foreach (var isSuitable in NeedsOf(scenario, call))
             {
                 string best = center.FreeVehicles.Where(vehicle => isSuitable(vehicle) && !chosen.Contains(vehicle.Id))
                     .OrderBy(vehicle => center.DistanceTo(vehicle.Id, scenario)).Select(vehicle => vehicle.Id).FirstOrDefault();
@@ -24,13 +31,13 @@ namespace FireCommand.Application.Dispatch
             return chosen;
         }
 
-        private static IEnumerable<System.Func<Vehicle, bool>> NeedsOf(IncidentScenario scenario)
+        private static IEnumerable<System.Func<Vehicle, bool>> NeedsOf(IncidentScenario scenario, EmergencyCall call)
         {
             if (scenario.IsMedical)
             {
-                foreach (var ambulance in AmbulancesFor(scenario))
+                foreach (var ambulance in AmbulancesFor(scenario, call))
                     yield return ambulance;
-                if (!scenario.IsSevere && !scenario.Injured.Any(injury => injury.IsSevere))
+                if (!call.ReportsSevere)
                     yield break;
                 yield return vehicle => vehicle.Type.CarriesDoctor;
                 yield return vehicle => vehicle.Type.IsPolice;
@@ -45,20 +52,22 @@ namespace FireCommand.Application.Dispatch
                 yield return vehicle => vehicle.Type.HasLadder;
             if (scenario.Kind == IncidentKind.CommercialFire)
                 yield return vehicle => vehicle.Type.IsTanker;
-            if (scenario.IsCasualtyTrapped)
+            if (scenario.IsCasualtyTrapped && call.ReportsPerson)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
             // Ab einem Gebäudebrand oder einer Befreiung führt ein eigener Einsatzleiter.
             if (scenario.HasInterior || scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.IsCommand;
             yield return vehicle => vehicle.Type.IsPolice;
-            foreach (var ambulance in AmbulancesFor(scenario))
+            foreach (var ambulance in AmbulancesFor(scenario, call))
                 yield return ambulance;
-            if (scenario.IsCasualtyTrapped || scenario.Injured.Any(injury => injury.IsSevere))
+            if ((scenario.IsCasualtyTrapped && call.ReportsPerson) || scenario.Injured.Any(injury => injury.IsSevere))
                 yield return vehicle => vehicle.Type.CarriesDoctor;
         }
 
         /// <summary>Jeder Rettungswagen nimmt eine Person mit.</summary>
-        private static IEnumerable<System.Func<Vehicle, bool>> AmbulancesFor(IncidentScenario scenario) =>
-            Enumerable.Repeat<System.Func<Vehicle, bool>>(vehicle => vehicle.Type.CarriesPatients, scenario.PeopleHurt);
+        private static IEnumerable<System.Func<Vehicle, bool>> AmbulancesFor(IncidentScenario scenario, EmergencyCall call) =>
+            Enumerable.Repeat<System.Func<Vehicle, bool>>(
+                vehicle => vehicle.Type.CarriesPatients,
+                scenario.IsMedical ? System.Math.Max(1, scenario.Injured.Count) : scenario.Injured.Count + (call.ReportsPerson ? 1 : 0));
     }
 }

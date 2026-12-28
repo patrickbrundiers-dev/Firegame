@@ -323,6 +323,7 @@ public partial class CommandHud : CanvasLayer
         string text = notice switch
         {
             IncidentNotice.Alarm => _commands.Center.HasCalls ? $"! Notruf aus: {incident.Scenario.Place}" : IncidentTexts.AlarmOf(incident.Scenario),
+            IncidentNotice.CallCorrected => IncidentTexts.CorrectionOf(incident),
             IncidentNotice.PersonLocated => $"Person gefunden: {IncidentTexts.PlaceOf(incident.Casualty.Cell, incident)}",
             _ => Describe(notice)
         };

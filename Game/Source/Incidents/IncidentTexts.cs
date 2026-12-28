@@ -48,6 +48,10 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(tool))
     };
 
+    /// <summary>Stichwort nach dem, was die Leitstelle gerade weiß.</summary>
+    public static string NameOf(Incident incident) => incident.IsKindKnown ? NameOf(incident.Scenario.Kind)
+        : incident.Scenario.IsCasualtyTrapped ? "Unklarer Unfall" : "Unklare Rauchentwicklung";
+
     public static string AlarmOf(IncidentScenario scenario)
     {
         string danger = scenario switch
@@ -60,19 +64,41 @@ public static class IncidentTexts
         return $"! ALARM: {NameOf(scenario.Kind)}, {scenario.Place}, {danger}";
     }
 
-    /// <summary>Was der Anrufer der Leitstelle sagt.</summary>
-    public static string CallOf(IncidentScenario scenario)
+    /// <summary>Was der Anrufer der Leitstelle sagt. Er kann sich irren.</summary>
+    public static string CallOf(Incident incident)
     {
-        string person = scenario.CasualtyAt != null ? " Da ist noch jemand drin!" : " Es sind wohl alle draußen.";
+        IncidentScenario scenario = incident.Scenario;
+        EmergencyCall call = incident.Call;
+        string person = call.ReportsPerson ? " Da ist noch jemand drin!" : " Es sind wohl alle draußen.";
+        if (!call.IsKeywordClear)
+        {
+            return scenario.IsCasualtyTrapped
+                ? "„Hier hat es gerade furchtbar gekracht. " + (call.ReportsPerson ? "Ich höre jemanden rufen!“" : "Mehr kann ich von hier nicht sehen.“")
+                : "„Hier zieht Rauch durch die Straße, woher er kommt, sehe ich nicht." + (call.ReportsPerson ? " Da ruft jemand um Hilfe!“" : "“");
+        }
+
         return scenario.Kind switch
         {
             IncidentKind.ApartmentFire => "„Bei uns im Haus brennt eine Wohnung! Aus dem Fenster kommt dichter Rauch." + person + "“",
             IncidentKind.HouseFire => "„Hier brennt ein Einfamilienhaus, man sieht schon Flammen." + person + "“",
             IncidentKind.CommercialFire => "„Aus der Halle kommt schwarzer Qualm, drinnen brennt es." + person + "“",
             IncidentKind.VehicleFire => "„Auf dem Parkplatz brennt ein Auto, die Wagen daneben werden schon heiß.“",
+            IncidentKind.TrafficAccident when !call.ReportsPerson => "„Zwei Autos sind zusammengestoßen. Ich glaube, es ist nur Blechschaden.“",
             IncidentKind.TrafficAccident => "„Zwei Autos sind zusammengestoßen, eine Person ist eingeklemmt! Es riecht nach Benzin.“",
-            _ => $"„Bitte schnell einen Rettungswagen! {scenario.Complaint}.“"
+            _ when call.ReportsSevere == scenario.IsSevere => $"„Bitte schnell einen Rettungswagen! {scenario.Complaint}.“",
+            _ when call.ReportsSevere => $"„Kommen Sie sofort, ich glaube, hier stirbt jemand! {scenario.Complaint}.“",
+            _ => "„Hier geht es jemandem nicht gut. So schlimm sieht es aber nicht aus.“"
         };
+    }
+
+    /// <summary>Rückmeldung der ersten Kräfte, wenn der Anrufer sich geirrt hat.</summary>
+    public static string CorrectionOf(Incident incident)
+    {
+        if (!incident.IsExplored)
+            return $"! Rückmeldung: {NameOf(incident.Scenario.Kind)}";
+        if (incident.Scenario.IsMedical)
+            return incident.Scenario.IsSevere ? "! Rückmeldung: Lebensgefahr, Notarzt nötig" : "Rückmeldung: keine Lebensgefahr";
+        return incident.Known.ReportsPerson ? "! Rückmeldung: Es ist doch jemand in Gefahr" : "Rückmeldung: Niemand in Gefahr";
     }
 
     /// <summary>Hinweis für neue Spieler mit der nötigen Bedienung.</summary>
