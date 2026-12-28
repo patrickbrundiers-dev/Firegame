@@ -40,7 +40,7 @@ Created → Validated → Accepted → Executing → Completed / Blocked / Faile
 - Auswahlmarker gut sichtbar, aber nicht überladen.
 - Befehlsziel und Pfadvorschau.
 - Status-/Fehlerhinweise pro Einheit.
-- Befehlsleiste am unteren Rand zeigt die Befehle zur aktuellen Auswahl.
+- Befehlsleiste am unteren Rand zeigt die Befehle zur aktuellen Auswahl als Icons ohne Text. Der Name erscheint, wenn die Maus auf dem Icon stehen bleibt. Neue Befehle brauchen ein Icon in `Tools/Grafik/befehle.py` und einen Eintrag in `CommandIcons.cs`, sonst erscheinen sie als Textknopf.
 - Schneller Wechsel zwischen Einzel- und Gruppenansicht.
 - Alle Aktionen per Maus ausführbar; Tastatur-Shortcuts ergänzen.
 - Eingaben konfigurierbar halten.

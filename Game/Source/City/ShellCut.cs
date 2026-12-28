@@ -54,6 +54,7 @@ public static class ShellCut
         Vector3[] points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         Vector3[] normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
         Vector2[] uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+        Vector2[] marks = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
         Color[] colors = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
         float[] tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
         int[] indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
@@ -73,6 +74,7 @@ public static class ShellCut
                     place * points[v],
                     normals.Length > 0 ? (place.Basis * normals[v]).Normalized() : Vector3.Up,
                     uvs.Length > 0 ? uvs[v] : Vector2.Zero,
+                    marks.Length > 0 ? marks[v] : Vector2.Zero,
                     colors.Length > 0 ? colors[v] : Colors.White,
                     tangents.Length > 0 ? new Plane(place.Basis * new Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2]), tangents[v * 4 + 3]) : new Plane(1, 0, 0, 1));
             }
@@ -95,6 +97,8 @@ public static class ShellCut
                 {
                     tool.SetNormal(corner.Normal);
                     tool.SetUV(corner.Uv);
+                    if (marks.Length > 0)
+                        tool.SetUV2(corner.Mark);
                     tool.SetColor(corner.Color);
                     tool.SetTangent(corner.Tangent);
                     tool.AddVertex(corner.Point);
@@ -108,9 +112,9 @@ public static class ShellCut
         target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, material);
     }
 
-    private readonly record struct Corner(Vector3 Point, Vector3 Normal, Vector2 Uv, Color Color, Plane Tangent)
+    private readonly record struct Corner(Vector3 Point, Vector3 Normal, Vector2 Uv, Vector2 Mark, Color Color, Plane Tangent)
     {
         public Corner Towards(Corner other, float share) => new(
-            Point.Lerp(other.Point, share), Normal.Lerp(other.Normal, share).Normalized(), Uv.Lerp(other.Uv, share), Color.Lerp(other.Color, share), Tangent);
+            Point.Lerp(other.Point, share), Normal.Lerp(other.Normal, share).Normalized(), Uv.Lerp(other.Uv, share), Mark.Lerp(other.Mark, share), Color.Lerp(other.Color, share), Tangent);
     }
 }

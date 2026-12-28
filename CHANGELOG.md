@@ -8,6 +8,19 @@
 - Das Protokoll des Spiels nennt jede Minute Bildrate und Aussetzer. Es bleibt auf dem Rechner.
 - Messung: `Game/Tests/PerformancePreview.tscn`, Aufruf in der Datei.
 
+## Befehle als Icons (zur Abnahme)
+- Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
+- Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.
+- Das Menü beim Rechtsklick auf den Einsatzort behält seine Texte.
+
+## Schäden und Schaulustige 1.11.0-rc1 (zur Abnahme)
+- Verkehrsunfälle zeigen den Schaden: eingedrückte Karosserien mit Falten, gesplitterte Scheiben, schiefe Räder, Glas und Teile auf der Fahrbahn, Kühlwasser und Bremsspuren. Der Reisebus ist an Front und Seite beschädigt.
+- Unfall- und Einsatzstellen neben der Straße haben keine Parkplatzlinien mehr. Feldstreifen ragen nicht mehr unter Fahrzeuge.
+- Schaulustige stehen auf dem Gehweg statt in Wiesen und Feldern, außerorts nur zwei am Straßenrand. Das Absperrband passt sich an.
+- Geplatzte Fenster lassen Zacken im Rahmen und Splitter am Boden zurück. Über ausgebrannten Räumen brennt das Dach durch.
+- Einsatzfahrzeuge und Autos in der Hitze: Lack wirft Blasen, Scheiben springen und fallen heraus.
+- Aufbau: `Docs/SCHADENSMODELL.md`.
+
 ## Neue Einsätze, Tag und Nacht, Wetter 1.10.0-rc1 (zur Abnahme)
 - 35 neue Einsätze: Brandmeldeanlage, Rauchmelder, Mülltonnen, Container, Stoppelfeld, Dachstuhl, Kamin, Gasgeruch, Türöffnung, Aufzug, Keller unter Wasser, loses Dachteil, Ölspur, umgestürzter Baum, Tierrettung, Gefahrstoff, Person im Wasser, Person unter Last, Auffahrunfall und Reisebus. Dazu Krankentransporte und weitere Notfälle.
 - Notrufe kommen nach Belastung. Anrufer irren sich teilweise, das erste Fahrzeug stellt die Meldung richtig.

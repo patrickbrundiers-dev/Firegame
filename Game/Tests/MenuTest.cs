@@ -8,6 +8,7 @@ using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
 using FireCommand.Game.Audio;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Settings;
 using FireCommand.Infrastructure;
@@ -127,6 +128,7 @@ public partial class MenuTest : SceneTest
         district.Commands.Selection.Set(crew);
         await Frames(2);
         Check(FindButton("Lage erkunden") != null, "Die Befehlsleiste zeigt Aufträge für Einsatzkräfte");
+        await CheckIcons();
         district.Commands.Board(engine);
         Check(await Until(() => district.Commands.Crew.CrewOf(engine).Count == crew.Length, 60), "Alle steigen ein");
         district.Commands.Selection.Set(new[] { engine });
@@ -140,6 +142,25 @@ public partial class MenuTest : SceneTest
         Check(district.Sound.SirenVehicle == null, "Am Ziel verstummt das Martinhorn");
         Check(IncidentGuide.NextStep(district.Commands) == GuideStep.StartFireAttack, "Der Hinweis rät zum Löschangriff");
     }
+
+    private async Task CheckIcons()
+    {
+        Check(CommandIcons.Commands.All(command => CommandIcons.Of(command) != null)
+            && Enum.GetValues<WorkKind>().All(kind => CommandIcons.Of(IncidentTexts.OrderOf(kind)) != null), "Jeder Befehl hat ein Icon");
+        Button[] buttons = _main.District.FindChild("Befehle", true, false).FindChildren("*", nameof(Button), true, false).Cast<Button>().ToArray();
+        Check(buttons.Length > 1 && buttons.All(button => button.Icon != null && button.Text.Length == 0), "Die Befehlsleiste zeigt nur Icons");
+        Button explore = FindButton("Lage erkunden");
+        Vector2 center = explore.GetGlobalRect().GetCenter();
+        Check(TooltipLabel() == null, "Ohne Maus gibt es keinen Hinweis");
+        GetViewport().PushInput(new InputEventMouseMotion { Position = center, GlobalPosition = center, Relative = Vector2.One }, true);
+        Check(await Until(() => TooltipLabel()?.Text == "Lage erkunden", 3), "Bleibt die Maus stehen, erscheint der Name des Befehls");
+        Vector2 away = new(center.X, 300);
+        GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away, Relative = away - center }, true);
+        Check(await Until(() => TooltipLabel() == null, 3), "Danach verschwindet der Name wieder");
+    }
+
+    private Label TooltipLabel() => GetTree().Root.FindChildren("*", nameof(Label), true, false).Cast<Label>()
+        .FirstOrDefault(label => label.ThemeTypeVariation == "TooltipLabel" && label.IsVisibleInTree());
 
     private async Task HearIncident()
     {
@@ -186,7 +207,7 @@ public partial class MenuTest : SceneTest
     }
 
     private Button FindButton(string text) => _main.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(button => button.IsVisibleInTree() && button.Text.StartsWith(text, StringComparison.Ordinal));
+        .FirstOrDefault(button => button.IsVisibleInTree() && NameOf(button).StartsWith(text, StringComparison.Ordinal));
 
     private async Task ClickButton(string text)
     {

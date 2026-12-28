@@ -97,6 +97,8 @@ public partial class DispatchTest : SceneTest
         Check(await Until(() => operations.Incident.IsCordoned, 120), "Die Streife sperrt von selbst ab");
         await Frames(2);
         Check(onlookers.Visible && tape.Visible, "Die Schaulustigen stehen hinter dem Absperrband");
+        MapArea area = operations.Incident.Area;
+        Check(!GroundPlan.Contains(area, onlookers.GlobalPosition.ToMap(), 12), "Sie halten Abstand zur Einsatzstelle");
     }
 
     private async Task SwitchToReserve()
@@ -156,7 +158,7 @@ public partial class DispatchTest : SceneTest
         .MinBy(figure => figure.GlobalPosition.DistanceTo(operations.Incident.PatientPlace.ToWorld()));
 
     private Button ButtonOf(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(b => b.IsVisibleInTree() && b.Text.StartsWith(text, StringComparison.Ordinal));
+        .FirstOrDefault(b => b.IsVisibleInTree() && NameOf(b).StartsWith(text, StringComparison.Ordinal));
 
     private async Task ClickButton(string text)
     {

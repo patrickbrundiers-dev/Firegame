@@ -16,6 +16,8 @@ namespace FireCommand.Game.Tests;
 /// </summary>
 public abstract partial class SceneTest : Node
 {
+    private const int FramesToSettle = 5;
+
     private int _failures;
 
     protected DistrictScene Scene { get; private set; }
@@ -27,7 +29,12 @@ public abstract partial class SceneTest : Node
         Scene = GD.Load<PackedScene>("res://Scenes/DistrictTest.tscn").Instantiate<DistrictScene>();
         Scene.Deployment = deployment;
         AddChild(Scene);
+        // Je nach Rechner dauert das Laden verschieden viele Bilder. Der Dienst beginnt erst danach.
+        GetTree().Paused = true;
         await Scene.Walkable.WaitUntilReady();
+        GetTree().Paused = false;
+        // Fahrzeuge erreichen ihren Platz im ersten Bild, die Physik kennt sie kurz danach.
+        await Frames(FramesToSettle);
     }
 
     public override async void _Ready()
@@ -86,7 +93,10 @@ public abstract partial class SceneTest : Node
     }
 
     protected Button ButtonNamed(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(button => button.IsVisibleInTree() && button.Text == text && !button.IsQueuedForDeletion());
+        .FirstOrDefault(button => button.IsVisibleInTree() && NameOf(button) == text && !button.IsQueuedForDeletion());
+
+    /// <summary>Knöpfe mit Icon tragen ihren Namen nur im Hinweis.</summary>
+    protected static string NameOf(Button button) => button.Text.Length > 0 ? button.Text : button.TooltipText;
 
     protected void Press(string text)
     {

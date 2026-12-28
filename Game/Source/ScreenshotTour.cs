@@ -14,6 +14,7 @@ using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using FireCommand.Application.CameraControl;
+using FireCommand.Game.Incidents;
 using FireCommand.Game.Presentation;
 using FireCommand.Game.Units;
 using Godot;
@@ -86,6 +87,8 @@ public partial class ScreenshotTour : Node
             await ShowRescue();
         if (IsWanted("innen"))
             await ShowInterior();
+        if (IsWanted("befehle"))
+            await ShowCommands();
         if (IsWanted("taktik"))
             await ShowTactics();
         if (IsWanted("fuehrung"))
@@ -274,6 +277,36 @@ public partial class ScreenshotTour : Node
         commands.RescueWithLadder();
         await Play(2);
         await Save("leiter-korb");
+    }
+
+    /// <summary>Befehlsleiste mit Icons für Fahrzeuge und Trupps, dazu der Name unter der ruhenden Maus.</summary>
+    private async Task ShowCommands()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        string[] vehicles = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id };
+        commands.Selection.Set(vehicles);
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
+        LookAtIncident(8);
+        await Save("befehle-fahrzeuge");
+        commands.Leave();
+        await Play(2);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(starter.Crew.Where(unit => unit.IsFireService).Select(unit => unit.Id));
+        await Play(0.5);
+        await Save("befehle-trupps");
+        Button button = _district.FindChild("Befehle", true, false).FindChildren("*", nameof(Button), true, false).Cast<Button>()
+            .First(candidate => candidate.TooltipText.StartsWith("Innenangriff", StringComparison.Ordinal));
+        Vector2 place = button.GetGlobalRect().GetCenter();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = place, GlobalPosition = place, Relative = Vector2.One }, true);
+        await Play(1.5);
+        await Save("befehle-hinweis");
     }
 
     /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>
@@ -523,6 +556,24 @@ public partial class ScreenshotTour : Node
         LookAtIncident(zoom: 17);
         await Play(3);
         await Save("unfall");
+        await ShowCrash("unfall");
+    }
+
+    /// <summary>Schäden aus der Nähe und die Leute am Straßenrand.</summary>
+    private async Task ShowCrash(string name)
+    {
+        Incident incident = _district.Commands.Operations.Incident;
+        _district.StrategyCamera.LookAt(incident.Area.Center);
+        Zoom(Math.Max(8, incident.Area.Width * 0.9));
+        await Play(0.5);
+        await Save(name + "-nah");
+        Onlookers onlookers = _district.FindChildren("Schaulustige*", nameof(Node3D), true, false).Cast<Onlookers>().FirstOrDefault(group => group.Visible);
+        if (onlookers == null)
+            return;
+        _district.StrategyCamera.LookAt(onlookers.GlobalPosition.ToMap());
+        Zoom(16);
+        await Play(0.5);
+        await Save(name + "-passanten");
     }
 
     /// <summary>Geräte vom Fahrzeug bis zur Arbeit: Spreizer und Schere am Unfall, danach Notfallrucksack und Trage.</summary>
@@ -733,7 +784,10 @@ public partial class ScreenshotTour : Node
         _district.StrategyCamera.LookAt(new MapPoint(area.Center.X, area.South - 1));
         Zoom(Math.Max(20, area.Width * 1.6));
         await Play(1);
-        await Save(scenario.Id.Replace("incident.", "technik-"));
+        string name = scenario.Id.Replace("incident.", "technik-");
+        await Save(name);
+        if (scenario.IsCrash)
+            await ShowCrash(name);
 
         async Task Order(Action order, Func<bool> isDone)
         {
@@ -881,6 +935,10 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
         commands.Selection.Set(new[] { StarterFleet.Engine.Id });
         commands.DriveToIncident();
+        await PlayUntil(() => commands.Operations.Incident.IsCollapseImminent);
+        LookAtIncident(zoom: 17);
+        await Play(1);
+        await Save("dachbrand");
         await PlayUntil(() => commands.Operations.Incident.Fire.HasCollapsed);
         await Play(1);
         LookAtIncident(zoom: 19);
@@ -888,13 +946,24 @@ public partial class ScreenshotTour : Node
         foreach (FireCell cell in commands.Operations.Incident.Fire.Cells)
             commands.Operations.Incident.Fire.ApplyWater(cell, 100000);
         await Play(75);
-        Press("Einsatzort ansehen");
         await Save("ruine");
 
         await Load(starter, "incident.parking-01");
         await PlayUntil(() => _district.Commands.Operations.Incident.Fire.Cells.Any(cell => cell.Damage == DamageLevel.Gutted));
         LookAtIncident(zoom: 16);
         await Save("autowracks");
+
+        // Vorschau: So sähen Einsatzfahrzeuge aus, die viel zu lange in der Hitze stehen.
+        double heat = 0.45;
+        foreach (string id in new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id })
+        {
+            _district.Vehicles[id].ShowDamage(heat);
+            heat += 0.4;
+            _district.StrategyCamera.LookAt(_district.Commands.Traffic.PoseOf(id).Position);
+            Zoom(11);
+            await Play(0.5);
+            await Save("hitze-" + id);
+        }
     }
 
     private void Press(string text) => _district.FindChildren("*", nameof(Button), true, false).Cast<Button>()

@@ -120,7 +120,7 @@ namespace FireCommand.Domain.World
     {
         public StationSite(
             string id, string buildingId, string roadNodeId, IReadOnlyList<string> bays, double bayHeading, MapPoint crewStart,
-            bool hasHall = false, string hallId = null, StationSite reserve = null)
+            MapArea? forecourt = null, bool hasHall = false, string hallId = null, StationSite reserve = null)
         {
             HallId = hallId ?? (hasHall ? buildingId : null);
             Reserve = reserve;
@@ -130,6 +130,7 @@ namespace FireCommand.Domain.World
             Bays = bays;
             BayHeading = bayHeading;
             CrewStart = crewStart;
+            Forecourt = forecourt;
         }
 
         /// <summary>Gleiche ID wie in der Verwaltung der Wachen.</summary>
@@ -153,6 +154,9 @@ namespace FireCommand.Domain.World
 
         /// <summary>Stellplätze der Reserve in einer eigenen Halle, null ohne Reserve.</summary>
         public StationSite Reserve { get; }
+
+        /// <summary>Befestigter Hof. Ohne Angabe reicht er vom Gebäude bis zur Straße.</summary>
+        public MapArea? Forecourt { get; }
     }
 
     public sealed class Hydrant

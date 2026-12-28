@@ -29,34 +29,25 @@ public partial class CarModel : MeshInstance3D
         return car;
     }
 
-    /// <summary>Unfallauto: Die Front ist eingedrückt und das Blech gestaucht.</summary>
-    public static CarModel CreateWreck(Material paint, int variant)
+    /// <summary>Unfallauto mit eingedrücktem Blech, gesplitterten Scheiben und zerkratztem Lack.</summary>
+    /// <param name="side">Getroffene Seite.</param>
+    public static CarModel CreateWreck(StandardMaterial3D paint, int variant, CrashSide side)
     {
-        const float crush = 0.62f;
-        const float crumpleZone = 1.35f;
         CarModel car = Create(paint, variant);
-        var wreck = new ArrayMesh();
-        for (int i = 0; i < car.Mesh.GetSurfaceCount(); i++)
+        paint.NextPass = CrashDamage.Scratches;
+        Aabb size = car.Mesh.GetAabb();
+        (Impact impact, Vector3 crack) = side switch
         {
-            Godot.Collections.Array arrays = car.Mesh.SurfaceGetArrays(i);
-            Vector3[] vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            for (int v = 0; v < vertices.Length; v++)
-            {
-                Vector3 at = vertices[v];
-                float depth = Mathf.Clamp((-at.Z - (Length / 2 - crumpleZone)) / crumpleZone, 0, 1);
-                float dent = depth * depth * crush * (0.75f + 0.25f * Mathf.Sin(at.X * 3.1f + 0.6f));
-                float buckle = depth * (Mathf.Sin(at.Z * 17 + at.X * 5) * 0.030f + Mathf.Sin(at.X * 13) * 0.022f);
-                vertices[v] = at + new Vector3(Mathf.Sin(at.Y * 9) * 0.03f * depth, at.Y > 0.5f ? buckle + 0.10f * depth : 0, dent);
-            }
-
-            arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-            wreck.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            wreck.SurfaceSetMaterial(i, car.GetSurfaceOverrideMaterial(i) ?? car.Mesh.SurfaceGetMaterial(i));
-        }
-
-        for (int i = 0; i < wreck.GetSurfaceCount(); i++)
+            CrashSide.Front => (new Impact(new Vector3(-0.15f, 0.55f, size.Position.Z), new Vector3(0.05f, -0.03f, 0.80f), new Vector3(2.3f, 1.4f, 1.6f)), new Vector3(-0.25f, 1.16f, -0.55f)),
+            CrashSide.Left => (new Impact(new Vector3(-0.95f, 0.55f, 0.05f), new Vector3(0.42f, 0.02f, 0.05f), new Vector3(1.05f, 1.15f, 1.65f)), new Vector3(-0.72f, 1.12f, 0.1f)),
+            _ => (new Impact(new Vector3(0.1f, 0.6f, size.End.Z), new Vector3(0.03f, 0, -0.65f), new Vector3(2.3f, 1.4f, 1.5f)), new Vector3(0.1f, 1.2f, size.End.Z - 0.5f))
+        };
+        Material glass = CrashDamage.CreateCrackedGlass(new Vector4(crack.X, crack.Y, crack.Z, 1.25f));
+        Material[] materials = Enumerable.Range(0, car.Mesh.GetSurfaceCount()).Select(i =>
+            car.Mesh.SurfaceGetMaterial(i).ResourceName == "Glas" ? glass : car.GetSurfaceOverrideMaterial(i) ?? car.Mesh.SurfaceGetMaterial(i)).ToArray();
+        for (int i = 0; i < materials.Length; i++)
             car.SetSurfaceOverrideMaterial(i, null);
-        car.Mesh = wreck;
+        car.Mesh = CrashDamage.Apply(car.Mesh, materials, impact);
         ShadowCaster.Restore(car);
         return car;
     }

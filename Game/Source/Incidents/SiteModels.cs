@@ -1,3 +1,4 @@
+using System.Linq;
 using FireCommand.Game.City;
 using Godot;
 
@@ -143,7 +144,24 @@ public static class SiteModels
             surfaces.Box(CityMaterials.Dark, new Vector3(-half - 0.28f, 2.35f, z * 1.35f), new Vector3(0.14f, 0.42f, 0.2f));
         }
 
-        return surfaces.Build("Reisebus");
+        MeshInstance3D bus = surfaces.Build("Reisebus");
+        // Die vordere rechte Ecke ist eingedrückt, dahinter sind Seitenscheiben geborsten.
+        Material glass = CrashDamage.CreateCrackedGlass(
+            new Vector4(-half, 2.2f, 0.35f, 1.9f), new Vector4(-half + 3.6f, 2.3f, width / 2, 1.05f), new Vector4(-half + 6.6f, 2.35f, width / 2, 0.8f));
+        Material[] materials = Enumerable.Range(0, bus.Mesh.GetSurfaceCount()).Select(i => bus.Mesh.SurfaceGetMaterial(i)).ToArray();
+        for (int i = 0; i < materials.Length; i++)
+        {
+            if (materials[i] == Pane)
+                materials[i] = glass;
+            else if (materials[i] == BusPaint || materials[i] == BusStripe)
+                (materials[i] = (Material)materials[i].Duplicate()).NextPass = CrashDamage.Scratches;
+        }
+
+        bus.Mesh = CrashDamage.Apply(bus.Mesh, materials,
+            new Impact(new Vector3(-half, 1.2f, 0.75f), new Vector3(0.75f, 0, -0.18f), new Vector3(1.9f, 1.9f, 2.1f)),
+            // Der Bus ist mit der Seite entlanggeschrammt.
+            new Impact(new Vector3(-half + 3.4f, 1.0f, width / 2), new Vector3(0, 0, -0.13f), new Vector3(3.6f, 0.7f, 0.5f)));
+        return bus;
     }
 
     public static Node3D CreateTree()
