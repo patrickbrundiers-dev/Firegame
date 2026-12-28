@@ -7,7 +7,7 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 | Größe | Rechnung im Spiel |
 |---|---|
 | Brandleistung | Wächst quadratisch mit der Zeit (0,19 kW/s², sehr schnelle Entwicklung durch Polstermöbel) bis höchstens 5 MW je Einheit. |
-| Brandstellen | Fünf je Einheit, zum Beispiel Sofa, Teppich mit Tisch, Schrankwand, Sessel mit Vorhang und das hintere Zimmer. Das Feuer springt von einer zur nächsten über. |
+| Brandstellen | Fünf je Einheit, zum Beispiel Sofa oder Bett, Teppich mit Tisch, Regal oder Schrank, Sessel mit Vorhang und das erste Zimmer nach Norden. Welche Möbel dort stehen, legt der Wohnungsplan (`Logic/Domain/World/Homes/`) fest. Das Feuer springt von einer zur nächsten über. |
 | Luft | Die Öffnungen begrenzen die Leistung auf 1,5 MW je Quadratmeter Öffnung mal Wurzel der Öffnungshöhe. Hinter geschlossenen Fenstern bleiben rund 2 MW. |
 | Temperatur der Rauchschicht | 6,85 · (Q² / (Öffnung · Wärmeverlust))^(1/3) in Kelvin über der Umgebung, Q in kW. |
 | Durchzündung | Ab 600 °C unter der Decke brennt alles Trockene im Raum. |

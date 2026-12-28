@@ -53,7 +53,7 @@ public partial class InteriorView : Node3D
     private InteriorPlan _plan;
     private Node3D _shell;
     private FigureModel _casualty;
-    private bool _isShop;
+    private Building _building;
 
     /// <summary>Gezeigtes Geschoss, null bei geschlossenem Haus.</summary>
     public int? OpenFloor { get; private set; }
@@ -76,7 +76,7 @@ public partial class InteriorView : Node3D
             _commands = commands,
             _operations = operations,
             _shell = shell,
-            _isShop = building.Kind == BuildingKind.Commercial,
+            _building = building,
             _plan = new InteriorPlan((float)building.Width, (float)building.Depth, facade)
         };
         view.AddChild(view._hoses);
@@ -214,7 +214,7 @@ public partial class InteriorView : Node3D
     {
         if (!_floors.ContainsKey(floor))
         {
-            InteriorFloor opened = InteriorFloor.Create(_plan, floor, _operations.Incident.Fire, _isShop);
+            InteriorFloor opened = InteriorFloor.Create(_plan, floor, _operations.Incident.Fire, _building);
             opened.Visible = false;
             _floors.Add(floor, opened);
             AddChild(opened);
