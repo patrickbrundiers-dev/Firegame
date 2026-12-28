@@ -65,7 +65,7 @@ public sealed partial class BuildingBuilder
     private Facade East => new(new Vector3(_width / 2, 0, 0), Vector3.Forward, _depth);
     private Facade West => new(new Vector3(-_width / 2, 0, 0), Vector3.Back, _depth);
 
-    public static Node3D Build(CityLayout layout, Building building)
+    public static MeshInstance3D Build(CityLayout layout, Building building)
     {
         var builder = new BuildingBuilder(layout, building);
         switch (building.Kind)

@@ -15,6 +15,9 @@ public sealed class GameSettings
 {
     private const string Section = "spiel";
 
+    /// <summary>Steigt, wenn die Grafikstufen neu zugeschnitten werden. Dann gilt einmalig wieder der Vorschlag für den Rechner.</summary>
+    private const int QualityVersion = 2;
+
     /// <summary>Lautstärken von 0 bis 1.</summary>
     public float MasterVolume { get; set; } = 0.8f;
     public float EffectsVolume { get; set; } = 0.8f;
@@ -56,6 +59,9 @@ public sealed class GameSettings
         settings.InterfaceVolume = ReadVolume(file, "meldungen", settings.InterfaceVolume);
         if (Enum.TryParse(Read(file, "grafik", settings.Quality.ToString()), out GraphicsQuality quality) && Enum.IsDefined(quality))
             settings.Quality = quality;
+        // Ältere Fassungen haben „Hoch“ auch auf Rechnern gespeichert, deren Grafik im Prozessor steckt.
+        if (Read(file, "grafikstand", 1) < QualityVersion && settings.Quality > SuggestQuality())
+            settings.Quality = SuggestQuality();
         settings.Fullscreen = Read(file, "vollbild", settings.Fullscreen);
         settings.VSync = Read(file, "vsync", settings.VSync);
         settings.ShowFrameRate = Read(file, "bildrate", settings.ShowFrameRate);
@@ -75,6 +81,7 @@ public sealed class GameSettings
         file.SetValue(Section, "umgebung", AmbienceVolume);
         file.SetValue(Section, "meldungen", InterfaceVolume);
         file.SetValue(Section, "grafik", Quality.ToString());
+        file.SetValue(Section, "grafikstand", QualityVersion);
         file.SetValue(Section, "vollbild", Fullscreen);
         file.SetValue(Section, "vsync", VSync);
         file.SetValue(Section, "bildrate", ShowFrameRate);

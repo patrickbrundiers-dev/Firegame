@@ -100,6 +100,7 @@ public partial class DistrictScene : Node3D
         _streetLamps = StreetLamps.In(City);
         ApplySettings();
         Settings.Changed += ApplySettings;
+        GetWindow().SizeChanged += ApplySettings;
         foreach (StationSite site in Layout.BayGroups)
         {
             if (!site.HasHall)
@@ -130,6 +131,7 @@ public partial class DistrictScene : Node3D
         AddChild(Walkable);
         Walkable.Build(City, Layout.Area);
         UpdateObstacles();
+        AddChild(new FrameRateLog(Settings));
         GD.Print("Testszene bereit");
     }
 
@@ -157,6 +159,7 @@ public partial class DistrictScene : Node3D
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
         ShowConditions();
+        _daylight.FitShadows(StrategyCamera.Distance);
         ShowTools();
         MoveGates(delta);
         ShowStationLife();
@@ -207,7 +210,11 @@ public partial class DistrictScene : Node3D
         }
     }
 
-    public override void _ExitTree() => Settings.Changed -= ApplySettings;
+    public override void _ExitTree()
+    {
+        Settings.Changed -= ApplySettings;
+        GetWindow().SizeChanged -= ApplySettings;
+    }
 
     /// <summary>Nur im Dienst mit Leitstelle hält sich das Personal in den Wachen auf.</summary>
     private void CreateStationInteriors()
@@ -254,7 +261,7 @@ public partial class DistrictScene : Node3D
     private void ApplySettings()
     {
         AudioChannels.Apply(Settings);
-        DisplaySettings.ApplyQuality(GetViewport(), Settings.Quality);
+        DisplaySettings.ApplyQuality(GetViewport(), Settings.Quality, GetWindow().Size.Y);
         _daylight.SetQuality(Settings.Quality);
     }
 

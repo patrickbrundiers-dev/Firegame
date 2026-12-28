@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Game.Presentation;
 using Godot;
 
 namespace FireCommand.Game.City;
@@ -40,17 +41,32 @@ public sealed class Scatter
             root.Things.AddRange(things);
             foreach (Mesh mesh in _models[model])
             {
+                MultiMesh multi = Place(mesh, isShadow: false);
+                var instance = new MultiMeshInstance3D { Multimesh = multi, Position = origin };
+                if (ShadowCaster.Of(mesh) is { } shadow)
+                {
+                    instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    root.AddChild(new MultiMeshInstance3D
+                    {
+                        Multimesh = Place(shadow, isShadow: true), Position = origin, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+                    });
+                }
+
+                if (mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub")
+                    instance.MaterialOverride = CityMaterials.Foliage;
+                root.AddChild(instance);
+            }
+
+            MultiMesh Place(Mesh mesh, bool isShadow)
+            {
                 var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = places.Count };
                 for (int i = 0; i < places.Count; i++)
                 {
                     multi.SetInstanceTransform(i, new Transform3D(places[i].Basis, places[i].Origin - origin));
-                    things[i].Add(multi, i);
+                    things[i].Add(multi, i, isShadow);
                 }
 
-                var instance = new MultiMeshInstance3D { Multimesh = multi, Position = origin };
-                if (mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub")
-                    instance.MaterialOverride = CityMaterials.Foliage;
-                root.AddChild(instance);
+                return multi;
             }
         }
 
@@ -67,7 +83,7 @@ public partial class ScatterField : Node3D
 /// <summary>Ein einzelnes verteiltes Modell, etwa ein Baum oder ein geparktes Auto.</summary>
 public sealed class ScatteredThing
 {
-    private readonly List<(MultiMesh Mesh, int Index)> _parts = new();
+    private readonly List<(MultiMesh Mesh, int Index, bool IsShadow)> _parts = new();
 
     public ScatteredThing(string model, Transform3D place)
     {
@@ -78,15 +94,18 @@ public sealed class ScatteredThing
     public string Model { get; }
     public Transform3D Place { get; }
 
-    internal void Add(MultiMesh mesh, int index) => _parts.Add((mesh, index));
+    internal void Add(MultiMesh mesh, int index, bool isShadow) => _parts.Add((mesh, index, isShadow));
 
     /// <summary>Ersetzt das Modell durch ein eigenständiges, das für sich verrußen und brennen kann.</summary>
     public Node3D TakeOut()
     {
         var single = new Node3D { Name = Model, Transform = Place };
-        foreach ((MultiMesh mesh, int index) in _parts)
+        foreach ((MultiMesh mesh, int index, bool isShadow) in _parts)
         {
             mesh.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), Vector3.Down * 50));
+            if (isShadow)
+                continue;
+
             bool isFoliage = mesh.Mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub";
             single.AddChild(new MeshInstance3D { Name = isFoliage ? Foliage : "Teil", Mesh = mesh.Mesh, MaterialOverride = isFoliage ? CityMaterials.Foliage : null });
         }

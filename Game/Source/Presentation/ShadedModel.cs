@@ -53,6 +53,7 @@ public sealed class ShadedModel
         (Mesh mesh, Vector3 place) = _parts[part];
         var instance = new MeshInstance3D { Name = part, Mesh = mesh, Position = position ?? place };
         parent.AddChild(instance);
+        ShadowCaster.Simplify(instance);
         return instance;
     }
 

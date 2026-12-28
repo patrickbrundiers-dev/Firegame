@@ -31,7 +31,10 @@ public static class CityBuilder
             float walls = FacadePlan.WallHeightOf(building);
             StaticBody3D body = AddCollider(root, building.Id, building.Center.ToWorld(walls / 2), new Vector3((float)building.Width, walls, (float)building.Depth));
             AddRoofCollider(body, building, walls);
-            Node3D shell = BuildingBuilder.Build(layout, building);
+            MeshInstance3D shell = BuildingBuilder.Build(layout, building);
+            if (shell.GetNodeOrNull<MeshInstance3D>(BuildingBuilder.Roof) is { } roof)
+                ShadowCaster.Simplify(roof);
+            ShadowCaster.Simplify(shell);
             shell.Position = Vector3.Down * walls / 2;
             shell.RotationDegrees = Vector3.Up * (building.IsTurned ? 90 : 0);
             body.AddChild(shell);

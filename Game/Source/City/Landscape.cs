@@ -106,7 +106,9 @@ public sealed partial class Landscape
         FurnishStreets();
 
         var root = new Node3D { Name = "Gelaende" };
-        root.AddChild(_surfaces.Build("Flaechen"));
+        MeshInstance3D surfaces = _surfaces.Build("Flaechen");
+        ShadowCaster.Simplify(surfaces, lowest: 0.12f);
+        root.AddChild(surfaces);
         root.AddChild(_scatter.Build("ParkendeAutos"));
         root.AddChild(_signs);
         root.AddChild(Signals);

@@ -21,6 +21,12 @@ public partial class Daylight : Node3D
     private const int StepsPerHour = 40;
     private const int StepsOfWeather = 50;
 
+    private const float SunSize = 0.6f;
+
+    /// <summary>Tiefe des sichtbaren Bodens im Verhältnis zum Kameraabstand, folgt aus Neigung und Blickwinkel der Kamera.</summary>
+    private const float VisibleDepth = 2.1f;
+    private double _viewDistance = 160;
+
     private static readonly StringName Wetness = "naesse";
     private static readonly Color Overcast = new(0.50f, 0.53f, 0.57f);
 
@@ -36,14 +42,26 @@ public partial class Daylight : Node3D
         _sun.DirectionalShadowMode = quality == GraphicsQuality.High
             ? DirectionalLight3D.ShadowMode.Parallel4Splits
             : DirectionalLight3D.ShadowMode.Parallel2Splits;
-        _sun.DirectionalShadowMaxDistance = quality switch
+        // Weiche Halbschatten und Übergänge zwischen den Stufen kosten in jedem Bildpunkt mehrere Zugriffe.
+        _sun.LightAngularDistance = quality == GraphicsQuality.High ? SunSize : 0;
+        _sun.DirectionalShadowBlendSplits = quality == GraphicsQuality.High;
+        FitShadows(_viewDistance);
+        _environment.SsaoEnabled = quality == GraphicsQuality.High;
+        _environment.GlowEnabled = quality != GraphicsQuality.Low;
+    }
+
+    /// <summary>Schatten reichen gerade bis zum oberen Bildrand. Nah am Geschehen werden sie dadurch schärfer und billiger.</summary>
+    /// <param name="viewDistance">Abstand der Kamera vom Blickpunkt.</param>
+    public void FitShadows(double viewDistance)
+    {
+        _viewDistance = viewDistance;
+        float farthest = Quality switch
         {
             GraphicsQuality.High => 260,
             GraphicsQuality.Medium => 190,
             _ => 120
         };
-        _environment.SsaoEnabled = quality == GraphicsQuality.High;
-        _environment.GlowEnabled = quality != GraphicsQuality.Low;
+        _sun.DirectionalShadowMaxDistance = Mathf.Min(farthest, (float)viewDistance * VisibleDepth);
     }
 
     /// <summary>0 heller Tag, 1 Nacht.</summary>
@@ -88,7 +106,7 @@ public partial class Daylight : Node3D
             RotationDegrees = new Vector3(-32, -52, 0),
             LightColor = new Color(1, 0.84f, 0.65f),
             LightEnergy = 1.35f,
-            LightAngularDistance = 0.6f,
+            LightAngularDistance = SunSize,
             ShadowEnabled = true,
             ShadowBlur = 1.2f,
             DirectionalShadowBlendSplits = true

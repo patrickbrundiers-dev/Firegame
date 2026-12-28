@@ -24,6 +24,15 @@ public partial class WalkableArea : Node3D
 
     private readonly List<WalkableTile> _tiles = new();
 
+    public override void _Ready() => ConnectInBackground(true);
+
+    /// <summary>
+    /// Verknüpft geänderte Kacheln nebenbei, damit kein Bild darauf wartet. Ohne Bildschirm läuft die Spielzeit schneller als
+    /// die Uhr und das Ergebnis käme in Tests zu spät, dort wird deshalb immer gewartet.
+    /// </summary>
+    private void ConnectInBackground(bool on) =>
+        NavigationServer3D.MapSetUseAsyncIterations(GetWorld3D().NavigationMap, on && DisplayServer.GetName() != "headless");
+
     /// <returns>Weg über die begehbare Fläche. Ist das Ziel unerreichbar, endet er am nächstgelegenen Punkt.</returns>
     public static Vector3[] PathBetween(Rid map, Vector3 from, Vector3 to)
     {
@@ -68,8 +77,11 @@ public partial class WalkableArea : Node3D
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
+        // Wer darauf wartet, braucht das Ergebnis sofort und nicht erst nach der Berechnung im Hintergrund.
+        ConnectInBackground(false);
         for (int i = 0; i < FramesUntilMapUpdated; i++)
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        ConnectInBackground(true);
     }
 
     private void CreateTiles(MapArea area)
@@ -88,7 +100,11 @@ public partial class WalkableArea : Node3D
     }
 }
 
-/// <summary>Rechteckiger Ausschnitt der begehbaren Fläche. Nachbarkacheln verbindet die Wegsuche an den Kanten.</summary>
+/// <summary>
+/// Rechteckiger Ausschnitt der begehbaren Fläche. Nachbarkacheln verbindet die Wegsuche an den Kanten. Dafür vergleicht
+/// Godot jede offene Kante der Karte mit jeder anderen. Nur die Flächen am Kachelrand nehmen deshalb daran teil,
+/// sonst stünde das Spiel bei jedem anhaltenden Fahrzeug für Sekunden still.
+/// </summary>
 public partial class WalkableTile : NavigationRegion3D
 {
     private const float ObstacleHeight = 3f;
@@ -96,6 +112,9 @@ public partial class WalkableTile : NavigationRegion3D
 
     /// <summary>Überlappung beim Berechnen, damit die Kachelgrenze selbst nicht als Hindernis gilt.</summary>
     private const float Border = 1.5f;
+
+    /// <summary>Flächen im Inneren der Kachel. Sie hängen über gemeinsame Eckpunkte an denen am Rand.</summary>
+    private readonly NavigationRegion3D _inside = new() { Name = "Innen", UseEdgeConnections = false };
 
     private NavigationMeshSourceGeometryData3D _city;
     private readonly Aabb _bounds;
@@ -113,6 +132,8 @@ public partial class WalkableTile : NavigationRegion3D
         Vector3 corner = new MapPoint(area.West, area.North).ToWorld(-1);
         _bounds = new Aabb(corner, new Vector3((float)area.Width, 30, (float)area.Depth)).Grow(Border);
     }
+
+    public override void _Ready() => AddChild(_inside);
 
     public bool IsReady => !_isBaking && !_isOutdated;
 
@@ -171,6 +192,36 @@ public partial class WalkableTile : NavigationRegion3D
             return;
 
         _isBaking = false;
-        NavigationMesh = mesh;
+        Vector3[] points = mesh.GetVertices();
+        NavigationMesh atEdge = CreateMesh();
+        NavigationMesh inside = CreateMesh();
+        atEdge.Vertices = points;
+        inside.Vertices = points;
+        for (int i = 0; i < mesh.GetPolygonCount(); i++)
+        {
+            int[] polygon = mesh.GetPolygon(i);
+            (TouchesEdge(polygon, points) ? atEdge : inside).AddPolygon(polygon);
+        }
+
+        NavigationMesh = atEdge;
+        _inside.NavigationMesh = inside;
     }
+
+    /// <summary>Liegt eine Seite der Fläche auf der Grenze der Kachel?</summary>
+    private bool TouchesEdge(int[] polygon, Vector3[] points)
+    {
+        Aabb tile = _bounds.Grow(-Border);
+        for (int i = 0; i < polygon.Length; i++)
+        {
+            Vector3 from = points[polygon[i]];
+            Vector3 to = points[polygon[(i + 1) % polygon.Length]];
+            if (AreNear(from.X, to.X, tile.Position.X) || AreNear(from.X, to.X, tile.End.X)
+                || AreNear(from.Z, to.Z, tile.Position.Z) || AreNear(from.Z, to.Z, tile.End.Z))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool AreNear(float first, float second, float edge) => Mathf.Abs(first - edge) < Cell && Mathf.Abs(second - edge) < Cell;
 }

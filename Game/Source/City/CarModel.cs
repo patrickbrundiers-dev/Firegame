@@ -25,6 +25,7 @@ public partial class CarModel : MeshInstance3D
                 car.SetSurfaceOverrideMaterial(i, paint);
         }
 
+        ShadowCaster.Simplify(car);
         return car;
     }
 
@@ -56,12 +57,14 @@ public partial class CarModel : MeshInstance3D
         for (int i = 0; i < wreck.GetSurfaceCount(); i++)
             car.SetSurfaceOverrideMaterial(i, null);
         car.Mesh = wreck;
+        ShadowCaster.Restore(car);
         return car;
     }
 
     /// <summary>Schneidet das Dach mitsamt Säulen und Scheiben ab. Zurück bleibt der offene Wagen, geliefert wird das Dach als eigenes Teil.</summary>
     public MeshInstance3D CutRoof(float height)
     {
+        ShadowCaster.Restore(this);
         Mesh whole = Mesh;
         Material[] materials = Enumerable.Range(0, whole.GetSurfaceCount()).Select(i => GetSurfaceOverrideMaterial(i) ?? whole.SurfaceGetMaterial(i)).ToArray();
         ArrayMesh roof = ShellCut.Part(whole, materials, height, above: true);

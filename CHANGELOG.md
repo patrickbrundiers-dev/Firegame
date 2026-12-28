@@ -1,5 +1,13 @@
 # Changelog
 
+## Flüssigeres Spiel (noch nicht abgenommen)
+- Das Spiel bleibt nicht mehr stehen, wenn ein Fahrzeug anhält oder losfährt. Vorher verknüpfte Godot dabei jedes Mal das Wegenetz der ganzen Stadt neu und verglich jede Kante mit jeder anderen, auf dem Messrechner rund 1,9 Sekunden lang. Jetzt nehmen nur noch Flächen am Kachelrand daran teil, und die Berechnung läuft im Hintergrund.
+- Fahrzeuge, geparkte Autos und Häuser werfen ihren Schatten über ein vereinfachtes Netz. Schatten reichen nur noch so weit, wie die Kamera sieht, und sind aus der Nähe schärfer.
+- Die Grafikstufen „Mittel“ und „Niedrig“ sind auf Grafik im Prozessor zugeschnitten. Auf solchen Rechnern gilt nach dem Update einmalig der Vorschlag „Mittel“, danach wieder die eigene Wahl.
+- Alle Texturen der Stadt liegen komprimiert im Grafikspeicher.
+- Das Protokoll des Spiels nennt jede Minute Bildrate und Aussetzer. Es bleibt auf dem Rechner.
+- Messung: `Game/Tests/PerformancePreview.tscn`, Aufruf in der Datei.
+
 ## Neue Einsätze, Tag und Nacht, Wetter 1.10.0-rc1 (zur Abnahme)
 - 35 neue Einsätze: Brandmeldeanlage, Rauchmelder, Mülltonnen, Container, Stoppelfeld, Dachstuhl, Kamin, Gasgeruch, Türöffnung, Aufzug, Keller unter Wasser, loses Dachteil, Ölspur, umgestürzter Baum, Tierrettung, Gefahrstoff, Person im Wasser, Person unter Last, Auffahrunfall und Reisebus. Dazu Krankentransporte und weitere Notfälle.
 - Notrufe kommen nach Belastung. Anrufer irren sich teilweise, das erste Fahrzeug stellt die Meldung richtig.

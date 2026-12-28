@@ -33,6 +33,8 @@ public static class ShellCut
     {
         if (node is Node3D { Visible: false } hidden && hidden.GetParent() is MeshInstance3D)
             yield break;
+        if (node is GeometryInstance3D { CastShadow: GeometryInstance3D.ShadowCastingSetting.ShadowsOnly })
+            yield break;
         if (node is MeshInstance3D { Mesh: not null } mesh)
             yield return mesh;
         foreach (Node child in node.GetChildren())
