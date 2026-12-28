@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace FireCommand.Domain.World
 {
     /// <summary>Haustypen der Wohngebiete. Aussehen und Geschosse leitet die Darstellung aus den Maßen ab.</summary>
-    internal static class Homes
+    internal static class Houses
     {
         /// <summary>Einfamilienhaus mit zwei Geschossen und Satteldach.</summary>
         public static Building House(string id, double x, double z) => new Building(id, BuildingKind.House, new MapPoint(x, z), 12, 10, 8);
