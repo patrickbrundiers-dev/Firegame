@@ -4,7 +4,7 @@ Herstellerzeichen; Wappen und Ortsbild sind erfunden. Aufruf: python aufbau.py <
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lkw import *
 from koffer import *
-W=2.5; H=W/2; ARCH=.64; FLARE=.19
+W=2.5; H=W/2; ARCH=.64; FLARE=.19; SLATS=False; TRIM=('Weiss','Weiss','Visier')    # Stoßfänger, Kotflügel, Sonnenblende
 
 def layout(length,rear,roof=3.14,crew_length=0,top=2.98,sill=1.80):
     """Maße des nächsten Fahrzeugs: Länge, hinterer Überhang, Dachhöhe des Aufbaus, Länge des Mannschaftsraums, Höhe des
@@ -37,19 +37,30 @@ def on_front(M,C,m,rows,n=20,close=True):
     if close: M._bev(o.data,0)
     return o
 
+def slats(M,C,f0,top):
+    """Front eines schweren Fahrgestells: rotes Blech bis unter die Scheibe, darin breite rote Lamellen mit Chromkante über dunklen Schlitzen."""
+    low=1.02; M.text('FEUERWEHR',f0(0,top-.085,.010),.105,'Weiss','+y',.86)
+    for x in(-1,1): Shape(C,0,*sorted((x*.62,x*.86)),top-.125,top-.055,.02,8).patch(M,'Schwarz',.008,3)
+    n=4; step=(top-.19-low)/n; half=lambda z:.80-.10*(top-z)
+    on_front(M,C,'Schwarz',[(z,half(z)+.02,.008) for z in np.linspace(top-.17,low-.01,8)])
+    for i in range(n):
+        a=top-.19-i*step; b=a-step*.60; on_front(M,C,'Lack',[(z,half(z),.016+.040*np.sin(k*np.pi*.5)) for k,z in zip(np.linspace(0,1,5),np.linspace(a,b,5))]); on_front(M,C,'Chrom',[(b+.012,half(b)-.01,.060),(b-.004,half(b)-.01,.060)],close=False)
+
 def front(M,C):
     f0=lambda x,z,o=0:tuple(C.front(x,z,o)); top,mid,low=SILL-.055,SILL-.36,.985
-    # Weißes Schriftfeld, darunter die dunkle Maske. Beide laufen nach unten zu, daneben bleiben die roten Wangen.
-    on_front(M,C,'Weiss',[(z,np.interp(z,(mid,top),(.945,.99)),.008) for z in np.linspace(top,mid+.012,4)]); M.text('FEUERWEHR',f0(.0,(top+mid)/2+.01,.016),.200,'Schwarz','+y',1.62)
-    def half(z): d=max(0,low+.10-z); return np.interp(z,(low,mid),(.865,.94))-(.10-np.sqrt(max(0,.01-d*d)) if d>0 else 0)*1.2
-    on_front(M,C,'Schwarz',[(z,half(z),.012) for z in np.linspace(mid,low,9)])
-    # Drei kräftige Lamellen, jede unten vorgezogen, mit feinen Rillen
-    n=3; step=(mid-low-.055)/n
-    for i in range(n):
-        a=mid-.012-i*step; b=a-step+.020; g=np.linspace(a,b,7); on_front(M,C,'Dunkelgrau',[(z,half(z)-.030,.018+.050*k**.8+(.004 if q%2 else 0)) for q,(k,z) in enumerate(zip(np.linspace(0,1,7),g))])
-        on_front(M,C,'Schwarz',[(b+.012,half(b)-.036,.073),(b+.004,half(b)-.036,.073)],close=False)
-    e=C.front(0,mid-.10,.070); M.lathe(tuple(e),'y',[(.105,-.03),(.105,.004),(.090,.010),(.090,.002),(.0005,.002)],'Chrom',28); M.lathe(tuple(e),'y',[(.088,.003),(.0005,.004)],'Schwarz',24)
-    M.raw([(e[0]+a,e[1]+.007,e[2]+b) for a,b in((0,.070),(.028,.022),(.044,-.020),(.028,-.055),(0,-.068),(-.028,-.055),(-.044,-.020),(-.018,.010))],[tuple(range(8))],'Chrom')    # erfundenes Zeichen: Flamme
+    if SLATS: slats(M,C,f0,top)
+    else:
+        # Weißes Schriftfeld, darunter die dunkle Maske. Beide laufen nach unten zu, daneben bleiben die roten Wangen.
+        on_front(M,C,'Weiss',[(z,np.interp(z,(mid,top),(.945,.99)),.008) for z in np.linspace(top,mid+.012,4)]); M.text('FEUERWEHR',f0(.0,(top+mid)/2+.01,.016),.200,'Schwarz','+y',1.62)
+        def half(z): d=max(0,low+.10-z); return np.interp(z,(low,mid),(.865,.94))-(.10-np.sqrt(max(0,.01-d*d)) if d>0 else 0)*1.2
+        on_front(M,C,'Schwarz',[(z,half(z),.012) for z in np.linspace(mid,low,9)])
+        # Drei kräftige Lamellen, jede unten vorgezogen, mit feinen Rillen
+        n=3; step=(mid-low-.055)/n
+        for i in range(n):
+            a=mid-.012-i*step; b=a-step+.020; g=np.linspace(a,b,7); on_front(M,C,'Dunkelgrau',[(z,half(z)-.030,.018+.050*k**.8+(.004 if q%2 else 0)) for q,(k,z) in enumerate(zip(np.linspace(0,1,7),g))])
+            on_front(M,C,'Schwarz',[(b+.012,half(b)-.036,.073),(b+.004,half(b)-.036,.073)],close=False)
+        e=C.front(0,mid-.10,.070); M.lathe(tuple(e),'y',[(.105,-.03),(.105,.004),(.090,.010),(.090,.002),(.0005,.002)],'Chrom',28); M.lathe(tuple(e),'y',[(.088,.003),(.0005,.004)],'Schwarz',24)
+        M.raw([(e[0]+a,e[1]+.007,e[2]+b) for a,b in((0,.070),(.028,.022),(.044,-.020),(.028,-.055),(0,-.068),(-.028,-.055),(-.044,-.020),(-.018,.010))],[tuple(range(8))],'Chrom')    # erfundenes Zeichen: Flamme
     # Wischer
     for x in(-.78,-.02):
         M.tube(C.front(x,SILL+.02,.035),C.front(x+.46,SILL+.17,.022),.012,'Schwarz',5); M.tube(C.front(x+.08,SILL+.085,.014),C.front(x+.84,SILL+.235,.014),.011,'Schwarz',5); q=C.front(x,SILL+.02,.02); M.lathe(tuple(q),'y',[(.032,0),(.032,.03),(.0005,.035)],'Schwarz',8)
@@ -57,7 +68,7 @@ def front(M,C):
     xs=np.linspace(-1.09,1.09,25); v=[]; u=TOP-SILL
     for x in xs:
         d=.20*(1-.35*(abs(x)/1.09)**6); x*=C.H(C.head)/C.H(SILL); a=C.front(x,C.head-.005*u,.004)+(0,d*.86,-.035); b=C.front(x,C.head+.10*u,.004)+(0,d*.62,0); c=C.front(x*.97,TOP-.045*u,.008); v+=[a,b,c,C.front(x*.97,TOP-.045*u,-.01),b-(0,.025,.008),a-(0,.016,-.006)]
-    m=len(xs); o=M.raw(v,[(6*i+j,6*i+(j+1)%6,6*i+6+(j+1)%6,6*i+6+j) for i in range(m-1) for j in range(6)]+[tuple(range(6)),tuple(range(6*m-6,6*m))],'Visier'); M._bev(o.data,0)
+    m=len(xs); o=M.raw(v,[(6*i+j,6*i+(j+1)%6,6*i+6+(j+1)%6,6*i+6+j) for i in range(m-1) for j in range(6)]+[tuple(range(6)),tuple(range(6*m-6,6*m))],TRIM[2]); M._bev(o.data,0)
     # Stoßfänger: hoch, weiß, um die Ecken gezogen; dahinter hängt der Einstieg
     back=F-.29; r=.22; ext=.12; y=F+ext
     def corner(x,z,o=0): hh,ff=H+.012,F+ext; return ff-(r-np.sqrt(max(r*r-np.clip(abs(x)-(hh-r),0,r*.995)**2,0)))+o
@@ -66,7 +77,7 @@ def front(M,C):
         for z,e in((z0,-cut-taper),(z0+cut,-taper),((z0+z1)/2,0),(z1-cut,0),(z1,-cut)):
             hh,ff=H+.012+o+e,F+ext+o+e; q=[(hh,back)]+[(hh-r+r*np.cos(k),ff-r+r*np.sin(k)) for k in np.linspace(0,np.pi/2,24)]; V+=[(x,yy,z) for x,yy in q]+[(-x,yy,z) for x,yy in q[::-1]]
         n=len(V)//5; b=M.raw(V,[tuple(range(n)),tuple(range(4*n,5*n))]+[(i*n+j,i*n+(j+1)%n,i*n+n+(j+1)%n,i*n+n+j) for i in range(4) for j in range(n)],m); M._bev(b.data,0); return b
-    B=band(.415,.985,0,'Weiss',taper=.02); band(.37,.46,-.10,'Schwarz')
+    B=band(.415,.985,0,TRIM[0],taper=.02); band(.37,.46,-.10,'Schwarz')
     # Mittlere Mulde mit Kennzeichen, Hupen und Suchscheinwerfer
     M.o.remove(B); cut=M.prism([(y+.1,.80),(y-.10,.80),(y-.10,.47),(y+.1,.47)],-.56,.56,'Schwarz',.03); M.o.remove(cut); boolean(B,cut,'DIFFERENCE'); M.o.append(B)
     M.box((0,y-.10,.635),(1.16,.02,.36),'Schwarz')
@@ -86,7 +97,7 @@ def front(M,C):
         lamp(x0+.05,1.05,lambda x:.853+.030*slope(x),lambda x:.868+.032*slope(x),.020,'Scheinwerfer',14); lamp(1.135,x1-.03,lambda x:.71,lambda x:.90,.020,'Blinker',12)
         q=np.linspace(.86,1.06,8); M.raw([(s*x,corner(x,z,.004),z) for x in q for z in(.505,.575)],[(2*i,2*i+1,2*i+3,2*i+2) if s>0 else (2*i,2*i+2,2*i+3,2*i+1) for i in range(7)],'Schwarz')
         # Schweller und offener Einstieg mit zwei Gitterstufen
-        a1=AX+ARCH+FLARE-.03; M.box((s*(H-.10),(back+a1)/2,.915),(.22,back-a1+.02,.14),'Weiss',.01)
+        a1=AX+ARCH+FLARE-.03; M.box((s*(H-.10),(back+a1)/2,.915),(.22,back-a1+.02,.14),TRIM[1],.01)
         for z,x in((.80,.0),(.365,-.01)):
             M.box((s*(H-.14+x),(back+a1)/2,z),(.27,back-a1-.02,.035),'Riffel',.006)
             for k in range(6): M.box((s*(H-.14+x),a1+.045+k*(back-a1-.09)/5,z+.020),(.25,.010,.010),'Alu')
@@ -97,7 +108,7 @@ def front(M,C):
         t=np.linspace(.27,np.pi-.42,24); v=[]
         for k in t:
             for rr,xx in((ARCH-.012,H-.16),(ARCH-.012,H+.020),(ARCH+.02,H+.034),(ARCH+FLARE-.02,H+.018),(ARCH+FLARE,H-.05)): v.append((s*xx,AX+rr*np.cos(k),WR+rr*np.sin(k)))
-        n=len(t); o=M.raw(v,[(5*i+j,5*i+(j+1)%5,5*i+5+(j+1)%5,5*i+5+j) for i in range(n-1) for j in range(5)]+[tuple(range(5)),tuple(range(5*n-5,5*n))],'Weiss'); M._bev(o.data,0)
+        n=len(t); o=M.raw(v,[(5*i+j,5*i+(j+1)%5,5*i+5+(j+1)%5,5*i+5+j) for i in range(n-1) for j in range(5)]+[tuple(range(5)),tuple(range(5*n-5,5*n))],TRIM[1]); M._bev(o.data,0)
         well(M,AX,ARCH-.015,H); k=1.95; rr=ARCH+.10; M.lathe((s*(H+.024),AX+rr*np.cos(k),WR+rr*np.sin(k)),'x',[(.030,0),(.026,s*.018),(.0005,s*.022)],'Blinker',14)
         M.box((s*(H-.22),AX-ARCH-.04,.56),(.40,.02,.40),'Gummi')
         # Spiegel: hohes Gehäuse an einem Arm über der Tür, darunter der Weitwinkelspiegel
@@ -117,6 +128,7 @@ def beacon_place(s): return s*.87,F-.66,TOP+.025
 
 def striped(Q,C,s,a,b,lo=None):
     """Gelber Streifen mit blauer Linie auf der Kabinenseite. lo: Unterkante der Tür, damit er sie nicht verlässt."""
+    if SLATS: return
     lz=(lambda y:max(lo(y)+.02,STRIPE[0])) if lo else STRIPE[0]
     Shape(C,s,a,b,lz,(lambda y:max(lo(y)+.03,STRIPE[1])) if lo else STRIPE[1],.002,14).patch(Q,'Leuchtgelb',.0035,3); Shape(C,s,a,b,STRIPE[1]+.004,STRIPE[1]+.034,.002,14).patch(Q,'Plakette',.0035,2)
 
@@ -209,13 +221,19 @@ def body(M,edges,label=None):
             for z in(zl-.010,z1+.010): M.box((e,(a+b)/2,z),(.012,a-b+.04,.020),'Dunkelgrau',.003)
         look=(RX+1.72,art); skyline(M,s,s*(H-.05+.0095),[(a-.036,b+.036) for a,b in parts],*look)
         if parts: M.text('112',(s*(H-.05+.0115),(parts[-1][0]+parts[-1][1])/2,z1-.42),.26,'Plakette',fc,.52)
-        skyline(M,s,e+s*.004,[(a+.0,b-.0) for a,b in walls],*look)
+        if SLATS:    # Koffer mit gelbem Rahmen um jedes Feld
+            q=ya-1.05
+            for a,b in((ya-.04,q+.03),(q-.03,R+.04)):
+                for y in(a-.03,b+.03): M.box((s*(H+.003),y,(ROOF+.62)/2),(.008,.055,ROOF-.72),'Gelb')
+                for z in(ROOF-.115,.735 if a>RX+.9 and b>RX+.9 else 1.33): M.box((s*(H+.0045),(a+b)/2,z),(.008,a-b,.055),'Gelb')
+            M.box((s*(H+.012),q-.26,1.55),(.03,.03,.62),'Alu',.008)
+        else: skyline(M,s,e+s*.004,[(a+.0,b-.0) for a,b in walls],*look)
         # Weiße Verkleidung um das Hinterrad
         y0,y1,zt=RX-.80,RX+.80,1.255 if any(a>RX>b for a,b in parts) else 1.24; t=np.linspace(np.arcsin(.10/.665),np.pi-np.arcsin(.10/.665),24)
-        M.prism([(y1,.60),(y1,zt),(y0,zt),(y0,.60)]+[(RX-.665*np.cos(k),WR+.665*np.sin(k)) for k in t],s*(H-.002),s*(H+.008),'Weiss')
+        M.prism([(y1,.60),(y1,zt),(y0,zt),(y0,.60)]+[(RX-.665*np.cos(k),WR+.665*np.sin(k)) for k in t],s*(H-.002),s*(H+.008),TRIM[1])
         if label: M.text(label[0],(e,ya-label[1],label[2]),label[3]*.15,'Weiss',fc,label[3])
         # Konturlinien oben und unten, Umfeldbeleuchtung, Seitenmarkierung
-        for y0,y1,z,h in((ya-.03,R+.03,ROOF-.13,.045),(RX-.81,R+.05,.63,.045),(ya-.05,RX+.81,.555,.045)): M.box((s*(H+.002),(y0+y1)/2,z),(.006,y0-y1,h),'Leuchtgelb')
+        for y0,y1,z,h in() if SLATS else ((ya-.03,R+.03,ROOF-.13,.045),(RX-.81,R+.05,.63,.045),(ya-.05,RX+.81,.555,.045)): M.box((s*(H+.002),(y0+y1)/2,z),(.006,y0-y1,h),'Leuchtgelb')
         if CREW[0]-CREW[1]<.1 and not label: M.text('FEUERWEHR',(e+s*.006,ya-.95,sum(STRIPE)/2),.105,'Plakette',fc,.80)
         for y in np.linspace(ya-.4,R+.45,4): M.box((s*(H+.012),y,ROOF-.045),(.035,.36,.045),'Scheinwerfer',.008)
         for y in(ya-.35,RX+1.15,RX-1.1,R+.25): M.box((s*(H+.006),y,.545),(.014,.12,.040),'Blinker',.004)
@@ -260,8 +278,9 @@ def beacons(M,C,rear):
 
 def start(): reset(); standard(); mat('Glas',(.006,.007,.009),.08); mat('Visier',(.030,.032,.037),.18); mat('Rollladen',(.55,.56,.58),.42,.45)
 
-def truck(name,out,edges,label=None,**top):
-    start(); M=Mesh('Aufbau'); C,doors=cab(M); front(M,C)
+def truck(name,out,edges,label=None,heavy=False,**top):
+    global SLATS,TRIM
+    SLATS=heavy; TRIM=('Dunkelgrau','Schwarz','Lack') if heavy else ('Weiss','Weiss','Visier'); start(); M=Mesh('Aufbau'); C,doors=cab(M); front(M,C)
     if CREW[0]-CREW[1]>.1: doors+=crew(M)
     M.box((0,(CAB+CREW[0])/2,TOP/2+.42),(W-.10,.10,TOP-.92),'Schwarz')    # Spalt zwischen Fahrerhaus und Aufbau
     body(M,edges,label); roof(M,**top); beacons(M,C,(H-.17,R+.20,ROOF)); chassis(M,W,L,AX,RX,F-.45); M.join(); wheels(W,AX,RX)
@@ -273,6 +292,6 @@ JOBS={'hlf20':((8.5,2.53,3.14,1.51,3.0),dict(edges=[(.24,1.66),(1.70,3.33),(3.37
       'tlf':((8.0,2.35,3.0),dict(edges=[(.10,1.35),(4.55,None)],label=('4000 LITER',2.95,2.28,1.9),ladders=1,monitor=True,mast=False)),
       'rw':((8.2,2.45,3.15),dict(edges=[(.16,1.52),(1.56,2.92),(2.96,4.62),(4.66,None)],ladders=1,hoses=False,box=3.4)),
       'gw':((7.4,2.20,3.10),dict(edges=[(.10,1.15),(4.10,None)],label=('ATEMSCHUTZ',2.62,2.34,2.2),ladders=0,hoses=False,box=0,mast=False)),
-      'gwl':((8.8,2.55,3.35),dict(edges=[],label=('LOGISTIK',3.40,2.48,2.6),ladders=0,hoses=False,box=0,mast=False))}
+      'gwl':((8.8,2.55,3.35),dict(edges=[],heavy=True,label=('LOGISTIK',3.60,2.35,2.6),ladders=0,hoses=False,box=0,mast=False))}
 if __name__=='__main__':
     for n in sys.argv[2:] or JOBS: size,look=JOBS[n]; layout(*size); truck(n,sys.argv[1],**look)

@@ -6,6 +6,7 @@
 - Nach der Rückkehr legen sie die Einsatzkleidung ab und gehen zurück in die Räume. Wird ein Einsatz abgebrochen, kehren sie um.
 - Fährt die Kamera nah an eine Wache, öffnet sie sich im Schnitt: Halle mit Spinden, Aufenthaltsraum, Küche, Sportraum, Büro, Ruheraum, Waschraum und Schlauchturm. Wie beim Innenangriff in den Einstellungen abschaltbar.
 - Die Liste der Einsatzkräfte zeigt, wer in der Wache ist, wer sich umzieht und wie lange das noch dauert.
+- Gerätewagen Logistik und Mannschaftswagen nach dem Foto des Vorbilds neu gebaut: schweres Fahrgestell mit roten Lamellen, Koffer mit gelbem Rahmen; Kleinbus in Weiß mit rotem Band. Fremde Zeichen fehlen.
 - Neues Modell für den Einsatzleitwagen: Kastenwagen mit Schiebetür, Markise, Teleskopmast und Funkantennen. Die Führungskräfte dazu folgen.
 
 ## Innenangriff ohne Aussetzer 1.7.0-rc1 (in Arbeit)
