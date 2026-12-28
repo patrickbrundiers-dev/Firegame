@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 using Driver = FireCommand.Application.Vehicles.RoadTraffic.Driver;
 
@@ -240,12 +241,15 @@ namespace FireCommand.Application.Vehicles
         }
 
         /// <param name="margin">Zusätzlicher Abstand rund um das erste Fahrzeug.</param>
-        internal static bool Overlap(Driver a, VehiclePose poseA, Driver b, VehiclePose poseB, double margin = SideMargin)
+        internal static bool Overlap(Driver a, VehiclePose poseA, Driver b, VehiclePose poseB, double margin = SideMargin) =>
+            Overlap(a.Vehicle.Type, poseA, b.Vehicle.Type, poseB, margin);
+
+        internal static bool Overlap(VehicleType a, VehiclePose poseA, VehicleType b, VehiclePose poseB, double margin)
         {
-            double lengthA = a.Vehicle.Type.Length / 2 + margin;
-            double widthA = a.Vehicle.Type.Width / 2 + margin;
-            double lengthB = b.Vehicle.Type.Length / 2;
-            double widthB = b.Vehicle.Type.Width / 2;
+            double lengthA = a.Length / 2 + margin;
+            double widthA = a.Width / 2 + margin;
+            double lengthB = b.Length / 2;
+            double widthB = b.Width / 2;
             double x = poseB.Position.X - poseA.Position.X;
             double z = poseB.Position.Z - poseA.Position.Z;
             // Die meisten Paare liegen weit auseinander. Der Vergleich der Umkreise spart ihnen die Winkelrechnung.

@@ -124,6 +124,9 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Fährt das Fahrzeug mit Sondersignal und hat deshalb Vorfahrt?</summary>
         public Func<string, bool> HasPriority { get; set; } = _ => false;
 
+        /// <summary>Höchste Geschwindigkeit, die der übrige Verkehr vor dem Fahrzeug zulässt.</summary>
+        public Func<string, double> SpeedLimitOf { get; set; } = _ => double.MaxValue;
+
         /// <param name="inHall">Der Stellplatz liegt in einer Fahrzeughalle hinter einem Tor.</param>
         public void Add(Vehicle vehicle, string roadNodeId, double headingDegrees, bool inHall = false)
         {
@@ -575,7 +578,7 @@ namespace FireCommand.Application.Vehicles
 
             if (driver.Obstacle != null)
                 Unblocking.PassObstacle(driver, _drivers.Values);
-            double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), driver.YieldSpeed);
+            double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), Math.Min(driver.YieldSpeed, SpeedLimitOf(driver.Vehicle.Id)));
             driver.Motion.Approach(allowed, driver.Vehicle.Type, Grip, seconds);
             if (driver.Motion.IsShifting(driver.Path[driver.NextPoint].Reverse, seconds))
                 return;
@@ -641,7 +644,8 @@ namespace FireCommand.Application.Vehicles
             VehiclePose before = driver.Pose;
             driver.Pose = pose;
             Unblocking.Remember(driver, before, towards);
-            driver.Motion.LookAhead(driver);
+            driver.Motion.Turned(AngleBetween(before.HeadingDegrees, pose.HeadingDegrees));
+            driver.Motion.LookAhead(driver.Pose, driver.Path, driver.NextPoint);
             if (driver.IsMoving)
                 return;
 

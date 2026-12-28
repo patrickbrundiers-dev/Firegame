@@ -223,6 +223,7 @@ public sealed partial class Landscape
             return;
         }
 
+        Signals.AddJunction(junction.NodeId);
         // Peitschenmast mit Ausleger über der ankommenden Spur, dazu ein Signalgeber am Mast
         const float height = 5.6f;
         _surfaces.Box(CityMaterials.Metal, pole + Vector3.Up * height / 2, new Vector3(0.16f, height, 0.16f));

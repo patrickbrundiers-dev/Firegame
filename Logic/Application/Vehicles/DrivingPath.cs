@@ -71,10 +71,11 @@ namespace FireCommand.Application.Vehicles
         /// <param name="metersBeforeTurn">Muss es wenden, fährt es vorher so weit geradeaus weiter.</param>
         /// <param name="leaveAt">Hier verlässt das Fahrzeug die Fahrspur, statt am Rand zu halten.</param>
         /// <param name="rearAxle">Abstand der Hinterachse von der Fahrzeugmitte. Beim Rangieren fährt sie die Bögen.</param>
+        /// <param name="leaveSpeed">So schnell darf es dort noch sein.</param>
         /// <param name="parkForward">Am Ende vorwärts statt rückwärts in die Zufahrt fahren.</param>
         public static List<DrivingPoint> Build(
             MapPoint start, IReadOnlyList<RoadLeg> route, double headingDegrees = double.NaN, double metersBeforeTurn = 0, MapPoint? leaveAt = null,
-            bool parkForward = false, double rearAxle = 0)
+            bool parkForward = false, double rearAxle = 0, double leaveSpeed = CornerSpeed)
         {
             List<RoadLeg> legs = JoinStraight(route);
             var result = new List<DrivingPoint> { new DrivingPoint(start, double.MaxValue, false) };
@@ -104,7 +105,7 @@ namespace FireCommand.Application.Vehicles
 
             if (leaveAt is MapPoint place)
             {
-                result.Add(new DrivingPoint(place, CornerSpeed, false));
+                result.Add(new DrivingPoint(place, leaveSpeed, false));
                 return result;
             }
 

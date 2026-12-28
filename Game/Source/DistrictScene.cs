@@ -96,6 +96,9 @@ public partial class DistrictScene : Node3D
     /// <summary>Autos der freiwilligen Einsatzkräfte.</summary>
     public IReadOnlyDictionary<string, PrivateCarNode> PrivateCars { get; private set; }
 
+    /// <summary>Autos der Anwohner.</summary>
+    public CivilTrafficView Civil { get; private set; }
+
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
@@ -128,6 +131,10 @@ public partial class DistrictScene : Node3D
 
         CreateUnits();
         CreateCommands();
+        Civil = CivilTrafficView.Create(
+            Layout, Commands.Traffic, Commands.Center, (TrafficSignals)City.FindChild("Ampeln", true, false),
+            () => Units.Values.Where(unit => unit.Visible).Select(unit => unit.GlobalPosition.ToMap()), Settings.Quality, SimulationStep);
+        AddChild(Civil);
         CreateInterface();
         foreach (Tram tram in Tram.CreateAll(Layout, () => Units.Values.Where(unit => unit.Visible).Select(unit => unit.GlobalPosition.ToMap())
             .Concat(Commands.Traffic.Vehicles.Select(vehicle => Commands.Traffic.PoseOf(vehicle.Id).Position))))
@@ -150,18 +157,29 @@ public partial class DistrictScene : Node3D
         if (_clock.IsPaused)
             return;
 
-        _clock.Advance(delta, _ => Commands.Tick(SimulationStep));
+        _clock.Advance(delta, _ =>
+        {
+            Commands.Tick(SimulationStep);
+            Civil.Advance();
+        });
+        bool isDark = _daylight.Night > NightForLights;
 
         foreach ((string id, VehicleNode node) in Vehicles)
         {
             node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction, delta);
+            node.ShowMotion(Commands.Traffic.MotionOf(id), SimulationStep, isDark, delta);
             node.ShowBeacons(Commands.Center.IsOnEmergencyRun(id), _clock.ElapsedSeconds);
             node.ShowDamage(Commands.Center.Heat.Of(id));
             ShowLadder(id, node, delta);
         }
 
         foreach ((string id, PrivateCarNode node) in PrivateCars)
+        {
             node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction);
+            node.ShowMotion(Commands.Traffic.MotionOf(id), SimulationStep, isDark, delta);
+        }
+
+        Civil.Show(_clock.StepFraction, isDark, delta);
         foreach (string id in Commands.Center.Volunteers.UnitIds)
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 

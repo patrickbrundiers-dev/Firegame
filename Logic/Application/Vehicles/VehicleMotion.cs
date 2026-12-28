@@ -54,6 +54,9 @@ namespace FireCommand.Application.Vehicles
 
         public bool IsBraking => Acceleration < -BrakeLightThreshold;
 
+        /// <summary>Drehung im letzten Schritt in Grad, nach rechts positiv.</summary>
+        public double TurnPerStep { get; private set; }
+
         /// <summary>-1 blinkt links, 1 rechts, 0 gar nicht.</summary>
         public int Signal { get; private set; }
 
@@ -68,6 +71,7 @@ namespace FireCommand.Application.Vehicles
         {
             Speed = speed;
             Acceleration = 0;
+            TurnPerStep = 0;
         }
 
         /// <summary>Gibt Gas oder bremst, bis die erlaubte Geschwindigkeit erreicht ist.</summary>
@@ -176,19 +180,21 @@ namespace FireCommand.Application.Vehicles
             _reverseHeadings.Reverse();
         }
 
+        internal void Turned(double degrees) => TurnPerStep = degrees;
+
         /// <summary>Setzt den Blinker nach dem Weg, der vor dem Fahrzeug liegt.</summary>
-        internal void LookAhead(RoadTraffic.Driver driver)
+        internal void LookAhead(VehiclePose pose, IReadOnlyList<DrivingPoint> path, int nextPoint)
         {
             Signal = 0;
             double meters = 0;
-            MapPoint from = driver.Pose.Position;
-            for (int i = driver.NextPoint; i < driver.Path.Count && meters < SignalMeters; i++)
+            MapPoint from = pose.Position;
+            for (int i = nextPoint; i < path.Count && meters < SignalMeters; i++)
             {
-                DrivingPoint next = driver.Path[i];
+                DrivingPoint next = path[i];
                 double length = from.DistanceTo(next.Position);
                 if (length > 0.05)
                 {
-                    double off = RoadTraffic.AngleBetween(driver.Pose.HeadingDegrees, RoadTraffic.Course(from, next.Position) + (next.Reverse ? 180 : 0));
+                    double off = RoadTraffic.AngleBetween(pose.HeadingDegrees, RoadTraffic.Course(from, next.Position) + (next.Reverse ? 180 : 0));
                     if (Math.Abs(off) > SignalDegrees)
                     {
                         Signal = Math.Sign(off) * (next.Reverse ? -1 : 1);

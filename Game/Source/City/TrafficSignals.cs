@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -5,7 +6,7 @@ namespace FireCommand.Game.City;
 
 /// <summary>
 /// Lampen aller Ampeln der Stadt. Je Farbe und Phase genügt ein Netz, geschaltet wird nur die Sichtbarkeit.
-/// Einsatzfahrzeuge fahren mit Sonderrechten und achten nicht darauf.
+/// Einsatzfahrzeuge fahren mit Sonderrechten und achten nicht darauf, die Autos der Anwohner schon.
 /// </summary>
 public sealed partial class TrafficSignals : Node3D
 {
@@ -21,7 +22,19 @@ public sealed partial class TrafficSignals : Node3D
 
     private readonly SurfaceBuilder[] _lamps = Enumerable.Range(0, 6).Select(_ => new SurfaceBuilder()).ToArray();
     private readonly MeshInstance3D[] _meshes = new MeshInstance3D[6];
+    private readonly HashSet<string> _junctions = new();
     private double _time;
+
+    /// <summary>Merkt sich, dass an diesem Knoten der Straßen eine Ampel steht.</summary>
+    public void AddJunction(string nodeId) => _junctions.Add(nodeId);
+
+    /// <summary>Hat ein Auto mit dieser Fahrtrichtung Grün? Ohne Ampel immer.</summary>
+    /// <param name="heading">Richtung in Grad, 90 ist Osten.</param>
+    public bool MayEnter(string nodeId, double heading)
+    {
+        bool isFirstPhase = Mathf.Abs(Mathf.Sin(Mathf.DegToRad(heading))) > 0.7;
+        return !_junctions.Contains(nodeId) || (_time + (isFirstPhase ? 0 : HalfCycle)) % (HalfCycle * 2) < GreenTime;
+    }
 
     /// <param name="color">0 rot, 1 gelb, 2 grün.</param>
     public void AddLamp(Vector3 center, Vector3 right, Vector3 outward, int color, bool isFirstPhase) =>

@@ -60,6 +60,9 @@ public partial class VehicleNode : AnimatableBody3D
     private float _roll;
     private float _doorOpening;
     private double _doorSeconds;
+    private Node3D _body;
+    private BodySway _sway;
+    private VehicleLamps _lamps;
 
     public Vehicle Vehicle { get; private set; }
 
@@ -123,6 +126,13 @@ public partial class VehicleNode : AnimatableBody3D
         Rotation = new Vector3(0, -heading, 0);
         TurnWheels(Position - positionBefore, Mathf.AngleDifference(headingBefore, heading), (float)delta);
         MoveDoors(delta);
+    }
+
+    /// <summary>Lässt den Aufbau federn und schaltet Bremslichter und Blinker.</summary>
+    public void ShowMotion(VehicleMotion motion, double simulationStep, bool isDark, double delta)
+    {
+        _body.Rotation = _sway.Advance(motion, simulationStep, delta);
+        _lamps.Show(motion, isDark && motion.Speed > 0, delta);
     }
 
     /// <summary>Verrußt das Fahrzeug, je länger es in der Hitze stand.</summary>
@@ -256,6 +266,24 @@ public partial class VehicleNode : AnimatableBody3D
             Shape = new BoxShape3D { Size = new Vector3(width, Height, _length) },
             Position = Vector3.Up * (Height / 2)
         });
+        SpringBody();
+    }
+
+    /// <summary>Hängt alles außer Rädern, Stützen und Auswahlrahmen an einen gefederten Aufbau.</summary>
+    private void SpringBody()
+    {
+        _body = new Node3D { Name = "Federung" };
+        foreach (Node3D part in GetChildren().OfType<Node3D>().ToList())
+        {
+            if (part is CollisionShape3D || part == _selectionFrame || part == _outriggers || _steeredWheels.Contains(part) || _wheels.Any(wheel => wheel.Wheel.GetParent() == part))
+                continue;
+            RemoveChild(part);
+            _body.AddChild(part);
+        }
+
+        AddChild(_body);
+        _sway = new BodySway(_length > 5.5f);
+        _body.AddChild(_lamps = VehicleLamps.CreateFor(_body.GetNode<MeshInstance3D>("Aufbau")));
     }
 
     private static string ModelOf(VehicleType type)
