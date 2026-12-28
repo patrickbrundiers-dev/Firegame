@@ -15,8 +15,8 @@ public partial class VehicleLamps : Node3D
     private const double BlinkPeriod = 0.7;
     private const float Lift = 0.008f;
 
-    private static readonly Material Braking = Glow(new Color(1, 0.05f, 0.02f), 6);
-    private static readonly Material Tail = Glow(new Color(0.75f, 0.03f, 0.02f), 1.2f);
+    private static readonly Material Braking = Glow(new Color(1, 0, 0), 2.6f);
+    private static readonly Material Tail = Glow(new Color(0.7f, 0, 0), 0.9f);
     private static readonly Material Amber = Glow(new Color(1, 0.45f, 0.03f), 6);
     private static readonly Dictionary<Mesh, LampMeshes> Cache = new();
 
@@ -38,14 +38,17 @@ public partial class VehicleLamps : Node3D
     }
 
     /// <param name="isDark">Schlusslichter brennen.</param>
-    public void Show(VehicleMotion motion, bool isDark, double delta)
+    public void Show(VehicleMotion motion, bool isDark, double delta) => Show(motion.IsBraking, motion.Signal, isDark, delta);
+
+    /// <param name="signal">-1 blinkt links, 1 rechts, 0 gar nicht.</param>
+    public void Show(bool isBraking, int signal, bool isDark, double delta)
     {
-        _time = motion.Signal == 0 ? 0 : _time + delta;
-        bool isLit = motion.Signal != 0 && _time % BlinkPeriod < BlinkPeriod / 2;
-        _left.Visible = isLit && motion.Signal < 0;
-        _right.Visible = isLit && motion.Signal > 0;
-        _rear.Visible = motion.IsBraking || isDark;
-        _rear.MaterialOverride = motion.IsBraking ? Braking : Tail;
+        _time = signal == 0 ? 0 : _time + delta;
+        bool isLit = signal != 0 && _time % BlinkPeriod < BlinkPeriod / 2;
+        _left.Visible = isLit && signal < 0;
+        _right.Visible = isLit && signal > 0;
+        _rear.Visible = isBraking || isDark;
+        _rear.MaterialOverride = isBraking ? Braking : Tail;
     }
 
     private static MeshInstance3D Lamp(Mesh mesh, Material material) => new()

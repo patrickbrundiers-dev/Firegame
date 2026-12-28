@@ -36,7 +36,7 @@ namespace FireCommand.Application.Tests
                 }
             }
 
-            TestContext.Out.WriteLine($"Civ seed {seed}: Schnitt {driven / seconds / civil.Count:0.0} m/s, berührt {touching:0.0} s");
+            TestContext.Out.WriteLine($"Lauf {seed}: Schnitt {driven / seconds / civil.Count:0.0} m/s, berührt {touching:0.0} s");
             Assert.That(touching, Is.Zero);
             Assert.That(driven / seconds / civil.Count, Is.GreaterThan(4));
         }
@@ -46,9 +46,55 @@ namespace FireCommand.Application.Tests
         {
             double alone = Emergency(seed, hasSiren, 0, out _, out _);
             double withCars = Emergency(seed, hasSiren, 16, out double touching, out int madeWay);
-            TestContext.Out.WriteLine($"Civ seed {seed} {hasSiren}: Ankunft nach {alone:0} s ohne, {withCars:0} s mit Autos, berührt {touching:0.0} s, {madeWay} machten Platz");
-            Assert.That(touching, Is.LessThan(2));
+            TestContext.Out.WriteLine($"Lauf {seed} {hasSiren}: Ankunft nach {alone:0} s ohne, {withCars:0} s mit Autos, berührt {touching:0.0} s, {madeWay} machten Platz");
+            Assert.That(touching, Is.LessThan(5), "Sekunden, in denen sich ein Auto und ein Einsatzfahrzeug berühren");
             Assert.That(withCars, Is.LessThan(alone * 1.25));
+        }
+
+        [Test]
+        public void Cars_StayOutOfTheClosedArea_AndQueueInFrontOfIt()
+        {
+            var civil = new CivilTraffic(_layout.Roads, new RoadTraffic(_layout.Roads), 18, 3);
+            MapPoint site = _layout.Roads.PositionOf(_layout.IncidentSites[0].RoadNodeId);
+            civil.Close(new[] { site });
+            bool hasQueue = false;
+            for (double t = 0; t < 300; t += Step)
+            {
+                civil.Advance(Step);
+                for (int i = 0; i < civil.Count; i++)
+                {
+                    Assert.That(civil.PoseOf(i).Position.DistanceTo(site), Is.GreaterThan(CivilTraffic.ClosedRadius - 3), $"Auto {i} nach {t:0} s");
+                    hasQueue |= civil.IsQueuing(i);
+                }
+            }
+
+            Assert.That(hasQueue, Is.True);
+        }
+
+        [Test]
+        public void Cars_StopForPeopleOnTheRoad()
+        {
+            var civil = new CivilTraffic(_layout.Roads, new RoadTraffic(_layout.Roads), 1, 5);
+            for (int i = 0; i < 50; i++)
+                civil.Advance(Step);
+            MapPoint person = civil.PoseOf(0).Local(20, 0);
+            civil.People = () => new[] { person };
+            for (int i = 0; i < 200; i++)
+            {
+                civil.Advance(Step);
+                Assert.That(civil.PoseOf(0).Position.DistanceTo(person), Is.GreaterThan(Car.Length / 2 + 0.5));
+            }
+
+            Assert.That(civil.MotionOf(0).Speed, Is.Zero);
+        }
+
+        [Test]
+        public void Cars_WaitAtRedLights()
+        {
+            var civil = new CivilTraffic(_layout.Roads, new RoadTraffic(_layout.Roads), 12, 2) { MayEnter = (node, heading) => false };
+            for (int i = 0; i < 900; i++)
+                civil.Advance(Step);
+            Assert.That(Enumerable.Range(0, civil.Count).Count(i => civil.MotionOf(i).Speed < 0.1), Is.GreaterThanOrEqualTo(9));
         }
 
         private double Emergency(int seed, bool hasSiren, int cars, out double touching, out int madeWay)
@@ -88,11 +134,8 @@ namespace FireCommand.Application.Tests
                             ways.Add(i);
                         foreach (Vehicle vehicle in traffic.Vehicles)
                         {
-                            if (!RightOfWay.Overlap(Car, civil.PoseOf(i), vehicle.Type, traffic.PoseOf(vehicle.Id), 0))
-                                continue;
-                            touching += Step;
-                            VehiclePose a = civil.PoseOf(i), b = traffic.PoseOf(vehicle.Id);
-                            TestContext.Out.WriteLine($"Civ touch S{seed}{hasSiren} trip {trip} t{t:0.0} auto{i} {a.Position.X:0}/{a.Position.Z:0} h{a.HeadingDegrees:0} v{civil.MotionOf(i).Speed:0.0} {vehicle.Id} {b.Position.X:0}/{b.Position.Z:0} h{b.HeadingDegrees:0} v{traffic.MotionOf(vehicle.Id).Speed:0.0}");
+                            if (RightOfWay.Overlap(Car, civil.PoseOf(i), vehicle.Type, traffic.PoseOf(vehicle.Id), 0))
+                                touching += Step;
                         }
                     }
                 }

@@ -10,7 +10,7 @@ using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ, --winkel=Öffnungswinkel, --licht=Drehung der Sonne in Grad und --nur=vehicle.hlf-01,vehicle.dlk-01 für eine Reihe aus bestimmten Fahrzeugen.</summary>
+/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ, --winkel=Öffnungswinkel, --licht=Drehung der Sonne in Grad und --nur=vehicle.hlf-01,vehicle.dlk-01 für eine Reihe aus bestimmten Fahrzeugen, dazu --leuchten für Bremslicht und Blinker rechts.</summary>
 public partial class VehiclePreview : Node3D
 {
     private static readonly Vehicle[] All =
@@ -49,6 +49,8 @@ public partial class VehiclePreview : Node3D
                 VehicleNode single = VehicleNode.Create(All.First(vehicle => vehicle.Id == ids[i]));
                 AddChild(single);
                 single.Position = new Vector3((i - (ids.Length - 1) / 2f) * 4.5f, 0, 0);
+                if (OS.GetCmdlineUserArgs().Contains("--leuchten"))
+                    ((VehicleLamps)single.FindChild("Leuchten", true, false)).Show(true, 1, false, 0);
             }
 
             return;
