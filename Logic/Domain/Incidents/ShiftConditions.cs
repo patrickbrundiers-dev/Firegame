@@ -96,7 +96,7 @@ namespace FireCommand.Domain.Incidents
                 IncidentKind.FloodedCellar => isStormy ? 5 : isWet ? 3 : 0.3,
                 IncidentKind.FallenTree or IncidentKind.LooseRoofPart => isStormy ? 6 : isWet ? 1 : 0.4,
                 IncidentKind.WaterRescue => Event == CityEvent.HeatWave ? 6 : isWet ? 0 : 1,
-                IncidentKind.RearEndCollision or IncidentKind.OilSpill => isWet ? 2 : 1,
+                IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.OilSpill => isWet ? 2 : 1,
                 _ => 1
             };
             return factor * (Event, scenario.Kind) switch

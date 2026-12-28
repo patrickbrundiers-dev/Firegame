@@ -99,6 +99,7 @@ namespace FireCommand.Domain.Incidents
         private const double HealthWithoutSevereInjury = 0.6;
         private const int PatientsPerRow = 3;
         private const double PatientSpacing = 2.4;
+        private const double BesideCar = 2.5;
 
         /// <summary>So stark brennt es, wenn sich Gas oder Ruß entzündet.</summary>
         private const double FlashIntensity = 0.5;
@@ -198,10 +199,15 @@ namespace FireCommand.Domain.Incidents
         public bool CanFlash => Scenario.SecondsToIgnition > 0 && !_hasFlashed && !Works[0].IsDone;
 
         /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
-        public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
+        public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center
+            : IsOnSidewalk ? new MapPoint(Area.East + BesideCar, Area.Center.Z)
+            : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
 
         /// <summary>Platz, von dem aus die Polizei absperrt.</summary>
-        public MapPoint CordonPlace => new MapPoint(Entrance.X - 6, Entrance.Z - 3);
+        public MapPoint CordonPlace => IsOnSidewalk ? new MapPoint(Area.West - BesideCar, Area.Center.Z) : new MapPoint(Entrance.X - 6, Entrance.Z - 3);
+
+        /// <summary>Südlich davon läge schon die Fahrbahn. Verletzte bleiben auf dem Gehweg.</summary>
+        private bool IsOnSidewalk => Scenario.Kind == IncidentKind.SidewalkCrash;
 
         /// <summary>Die Polizei hat den Einsatzort abgesperrt.</summary>
         public bool IsCordoned { get; private set; }

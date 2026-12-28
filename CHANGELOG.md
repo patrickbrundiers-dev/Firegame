@@ -1,5 +1,11 @@
 # Changelog
 
+## Unfall auf dem Gehweg (zur Abnahme)
+- Neuer Einsatz am Marktplatz: Ein Auto ist auf den Gehweg geraten und hat einen Fußgänger erfasst. Der Wagen steht mit Warnblinker quer, das Verkehrszeichen ist umgefahren.
+- Beim Verkehrsunfall und auf dem Gehweg fehlt einem Wagen das Vorderrad, es liegt daneben.
+- An allen Unfallstellen liegen größere Trümmerteile, die auch aus der normalen Kamerahöhe zu sehen sind.
+- Behoben: Bremsspuren waren nur von unten sichtbar.
+
 ## Flüssigeres Spiel (noch nicht abgenommen)
 - Das Spiel bleibt nicht mehr stehen, wenn ein Fahrzeug anhält oder losfährt. Vorher verknüpfte Godot dabei jedes Mal das Wegenetz der ganzen Stadt neu und verglich jede Kante mit jeder anderen, auf dem Messrechner rund 1,9 Sekunden lang. Jetzt nehmen nur noch Flächen am Kachelrand daran teil, und die Berechnung läuft im Hintergrund.
 - Fahrzeuge, geparkte Autos und Häuser werfen ihren Schatten über ein vereinfachtes Netz. Schatten reichen nur noch so weit, wie die Kamera sieht, und sind aus der Nähe schärfer.

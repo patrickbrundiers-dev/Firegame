@@ -22,7 +22,7 @@ Anrufer irren sich teilweise (`EmergencyCall`): Das Stichwort bleibt unklar, ein
 | Ölspur, Baum auf Straße | abstreuen und aufkehren; sägen und räumen | Rüstwagen ist schneller |
 | Gefahrstoff | abdichten, aufnehmen | Trupps müssen danach dekontaminiert werden |
 | Person im Wasser, Person unter Last | retten, befreien | Rettungsdienst nötig |
-| Auffahrunfall, Reisebus | Brandschutz, Fahrzeug sichern | im Bus sechs Verletzte mit Sichtung |
+| Auffahrunfall, Unfall auf dem Gehweg, Reisebus | Brandschutz, Fahrzeug sichern | im Bus sechs Verletzte mit Sichtung |
 | Krankentransport, weitere Notfälle | Rettungsdienst | Transport verschlechtert sich nicht |
 
 Alle liegen in `IncidentCatalog.Technical` und `IncidentCatalog.Medical`. Arbeitsschritte sind `SiteWork`, der Befehl „Work“ arbeitet sie der Reihe nach ab. Polizeieinsätze sind vorgesehen, aber noch nicht gebaut.
