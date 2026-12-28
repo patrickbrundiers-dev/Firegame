@@ -35,7 +35,7 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Schräger soll ein Fahrzeug am Ende nicht am Rand stehen.</summary>
         private const double MostAskew = 6;
-        private static readonly int[] MetersPastGoal = { 0, 4, 8 };
+        private static readonly int[] MetersPastGoal = { 0, 3, 6, 9 };
         private static readonly double[] MetersLonger = { 0, 12, 24 };
 
         /// <summary>Erst nach links über die Fahrbahn, dann nach rechts zum Randstein.</summary>
@@ -233,7 +233,7 @@ namespace FireCommand.Application.Vehicles
                     foreach ((double width, int start, double rampOut, double rampIn) in SwingShapes(late))
                     {
                         List<MapPoint> points = whole.Select((pose, i) => pose.Local(
-                            0, -width * Math.Max(0, Math.Min(1, Math.Min((i + 1 - start) * SwingSpacing / rampOut, (whole.Count - 1 - i) * SwingSpacing / rampIn))))).ToList();
+                            0, -width * Math.Max(0, Math.Min(1, Math.Min((i + 1 - start) * SwingSpacing / rampOut, (line.Count - 1 - i) * SwingSpacing / rampIn))))).ToList();
                         var swing = new Swing(points, next, endsHere);
                         if (!IsClear(driver, points, all, out double heading))
                         {
