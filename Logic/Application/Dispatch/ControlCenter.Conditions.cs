@@ -26,7 +26,7 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Uhrzeit im Spiel, 0 bis 24.</summary>
         public double Hour => Conditions.HourAfter(_shiftSeconds);
 
-        /// <summary>Erhöhte Alarmstufe: Fahrzeuge außerhalb ihrer Dienstzeit und alle Freiwilligen kommen, kleine Notrufe übernehmen die Nachbarn.</summary>
+        /// <summary>Erhöhte Alarmstufe: Fahrzeuge außerhalb ihrer Dienstzeit und alle Freiwilligen kommen, kleine Notrufe müssen warten.</summary>
         public bool IsAlarmLevelRaised => _causesOfAlarmLevel.Count > 0;
 
         /// <summary>Reicht die Lage für eine höhere Alarmstufe? Entscheiden kann das nur, wer am Einsatzort führt.</summary>

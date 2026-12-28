@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
@@ -28,6 +29,8 @@ namespace FireCommand.Application.Incidents
         RescueByLadder,
         /// <summary>Person in das Sprungpolster springen lassen.</summary>
         RescueByCushion,
+        /// <summary>Als Sicherheitstrupp einen Trupp in Not herausholen.</summary>
+        HelpSquad,
         /// <summary>Lüfter vor den Eingang stellen.</summary>
         Ventilate,
         /// <summary>Glutnester im Gebäude suchen und ablöschen.</summary>
@@ -38,6 +41,8 @@ namespace FireCommand.Application.Incidents
         FreeTrapped,
         /// <summary>Patienten versorgen.</summary>
         Treat,
+        /// <summary>Alle Verletzten sichten und nach Dringlichkeit einteilen.</summary>
+        Triage,
         /// <summary>Patienten in den Rettungswagen bringen.</summary>
         LoadPatient,
         /// <summary>Die Polizei hält Schaulustige zurück und sperrt ab.</summary>
@@ -108,6 +113,18 @@ namespace FireCommand.Application.Incidents
         /// <summary>Der Trupp hat am Zwischenhalt aufgenommen, was er braucht, und zieht eine Leitung hinter sich her.</summary>
         public bool HasEquipment { get; internal set; }
 
+        /// <summary>Gerät, das der Trupp für diese Aufgabe am Fahrzeug holt oder schon bei sich hat, sonst null.</summary>
+        public Tool? Tool { get; internal set; }
+
+        /// <summary>Fahrzeug, an dem der Trupp das Gerät holt. null, wenn er es schon bei sich hat oder keines in der Nähe ist.</summary>
+        public string ToolVehicleId { get; internal set; }
+
+        /// <summary>Holt der Trupp gerade sein Gerät?</summary>
+        public bool IsFetching => ToolVehicleId != null && !HasEquipment;
+
+        /// <summary>Der Weg an die Fahrzeugseite war versperrt, der Trupp versucht es am Heck.</summary>
+        internal bool TriesRear { get; set; }
+
         /// <summary>Das Ziel war nicht zu erreichen.</summary>
         internal bool HasFailed { get; set; }
 
@@ -123,7 +140,10 @@ namespace FireCommand.Application.Incidents
 
         public Hydrant Hydrant { get; }
 
-        /// <summary>Person, um die sich der Rettungsdienst mit diesem Auftrag kümmert, sonst null.</summary>
+        /// <summary>Haus, Baum oder Auto neben dem Brand, das der Trupp gerade kühlt oder löscht, sonst null.</summary>
+        public Exposure Exposure { get; internal set; }
+
+        /// <summary>Person, die der Trupp versorgt oder trägt, sonst null.</summary>
         public Patient Patient { get; internal set; }
 
         public CrewTaskPhase Phase { get; internal set; }
@@ -135,7 +155,7 @@ namespace FireCommand.Application.Incidents
             && Phase != CrewTaskPhase.Approaching && Phase != CrewTaskPhase.Equipping && Phase != CrewTaskPhase.Finished;
 
         /// <summary>Führt der Auftrag ins Gebäude? Gilt auch schon auf dem Weg dorthin.</summary>
-        public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
+        public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp or CrewTaskKind.HelpSquad;
 
         /// <summary>Aufbau und Handarbeit im Freien gehen unter Anleitung schneller.</summary>
         internal bool GainsFromLead => Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine
@@ -145,7 +165,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
 
-        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside or CrewTaskKind.Shield || (Kind == CrewTaskKind.RescueInside && TakesLine);
+        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside or CrewTaskKind.Shield || (Kind is CrewTaskKind.RescueInside or CrewTaskKind.HelpSquad && TakesLine);
 
         /// <summary>Im Löschangriff geht der Trupp auch zur Rettung mit Strahlrohr vor.</summary>
         internal bool TakesLine { get; set; }
@@ -201,6 +221,21 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Das Rohr draußen bleibt zu, weil im brennenden Raum ein eigener Trupp steht.</summary>
         public bool HoldsWater { get; internal set; }
+
+        /// <summary>Der Trupp hat Mayday gerufen und kommt nur noch langsam voran, bis ihm jemand hilft.</summary>
+        public bool IsTrapped { get; internal set; }
+
+        /// <summary>Der Rauch zündet durch, während der Trupp im Raum steht.</summary>
+        internal bool IsCaught { get; set; }
+
+        /// <summary>Atemluft des schwächsten Geräts beim Betreten, 0 sobald der Hinweg gemessen ist.</summary>
+        internal double AirAtEntry { get; set; }
+
+        /// <summary>Luftverbrauch je Sekunde Weg, gemessen auf dem Hinweg.</summary>
+        internal double AirPerSecondOfWay { get; set; }
+
+        /// <summary>Auf dem Weg von draußen bis hierher verbrauchte Luft. Doppelt so viel bleibt für den Rückweg.</summary>
+        public double AirUsedOnWayIn { get; internal set; }
 
         /// <summary>Bisherige Druckabfragen der Atemschutzüberwachung.</summary>
         internal int AirChecks { get; set; }

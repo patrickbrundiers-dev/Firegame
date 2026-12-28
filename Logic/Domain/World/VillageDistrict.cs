@@ -83,12 +83,12 @@ namespace FireCommand.Domain.World
                 Area = new MapArea(new MapPoint(-407.5, 143.5), 465, 513),
                 Buildings = buildings,
                 Grounds = Grounds(),
+                // Am Westrand bei den Höfen steht keiner: Dort braucht es eine lange Leitung.
                 Hydrants = new[]
                 {
                     new Hydrant("hydrant.v-01", new MapPoint(-395, 29.7)),
                     new Hydrant("hydrant.v-02", new MapPoint(-440.5, 29.7)),
                     new Hydrant("hydrant.v-03", new MapPoint(-502.3, 29.7)),
-                    new Hydrant("hydrant.v-04", new MapPoint(-575, 29.7)),
                     new Hydrant("hydrant.v-05", new MapPoint(-441, -54.3)),
                     new Hydrant("hydrant.v-06", new MapPoint(-518, 99.7)),
                     new Hydrant("hydrant.v-07", new MapPoint(-225, 29.7))

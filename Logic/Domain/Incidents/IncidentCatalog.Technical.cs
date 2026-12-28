@@ -21,7 +21,7 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.roof-01", Kind = IncidentKind.RoofFire, SiteId = "location.townhouse-01", Place = "Altbau, Innenstadt",
-                Floors = 4, Columns = 2, FireStart = (3, 0), Weight = 1
+                Floors = 4, Columns = 2, FireStart = (3, 0), InitialIntensity = 0.3, Weight = 1
             },
             new IncidentScenario
             {
@@ -54,7 +54,7 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.collision-01", Kind = IncidentKind.RearEndCollision, SiteId = "location.collision-01", Place = "Uferstraße an der Schule, Nordstadt",
-                Columns = 2, InitialIntensity = 0, PatientsAtStart = 1, Works = new[] { WorkKind.SecureVehicle }, Weight = 3
+                Columns = 2, InitialIntensity = 0, Injured = new[] { new Injury(false, 0.9) }, Works = new[] { WorkKind.SecureVehicle }, Weight = 3
             },
             new IncidentScenario
             {
@@ -64,7 +64,11 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.bus-01", Kind = IncidentKind.BusAccident, SiteId = "location.bus-01", Place = "Reisebus auf der Landstraße, Wiesenbrück",
-                InitialIntensity = 0, PatientsAtStart = 6, Works = new[] { WorkKind.SecureVehicle }, Weight = 1
+                InitialIntensity = 0, Works = new[] { WorkKind.SecureVehicle }, Weight = 1,
+                Injured = new[]
+                {
+                    new Injury(true, 1), new Injury(false, 0.95), new Injury(false, 0.7), new Injury(true, 1), new Injury(false, 0.9), new Injury(false, 0.95)
+                }
             }
         };
 

@@ -69,8 +69,7 @@ namespace FireCommand.Application.Tests
         {
             Select(Attack);
             Commands.Explore();
-            Arrive();
-            Run(10);
+            WalkAndWork(11);
         }
 
         /// <summary>Lässt die Kräfte auch Wege mit Zwischenhalten zu Ende gehen.</summary>

@@ -2,6 +2,7 @@ using System;
 using FireCommand.Application.Incidents;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Game.Incidents;
 
@@ -40,6 +41,41 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    public static string NameOf(ExposureKind kind) => kind switch
+    {
+        ExposureKind.House => "Nachbarhaus",
+        ExposureKind.Tree => "Baum",
+        _ => "geparktes Auto"
+    };
+
+    public static string NameOf(TriageCategory? category) => category switch
+    {
+        TriageCategory.Immediate => "Rot",
+        TriageCategory.Delayed => "Gelb",
+        TriageCategory.Minor => "Grün",
+        _ => "Verletzte Person"
+    };
+
+    public static string NameOf(Tool tool) => tool switch
+    {
+        Tool.EntryTools => "Axt und Brechwerkzeug",
+        Tool.RescueTools => "Spreizer und Schere",
+        Tool.Hoses => "Schläuche",
+        Tool.Fan => "Lüfter",
+        Tool.Extinguisher => "Feuerlöscher",
+        Tool.SafetyBag => "Rettungstasche",
+        Tool.PortableLadder => "Steckleiter",
+        Tool.JumpCushion => "Sprungpolster",
+        Tool.Cones => "Leitkegel",
+        Tool.Chainsaw => "Kettensäge",
+        Tool.Absorbent => "Bindemittel",
+        Tool.LockKit => "Türöffnungssatz",
+        Tool.EmergencyBag => "Notfallrucksack und EKG",
+        Tool.DoctorCase => "Notarztkoffer",
+        Tool.Stretcher => "Trage",
+        _ => throw new ArgumentOutOfRangeException(nameof(tool))
+    };
+
     /// <summary>Stichwort nach dem, was die Leitstelle gerade weiß.</summary>
     public static string NameOf(Incident incident) => incident.IsKindKnown ? NameOf(incident.Scenario.Kind)
         : incident.Scenario.IsCasualtyTrapped ? "Unklarer Unfall" : "Unklare Rauchentwicklung";
@@ -50,8 +86,8 @@ public static class IncidentTexts
         {
             { IsMedical: true } => scenario.Complaint,
             { IsCasualtyTrapped: true } => "eine Person ist eingeklemmt",
-            { PatientsAtStart: > 1 } => "viele Verletzte",
-            { PatientsAtStart: 1 } => "eine Person ist verletzt",
+            { Injured.Count: > 1 } => "viele Verletzte",
+            { Injured.Count: 1 } => "eine Person ist verletzt",
             { CasualtyAt: not null } => "eine Person wird vermisst",
             _ => "keine Person gemeldet"
         };
@@ -183,6 +219,7 @@ public static class IncidentTexts
         Danger.PersonHelpless => incident.Scenario.HasInterior
             ? $"• Person {PlaceOf(ahead.Cell, incident)} ist zu schwach zum Klettern"
             : "• Person ist in Lebensgefahr",
+        Danger.FireSpreads when ahead.Exposure != null => $"• Feuer greift {When(ahead, isExact)} über: {NameOf(ahead.Exposure.Kind)}",
         Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt {When(ahead, isExact)} {NextObject(incident.Scenario.Kind)} über",
         Danger.FireSpreads => $"• Feuer springt {When(ahead, isExact)} über: {PlaceOf(ahead.Cell, incident)}",
         Danger.CollapseNear => $"• Einsturzgefahr {When(ahead, isExact)}",

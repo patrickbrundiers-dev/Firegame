@@ -214,7 +214,7 @@ namespace FireCommand.Domain.World
         /// <summary>Breite einer Brücke samt Gehwegen.</summary>
         public double BridgeWidth => RoadWidth + 5;
 
-        public IReadOnlyList<Hydrant> Hydrants { get; }
+        public IReadOnlyList<Hydrant> Hydrants { get; init; }
         public IReadOnlyList<StationSite> Stations { get; }
         public IReadOnlyList<MapLocation> IncidentSites { get; }
 

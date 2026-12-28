@@ -87,6 +87,68 @@ namespace FireCommand.Application.Tests
             Assert.That(incident.Patients.Count(patient => patient.State == PatientState.Dead), Is.LessThanOrEqualTo(1));
         }
 
+        private static ShiftConditions At(double hour) => new ShiftConditions(hour, WeatherKind.Clear, 0, CityEvent.None, 1);
+
+        [Test]
+        public void SecondAmbulance_ComesOnlyOnDuty()
+        {
+            string ambulance = RescueService.Ambulance2.Id;
+            BeginAt(At(1), new PlannedCall(1, Fracture));
+            Run(2);
+            IncidentOperations call = Center.Reported.Single();
+            Center.Answer(call);
+            Center.Dispatch(new[] { ambulance }, call);
+            Assert.That(_refusals, Is.EqualTo(new[] { RefusalReason.OffDuty }));
+            Assert.That(DispatchAdvice.For(Fracture, Center), Has.No.Member(ambulance));
+
+            BeginAt(At(12), new PlannedCall(1, Fracture));
+            Assert.That(Center.IsFree(ambulance), Is.True);
+        }
+
+        [Test]
+        public void AlarmLevel_CallsEveryone_UntilTheIncidentIsOver()
+        {
+            string ambulance = RescueService.Ambulance2.Id;
+            var bus = IncidentCatalog.Technical.Single(s => s.Id == "incident.bus-01");
+            BeginAt(At(1), new PlannedCall(1, bus), new PlannedCall(4, Fracture, canWait: true));
+            Center.Workload.Limit = 10000;
+            Run(2);
+            Assert.That(Center.CanRaiseAlarmLevel, Is.False, "Vor Ort führt noch niemand");
+            Center.RaiseAlarmLevel();
+            Assert.That(Center.IsAlarmLevelRaised, Is.False);
+
+            var notices = new List<IncidentNotice>();
+            Center.Notified += (_, notice, _) => notices.Add(notice);
+            IncidentOperations operations = Center.Reported.Single();
+            FollowUntil(() => Center.CanRaiseAlarmLevel, secondsToThink: 4, 600);
+            Center.RaiseAlarmLevel();
+            Assert.That(Center.IsAlarmLevelRaised, Is.True);
+            Assert.That(Center.Volunteers.IsFullAlarm, Is.True);
+            Assert.That(Center.IsOnDuty(ambulance), Is.True);
+
+            FollowUntil(() => operations.Incident.Phase == IncidentPhase.Closed && !Center.IsAlarmLevelRaised, secondsToThink: 4, MaxSeconds);
+            Assert.That(Center.IsOnDuty(ambulance), Is.False);
+            Assert.That(notices, Is.SupersetOf(new[] { IncidentNotice.AlarmLevelRaised, IncidentNotice.AlarmLevelLowered }));
+        }
+
+        [Test]
+        public void HazmatCrew_IsCleanedBeforeItBoards()
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.Id == "incident.hazmat-01")));
+            FollowUntil(() => Center.All.Single().Incident.Works[0].Progress > 0.2, secondsToThink: 4, 600);
+            string unit = Center.Roster.Units.First(u => Center.Roster.IsContaminated(u.Id)).Id;
+            string vehicle = Center.VehiclesAt(Center.Focused).First(v => Center.MembersOf(v.Id).Contains(unit)).Id;
+            _commands.Selection.Set(new[] { unit });
+            _commands.Cancel();
+            _commands.Board(vehicle);
+            Assert.That(_refusals.Last(), Is.EqualTo(RefusalReason.Contaminated));
+
+            Run(16);
+            Assert.That(Center.Roster.IsContaminated(unit), Is.False);
+            _commands.Board(vehicle);
+            RunUntil(() => _commands.Crew.VehicleOf(unit) == vehicle, 60);
+        }
+
         [Test]
         public void UnclearCall_IsCorrectedByTheFirstVehicle()
         {
@@ -246,6 +308,7 @@ namespace FireCommand.Application.Tests
                 _commands.Selection.Set(squad);
                 _commands.Explore();
                 RunUntil(() => call.Incident.IsExplored, 60);
+                call.Incident.Secure();
                 _commands.FreeTrapped();
                 double start = 0;
                 RunUntil(() =>
@@ -259,6 +322,44 @@ namespace FireCommand.Application.Tests
 
             double engine = Free(StarterFleet.Engine.Id);
             Assert.That(Free(StarterFleet.Engine.Id, StarterFleet.RescueTruck.Id), Is.LessThan(engine * 0.7));
+        }
+
+        [Test]
+        public void SeveralInjured_AreAssessed_ThenTreatedAndTransportedByUrgency()
+        {
+            var scenario = new IncidentScenario
+            {
+                Id = "incident.test-many", Kind = IncidentKind.MedicalEmergency, SiteId = Collapse.SiteId, Place = "Test", InitialIntensity = 0,
+                Injured = new[] { new Injury(false, 0.95), new Injury(true, 0.6), new Injury(false, 0.72) }
+            };
+            Begin(new PlannedCall(1, scenario));
+            Run(2);
+            IncidentOperations call = Center.Reported.Single();
+            Center.Answer(call);
+            string[] ambulances = { RescueService.Ambulance1.Id, RescueService.Ambulance2.Id };
+            Assert.That(DispatchAdvice.For(scenario, Center), Is.SupersetOf(ambulances.Append(RescueService.Doctor.Id)));
+            Assert.That(call.Incident.Patients.All(patient => patient.Category == null), Is.True);
+
+            Center.Dispatch(ambulances.Append(RescueService.Doctor.Id), call);
+            RunUntil(() => !call.NeedsTriage, 200);
+            Patient minor = call.Incident.Patients[0], severe = call.Incident.Patients[1], serious = call.Incident.Patients[2];
+            Assert.That(call.Incident.Patients.Select(patient => patient.Category),
+                Is.EqualTo(new TriageCategory?[] { TriageCategory.Minor, TriageCategory.Immediate, TriageCategory.Delayed }));
+            Assert.That(call.Incident.Patient, Is.SameAs(severe));
+
+            RunUntil(() => serious.Care > 0, 60);
+            Assert.That(call.Tasks.Any(task => task.Kind == CrewTaskKind.Treat && task.Patient == severe), Is.True, "Bei Rot ist schon jemand");
+            RunUntil(() => call.Incident.Patients.All(patient => patient.Care >= 1), 300);
+
+            _commands.Selection.Set(ambulances.SelectMany(Center.MembersOf));
+            _commands.LoadPatient();
+            RunUntil(() => ambulances.All(id => Center.PatientIn(id) != null), 100);
+            Assert.That(call.Incident.Waiting, Is.EqualTo(new[] { minor }), "Rot und Gelb fahren zuerst");
+            Assert.That(call.Incident.Phase, Is.EqualTo(IncidentPhase.Active));
+
+            FollowUntil(() => call.Incident.Phase == IncidentPhase.Closed, 4, 900);
+            Assert.That(call.Incident.Report.PeopleSaved, Is.EqualTo(3));
+            Assert.That(call.Incident.Report.PersonRescued, Is.True);
         }
 
         [Test]
@@ -372,7 +473,9 @@ namespace FireCommand.Application.Tests
             }
         }
 
-        private void Begin(params PlannedCall[] calls)
+        private void Begin(params PlannedCall[] calls) => BeginAt(null, calls);
+
+        private void BeginAt(ShiftConditions conditions, params PlannedCall[] calls)
         {
             _seconds = 0;
             _layout = City.Create();
@@ -382,6 +485,9 @@ namespace FireCommand.Application.Tests
             var vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder }.Concat(StationCatalog.Main.Reserve)
                 .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles).ToList();
             List<Firefighter> units = StarterCrew.Members.Concat(RescueService.Crew).Concat(PoliceService.Crew).ToList();
+            // Nur in ganzen Diensten mit Uhrzeit fährt der Gruppenführer mit.
+            if (conditions != null)
+                units.Add(StationCatalog.Main.Leader);
             foreach (Vehicle vehicle in vehicles)
             {
                 (StationSite site, string bay) = StationCatalog.OfVehicle(vehicle.Id).PlaceOf(vehicle, _layout);
@@ -396,7 +502,7 @@ namespace FireCommand.Application.Tests
             var crew = new CrewService(crewOrders, _traffic, _world, feedback);
             var ladders = new LadderService(_layout, _traffic, crew, feedback);
             var center = new ControlCenter(
-                _layout, new Deployment(units, vehicles, 1, calls), crewOrders, vehicleOrders, _world, _traffic, crew, ladders, feedback);
+                _layout, new Deployment(units, vehicles, 1, calls, conditions), crewOrders, vehicleOrders, _world, _traffic, crew, ladders, feedback);
             _closed = new Dictionary<IncidentOperations, double>();
             foreach (IncidentOperations operations in center.All)
                 operations.Closed += () => _closed[operations] = _seconds;

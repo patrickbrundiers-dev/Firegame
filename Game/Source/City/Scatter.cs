@@ -30,17 +30,23 @@ public sealed class Scatter
 
     public void Register(string model, Mesh mesh) => _models.Add(model, new[] { mesh });
 
-    public Node3D Build(string name)
+    public ScatterField Build(string name)
     {
-        var root = new Node3D { Name = name };
+        var root = new ScatterField { Name = name };
         foreach (((string model, int x, int z), List<Transform3D> places) in _places)
         {
             var origin = new Vector3((x + 0.5f) * FieldSize, 0, (z + 0.5f) * FieldSize);
+            List<ScatteredThing> things = places.Select(place => new ScatteredThing(model, place)).ToList();
+            root.Things.AddRange(things);
             foreach (Mesh mesh in _models[model])
             {
                 var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = places.Count };
                 for (int i = 0; i < places.Count; i++)
+                {
                     multi.SetInstanceTransform(i, new Transform3D(places[i].Basis, places[i].Origin - origin));
+                    things[i].Add(multi, i);
+                }
+
                 var instance = new MultiMeshInstance3D { Multimesh = multi, Position = origin };
                 if (mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub")
                     instance.MaterialOverride = CityMaterials.Foliage;
@@ -50,4 +56,44 @@ public sealed class Scatter
 
         return root;
     }
+}
+
+/// <summary>Wurzel der verteilten Modelle. Kennt jedes einzelne, damit es sich später verändern lässt.</summary>
+public partial class ScatterField : Node3D
+{
+    public List<ScatteredThing> Things { get; } = new();
+}
+
+/// <summary>Ein einzelnes verteiltes Modell, etwa ein Baum oder ein geparktes Auto.</summary>
+public sealed class ScatteredThing
+{
+    private readonly List<(MultiMesh Mesh, int Index)> _parts = new();
+
+    public ScatteredThing(string model, Transform3D place)
+    {
+        Model = model;
+        Place = place;
+    }
+
+    public string Model { get; }
+    public Transform3D Place { get; }
+
+    internal void Add(MultiMesh mesh, int index) => _parts.Add((mesh, index));
+
+    /// <summary>Ersetzt das Modell durch ein eigenständiges, das für sich verrußen und brennen kann.</summary>
+    public Node3D TakeOut()
+    {
+        var single = new Node3D { Name = Model, Transform = Place };
+        foreach ((MultiMesh mesh, int index) in _parts)
+        {
+            mesh.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), Vector3.Down * 50));
+            bool isFoliage = mesh.Mesh.SurfaceGetMaterial(0)?.ResourceName == "Laub";
+            single.AddChild(new MeshInstance3D { Name = isFoliage ? Foliage : "Teil", Mesh = mesh.Mesh, MaterialOverride = isFoliage ? CityMaterials.Foliage : null });
+        }
+
+        return single;
+    }
+
+    /// <summary>Name des Teils mit den Blättern.</summary>
+    public const string Foliage = "Laub";
 }

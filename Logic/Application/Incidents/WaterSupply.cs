@@ -35,11 +35,28 @@ namespace FireCommand.Application.Incidents
         public const double MaxHoseLength = 80;
         public const double HydrantLitersPerSecond = 13;
 
+        /// <summary>So viele B-Schläuche führen zwei Löschfahrzeuge zusammen mit.</summary>
+        public const double MaxHydrantLine = 300;
+
+        /// <summary>Überdruck des Hydranten abzüglich des Mindestdrucks am Eingang der Pumpe, in bar.</summary>
+        private const double PressureToSpare = 2.5;
+
+        /// <summary>Reibungsverlust im B-Schlauch: 1 bar je 100 m bei 800 l/min, er wächst mit dem Quadrat der Menge.</summary>
+        private const double LitersPerSecondAtOneBar = 800.0 / 60;
+
+        /// <summary>Fördermenge vom Tanklöschfahrzeug zum Löschfahrzeug am Verteiler.</summary>
+        private const double TransferLitersPerSecond = 13;
+        private const double MaxTransferLine = 80;
+
+        /// <summary>Der Tankwagen speist ein, sobald im Löschfahrzeug so viel Platz ist.</summary>
+        private const double RoomToTransfer = 0.3;
+
         private readonly RoadTraffic _traffic;
         private readonly Dictionary<string, double> _tanks = new Dictionary<string, double>();
         private readonly Dictionary<string, Hydrant> _hydrants = new Dictionary<string, Hydrant>();
         private readonly Dictionary<string, HoseDistributor> _distributors = new Dictionary<string, HoseDistributor>();
         private readonly Dictionary<string, int> _nozzles = new Dictionary<string, int>();
+        private readonly Dictionary<string, string> _feeds = new Dictionary<string, string>();
 
         public WaterSupply(RoadTraffic traffic)
         {
@@ -54,9 +71,32 @@ namespace FireCommand.Application.Incidents
         /// <summary>Verlegte Leitungen vom Hydranten zum Fahrzeug.</summary>
         public IReadOnlyDictionary<string, Hydrant> Hydrants => _hydrants;
 
+        /// <summary>Tanklöschfahrzeuge, die gerade ein Löschfahrzeug speisen.</summary>
+        public IReadOnlyDictionary<string, string> Feeds => _feeds;
+
+        /// <summary>Wasser je Sekunde, das vom Hydranten am Fahrzeug ankommt. Auf langer Strecke kostet die Reibung Menge.</summary>
+        public double FlowFromHydrant(string vehicleId)
+        {
+            if (!_hydrants.TryGetValue(vehicleId, out Hydrant hydrant))
+                return 0;
+
+            double hundreds = Math.Max(1, DistanceTo(vehicleId, hydrant.Position)) / 100;
+            return Math.Min(HydrantLitersPerSecond, LitersPerSecondAtOneBar * Math.Sqrt(PressureToSpare / hundreds));
+        }
+
+        /// <summary>Reicht eine Leitung vom Hydranten bis zu diesem stehenden Fahrzeug?</summary>
+        internal bool ReachesHydrant(string vehicleId, Hydrant hydrant) =>
+            !_traffic.IsMoving(vehicleId) && DistanceTo(vehicleId, hydrant.Position) <= MaxHydrantLine;
+
         public double LitersIn(string vehicleId) => _tanks.TryGetValue(vehicleId, out double liters) ? liters : 0;
 
-        /// <summary>Mit angeschlossenen Schläuchen darf ein Fahrzeug nicht fahren.</summary>
+        /// <summary>Wird dieses Löschfahrzeug gerade von einem Tanklöschfahrzeug gespeist?</summary>
+        public bool IsFed(string vehicleId) => _feeds.ContainsValue(vehicleId);
+
+        /// <summary>
+        /// Mit angeschlossenen Schläuchen darf ein Fahrzeug nicht fahren. Die kurze Leitung vom Tankwagen zählt nicht, seine
+        /// Besatzung kuppelt sie vor der Abfahrt ab.
+        /// </summary>
         public bool HasHoses(string vehicleId)
         {
             return _hydrants.ContainsKey(vehicleId) || _distributors.ContainsKey(vehicleId) || (_nozzles.TryGetValue(vehicleId, out int count) && count > 0);
@@ -100,6 +140,8 @@ namespace FireCommand.Application.Incidents
         public void PackUp(string vehicleId)
         {
             _hydrants.Remove(vehicleId);
+            foreach (string tanker in _feeds.Where(feed => feed.Key == vehicleId || feed.Value == vehicleId).Select(feed => feed.Key).ToList())
+                _feeds.Remove(tanker);
             _distributors.Remove(vehicleId);
         }
 
@@ -110,7 +152,7 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Steht das Fahrzeug noch so, dass die Schläuche bis zu diesem Punkt reichen?</summary>
         internal bool Reaches(string vehicleId, MapPoint point) =>
-            !_traffic.IsMoving(vehicleId) && DistanceTo(vehicleId, point) <= MaxHoseLength;
+            !_traffic.IsMoving(vehicleId) && !_traffic.IsInHall(vehicleId) && DistanceTo(vehicleId, point) <= MaxHoseLength;
 
         /// <summary>Füllt den Tank an der Wache wieder auf.</summary>
         public void Refill(string vehicleId)
@@ -136,9 +178,58 @@ namespace FireCommand.Application.Incidents
             foreach (string vehicleId in _hydrants.Keys)
             {
                 double capacity = _traffic.VehicleOf(vehicleId).Type.TankLiters;
-                _tanks[vehicleId] = Math.Min(capacity, _tanks[vehicleId] + HydrantLitersPerSecond * seconds);
+                _tanks[vehicleId] = Math.Min(capacity, _tanks[vehicleId] + FlowFromHydrant(vehicleId) * seconds);
+            }
+
+            foreach ((string tanker, string pump) in _feeds.ToList())
+            {
+                if (_traffic.IsMoving(tanker) || _traffic.IsMoving(pump) || _hydrants.ContainsKey(pump) || !IsInUse(pump))
+                {
+                    _feeds.Remove(tanker);
+                    continue;
+                }
+
+                double room = _traffic.VehicleOf(pump).Type.TankLiters - _tanks[pump];
+                _tanks[pump] += Draw(tanker, Math.Min(room, TransferLitersPerSecond * seconds));
+                if (_tanks[tanker] <= 0)
+                    _feeds.Remove(tanker);
             }
         }
+
+        /// <summary>Füllt ein Fahrzeug, das direkt am Hydranten steht.</summary>
+        /// <returns>true, wenn der Tank voll ist.</returns>
+        internal bool FillUp(string vehicleId, double liters)
+        {
+            double capacity = _traffic.VehicleOf(vehicleId).Type.TankLiters;
+            _tanks[vehicleId] = Math.Min(capacity, _tanks[vehicleId] + liters);
+            return _tanks[vehicleId] >= capacity;
+        }
+
+        /// <summary>
+        /// Kuppelt ein stehendes Tanklöschfahrzeug an das Löschfahrzeug, das gerade Rohre versorgt und nicht am Hydranten hängt.
+        /// </summary>
+        /// <returns>true, wenn es jetzt speist.</returns>
+        internal bool TryFeed(string tanker)
+        {
+            if (_feeds.ContainsKey(tanker))
+                return true;
+            if (_traffic.IsMoving(tanker) || _tanks[tanker] <= 0 || _nozzles[tanker] > 0 || _distributors.ContainsKey(tanker))
+                return false;
+
+            string pump = _tanks.Keys.Where(id => id != tanker && IsInUse(id))
+                .Where(id => !_hydrants.ContainsKey(id) && !_feeds.ContainsValue(id))
+                .Where(id => _tanks[id] < _traffic.VehicleOf(id).Type.TankLiters * (1 - RoomToTransfer))
+                .Where(id => !_traffic.IsMoving(id) && DistanceTo(id, _traffic.PoseOf(tanker).Position) <= MaxTransferLine)
+                .OrderBy(id => _tanks[id]).FirstOrDefault();
+            if (pump == null)
+                return false;
+
+            _feeds.Add(tanker, pump);
+            return true;
+        }
+
+        /// <summary>Liegt am Fahrzeug ein Verteiler oder ein Strahlrohr?</summary>
+        private bool IsInUse(string vehicleId) => _nozzles[vehicleId] > 0 || _distributors.ContainsKey(vehicleId);
 
         private double DistanceTo(string vehicleId, MapPoint point) => _traffic.PoseOf(vehicleId).Position.DistanceTo(point);
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Domain.Units;
+using FireCommand.Domain.Vehicles;
 
 namespace FireCommand.Application.Incidents
 {
@@ -21,6 +22,7 @@ namespace FireCommand.Application.Incidents
         private readonly Dictionary<string, double> _contaminated = new Dictionary<string, double>();
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
         private readonly Dictionary<string, FireAttack> _attacks = new Dictionary<string, FireAttack>();
+        private readonly Dictionary<string, Tool> _tools = new Dictionary<string, Tool>();
 
         public CrewRoster(IEnumerable<Firefighter> units)
         {
@@ -63,6 +65,18 @@ namespace FireCommand.Application.Incidents
         /// <summary>Löschangriff, an dem der Trupp gerade beteiligt ist, sonst null.</summary>
         public FireAttack AttackOf(string squadId) => _attacks.TryGetValue(squadId, out FireAttack attack) ? attack : null;
 
+        /// <summary>Gerät, das der Trupp dieser Einsatzkraft bei sich hat. Er behält es, bis er ein anderes holt oder aufsitzt.</summary>
+        public Tool? ToolOf(string unitId) => _tools.TryGetValue(_units[unitId].SquadId, out Tool tool) ? tool : null;
+
+        internal void Take(string squadId, Tool tool) => _tools[squadId] = tool;
+
+        /// <summary>Verlädt das Gerät wieder im Fahrzeug.</summary>
+        internal void PutAwayOf(string unitId)
+        {
+            if (_units.TryGetValue(unitId, out Firefighter unit))
+                _tools.Remove(unit.SquadId);
+        }
+
         /// <summary>Laufende Löschangriffe an allen Einsatzorten.</summary>
         internal IEnumerable<FireAttack> Attacks => _attacks.Values.Distinct();
 
@@ -87,6 +101,9 @@ namespace FireCommand.Application.Incidents
                 return;
             attack.Remove(squadId);
         }
+
+        /// <summary>Schließt die Reserveflasche aus der Rettungstasche an.</summary>
+        internal void GiveSpareAir(string unitId, double air) => _air[unitId] = Math.Max(_air[unitId], air);
 
         internal void Add(CrewTask task) => _tasks.Add(task);
 

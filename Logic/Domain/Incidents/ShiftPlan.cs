@@ -83,7 +83,7 @@ namespace FireCommand.Domain.Incidents
             for (int i = 0; i < minor; i++)
             {
                 List<IncidentScenario> open = IncidentCatalog.Technical
-                    .Where(scenario => !used.Contains(scenario.SiteId) && (shifts >= ShiftsBeforeBigIncidents || scenario.PatientsAtStart <= 2)
+                    .Where(scenario => !used.Contains(scenario.SiteId) && (shifts >= ShiftsBeforeBigIncidents || scenario.Injured.Count <= 2)
                         && conditions.FactorFor(scenario) > 0).ToList();
                 IncidentScenario next = Pick(open, conditions, random);
                 used.Add(next.SiteId);

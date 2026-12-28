@@ -30,6 +30,7 @@ public static class IncidentActions
                 { IsCasualtyTrapped: true } or { HasFuelLeak: true } => ForAccident(commands),
                 { Works.Count: > 0 } when !commands.Operations.Incident.Fire.IsBurning && !commands.Operations.Incident.Fire.HasEmbers => ForWork(commands),
                 { HasInterior: false } => ForOpenFire(commands),
+                _ when commands.Operations.SquadInTrouble != null => ForBuildingFire(commands).Prepend(("Trupp in Not helfen", commands.HelpSquad)).ToList(),
                 _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
                 {
                     ("Glutnester ablöschen", commands.MopUp),
@@ -47,7 +48,11 @@ public static class IncidentActions
         if (commands.Operations.Incident.Fire.IsBurning && !scenario.IsCrash && commands.Operations.CanReachFire)
             actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
         if (commands.Operations.Incident.Fire.IsBurning && commands.Traffic.Vehicles.Any(vehicle => vehicle.Type.IsTanker && commands.Selection.Contains(vehicle.Id)))
+        {
             actions.Add(("Wasserwerfer an oder aus", commands.ToggleMonitor));
+            actions.Add(("Wasser im Pendelverkehr holen", commands.FetchWater));
+        }
+
         if (scenario.HasInterior && HasLadder(commands))
         {
             actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));
@@ -64,7 +69,12 @@ public static class IncidentActions
         if (incident.Scenario.HasFuelLeak)
             actions.Add(("Brandschutz sicherstellen", commands.Secure));
         if (incident.Scenario.IsCasualtyTrapped)
+        {
             actions.Add(("Person befreien (Rettungsgerät)", commands.FreeTrapped));
+            actions.Add(("Sofortrettung (Lebensgefahr)", commands.FreeAtOnce));
+        }
+
+
         if (incident.OpenWork != null)
             actions.Add((IncidentTexts.OrderOf(incident.OpenWork.Kind), commands.Work));
         if (incident.Scenario.HasFuelLeak)
@@ -135,6 +145,8 @@ public static class IncidentActions
         IncidentOperations operations = commands.Operations;
         if (operations.IsPatientHere)
         {
+            if (operations.NeedsTriage)
+                actions.Add(("Verletzte sichten", commands.Triage));
             actions.Add(("Patient versorgen", commands.Treat));
             actions.Add(("In den Rettungswagen bringen", commands.LoadPatient));
         }

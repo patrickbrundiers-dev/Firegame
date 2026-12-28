@@ -208,7 +208,11 @@ public partial class CommandHud : CanvasLayer
         UiStyle.AddButton(head, "Menü", onMenu);
 
         foreach (Vehicle vehicle in _vehicles)
+        {
             AddEntry(list, vehicle.Id);
+            _buttons[vehicle.Id].TooltipText = "An Bord: " + string.Join(", ", VehicleLoad.Of(vehicle.Type).Select(IncidentTexts.NameOf));
+        }
+
         list.AddChild(new HSeparator());
 
         foreach (Squad squad in squads.Where(squad => _units.Any(unit => unit.SquadId == squad.Id)))
@@ -368,6 +372,8 @@ public partial class CommandHud : CanvasLayer
 
         string text = task.Kind switch
         {
+            _ when task.IsFetching && task.RescueStage == WindowRescueStage.None => $"holt {IncidentTexts.NameOf(task.Tool.Value)}, {_commands.Traffic.VehicleOf(task.ToolVehicleId).Type.Name}",
+            _ when task.IsTrapped => "MAYDAY",
             CrewTaskKind.Explore => "Erkundung",
             CrewTaskKind.ConnectHydrant => "legt Leitung zum Hydranten",
             CrewTaskKind.PlaceDistributor => "setzt den Verteiler",
@@ -382,18 +388,21 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.Shield => "Riegelstellung, kühlt die Nachbarn",
             CrewTaskKind.RescueByLadder => task.RescueStage switch
             {
-                WindowRescueStage.None => "holt die Steckleiter",
+                WindowRescueStage.None => "bringt die Leiter",
                 WindowRescueStage.SettingUp => "richtet die Leiter auf",
                 WindowRescueStage.Climbing => "steigt zur Person auf",
                 _ => "hilft der Person herunter"
             },
-            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "holt das Sprungpolster" : "Sprungpolster",
+            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "bringt das Sprungpolster" : "Sprungpolster",
             CrewTaskKind.Ventilate => "stellt den Lüfter auf",
             CrewTaskKind.MopUp => "löscht Glutnester ab",
             CrewTaskKind.StandBy => "Sicherheitstrupp",
+            CrewTaskKind.HelpSquad => "holt den Trupp in Not heraus",
             CrewTaskKind.Secure => "Brandschutz",
-            CrewTaskKind.FreeTrapped => "befreit Person",
             CrewTaskKind.Work => "Technische Hilfe",
+            CrewTaskKind.FreeTrapped when task.Phase == CrewTaskPhase.Working => DescribeRescue(task.Owner),
+            CrewTaskKind.FreeTrapped => "bringt das Rettungsgerät",
+            CrewTaskKind.Triage => "sichtet die Verletzten",
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             CrewTaskKind.CordonOff => "sperrt ab",
@@ -402,9 +411,17 @@ public partial class CommandHud : CanvasLayer
             _ => "Rettung"
         };
         if (task.IsInside)
-            text += $", Luft {_commands.Center.Roster.AirOf(id) * 100:0} %";
+            text += $", {BreathingAir.BarOf(_commands.Center.Roster.AirOf(id)):0} bar";
         return task.Phase == CrewTaskPhase.Leaving ? text + ", kommt raus" : text;
     }
+
+    private static string DescribeRescue(IncidentOperations operations) => operations.Incident.TechnicalRescue.Stage switch
+    {
+        _ when operations.WaitsForFireProtection => "wartet auf den Brandschutz",
+        RescueStage.Stabilise => operations.Incident.Scenario.IsCrash ? "sichert das Auto" : "sichert die Last",
+        RescueStage.Access => "steigt zur Person",
+        _ => "befreit die Person"
+    };
 
     private static string DescribeInside(StationLife life, string id) => life.ActivityOf(id) switch
     {
@@ -428,10 +445,20 @@ public partial class CommandHud : CanvasLayer
         _ when _commands.Center.PatientIn(id) != null => "Fahrt in die Klinik",
         _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => DescribeTurnout(id),
         _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
+        _ when _commands.Center.MissionOf(id) == VehicleMission.Shuttle => DescribeShuttle(id),
+        _ when _commands.Operations.Water.Feeds.ContainsKey(id) => "speist das Löschfahrzeug",
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
         LadderState.Lowering => "Leiter fährt ein",
         _ => Describe(_commands.VehicleOrders.LatestOrderOf(id))
+    };
+
+    private string DescribeShuttle(string id) => _commands.Center.ShuttleStepOf(id) switch
+    {
+        ShuttleStep.GettingReady => "macht sich fertig zum Wasserholen",
+        ShuttleStep.ToHydrant => "Pendelverkehr, fährt zum Hydranten",
+        ShuttleStep.Filling => $"Pendelverkehr, füllt den Tank ({_commands.Operations.Water.LitersIn(id):0} l)",
+        _ => "Pendelverkehr, bringt Wasser"
     };
 
     private static string Describe(MoveOrder order) => order?.Status switch
@@ -457,7 +484,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.MainLineLaid => "Wasser am Verteiler",
         IncidentNotice.AttackLinesLaid => "Leitung für ein Strahlrohr liegt",
         IncidentNotice.TankEmpty => "! Tank leer, Hydrant anschließen",
-        IncidentNotice.RetreatLowAir => "! Rückzug: Atemluft knapp",
+        IncidentNotice.RetreatLowAir => "Luft reicht noch für den Rückweg, Trupp kommt heraus",
         IncidentNotice.RetreatHeat => "! Rückzug: zu heiß",
         IncidentNotice.PersonRescued => "Person gerettet",
         IncidentNotice.PersonLost => "✖ Die Person konnte nicht gerettet werden",
@@ -469,12 +496,20 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.RoofCollapsed => "✖ Das Dach ist eingestürzt",
         IncidentNotice.PatientTreated => "Patient ist versorgt und transportbereit",
         IncidentNotice.DoctorNeeded => "! Ohne Notarzt lässt sich nicht mehr tun",
+        IncidentNotice.FireSpread => "! Das Feuer hat auf die Umgebung übergegriffen",
+        IncidentNotice.TriageDone => "Alle Verletzten sind gesichtet und eingeteilt",
         IncidentNotice.PatientLoaded => "Patient ist an Bord, Fahrt in die Klinik",
         IncidentNotice.PatientDied => "✖ Der Patient ist verstorben",
         IncidentNotice.OnlookersInWay => "! Schaulustige behindern die Arbeit, eine Streife kann absperren",
         IncidentNotice.SceneCordoned => "Einsatzstelle ist abgesperrt",
-        IncidentNotice.AirCheckEarly => "Druckabfrage: ein Drittel der Luft ist verbraucht",
-        IncidentNotice.AirCheckLate => "! Druckabfrage: nur noch ein Drittel Luft, Rückweg antreten",
+        IncidentNotice.AirCheckEarly => "Druckabfrage: ein Drittel der Luft ist verbraucht, noch 200 bar",
+        IncidentNotice.AirCheckLate => "! Druckabfrage: nur noch ein Drittel Luft, 100 bar",
+        IncidentNotice.Mayday => "! MAYDAY, Trupp kommt nicht mehr aus eigener Kraft heraus",
+        IncidentNotice.SafetySquadEnters => "Sicherheitstrupp geht zur Rettung vor",
+        IncidentNotice.SquadHelped => "Reserveflasche angeschlossen, Trupp wird herausgebracht",
+        IncidentNotice.VehicleStabilised => "Unfallauto ist gesichert und unterbaut",
+        IncidentNotice.PersonReached => "Erstzugang geschafft, die Person wird im Auto betreut",
+        IncidentNotice.FireProtectionMissing => "! Kraftstoff läuft aus, vor dem Schneiden Brandschutz sicherstellen",
         IncidentNotice.SafetySquadReady => "Sicherheitstrupp steht bereit",
         IncidentNotice.SafetySquadMissing => "! Trupp im Gebäude ohne Sicherheitstrupp",
         IncidentNotice.OutsideWaterHeld => "Wasser halt von außen, eigener Trupp im Raum",
@@ -487,7 +522,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.PersonTooWeak => "! Die Person ist zu schwach für Leiter und Sprungpolster",
         IncidentNotice.FanFeedsFire => "! Der Lüfter facht das Feuer an, solange dort kein Trupp löscht",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
-        IncidentNotice.AlarmLevelRaised => "! Alarmstufe erhöht: dienstfreie Besatzungen und alle Freiwilligen kommen, kleine Notrufe übernehmen die Nachbarn",
+        IncidentNotice.AlarmLevelRaised => "! Alarmstufe erhöht: dienstfreie Besatzungen und alle Freiwilligen kommen, kleine Notrufe müssen warten",
         IncidentNotice.AlarmLevelLowered => "Alarmstufe aufgehoben, normaler Dienstplan",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
@@ -511,6 +546,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.AllOutletsUsed => "Am Verteiler sind alle drei Rohre vergeben",
         RefusalReason.NoIncident => "Hier ist gerade kein Einsatz",
         RefusalReason.NotExplored => "Erst die Lage erkunden",
+        RefusalReason.NobodyInTrouble => "Kein Trupp ist in Not",
         RefusalReason.NobodyMissing => "Es wird niemand mehr vermisst",
         RefusalReason.NothingBurning => "Hier brennt nichts",
         RefusalReason.NoBreathingApparatus => "Trupp ohne Atemschutz darf nicht hinein",
@@ -530,6 +566,8 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NoEmbers => "Hier glimmt nichts mehr",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
         RefusalReason.LeaderDoesNotWork => "Führungskräfte erkunden und führen, dafür die Trupps auswählen",
+        RefusalReason.NoTanker => "Pendelverkehr fährt nur das Tanklöschfahrzeug",
+        RefusalReason.NoHydrantFree => "Kein Hydrant ist frei",
         RefusalReason.NoMonitor => "Einen Wasserwerfer hat nur das Tanklöschfahrzeug",
         RefusalReason.TooFarForMonitor => "Der Wasserwerfer reicht 55 Meter weit, erst näher heranfahren",
         RefusalReason.NotLeader => "Führen können nur Gruppenführer und Einsatzleiter",

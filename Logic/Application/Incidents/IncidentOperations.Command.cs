@@ -86,7 +86,7 @@ namespace FireCommand.Application.Incidents
             Firefighter unit = _roster[unitId];
             if (kind is CrewTaskKind.Lead or CrewTaskKind.SetUpCommandPost)
                 return RefuseIf(!unit.IsLeader, unitId, RefusalReason.NotLeader);
-            if (kind is CrewTaskKind.Treat or CrewTaskKind.LoadPatient)
+            if (kind is CrewTaskKind.Treat or CrewTaskKind.LoadPatient or CrewTaskKind.Triage)
                 return RefuseIf(!unit.IsMedical, unitId, RefusalReason.NotMedicalCrew);
             if (kind == CrewTaskKind.CordonOff)
                 return RefuseIf(!unit.IsPolice, unitId, RefusalReason.NotPoliceCrew);

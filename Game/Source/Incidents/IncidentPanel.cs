@@ -17,6 +17,7 @@ namespace FireCommand.Game.Incidents;
 /// <summary>Zeigt Ziele und Lage des Einsatzes und danach die Bewertung.</summary>
 public partial class IncidentPanel : CanvasLayer
 {
+    private const double MetersAroundSite = 80;
     private const int DistanceToEdge = 16;
     private const int Width = 400;
     private const int MaxDangers = 3;
@@ -154,7 +155,7 @@ public partial class IncidentPanel : CanvasLayer
     private string DescribeSituation()
     {
         if (Incident.Scenario.IsMedical)
-            return $"{Incident.Scenario.Place}\n{DescribeComplaint()}\n{(Incident.IsExplored || !_commands.Center.HasCalls ? DescribePatient() : "○ Patient versorgen")}";
+            return $"{Incident.Scenario.Place}\n{DescribeComplaint()}\n{(Incident.IsExplored || !_commands.Center.HasCalls ? DescribePatients() : "○ Patient versorgen")}";
 
         int burning = Incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning);
         IncidentScenario scenario = Incident.Scenario;
@@ -180,13 +181,15 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : DescribeNoFire());
         if (Incident.IsExplored)
             lines.AddRange(Incident.Works.Select(work => $"{(work.IsDone ? "✓" : "○")} {IncidentTexts.OrderOf(work.Kind)}{(work.Progress is > 0 and < 1 ? $": {work.Progress * 100:0} %" : string.Empty)}"));
+        foreach (var burningNearby in Incident.Surroundings.All.Where(exposure => exposure.IsBurning).GroupBy(exposure => exposure.Kind))
+            lines.Add($"○ Übergegriffen: {IncidentTexts.NameOf(burningNearby.Key)}{(burningNearby.Count() > 1 ? $" ({burningNearby.Count()})" : string.Empty)}");
         int glowing = Incident.Fire.Cells.Count(cell => cell.Embers > 0);
         if (burning == 0 && glowing > 0)
             lines.Add(glowing == 1 ? "○ Nachlöschen: noch 1 Glutnest" : $"○ Nachlöschen: noch {glowing} Glutnester");
         if (scenario.HasInterior && Incident.Fire.MaxSmoke > 0.3)
             lines.Add(_commands.Operations.Fan != null ? "Rauch zieht ab, der Lüfter läuft" : "Dichter Rauch im Gebäude");
-        if (Incident.Patient != null)
-            lines.Add(Incident.Patients.Count > 1 ? DescribePatients() : DescribePatient());
+        if (Incident.Patients.Count > 0)
+            lines.Add(DescribePatients());
         if (Incident.Fire.HasCollapsed)
             lines.Add("✖ Das Dach ist eingestürzt, Betreten verboten");
         else if (Incident.IsCollapseImminent)
@@ -230,6 +233,8 @@ public partial class IncidentPanel : CanvasLayer
         return person.State switch
         {
             CasualtyState.Missing => $"○ {task}: {(person.IsTrapped ? "eingeklemmt" : "noch vermisst")}",
+            CasualtyState.Located when Incident.TechnicalRescue is { } rescue && (rescue.Stage > RescueStage.Stabilise || rescue.Share > 0) =>
+                $"○ {NameOf(rescue.Stage)}: {rescue.Share * 100:0} %, {DescribeHealth(person.Health)}",
             CasualtyState.Located => $"○ {task}: {IncidentTexts.PlaceOf(person.Cell, Incident)}, {DescribeHealth(person.Health)}",
             CasualtyState.BeingRescued => $"○ {task}: Rettung läuft",
             CasualtyState.Rescued => "✓ Person gerettet",
@@ -237,36 +242,27 @@ public partial class IncidentPanel : CanvasLayer
         };
     }
 
-    private string DescribePatient()
+    private string NameOf(RescueStage stage) => stage switch
     {
-        Patient patient = Incident.Patient;
-        return patient.State switch
-        {
-            PatientState.OnScene when patient.Care >= 1 => "○ Patient versorgt, Transport in die Klinik fehlt",
-            PatientState.OnScene when patient.NeedsDoctor && patient.IsReadyForTransport => "○ Patient wartet auf den Notarzt",
-            PatientState.OnScene => $"○ Patient versorgen: {patient.Care * 100:0} %, {DescribeHealth(patient.Health)}",
-            PatientState.Dead => "✖ Patient verstorben",
-            _ => "✓ Patient auf dem Weg in die Klinik"
-        };
-    }
+        RescueStage.Stabilise => Incident.Scenario.IsCrash ? "Auto sichern und unterbauen" : "Last sichern und unterbauen",
+        RescueStage.Access => "Zugang zur Person schaffen",
+        _ => Incident.Scenario.IsCrash ? "Dach abnehmen und befreien" : "Last anheben und befreien"
+    };
 
-    private string DescribePatients()
+    private string DescribePatients() => string.Join('\n', Incident.Waiting
+        .Concat(Incident.Patients.Where(patient => patient.IsResolved))
+        .Select(patient => Describe(patient, Incident.Patients.Count > 1 ? IncidentTexts.NameOf(patient.Category) : "Patient")));
+
+    private static string Describe(Patient patient, string name) => patient.State switch
     {
-        int waiting = Incident.Patients.Count(patient => patient.State == PatientState.OnScene && patient.Care < 1);
-        int ready = Incident.Patients.Count(patient => patient.State == PatientState.OnScene && patient.Care >= 1);
-        int dead = Incident.Patients.Count(patient => patient.State == PatientState.Dead);
-        int gone = Incident.Patients.Count - waiting - ready - dead;
-        var parts = new List<string>();
-        if (waiting > 0)
-            parts.Add($"{waiting} zu versorgen");
-        if (ready > 0)
-            parts.Add($"{ready} transportbereit");
-        if (gone > 0)
-            parts.Add($"{gone} abgeholt");
-        if (dead > 0)
-            parts.Add($"{dead} verstorben");
-        return $"{(waiting + ready > 0 ? "○" : dead > 0 ? "✖" : "✓")} Verletzte: {string.Join(", ", parts)}";
-    }
+        PatientState.OnScene when patient.Category == null => $"○ {name}: Sichtung fehlt",
+        PatientState.OnScene when patient.Care >= 1 => $"○ {name}: versorgt, Transport fehlt, Lebenswert {patient.Health * 100:0} %",
+        PatientState.OnScene when patient.NeedsDoctor && patient.IsReadyForTransport => $"○ {name}: wartet auf den Notarzt, Lebenswert {patient.Health * 100:0} %",
+        PatientState.OnScene => $"○ {name}: Versorgung {patient.Care * 100:0} %, Lebenswert {patient.Health * 100:0} %",
+        PatientState.Dead => $"✖ {name}: verstorben",
+        PatientState.Aboard => $"✓ {name}: auf dem Weg in die Klinik",
+        _ => $"✓ {name}: in der Klinik"
+    };
 
     private static string DescribeHealth(double health) => health switch
     {
@@ -279,9 +275,12 @@ public partial class IncidentPanel : CanvasLayer
     {
         WaterSupply water = _commands.Operations.Water;
         foreach (Vehicle vehicle in _commands.Traffic.Vehicles.Where(v => v.Type.TankLiters > 0)
-            .Where(v => _commands.Center.HasCalls ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations : !_commands.Traffic.IsAtStation(v.Id)))
+            .Where(v => _commands.Center.HasCalls
+                ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations
+                : !_commands.Traffic.IsAtStation(v.Id) && _commands.Traffic.PoseOf(v.Id).Position.DistanceTo(Incident.Entrance) < MetersAroundSite))
         {
-            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
+            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? $"am Hydranten, {water.FlowFromHydrant(vehicle.Id) * 60:0} l/min"
+                : water.IsFed(vehicle.Id) ? "vom Tanklöschfahrzeug gespeist" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
         }
 
@@ -321,21 +320,44 @@ public partial class IncidentPanel : CanvasLayer
     {
         var parts = new List<string>();
         if (report.HadCasualty || report.IsMedical)
-            parts.Add(report.PersonRescued ? "Person gerettet" : "Person nicht gerettet");
+            parts.Add(DescribeRescued(report));
         if (!report.IsMedical)
             parts.Add($"Sachschaden {report.Damage * 100:0} %");
         if (report.HasCollapsed)
             parts.Add("Dach eingestürzt");
+        if (report.SpreadTo.Count > 0)
+            parts.Add($"übergegriffen auf {DescribeSpread(report)}");
         parts.Add($"Dauer {Clock(report.Seconds)}");
         return string.Join(", ", parts);
     }
 
+    private static string DescribeSpread(IncidentReport report) => string.Join(", ", report.SpreadTo.GroupBy(kind => kind).OrderBy(group => group.Key)
+        .Select(group => (group.Key, group.Count()) switch
+        {
+            (ExposureKind.House, 1) => "ein Nachbarhaus",
+            (ExposureKind.House, int count) => $"{count} Nachbarhäuser",
+            (ExposureKind.Tree, 1) => "einen Baum",
+            (ExposureKind.Tree, int count) => $"{count} Bäume",
+            (_, 1) => "ein geparktes Auto",
+            (_, int count) => $"{count} geparkte Autos"
+        }));
+
+    private static string DescribeRescued(IncidentReport report) => report.PeopleHurt > 1
+        ? $"{report.PeopleSaved} von {report.PeopleHurt} Personen gerettet"
+        : report.PersonRescued ? "Person gerettet" : "Person nicht gerettet";
+
     private void ShowDetails(IncidentReport report)
     {
         if (report.HadCasualty || report.IsMedical)
-            AddLine(report.PersonRescued ? "Person gerettet" : "Person nicht gerettet", report.RescuePoints, report.MaxRescuePoints);
+            AddLine(DescribeRescued(report), report.RescuePoints, report.MaxRescuePoints);
         if (!report.IsMedical)
             AddLine($"Sachschaden {report.Damage * 100:0} %{(report.HasCollapsed ? ", Dach eingestürzt" : string.Empty)}", report.DamagePoints, report.MaxDamagePoints);
+        if (report.SpreadTo.Count > 0)
+        {
+            UiStyle.AddLabel(_reportTable, $"Übergegriffen auf: {DescribeSpread(report)}", 19, UiStyle.Bad);
+            UiStyle.AddLabel(_reportTable, string.Empty, 19);
+        }
+
         AddLine($"Notrückzüge: {report.EmergencyRetreats}", report.SafetyPoints, IncidentReport.MaxSafetyPoints);
         AddLine($"Dauer {Clock(report.Seconds)}", report.TimePoints, IncidentReport.MaxTimePoints);
         UiStyle.AddLabel(_reportTable, "Wasserverbrauch", 19);

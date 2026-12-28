@@ -9,6 +9,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Units;
@@ -49,10 +50,15 @@ public partial class DistrictScene : Node3D
     private const double GateRange = 40;
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
+    private readonly Dictionary<string, string> _squadLeaders = new();
     private readonly List<IncidentView> _incidentViews = new();
     private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<SiteObject>> _objects = new();
+    private readonly Dictionary<Exposure, ScatteredThing> _exposed = new();
     private readonly RainView _rain = new() { Name = "Regen" };
+
+    /// <summary>Baumkrone oder Auto, vereinfacht als Quadrat.</summary>
+    private const double WidthOfExposure = 3;
     private Daylight _daylight;
     private StreetLamps _streetLamps;
     private StrategyCameraController _view;
@@ -151,6 +157,7 @@ public partial class DistrictScene : Node3D
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
         ShowConditions();
+        ShowTools();
         MoveGates(delta);
         ShowStationLife();
         UpdateObstacles();
@@ -170,6 +177,15 @@ public partial class DistrictScene : Node3D
         _incidentViews.ForEach(view => view.ShowFloodlight(isDark));
         foreach ((string id, PrivateCarNode node) in PrivateCars)
             node.ShowHeadlights(isDark && Commands.Traffic.IsMoving(id));
+    }
+
+    private void ShowTools()
+    {
+        foreach ((string id, FirefighterNode node) in Units)
+        {
+            string squadId = node.Unit.SquadId;
+            node.Carry(Commands.Center.Roster.ToolOf(id), _squadLeaders[squadId] != id);
+        }
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -253,6 +269,7 @@ public partial class DistrictScene : Node3D
             {
                 FirefighterNode node = FirefighterNode.Create(members[i], places[i].ToWorld());
                 units.Add(members[i].Id, node);
+                _squadLeaders.TryAdd(members[i].SquadId, members[i].Id);
                 AddChild(node);
             }
         }
@@ -293,6 +310,8 @@ public partial class DistrictScene : Node3D
             // Autos und andere Gegenstände gehören zur Stadt, damit Personen um sie herumgehen.
             _objects[operations] = SiteObject.CreateFor(operations.Incident);
             _objects[operations].ForEach(body => City.AddChild(body));
+            if (!operations.Incident.Scenario.IsMedical)
+                AddSurroundings(operations.Incident);
         }
 
         Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
@@ -304,6 +323,25 @@ public partial class DistrictScene : Node3D
             foreach ((string id, VehicleNode node) in Vehicles)
                 node.IsSelected = selection.Contains(id);
         };
+    }
+
+    /// <summary>Bäume und geparkte Autos am Einsatzort können Feuer fangen. Die Häuser kennt die Logik schon.</summary>
+    private void AddSurroundings(Incident incident)
+    {
+        foreach (string field in new[] { "Ausstattung", "ParkendeAutos" })
+        {
+            foreach (ScatteredThing thing in ((ScatterField)City.FindChild(field, true, false)).Things)
+            {
+                bool isCar = thing.Model.StartsWith("Auto", StringComparison.Ordinal);
+                if (!isCar && !CityDecoration.IsTree(thing.Model))
+                    continue;
+
+                MapPoint place = thing.Place.Origin.ToMap();
+                var exposure = new Exposure($"{thing.Model} {place.X:0}/{place.Z:0}", isCar ? ExposureKind.Car : ExposureKind.Tree, new MapArea(place, WidthOfExposure, WidthOfExposure));
+                if (incident.Surroundings.Add(incident.Area, exposure))
+                    _exposed.Add(exposure, thing);
+            }
+        }
     }
 
     /// <summary>Zeigt an der Fahrzeugtür, was die Logik gerade entschieden hat.</summary>
@@ -381,7 +419,7 @@ public partial class DistrictScene : Node3D
             var incidentView = new IncidentView { Name = "Einsatz" };
             _incidentViews.Add(incidentView);
             AddChild(incidentView);
-            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, objects, Settings);
+            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, objects, _exposed, Settings);
         }
 
         var inputLayer = new CanvasLayer { Layer = 0 };

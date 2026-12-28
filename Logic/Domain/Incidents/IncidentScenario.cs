@@ -90,9 +90,6 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Wie wahrscheinlich es zu Beginn wirklich brennt.</summary>
         public double FireChance { get; init; } = 1;
 
-        /// <summary>Verletzte, die von Anfang an auf den Rettungsdienst warten. Jeder dritte schwebt in Lebensgefahr.</summary>
-        public int PatientsAtStart { get; init; }
-
         /// <summary>Hinter der Tür, im Aufzug oder im Wasser ist jemand, der danach den Rettungsdienst braucht.</summary>
         public double ChanceOfPatientAfterWork { get; init; }
 
@@ -107,6 +104,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Lebensbedrohlich, hier sollte ein Notarzt dabei sein.</summary>
         public bool IsSevere { get; init; }
+
+        /// <summary>Weitere Verletzte, um die sich der Rettungsdienst kümmert. Bei einem Notfall ersetzen sie die eine Person.</summary>
+        public IReadOnlyList<Injury> Injured { get; init; } = Array.Empty<Injury>();
 
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
         public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad;
@@ -164,7 +164,8 @@ namespace FireCommand.Domain.Incidents
             new IncidentScenario
             {
                 Id = "incident.accident-02", Kind = IncidentKind.TrafficAccident, SiteId = "location.accident-02",
-                Place = "Landstraße vor Wiesenbrück", Columns = 2, FireStart = (0, 1), InitialIntensity = 0, CasualtyAt = (0, 1)
+                Place = "Landstraße vor Wiesenbrück", Columns = 2, FireStart = (0, 1), InitialIntensity = 0, CasualtyAt = (0, 1),
+                Injured = new[] { new Injury(false, 0.95), new Injury(false, 0.7) }
             }
         };
 

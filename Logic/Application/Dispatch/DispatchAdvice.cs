@@ -35,7 +35,8 @@ namespace FireCommand.Application.Dispatch
         {
             if (scenario.IsMedical)
             {
-                yield return vehicle => vehicle.Type.CarriesPatients;
+                foreach (var ambulance in AmbulancesFor(scenario, call))
+                    yield return ambulance;
                 if (!call.ReportsSevere)
                     yield break;
                 yield return vehicle => vehicle.Type.CarriesDoctor;
@@ -62,11 +63,9 @@ namespace FireCommand.Application.Dispatch
             if (scenario.HasInterior || scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.IsCommand;
             yield return vehicle => vehicle.Type.IsPolice;
-            if (!call.ReportsPerson)
-                yield break;
-
-            yield return vehicle => vehicle.Type.CarriesPatients;
-            if (scenario.IsCasualtyTrapped)
+            foreach (var ambulance in AmbulancesFor(scenario, call))
+                yield return ambulance;
+            if ((scenario.IsCasualtyTrapped && call.ReportsPerson) || scenario.Injured.Any(injury => injury.IsSevere))
                 yield return vehicle => vehicle.Type.CarriesDoctor;
         }
 
@@ -102,11 +101,16 @@ namespace FireCommand.Application.Dispatch
             if (!call.ReportsPerson && kind != IncidentKind.RoofFire)
                 yield break;
 
-            yield return vehicle => vehicle.Type.CarriesPatients;
-            if (scenario.PatientsAtStart > 2)
-                yield return vehicle => vehicle.Type.CarriesPatients;
+            foreach (var ambulance in Enumerable.Repeat<System.Func<Vehicle, bool>>(vehicle => vehicle.Type.CarriesPatients, System.Math.Max(1, scenario.Injured.Count)))
+                yield return ambulance;
             if (call.ReportsSevere)
                 yield return vehicle => vehicle.Type.CarriesDoctor;
         }
+
+        /// <summary>Jeder Rettungswagen nimmt eine Person mit.</summary>
+        private static IEnumerable<System.Func<Vehicle, bool>> AmbulancesFor(IncidentScenario scenario, EmergencyCall call) =>
+            Enumerable.Repeat<System.Func<Vehicle, bool>>(
+                vehicle => vehicle.Type.CarriesPatients,
+                scenario.IsMedical ? System.Math.Max(1, scenario.Injured.Count) : scenario.Injured.Count + (call.ReportsPerson ? 1 : 0));
     }
 }

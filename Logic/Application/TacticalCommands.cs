@@ -105,6 +105,8 @@ namespace FireCommand.Application
 
         public void Treat() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.Treat);
 
+        public void Triage() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.Triage);
+
         public void LoadPatient() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.LoadPatient);
 
         public void CordonOff() => Order(TakeOverCrewsOf(type => type.IsPolice), unit => unit.IsPolice, Operations.CordonOff);
@@ -203,6 +205,9 @@ namespace FireCommand.Application
 
         public void QuickAttack() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.QuickAttack);
 
+        /// <summary>Schickt die Auswahl zu einem Trupp, der Mayday gerufen hat.</summary>
+        public void HelpSquad() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.HelpSquad);
+
         public void MopUp() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.MopUp);
 
         public void Secure() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Secure);
@@ -211,6 +216,9 @@ namespace FireCommand.Application
         public void Work() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Work);
 
         public void FreeTrapped() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeTrapped);
+
+        /// <summary>Sofortrettung: schneller, aber ohne Sicherung und mit Folgen für die Person.</summary>
+        public void FreeAtOnce() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeAtOnce);
 
         public void ToggleHydrant(Hydrant hydrant) => Order(TakeOverUnits(), unit => unit.IsFireService, ToggleAt(Operations, hydrant));
 
@@ -243,6 +251,9 @@ namespace FireCommand.Application
             foreach (string id in SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsTanker))
                 Operations.ToggleMonitor(id);
         }
+
+        /// <summary>Holt mit den ausgewählten Tanklöschfahrzeugen Wasser vom nächsten freien Hydranten.</summary>
+        public void FetchWater() => Center.FetchWater(SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsTanker));
 
         public void ToggleLadder()
         {

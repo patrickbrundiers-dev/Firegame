@@ -84,7 +84,8 @@ namespace FireCommand.Application.Incidents
                 && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield)
                 && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
                 return GuideStep.StartFireAttack;
-            if (operations.Tasks.Count == 0 && commands.Crew.CrewOf(pump).Count > 0)
+            // Der Gruppenführer führt schon, wenn die Trupps noch im Fahrzeug sitzen.
+            if (operations.Tasks.All(task => task.Kind == CrewTaskKind.Lead) && commands.Crew.CrewOf(pump).Count > 0)
                 return GuideStep.LeaveVehicle;
             if (incident.IsExplored)
                 return StepAtIncident(commands);
@@ -125,7 +126,7 @@ namespace FireCommand.Application.Incidents
             bool doctorIsComing = patient.NeedsDoctor && sent.Any(vehicle => vehicle.Type.CarriesDoctor);
             bool isThere = center.MissionOf(ambulance.Id) != VehicleMission.Turnout && center.MissionOf(ambulance.Id) != VehicleMission.Driving;
             bool isOut = commands.Crew.CrewOf(ambulance.Id).Count == 0;
-            if (patient.IsReadyForTransport && isThere && isOut && !doctorIsComing && !IsRunning(operations, CrewTaskKind.LoadPatient))
+            if (patient.IsReadyForTransport && !operations.NeedsTriage && isThere && isOut && !doctorIsComing && !IsRunning(operations, CrewTaskKind.LoadPatient))
                 return GuideStep.LoadPatient;
             return operations.Incident.Scenario.IsMedical ? isThere ? GuideStep.WaitForCrews : GuideStep.WaitForArrival : GuideStep.None;
         }
@@ -154,6 +155,8 @@ namespace FireCommand.Application.Incidents
 
             if (operations.ReadyWork != null)
                 return !IsRunning(operations, CrewTaskKind.Work) && FreeSquads(commands).Any() ? GuideStep.Work : GuideStep.WaitForCrews;
+            if (!incident.Fire.IsBurning && incident.Surroundings.IsBurning)
+                return attacking || operations.CompleteAttack != null ? GuideStep.WaitForCrews : GuideStep.ExtinguishFire;
             if (!incident.Fire.IsBurning)
                 return incident.Fire.HasEmbers ? StepAfterFire(commands) : GuideStep.WaitForCrews;
             if (!attacking)

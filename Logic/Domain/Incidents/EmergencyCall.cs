@@ -1,3 +1,4 @@
+using System.Linq;
 using FireCommand.Core;
 
 namespace FireCommand.Domain.Incidents
@@ -31,8 +32,8 @@ namespace FireCommand.Domain.Incidents
         /// <summary>Alles stimmt.</summary>
         public static EmergencyCall Accurate(IncidentScenario scenario) =>
             new EmergencyCall(
-            true, scenario.CasualtyAt != null || scenario.PatientsAtStart > 0 || scenario.ChanceOfPatientAfterWork >= 0.5,
-            scenario.IsSevere || scenario.IsCasualtyTrapped || scenario.PatientsAtStart > 1);
+                true, scenario.CasualtyAt != null || scenario.Injured.Count > 0 || scenario.ChanceOfPatientAfterWork >= 0.5,
+                scenario.IsSevere || scenario.IsCasualtyTrapped || scenario.Injured.Any(injury => injury.IsSevere));
 
         /// <summary>Aufgeregter Anrufer, der sich in Teilen irren kann.</summary>
         public static EmergencyCall Of(IncidentScenario scenario, SeededRandom random)

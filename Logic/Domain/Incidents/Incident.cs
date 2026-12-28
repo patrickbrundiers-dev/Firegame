@@ -47,6 +47,14 @@ namespace FireCommand.Domain.Incidents
         }
 
         public bool HadCasualty { get; }
+
+        /// <summary>Verletzte und Gerettete insgesamt.</summary>
+        public int PeopleHurt { get; init; } = 1;
+        public int PeopleSaved { get; init; } = 1;
+
+        /// <summary>Worauf das Feuer übergegriffen hat.</summary>
+        public IReadOnlyList<ExposureKind> SpreadTo { get; init; } = Array.Empty<ExposureKind>();
+
         public double PatientOutcome { get; }
         public bool IsMedical { get; }
         public bool HasCollapsed { get; }
@@ -61,7 +69,7 @@ namespace FireCommand.Domain.Incidents
         /// <summary>War niemand in Gefahr, zählt der Schutz der Sachwerte entsprechend mehr.</summary>
         public int MaxDamagePoints => IsMedical ? 0 : HadCasualty ? 25 : 75;
 
-        public int RescuePoints => PersonRescued ? (int)Math.Round(MaxRescuePoints * (0.5 + PatientOutcome / 2)) : 0;
+        public int RescuePoints => PersonRescued ? (int)Math.Round(MaxRescuePoints * (0.5 + PatientOutcome / 2) * PeopleSaved / PeopleHurt) : 0;
 
         /// <summary>Ist die Hälfte zerstört, gibt es keine Punkte mehr. Ein eingestürztes Dach halbiert sie.</summary>
         public int DamagePoints => (int)Math.Round(MaxDamagePoints * Math.Clamp(1 - Damage * 2, 0, 1) * (HasCollapsed ? 0.5 : 1));
@@ -89,11 +97,11 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsToOnlookers = 90;
         private const double PaceWithOnlookers = 0.75;
         private const double HealthWithoutSevereInjury = 0.6;
+        private const int PatientsPerRow = 3;
+        private const double PatientSpacing = 2.4;
 
         /// <summary>So stark brennt es, wenn sich Gas oder Ruß entzündet.</summary>
         private const double FlashIntensity = 0.5;
-        private const double PatientSpacing = 2.4;
-        private const int PatientsPerRow = 4;
 
         private readonly List<Patient> _patients = new List<Patient>();
         private readonly bool _burnsAtStart;
@@ -122,6 +130,8 @@ namespace FireCommand.Domain.Incidents
             if (scenario.CasualtyAt is { } place)
                 Casualty = new Casualty(Fire.CellAt(place.Floor, place.Column), scenario.IsCasualtyTrapped);
             HasFuelLeak = scenario.HasFuelLeak;
+            if (Casualty?.IsTrapped == true)
+                TechnicalRescue = new TechnicalRescue();
             _ignitionAt = MinSecondsToIgnition + (MaxSecondsToIgnition - MinSecondsToIgnition) * random.NextDouble();
             Works = scenario.Works.Select(kind => new SiteWork(kind)).ToList();
             _burnsAtStart = scenario.InitialIntensity > 0 && (scenario.FireChance >= 1 || random.NextDouble() < scenario.FireChance);
@@ -146,18 +156,37 @@ namespace FireCommand.Domain.Incidents
         public MapArea Area => Site.Area;
         public BuildingFire Fire { get; }
 
+        /// <summary>Häuser, Bäume und Autos daneben, auf die das Feuer übergreifen kann.</summary>
+        public Surroundings Surroundings { get; } = new Surroundings();
+
         /// <summary>null, wenn niemand in Gefahr ist.</summary>
         public Casualty Casualty { get; }
 
-        /// <summary>Alle Personen für den Rettungsdienst, auch schon abgeholte.</summary>
+        /// <summary>Ablauf der Befreiung, null ohne eingeklemmte Person.</summary>
+        public TechnicalRescue TechnicalRescue { get; }
+
+        /// <summary>Alle Personen, zu denen der Rettungsdienst kann.</summary>
         public IReadOnlyList<Patient> Patients => _patients;
 
-        /// <summary>
-        /// Wer als Nächstes in den Rettungswagen kann, sonst wer noch Hilfe braucht, sonst wer zuletzt versorgt wurde.
-        /// null, solange der Rettungsdienst zu niemandem kann.
-        /// </summary>
-        public Patient Patient => _patients.FirstOrDefault(patient => patient.State == PatientState.OnScene && patient.IsReadyForTransport)
-            ?? _patients.FirstOrDefault(patient => patient.State == PatientState.OnScene) ?? _patients.LastOrDefault();
+        /// <summary>Person, die am dringendsten Hilfe braucht. Ist niemand mehr hier, die zuletzt versorgte, sonst null.</summary>
+        public Patient Patient => Waiting.FirstOrDefault() ?? _patients.LastOrDefault();
+
+        /// <summary>Wer noch am Einsatzort ist, nach Dringlichkeit. Nicht gesichtete Personen kommen zuerst.</summary>
+        public IEnumerable<Patient> Waiting => _patients.Where(patient => patient.State == PatientState.OnScene)
+            .OrderBy(patient => patient.Category.HasValue ? (int)patient.Category.Value : -1);
+
+        /// <summary>Verletzte, die noch niemand gesichtet hat.</summary>
+        public Patient Unassessed => _patients.Find(patient => patient.State == PatientState.OnScene && patient.Category == null);
+
+        /// <summary>Die gerettete oder befreite Person, sobald sie beim Rettungsdienst ist, sonst null.</summary>
+        public Patient PatientOfCasualty { get; private set; }
+
+        /// <summary>Platz einer Person in der Verletztenablage.</summary>
+        public MapPoint PlaceOf(Patient patient)
+        {
+            int index = Math.Max(0, _patients.IndexOf(patient));
+            return new MapPoint(PatientPlace.X + index % PatientsPerRow * PatientSpacing, PatientPlace.Z - index / PatientsPerRow * PatientSpacing);
+        }
 
         /// <summary>Arbeitsschritte der technischen Hilfe.</summary>
         public IReadOnlyList<SiteWork> Works { get; }
@@ -170,13 +199,6 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Platz, an dem der Rettungsdienst arbeitet, abseits des Eingangs.</summary>
         public MapPoint PatientPlace => Scenario.IsMedical ? Area.Center : new MapPoint(Entrance.X + 5, Entrance.Z - 3);
-
-        /// <summary>Liegeplatz einer Person. Mehrere liegen in Reihen nebeneinander.</summary>
-        public MapPoint PlaceOf(Patient patient)
-        {
-            int index = Math.Max(0, _patients.IndexOf(patient));
-            return new MapPoint(PatientPlace.X + index % PatientsPerRow * PatientSpacing, PatientPlace.Z - index / PatientsPerRow * PatientSpacing);
-        }
 
         /// <summary>Platz, von dem aus die Polizei absperrt.</summary>
         public MapPoint CordonPlace => new MapPoint(Entrance.X - 6, Entrance.Z - 3);
@@ -232,9 +254,9 @@ namespace FireCommand.Domain.Incidents
             if (_burnsAtStart)
                 Ignite(Scenario.InitialIntensity);
             if (Scenario.IsMedical)
-                _patients.Add(new Patient(Scenario.IsSevere, isStable: Scenario.Kind == IncidentKind.PatientTransfer));
-            for (int i = 0; _withRescueService && i < Scenario.PatientsAtStart; i++)
-                _patients.Add(new Patient(i % 3 == 0 && Scenario.PatientsAtStart > 1));
+                AddPatients(Scenario.Injured.Count > 0 ? Scenario.Injured : new[] { new Injury(Scenario.IsSevere, 1) });
+            else if (_withRescueService)
+                AddPatients(Scenario.Injured);
         }
 
         /// <summary>Das erste Fahrzeug trifft ein.</summary>
@@ -282,37 +304,59 @@ namespace FireCommand.Domain.Incidents
             }
 
             Fire.Tick(seconds);
+            Surroundings.Tick(Fire, Area, Scenario.HasInterior, seconds);
             if (IsCollapseImminent && (_unstableSeconds += seconds) >= SecondsFromWarningToCollapse)
                 Fire.Collapse();
             Casualty?.Tick(seconds);
-            _patients.ForEach(patient => patient.Tick(seconds));
-            if (_withRescueService && _patients.Count == 0 && Casualty?.State == CasualtyState.Rescued)
-                _patients.Add(new Patient(Casualty.IsTrapped || Casualty.Health < HealthWithoutSevereInjury, Casualty.Health));
+            foreach (Patient patient in _patients)
+                patient.Tick(seconds);
+            if (_withRescueService && PatientOfCasualty == null && Casualty?.State == CasualtyState.Rescued)
+            {
+                // Der Trupp, der die Person gebracht hat, sagt gleich, wie es ihr geht.
+                PatientOfCasualty = new Patient(Casualty.IsTrapped || Casualty.Health < HealthWithoutSevereInjury, Casualty.Health);
+                PatientOfCasualty.Assess();
+                _patients.Add(PatientOfCasualty);
+            }
+
             if (_withRescueService && _patientAfterWork && OpenWork == null)
             {
                 _patientAfterWork = false;
-                _patients.Add(new Patient(Scenario.IsSevere));
+                AddPatients(new[] { new Injury(Scenario.IsSevere, 1) });
             }
         }
 
         /// <summary>Schließt den Einsatz ab, sobald nichts mehr brennt, glimmt oder ausläuft und niemand mehr in Gefahr ist.</summary>
         public bool TryClose(double litersUsed)
         {
-            if (Phase != IncidentPhase.Active || Fire.IsBurning || Fire.HasEmbers || HasFuelLeak || Casualty?.IsResolved == false || OpenWork != null || IsPatientWaiting)
+            if (Phase != IncidentPhase.Active || Fire.IsBurning || Surroundings.IsBurning || Fire.HasEmbers || HasFuelLeak || Casualty?.IsResolved == false || OpenWork != null || IsPatientWaiting)
                 return false;
 
             Phase = IncidentPhase.Closed;
-            bool rescued = Casualty == null ? _patients.Count > 0 : Casualty.State == CasualtyState.Rescued;
-            bool anyAlive = _patients.Count == 0 || _patients.Any(patient => patient.State != PatientState.Dead);
+            // Ohne Rettungsdienst zählt die gerettete Person selbst, sonst ihr Zustand bei der Abfahrt.
+            int hurt = _patients.Count + (Casualty != null && PatientOfCasualty == null ? 1 : 0);
+            List<Patient> alive = _patients.FindAll(patient => patient.State != PatientState.Dead);
+            int saved = alive.Count + (PatientOfCasualty == null && Casualty?.State == CasualtyState.Rescued ? 1 : 0);
             Report = new IncidentReport(
-                rescued && anyAlive, Fire.Damage, EmergencyRetreats, _seconds, litersUsed, Casualty != null || _patients.Count > 0,
-                _patients.Count == 0 ? 1 : _patients.Average(patient => patient.Outcome), Scenario.IsMedical, Fire.HasCollapsed);
+                saved > 0, Math.Min(1, Fire.Damage + Surroundings.Damage), EmergencyRetreats, _seconds, litersUsed,
+                hurt > 0, alive.Count > 0 ? alive.Average(patient => patient.Outcome) : 1, Scenario.IsMedical, Fire.HasCollapsed)
+            {
+                PeopleHurt = hurt, PeopleSaved = saved,
+                SpreadTo = Surroundings.All.Where(exposure => exposure.State != ExposureState.Safe).Select(exposure => exposure.Kind).ToList()
+            };
             return true;
         }
 
-        private bool IsPatientWaiting => _patients.Count > 0
-            ? _patients.Any(patient => !patient.IsResolved)
-            : _withRescueService && (Casualty?.State == CasualtyState.Rescued || _patientAfterWork);
+        private bool IsPatientWaiting => _patients.Exists(patient => !patient.IsResolved)
+            || (_withRescueService && _patientAfterWork)
+            || (_withRescueService && Casualty?.State == CasualtyState.Rescued && PatientOfCasualty == null);
+
+        private void AddPatients(IReadOnlyList<Injury> injured)
+        {
+            _patients.AddRange(injured.Select(injury => new Patient(injury.IsSevere, injury.Health, Scenario.Kind == IncidentKind.PatientTransfer)));
+            // Bei einer einzelnen Person gibt es nichts zu sichten.
+            if (_patients.Count == 1 && Casualty == null)
+                _patients[0].Assess();
+        }
 
         private void Ignite(double intensity)
         {

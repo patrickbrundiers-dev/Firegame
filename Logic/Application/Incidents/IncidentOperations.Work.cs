@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
-using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
 {
-    /// <summary>Technische Hilfe und Versorgung mehrerer Verletzter.</summary>
+    /// <summary>Technische Hilfe: Bäume, Öl, Türen, Keller, Gefahrstoffe und Ähnliches.</summary>
     public sealed partial class IncidentOperations
     {
         private const double PaceWithBestVehicle = 1.8;
@@ -29,10 +28,6 @@ namespace FireCommand.Application.Incidents
                 StartPerSquad(CrewTaskKind.Work, unitIds, Incident.Entrance);
         }
 
-        /// <summary>Kann sich der Rettungsdienst hier noch um jemanden kümmern?</summary>
-        internal bool HasPatientFor(bool isDoctor) =>
-            IsPatientHere && Incident.Patients.Any(patient => patient.State == PatientState.OnScene && CanTreat(patient, isDoctor));
-
         /// <summary>Dieses Fahrzeug hat das passende Gerät und macht die Arbeit schneller.</summary>
         public static bool IsBestFor(WorkKind kind, VehicleType type) => kind switch
         {
@@ -41,28 +36,16 @@ namespace FireCommand.Application.Incidents
             _ => type.HasHeavyRescueTools
         };
 
-        private static bool CanTreat(Patient patient, bool isDoctor) => !patient.IsReadyForTransport || (isDoctor && patient.NeedsDoctor);
-
-        /// <summary>Wer am dringendsten Hilfe braucht und noch von niemandem versorgt wird. Sind alle versorgt, hilft der Trupp mit.</summary>
-        private Patient PatientFor(string squadId)
-        {
-            bool isDoctor = _roster.Units.Any(unit => unit.SquadId == squadId && unit.Role == CrewRole.Doctor);
-            var treated = new HashSet<Patient>(_tasks.Where(task => task.Kind == CrewTaskKind.Treat && task.SquadId != squadId).Select(task => task.Patient));
-            return Incident.Patients.Where(patient => patient.State == PatientState.OnScene)
-                .OrderByDescending(patient => CanTreat(patient, isDoctor))
-                .ThenByDescending(patient => isDoctor && patient.NeedsDoctor)
-                .ThenBy(treated.Contains)
-                .ThenByDescending(patient => patient.IsSevere)
-                .ThenBy(patient => patient.Care).FirstOrDefault();
-        }
-
-        /// <summary>Versorgte Person, die noch niemand zum Rettungswagen trägt. Schwerverletzte zuerst.</summary>
-        private Patient PatientToLoad(string squadId) => Incident.Patients
-            .Where(patient => patient.State == PatientState.OnScene && patient.IsReadyForTransport
-                && !_tasks.Any(task => task.Kind == CrewTaskKind.LoadPatient && task.SquadId != squadId && task.Patient == patient))
-            .OrderByDescending(patient => patient.IsSevere).FirstOrDefault();
-
         private string NearestEquipment(MapPoint point) => Water.NearestEquipment(point, type => IsBestFor(ReadyWork.Kind, type));
+
+        /// <summary>Handgerät für den Arbeitsschritt oder null, wenn der Trupp Gerät vom Heck des Fahrzeugs braucht.</summary>
+        private static Tool? ToolOf(WorkKind? kind) => kind switch
+        {
+            WorkKind.OpenDoor => Tool.LockKit,
+            WorkKind.SawTree => Tool.Chainsaw,
+            WorkKind.SpreadBinder or WorkKind.SweepBinder or WorkKind.CollectHazmat => Tool.Absorbent,
+            _ => null
+        };
 
         private void AdvanceWork(CrewTask task, double seconds)
         {

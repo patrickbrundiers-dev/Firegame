@@ -96,12 +96,18 @@ public partial class ScreenshotTour : Node
             await ShowAccident(ready);
         if (IsWanted("lagerhalle"))
             await ShowWarehouse(ready);
+        if (IsWanted("geraete"))
+            await ShowTools(ready);
         if (IsWanted("leitstelle"))
             await ShowControlCenter(ready);
         if (IsWanted("wachleben"))
             await ShowStationLife(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
+        if (IsWanted("uebergriff"))
+            await ShowSpread(ready);
+        if (IsWanted("sichtung"))
+            await ShowTriage(ready);
         if (IsWanted("dorf"))
             await ShowVillage(ready);
         if (IsWanted("aufstellung"))
@@ -519,6 +525,114 @@ public partial class ScreenshotTour : Node
         await Save("unfall");
     }
 
+    /// <summary>Geräte vom Fahrzeug bis zur Arbeit: Spreizer und Schere am Unfall, danach Notfallrucksack und Trage.</summary>
+    private async Task ShowTools(Deployment ready)
+    {
+        await Load(ready, "incident.accident-01");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        string[] sent = { StarterFleet.Engine.Id, RescueService.Ambulance1.Id };
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(sent, operations);
+        await PlayUntil(() => sent.All(id => commands.Center.MissionOf(id) == VehicleMission.OnScene));
+        commands.Selection.Set(sent);
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+        string[] squad = CrewOf(ready, "squad.attack").ToArray();
+        commands.Selection.Set(squad);
+        commands.Explore();
+        await PlayUntil(() => operations.TaskOf(squad[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(squad[0], "geraet-axt", 0.8);
+        await PlayUntil(() => operations.Incident.IsExplored);
+        commands.FreeTrapped();
+        await PlayUntil(() => operations.TaskOf(squad[0])?.Phase == CrewTaskPhase.Equipping, 0.1);
+        await SaveUnit(squad[0], "geraet-holen", 0.6);
+        await PlayUntil(() => operations.TaskOf(squad[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(squad[0], "geraet-spreizer", 0.8);
+        await PlayUntil(() => operations.TaskOf(squad[0])?.Phase == CrewTaskPhase.Working, 0.1);
+        await SaveUnit(squad[0], "geraet-befreiung", 2);
+        operations.Incident.Secure();
+        await PlayUntil(() => operations.Incident.TechnicalRescue is { Stage: RescueStage.Free, Share: > 0.55 }, 0.2);
+        await SaveUnit(squad[0], "unfall-dach", 0.5);
+        await PlayUntil(() => operations.Incident.Casualty.State == CasualtyState.Rescued);
+
+        string[] medics = CrewOf(ready, RescueService.Crew[0].SquadId).ToArray();
+        commands.Selection.Set(medics);
+        commands.Treat();
+        await PlayUntil(() => operations.TaskOf(medics[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(medics[0], "geraet-rucksack", 0.8);
+        await PlayUntil(() => operations.TaskOf(medics[0])?.Phase == CrewTaskPhase.Working, 0.1);
+        await SaveUnit(medics[0], "geraet-versorgung", 2);
+        await PlayUntil(() => operations.TaskOf(medics[0]) == null);
+        commands.LoadPatient();
+        await PlayUntil(() => operations.TaskOf(medics[0])?.HasEquipment == true, 0.1);
+        await SaveUnit(medics[0], "geraet-trage", 0.8);
+        await PlayUntil(() => operations.TaskOf(medics[0])?.CarriesStretcher == true, 0.1);
+        await SaveUnit(medics[0], "geraet-transport", 1);
+    }
+
+    /// <summary>Ein Fahrzeugbrand greift auf die Umgebung über, dann hält eine Riegelstellung ihn auf.</summary>
+    private async Task ShowSpread(Deployment ready)
+    {
+        await Load(ready, "incident.parking-01");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        GD.Print("Umgebung: " + string.Join(", ", operations.Incident.Surroundings.All.Select(exposure => exposure.Id)));
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        await PlayUntil(() => operations.Incident.Surroundings.IsBurning, 0.5);
+        GD.Print($"Übergegriffen nach {operations.Incident.Seconds:0} s");
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { StarterFleet.Engine.Id }, operations);
+        LookAtIncident(zoom: 12);
+        await Play(6);
+        await Save("uebergriff");
+        await PlayUntil(() => commands.Center.MissionOf(StarterFleet.Engine.Id) == VehicleMission.OnScene);
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(CrewOf(ready, "squad.attack").Concat(CrewOf(ready, "squad.water")));
+        commands.Shield();
+        await PlayUntil(() => operations.Tasks.Any(task => task.Exposure != null && task.IsSpraying), 0.3);
+        await Play(1.5);
+        await Save("riegelstellung");
+    }
+
+    /// <summary>Unfall mit mehreren Verletzten: Sichtung, Versorgung und Transport nach Dringlichkeit.</summary>
+    private async Task ShowTriage(Deployment ready)
+    {
+        await Load(ready, "incident.accident-02");
+        TacticalCommands commands = _district.Commands;
+        IncidentOperations operations = commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        operations.Incident.Secure();
+        commands.Center.Answer(operations);
+        commands.Center.Dispatch(new[] { RescueService.Ambulance1.Id, RescueService.Ambulance2.Id }, operations);
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.Triage && task.Phase == CrewTaskPhase.Working), 0.2);
+        LookAtSetup(operations.Incident.PatientPlace, 13);
+        await Play(0.5);
+        await Save("sichtung");
+        await PlayUntil(() => operations.Tasks.Count(task => task.Kind == CrewTaskKind.Treat && task.Phase == CrewTaskPhase.Working) == 2, 0.2);
+        await Play(2);
+        await Save("versorgung");
+        await PlayUntil(() => operations.Incident.Patients.All(patient => patient.IsReadyForTransport), 0.5);
+        commands.Selection.Set(RescueService.Crew.Select(unit => unit.Id));
+        commands.LoadPatient();
+        await PlayUntil(() => operations.Tasks.Any(task => task.CarriesStretcher), 0.2);
+        await Play(0.6);
+        await Save("transport");
+    }
+
+    private async Task SaveUnit(string unitId, string name, double seconds)
+    {
+        await Play(seconds);
+        Vector3 place = _district.Units[unitId].GlobalPosition;
+        LookAtSetup(new MapPoint(place.X, -place.Z), 9.5);
+        await Save(name);
+    }
+
     private async Task ShowWarehouse(Deployment ready)
     {
         await Load(ready, "incident.industrial-01");
@@ -824,7 +938,7 @@ public partial class ScreenshotTour : Node
             commands.Board(station.Vehicles[0].Id);
         }
 
-        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible || !FireStations.Contains(StationCatalog.OfSquad(unit.Unit.SquadId))));
         string[] engines = FireStations.Select(station => station.Vehicles[0].Id).ToArray();
         commands.Selection.Set(engines);
         commands.Move(_district.Layout.Roads.PositionOf(commands.Operations.Incident.Site.RoadNodeId));

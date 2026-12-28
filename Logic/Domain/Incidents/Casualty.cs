@@ -19,6 +19,7 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsInDenseSmoke = 200;
         private const double SecondsInFire = 30;
         private const double SecondsWithInjury = 480;
+        private const double DeclineUnderCare = 0.4;
         private const double HealthToClimb = 0.35;
         private const double LeastHealthAfterFall = 0.05;
 
@@ -30,6 +31,9 @@ namespace FireCommand.Domain.Incidents
         }
 
         public bool IsTrapped { get; }
+
+        /// <summary>Jemand ist bei der eingeklemmten Person, stillt Blutungen und hält den Kopf.</summary>
+        public bool IsCaredFor { get; internal set; }
 
         public FireCell Cell { get; }
         public CasualtyState State { get; private set; }
@@ -72,7 +76,7 @@ namespace FireCommand.Domain.Incidents
             if (!IsWaiting)
                 return;
 
-            Health -= (Cell.Smoke / SecondsInDenseSmoke + Cell.Intensity / SecondsInFire + (IsTrapped ? 1 / SecondsWithInjury : 0)) * seconds;
+            Health -= (Cell.Smoke / SecondsInDenseSmoke + Cell.Intensity / SecondsInFire + (IsTrapped ? (IsCaredFor ? DeclineUnderCare : 1) / SecondsWithInjury : 0)) * seconds;
             if (Health > 0)
                 return;
 

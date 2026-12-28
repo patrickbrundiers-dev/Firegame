@@ -6,4 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FireCommand.Logic.Tests" />
+  </ItemGroup>
 </Project>

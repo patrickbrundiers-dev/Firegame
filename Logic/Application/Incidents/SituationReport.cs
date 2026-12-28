@@ -42,7 +42,8 @@ namespace FireCommand.Application.Incidents
     }
 
     /// <summary>Eine Gefahr mit Ort und verbleibender Zeit. Beides fehlt, wenn es nicht passt.</summary>
-    public readonly record struct DangerAhead(Danger Danger, FireCell Cell, double Seconds);
+    /// <param name="Exposure">Bedrohtes Haus, Baum oder Auto daneben, sonst null.</param>
+    public readonly record struct DangerAhead(Danger Danger, FireCell Cell, double Seconds, Exposure Exposure = null);
 
     /// <summary>
     /// Lagebeurteilung eines Brandes nach der Erkundung: Was ist die größte Gefahr, wie viel Zeit bleibt, welche Taktik passt?
@@ -103,6 +104,8 @@ namespace FireCommand.Application.Incidents
                 yield return new DangerAhead(Danger.CollapseNear, null, fire.SecondsToUnstable);
             if (operations.ShieldTarget() is { } next && fire.SecondsToSpread(next) < SpreadSoon * foresight)
                 yield return new DangerAhead(Danger.FireSpreads, next, fire.SecondsToSpread(next));
+            if (operations.ThreatenedExposure() is { IsBurning: false } near && near.SecondsToIgnite < SpreadSoon * foresight)
+                yield return new DangerAhead(Danger.FireSpreads, null, near.SecondsToIgnite, near);
             FireCell gas = fire.Cells.Where(cell => !cell.HasOpenDoor && !cell.HasBrokenWindows && cell.UnburntGas > GasToWarn)
                 .OrderByDescending(cell => cell.UnburntGas).FirstOrDefault();
             if (gas != null)
@@ -118,7 +121,7 @@ namespace FireCommand.Application.Incidents
                 return TacticalStance.Rescue;
 
             int burning = incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning);
-            bool isLost = burning >= ShareToGiveUp * incident.Fire.Cells.Count && operations.ShieldTarget() != null;
+            bool isLost = burning >= ShareToGiveUp * incident.Fire.Cells.Count && operations.CanShield;
             return operations.IsDefensive || incident.IsUnsafe || isLost ? TacticalStance.Defend : TacticalStance.Attack;
         }
 

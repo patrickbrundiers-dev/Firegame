@@ -6,6 +6,7 @@ using FireCommand.Application.Orders;
 using FireCommand.Application.Units;
 using FireCommand.Application.Vehicles;
 using FireCommand.Core;
+using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
 using FireCommand.Domain.Orders;
@@ -25,6 +26,8 @@ namespace FireCommand.Application.Dispatch
         Driving,
         /// <summary>Am Einsatzort. Der Rettungsdienst versorgt Patienten hier selbstständig.</summary>
         OnScene,
+        /// <summary>Tanklöschfahrzeug im Pendelverkehr zwischen Hydrant und Einsatzort.</summary>
+        Shuttle,
         /// <summary>Abbauen, aufsitzen und zurück zur Wache oder mit Patient in die Klinik.</summary>
         Returning
     }
@@ -52,6 +55,7 @@ namespace FireCommand.Application.Dispatch
         private const double AirSupplyRadius = 60;
 
         private readonly RoadGraph _roads;
+        private readonly IReadOnlyList<Hydrant> _hydrants;
         private readonly Dictionary<IncidentOperations, ScenePlan> _plans = new Dictionary<IncidentOperations, ScenePlan>();
 
         /// <summary>Fahrzeug, mit dem eine Einsatzkraft gerade fährt oder fahren soll.</summary>
@@ -76,6 +80,7 @@ namespace FireCommand.Application.Dispatch
             _vehicleOrders = vehicleOrders;
             _traffic = traffic;
             _roads = layout.Roads;
+            _hydrants = layout.Hydrants;
             _traffic.HasPriority = IsOnEmergencyRun;
             _crew = crew;
             _ladders = ladders;
@@ -103,6 +108,8 @@ namespace FireCommand.Application.Dispatch
             {
                 MapLocation site = layout.IncidentSites.Single(s => s.Id == call.Scenario.SiteId);
                 var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService, call.Report);
+                foreach (Building building in layout.Buildings.Where(building => building.Id != site.BuildingId))
+                    incident.Surroundings.Add(site.Area, new Exposure(building.Id, ExposureKind.House, building.Area));
                 if (call.CanWait)
                     _canWait.Add(incident);
                 var operations = new IncidentOperations(
@@ -337,7 +344,7 @@ namespace FireCommand.Application.Dispatch
             List<Incident> waiting = _operations.Select(o => o.Incident).Where(i => i.Phase == IncidentPhase.Waiting).ToList();
             double quiet = waiting.Min(incident => incident.SecondsToAlarm) - MaxQuietSeconds;
             if (quiet > 0)
-                {
+            {
                 waiting.ForEach(incident => incident.Tick(quiet));
                 _shiftSeconds += quiet;
             }
@@ -380,6 +387,11 @@ namespace FireCommand.Application.Dispatch
                         CareForPatient(id, assignment.Operations);
                     else if (_traffic.VehicleOf(id).Type.IsPolice)
                         CordonOff(id, assignment.Operations);
+                    else if (_traffic.VehicleOf(id).Type.IsTanker)
+                        SupplyWater(id, assignment);
+                    break;
+                case VehicleMission.Shuttle:
+                    Shuttle(id, assignment);
                     break;
                 case VehicleMission.Returning:
                     Return(id, assignment);
@@ -398,11 +410,14 @@ namespace FireCommand.Application.Dispatch
                 return;
             }
 
-            if (!operations.HasPatientFor(HasDoctor(vehicleId)))
+            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
+            if (idle.Count == 0)
                 return;
 
-            List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
-            if (idle.Count > 0)
+            // Der erste Trupp sichtet alle, bevor die Behandlung beginnt.
+            if (operations.NeedsTriage && !operations.Tasks.Any(task => task.Kind == CrewTaskKind.Triage))
+                operations.Triage(idle);
+            else if (!operations.NeedsTriage && operations.PatientToTreat(idle) != null)
                 operations.Treat(idle);
         }
 
@@ -458,8 +473,10 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Wer von Hand in ein anderes Fahrzeug geschickt wird, gehört bis zur Rückkehr zu dessen Besatzung.</summary>
         private void OnCrewChanged(string unitId)
         {
-            if (_crew.VehicleOf(unitId) is { } vehicleId)
-                _homeVehicle[unitId] = vehicleId;
+            if (!(_crew.VehicleOf(unitId) is { } vehicleId))
+                return;
+            _homeVehicle[unitId] = vehicleId;
+            Roster.PutAwayOf(unitId);
         }
 
         /// <summary>Steht am selben Einsatzort ein besetzter Gerätewagen Atemschutz?</summary>
@@ -469,8 +486,6 @@ namespace FireCommand.Application.Dispatch
             return operations != null && _traffic.Vehicles.Any(vehicle => vehicle.Type.CarriesAirSupply && AssignmentOf(vehicle.Id) == operations
                 && !_traffic.IsMoving(vehicle.Id) && _traffic.PoseOf(vehicle.Id).Position.DistanceTo(operations.Incident.Entrance) < AirSupplyRadius);
         }
-
-        private bool HasDoctor(string vehicleId) => MembersOf(vehicleId).Any(id => Roster[id].Role == CrewRole.Doctor);
 
         private void Return(string id, Assignment assignment)
         {
@@ -642,6 +657,9 @@ namespace FireCommand.Application.Dispatch
             public IncidentOperations Operations { get; private set; }
             public double SecondsToNextAttempt { get; set; }
 
+            /// <summary>Abschnitt des Pendelverkehrs.</summary>
+            public ShuttleStep Step { get; set; }
+
             /// <summary>Die Fahrt zur Wache ist schon beauftragt.</summary>
             public bool IsHeadingHome { get; set; }
 
@@ -650,6 +668,7 @@ namespace FireCommand.Application.Dispatch
                 Mission = mission;
                 Operations = operations;
                 IsHeadingHome = false;
+                Step = ShuttleStep.GettingReady;
                 SecondsToNextAttempt = 0;
             }
         }

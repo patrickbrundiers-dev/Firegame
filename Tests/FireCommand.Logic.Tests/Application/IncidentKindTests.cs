@@ -105,6 +105,47 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void Freeing_FollowsFixedOrder_AndWaitsForFireProtection()
+        {
+            BeginAt("incident.accident-01");
+            Run(10);
+            Explore();
+            Assert.That(Incident.TechnicalRescue.Stage, Is.EqualTo(RescueStage.Stabilise));
+            Select(Attack);
+            Commands.FreeTrapped();
+            RunUntil(() => Notices.Contains(IncidentNotice.FireProtectionMissing), 90);
+            Assert.That(Notices, Does.Contain(IncidentNotice.VehicleStabilised).And.Contain(IncidentNotice.PersonReached));
+            Assert.That(Incident.Casualty.IsCaredFor, Is.True);
+            Run(5);
+            Assert.That(Incident.TechnicalRescue.Share, Is.Zero, "Kein Schnitt bei auslaufendem Kraftstoff");
+
+            Incident.Secure();
+            RunUntil(() => Incident.Casualty.State == CasualtyState.Rescued, 60);
+        }
+
+        [Test]
+        public void ImmediateRescue_IsFaster_ButHurts()
+        {
+            (double Seconds, double Health) Free(System.Action order)
+            {
+                BeginAt("incident.accident-01");
+                Run(10);
+                Explore();
+                Incident.Secure();
+                double start = Incident.Seconds;
+                Select(Attack);
+                order();
+                RunUntil(() => Incident.Casualty.State == CasualtyState.Rescued, 120);
+                return (Incident.Seconds - start, Incident.Casualty.Health);
+            }
+
+            (double seconds, double health) = Free(() => Commands.FreeTrapped());
+            (double quickSeconds, double quickHealth) = Free(() => Commands.FreeAtOnce());
+            Assert.That(quickSeconds, Is.LessThan(seconds - 20));
+            Assert.That(quickHealth, Is.LessThan(health - 0.15));
+        }
+
+        [Test]
         public void UnsecuredFuel_Ignites_AndEndangersPerson()
         {
             BeginAt("incident.accident-01");
