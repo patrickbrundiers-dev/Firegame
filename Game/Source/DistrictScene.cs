@@ -67,6 +67,7 @@ public partial class DistrictScene : Node3D
 
     /// <summary>Baumkrone oder Auto, vereinfacht als Quadrat.</summary>
     private const double WidthOfExposure = 3;
+    private SceneEquipment _sceneEquipment;
     private Daylight _daylight;
     private StreetLamps _streetLamps;
     private StrategyCameraController _view;
@@ -140,7 +141,7 @@ public partial class DistrictScene : Node3D
             .Concat(Commands.Traffic.Vehicles.Select(vehicle => Commands.Traffic.PoseOf(vehicle.Id).Position))))
             AddChild(tram);
         CreateStationInteriors();
-        ShowConditions();
+        ShowConditions(0);
 
         Walkable = new WalkableArea { Name = "BegehbareFlaeche" };
         AddChild(Walkable);
@@ -183,7 +184,7 @@ public partial class DistrictScene : Node3D
         foreach (string id in Commands.Center.Volunteers.UnitIds)
             Units[id].WearsCivilianClothes = Commands.Center.Volunteers.WearsCivilianClothes(id);
 
-        ShowConditions();
+        ShowConditions(delta);
         _daylight.FitShadows(StrategyCamera.Distance);
         ShowTools();
         MoveGates(delta);
@@ -192,7 +193,7 @@ public partial class DistrictScene : Node3D
     }
 
     /// <summary>Tageslicht, Regen, Laternen und Scheinwerfer nach Uhrzeit und Wetter.</summary>
-    private void ShowConditions()
+    private void ShowConditions(double delta)
     {
         ControlCenter center = Commands.Center;
         _rain.Show(center.Weather, _view);
@@ -202,7 +203,8 @@ public partial class DistrictScene : Node3D
         bool isDark = _daylight.Night > NightForLights;
         foreach ((string id, VehicleNode node) in Vehicles)
             node.ShowLights(isDark && Commands.Traffic.IsMoving(id), isDark && center.MissionOf(id) == VehicleMission.OnScene);
-        _incidentViews.ForEach(view => view.ShowFloodlight(isDark));
+        _sceneEquipment.Show(isDark, _clock.ElapsedSeconds, (float)delta);
+        _incidentViews.ForEach(view => view.ShowFloodlight(_sceneEquipment.MastAt(view.Operations)));
         foreach ((string id, PrivateCarNode node) in PrivateCars)
             node.ShowHeadlights(isDark && Commands.Traffic.IsMoving(id));
     }
@@ -363,6 +365,8 @@ public partial class DistrictScene : Node3D
         }
 
         Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
+
+        _sceneEquipment = new SceneEquipment(Commands, Vehicles);
 
         selection.Changed += () =>
         {

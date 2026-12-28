@@ -12,6 +12,8 @@ Direkte Steuerung ist verbindlich. Der Spieler kann Einzelpersonen oder Gruppen 
 - Mausrad: Zoom
 - Mittlere Maustaste: Kamera drehen/verschieben
 - Leertaste: Pause/Weiter
+- Tab: zum nächsten angenommenen, laufenden Einsatz (`ControlCenter.FocusNext`)
+- Strg und 1 bis 9: Auswahl als Gruppe merken, Ziffer allein: Gruppe auswählen, zweimal: Kamera springt hin (`SelectionGroups`). Gruppen gelten für den laufenden Dienst.
 - Escape: Kontextmenü schließen, Auswahl aufheben, danach Pausemenü
 - V: Absitzen, L: Drehleiter, X: Auftrag abbrechen
 - F1: Hilfe

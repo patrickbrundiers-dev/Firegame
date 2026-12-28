@@ -41,3 +41,12 @@ Bei mindestens vier Einsätzen, vier brennenden Räumen, vier Verletzten oder ei
 
 ## Dekontamination
 Wer mit Gefahrstoff gearbeitet hat, steigt erst nach 15 Sekunden Reinigung wieder ein. Mit dem GW-Atemschutz geht es dreimal so schnell.
+
+## Notaufnahme
+Die Klinik hat drei Plätze (`EmergencyRoom`), jeder ist nach zweieinhalb Minuten wieder frei. Die Übergabe dauert 10 Sekunden. Sind alle Plätze belegt, wartet der Rettungswagen mit Patient davor. Lebensbedrohlich Verletzte kommen sofort in den Schockraum und belegen keinen Platz. In jedem fünften Fall wird der Wagen danach 60 Sekunden desinfiziert und ist so lange in Status 6. Alle Zahlen sind Spielwerte.
+
+## Zeugen
+In 60 % der Wohnungs-, Haus- und Dachstuhlbrände aus der Leitstelle steht ein Zeuge vor dem Haus (`Incident.HasWitness`). Er winkt, bis der erkundende Trupp da ist. Die Erkundung dauert dann 5 statt 8 Sekunden. Zeugen irren sich nicht, irren können sich nur Anrufer. Die Zufallsfolge ist eine eigene, die übrigen Einsätze eines Dienstes bleiben gleich.
+
+## Licht und Warnung an der Einsatzstelle
+`SceneEquipment` wählt im Dunkeln je Einsatz das nächste stehende Löschfahrzeug oder den Rüstwagen bis 45 Meter Abstand. Dessen `LightMast` fährt aus und beleuchtet den Ort. Beides ist reine Anzeige und ändert keine Arbeitszeiten. Das gelbe Lauflicht (`RearWarning`) läuft an jedem dieser Fahrzeuge, solange es an der Einsatzstelle steht.

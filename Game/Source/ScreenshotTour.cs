@@ -109,6 +109,8 @@ public partial class ScreenshotTour : Node
             await ShowTools(ready);
         if (IsWanted("leitstelle"))
             await ShowControlCenter(ready);
+        if (IsWanted("nacht"))
+            await ShowNight(ready);
         if (IsWanted("wachleben"))
             await ShowStationLife(ready);
         if (IsWanted("polizei"))
@@ -954,6 +956,42 @@ public partial class ScreenshotTour : Node
         await PlayUntil(() => ready.Crew.Any(unit => commands.Crew.VehicleOf(unit.Id) != null));
         await Play(1);
         await Save("wache-aufsitzen");
+    }
+
+    /// <summary>Hausbrand mit Zeugen, dazu Lichtmast und Heckwarnlicht. Am besten mit "--hour=22".</summary>
+    private async Task ShowNight(Deployment ready)
+    {
+        IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(2, fire) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        IncidentOperations operations = center.All[0];
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        string engine = StarterFleet.Engine.Id;
+        center.Dispatch(new[] { engine }, operations);
+        await PlayUntil(() => center.MissionOf(engine) == VehicleMission.OnScene);
+        _district.StrategyCamera.LookAt(operations.Incident.Entrance);
+        Zoom(17);
+        await Play(1);
+        await Save("zeuge");
+        MapPoint place = commands.Traffic.PoseOf(engine).Position;
+        _district.StrategyCamera.LookAt(new MapPoint(place.X, place.Z + 3));
+        Zoom(24);
+        await Play(6);
+        await Save("lichtmast-faehrt-aus");
+        await Play(7);
+        MapPoint door = operations.Incident.Entrance;
+        _district.StrategyCamera.LookAt(new MapPoint((place.X + door.X) / 2, (place.Z + door.Z) / 2 + 3));
+        Zoom(38);
+        await Save("lichtmast");
+        commands.Selection.Set(new[] { engine });
+        commands.StartFireAttack();
+        await PlayUntil(() => operations.Incident.IsExplored);
+        await Play(4);
+        _district.StrategyCamera.LookAt(door);
+        Zoom(22);
+        await Save("zeuge-befragt");
     }
 
     /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>

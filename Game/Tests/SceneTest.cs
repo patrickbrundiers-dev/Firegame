@@ -85,9 +85,9 @@ public abstract partial class SceneTest : Node
         Check(button != null && !menu.Visible, $"Menüpunkt „{entry}“ lässt sich wählen");
     }
 
-    protected async Task Press(Key key)
+    protected async Task Press(Key key, bool withControl = false)
     {
-        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }, true);
+        GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true, CtrlPressed = withControl }, true);
         GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key }, true);
         await Frames(2);
     }

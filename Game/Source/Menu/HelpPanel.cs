@@ -17,6 +17,9 @@ public partial class HelpPanel : Control
         ("WASD oder Bildrand", "Karte verschieben"),
         ("Mausrad", "Heran- und herauszoomen"),
         ("Mittlere Taste ziehen", "Ansicht drehen"),
+        ("Tab", "Zum nächsten laufenden Einsatz springen"),
+        ("Strg und 1 bis 9", "Auswahl als Gruppe merken"),
+        ("1 bis 9", "Gruppe auswählen, zweimal drücken springt hin"),
         ("Leertaste", "Pause, Befehle bleiben möglich"),
         ("Maus auf einem Icon ruhen lassen", "Name des Befehls anzeigen"),
         ("V, L, X", "Absitzen, Drehleiter, Auftrag abbrechen"),
@@ -55,6 +58,9 @@ public partial class HelpPanel : Control
         "Bei technischer Hilfe erst die Lage erkunden, dann den angezeigten Arbeitsschritt wählen. Die Trupps machen mit dem nächsten Schritt von selbst weiter. Rüstwagen oder Drehleiter beschleunigen manche Arbeiten.",
         "Oben stehen Uhrzeit und Wetter. Wind treibt Feuer und Rauch, Regen macht Straßen glatt. Der zweite Rettungswagen und die zweite Streife haben nur tagsüber Dienst.",
         "Bei großen Lagen erscheint oben „Alarmstufe erhöhen“, sobald vor Ort jemand führt. Dann kommen auch dienstfreie Besatzungen und alle Freiwilligen, kleine Notrufe warten.",
+        "Winkt vor einem brennenden Wohnhaus ein Zeuge, sagt er dem erkundenden Trupp sofort, ob noch jemand drin ist. Das spart Zeit.",
+        "Die Notaufnahme hat drei Plätze, oben steht, wie viele frei sind. Ist sie voll, wartet der Rettungswagen davor, nur Lebensgefahr geht vor. Nach manchen Fahrten wird er desinfiziert und ist so lange in Status 6.",
+        "Im Dunkeln stellt das nächste Löschfahrzeug seinen Lichtmast auf. Bis er leuchtet, vergehen einige Sekunden.",
         "Wer mit Gefahrstoff gearbeitet hat, steigt erst nach der Dekontamination wieder ein.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
