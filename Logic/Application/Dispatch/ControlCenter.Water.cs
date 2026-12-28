@@ -48,6 +48,12 @@ namespace FireCommand.Application.Dispatch
             }
         }
 
+        /// <summary>Warum dieses Tanklöschfahrzeug gerade kein Wasser holen kann, oder null. Eine fehlende Besatzung sitzt von selbst auf.</summary>
+        public RefusalReason? ObstacleToFetchWater(string id) =>
+            !_traffic.VehicleOf(id).Type.IsTanker ? RefusalReason.NoTanker
+            : (AssignmentOf(id) ?? Focused).Incident.Phase != IncidentPhase.Active ? RefusalReason.NoIncident
+            : HydrantToFill(id) == null ? RefusalReason.NoHydrantFree : (RefusalReason?)null;
+
         public ShuttleStep ShuttleStepOf(string vehicleId) => _assignments[vehicleId].Step;
 
         private void SupplyWater(string id, Assignment assignment)

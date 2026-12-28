@@ -41,6 +41,8 @@ Created → Validated → Accepted → Executing → Completed / Blocked / Faile
 - Befehlsziel und Pfadvorschau.
 - Status-/Fehlerhinweise pro Einheit.
 - Befehlsleiste am unteren Rand zeigt die Befehle zur aktuellen Auswahl als Icons ohne Text. Der Name erscheint, wenn die Maus auf dem Icon stehen bleibt. Neue Befehle brauchen ein Icon in `Tools/Grafik/befehle.py` und einen Eintrag in `CommandIcons.cs`, sonst erscheinen sie als Textknopf.
+- Was die Lage gerade nicht zulässt, bleibt grau an seinem Platz und nennt den Grund. `TacticalCommands.ObstacleTo` prüft das mit denselben Regeln wie der Befehl selbst.
+- Ein Icon am Mauszeiger zeigt vorab, was der Rechtsklick auslöst.
 - Schneller Wechsel zwischen Einzel- und Gruppenansicht.
 - Alle Aktionen per Maus ausführbar; Tastatur-Shortcuts ergänzen.
 - Eingaben konfigurierbar halten.

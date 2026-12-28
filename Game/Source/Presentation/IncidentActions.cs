@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Application;
 using FireCommand.Application.Incidents;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
@@ -10,10 +11,17 @@ using FireCommand.Game.Incidents;
 
 namespace FireCommand.Game.Presentation;
 
+/// <summary>Ein Befehl für Leiste und Menü.</summary>
+/// <param name="Obstacle">Warum er gerade nicht geht, null wenn er geht. Er bleibt dann sichtbar, aber grau.</param>
+public readonly record struct CommandEntry(string Text, Action Run, RefusalReason? Obstacle = null)
+{
+    public bool IsPossible => Obstacle == null;
+}
+
 /// <summary>Mögliche Aufträge am Einsatzort für die aktuelle Auswahl. Gilt für Menü und Befehlsleiste.</summary>
 public static class IncidentActions
 {
-    public static IReadOnlyList<(string Text, Action Run)> For(TacticalCommands commands)
+    public static IReadOnlyList<CommandEntry> For(TacticalCommands commands)
     {
         IncidentScenario scenario = commands.Operations.Incident.Scenario;
         if (HasOnly(commands, unit => unit.IsMedical, type => type.IsMedical))
@@ -26,157 +34,139 @@ public static class IncidentActions
         {
             return scenario switch
             {
-                { IsMedical: true } => Array.Empty<(string, Action)>(),
+                { IsMedical: true } => Array.Empty<CommandEntry>(),
                 { IsCasualtyTrapped: true } or { HasFuelLeak: true } => ForAccident(commands),
                 { Works.Count: > 0 } when !commands.Operations.Incident.Fire.IsBurning && !commands.Operations.Incident.Fire.HasEmbers => ForWork(commands),
                 { HasInterior: false } => ForOpenFire(commands),
-                _ when commands.Operations.SquadInTrouble != null => ForBuildingFire(commands).Prepend(("Trupp in Not helfen", commands.HelpSquad)).ToList(),
-                _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
-                {
-                    ("Glutnester ablöschen", commands.MopUp),
-                    ("Lüfter aufstellen", commands.Ventilate),
-                    ("Lage erkunden", commands.Explore),
-                    ("Person retten (Atemschutz)", commands.RescueInside)
-                },
                 _ => ForBuildingFire(commands)
             };
         }
 
-        var actions = new List<(string, Action)> { ("Zum Einsatzort fahren", commands.DriveToIncident) };
+        var actions = new List<CommandEntry> { new("Zum Einsatzort fahren", commands.DriveToIncident, commands.ObstacleToDrive()) };
         if (scenario.HasInterior && commands.Operations.Incident.Phase == IncidentPhase.Active)
-            actions.Add(("Nah heranfahren", commands.DriveCloser));
-        if (commands.Operations.Incident.Fire.IsBurning && !scenario.IsCrash && commands.Operations.CanReachFire)
-            actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
+            actions.Add(new("Nah heranfahren", commands.DriveCloser, commands.ObstacleToDrive()));
+        if (commands.Operations.Incident.Fire.IsBurning && !scenario.IsCrash)
+            actions.Insert(0, new("Löschangriff aufbauen", commands.StartFireAttack, commands.ObstacleTo(SiteCommand.StartFireAttack)));
         if (commands.Operations.Incident.Fire.IsBurning && commands.Traffic.Vehicles.Any(vehicle => vehicle.Type.IsTanker && commands.Selection.Contains(vehicle.Id)))
         {
-            actions.Add(("Wasserwerfer an oder aus", commands.ToggleMonitor));
-            actions.Add(("Wasser im Pendelverkehr holen", commands.FetchWater));
+            actions.Add(new("Wasserwerfer an oder aus", commands.ToggleMonitor, commands.ObstacleToMonitor()));
+            actions.Add(new("Wasser im Pendelverkehr holen", commands.FetchWater, commands.ObstacleToFetchWater()));
         }
 
         if (scenario.HasInterior && HasLadder(commands))
         {
             bool isAttacking = commands.Selection.UnitIds.Any(id => commands.Operations.LadderAttackOf(id) != null);
-            if (isAttacking || (commands.Operations.Incident.Phase == IncidentPhase.Active && commands.Operations.Incident.Fire.IsBurning))
-                actions.Insert(0, (isAttacking ? "Löschangriff über Drehleiter beenden" : "Löschangriff über Drehleiter", commands.ToggleLadderAttack));
-            actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));
-            actions.Add(("Person über Drehleiter retten", commands.RescueWithLadder));
+            actions.Insert(0, new(isAttacking ? "Löschangriff über Drehleiter beenden" : "Löschangriff über Drehleiter", commands.ToggleLadderAttack, commands.ObstacleToLadderAttack()));
+            actions.Add(new("Drehleiter auf- oder abbauen", commands.ToggleLadder, commands.ObstacleToLadder()));
+            actions.Add(new("Person über Drehleiter retten", commands.RescueWithLadder, commands.ObstacleToLadderRescue()));
         }
 
         return actions;
     }
 
-    private static IReadOnlyList<(string Text, Action Run)> ForAccident(TacticalCommands commands)
+    private static CommandEntry Entry(TacticalCommands commands, string text, SiteCommand command, Action run) => new(text, run, commands.ObstacleTo(command));
+
+    private static IReadOnlyList<CommandEntry> ForAccident(TacticalCommands commands)
     {
         Incident incident = commands.Operations.Incident;
-        var actions = new List<(string, Action)> { ("Lage erkunden", commands.Explore) };
+        var actions = new List<CommandEntry> { Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore) };
         if (incident.Scenario.HasFuelLeak)
-            actions.Add(("Brandschutz sicherstellen", commands.Secure));
+            actions.Add(Entry(commands, "Brandschutz sicherstellen", SiteCommand.Secure, commands.Secure));
         if (incident.Scenario.IsCasualtyTrapped)
         {
-            actions.Add(("Person befreien (Rettungsgerät)", commands.FreeTrapped));
-            actions.Add(("Sofortrettung (Lebensgefahr)", commands.FreeAtOnce));
+            actions.Add(Entry(commands, "Person befreien (Rettungsgerät)", SiteCommand.FreeTrapped, commands.FreeTrapped));
+            actions.Add(Entry(commands, "Sofortrettung (Lebensgefahr)", SiteCommand.FreeTrapped, commands.FreeAtOnce));
         }
 
-
         if (incident.OpenWork != null)
-            actions.Add((IncidentTexts.OrderOf(incident.OpenWork.Kind), commands.Work));
+            actions.Add(Entry(commands, IncidentTexts.OrderOf(incident.OpenWork.Kind), SiteCommand.Work, commands.Work));
         if (incident.Scenario.HasFuelLeak)
-            actions.Add(("Feuer löschen", commands.AttackOutside));
+            actions.Add(Entry(commands, "Feuer löschen", SiteCommand.AttackOutside, commands.AttackOutside));
         return actions;
     }
 
     /// <summary>Technische Hilfe: erkunden und dann Schritt für Schritt arbeiten.</summary>
-    private static IReadOnlyList<(string Text, Action Run)> ForWork(TacticalCommands commands)
+    private static IReadOnlyList<CommandEntry> ForWork(TacticalCommands commands)
     {
         Incident incident = commands.Operations.Incident;
-        var actions = new List<(string, Action)>();
-        if (!incident.IsExplored)
-            actions.Add(("Lage erkunden", commands.Explore));
+        var actions = new List<CommandEntry> { Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore) };
         if (incident.OpenWork != null)
-            actions.Add((IncidentTexts.OrderOf(incident.OpenWork.Kind), commands.Work));
+            actions.Add(Entry(commands, IncidentTexts.OrderOf(incident.OpenWork.Kind), SiteCommand.Work, commands.Work));
         if (incident.Scenario.HasInterior && incident.Fire.MaxSmoke > 0.3)
-            actions.Add(("Lüfter aufstellen", commands.Ventilate));
+            actions.Add(Entry(commands, "Lüfter aufstellen", SiteCommand.Ventilate, commands.Ventilate));
         return actions;
     }
 
-    private static IReadOnlyList<(string Text, Action Run)> ForOpenFire(TacticalCommands commands)
+    private static IReadOnlyList<CommandEntry> ForOpenFire(TacticalCommands commands) => new[]
     {
-        var actions = new List<(string, Action)>
+        FirstForFire(commands),
+        Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore),
+        Entry(commands, "Feuer löschen", SiteCommand.AttackOutside, commands.AttackOutside),
+        Entry(commands, "Riegelstellung (Nachbarn kühlen)", SiteCommand.Shield, commands.Shield)
+    };
+
+    /// <summary>Immer dieselben Befehle an derselben Stelle. Was die Lage nicht zulässt, wird grau.</summary>
+    private static IReadOnlyList<CommandEntry> ForBuildingFire(TacticalCommands commands)
+    {
+        var actions = new List<CommandEntry>
         {
-            ("Löschangriff aufbauen", commands.StartFireAttack),
-            ("Lage erkunden", commands.Explore),
-            ("Feuer löschen", commands.AttackOutside)
+            FirstForFire(commands),
+            Entry(commands, "Schnellangriff", SiteCommand.QuickAttack, commands.QuickAttack),
+            Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore),
+            Entry(commands, "Person retten (Atemschutz)", SiteCommand.RescueInside, commands.RescueInside),
+            Entry(commands, "Person über Steckleiter retten", SiteCommand.RescueByLadder, commands.RescueByLadder),
+            Entry(commands, "Sprungpolster (letztes Mittel)", SiteCommand.RescueByCushion, commands.RescueByCushion),
+            Entry(commands, "Innenangriff (Atemschutz)", SiteCommand.AttackInside, commands.AttackInside),
+            Entry(commands, "Außenangriff", SiteCommand.AttackOutside, commands.AttackOutside),
+            Entry(commands, "Riegelstellung (Nachbarn kühlen)", SiteCommand.Shield, commands.Shield),
+            Entry(commands, "Sicherheitstrupp stellen", SiteCommand.StandBy, commands.StandBy),
+            Entry(commands, "Lüfter aufstellen", SiteCommand.Ventilate, commands.Ventilate)
         };
-        if (commands.Operations.CanShield)
-            actions.Add(("Riegelstellung (Nachbarn kühlen)", commands.Shield));
+        if (commands.Operations.SquadInTrouble != null)
+            actions.Insert(0, Entry(commands, "Trupp in Not helfen", SiteCommand.HelpSquad, commands.HelpSquad));
         return actions;
     }
 
-    /// <summary>Nur was in dieser Lage möglich ist, damit die Leiste trotz vieler Taktiken übersichtlich bleibt.</summary>
-    private static IReadOnlyList<(string Text, Action Run)> ForBuildingFire(TacticalCommands commands)
-    {
-        IncidentOperations operations = commands.Operations;
-        bool mayEnter = !operations.IsDefensive;
-        var actions = new List<(string, Action)> { ("Löschangriff aufbauen", commands.StartFireAttack) };
-        if (mayEnter)
-            actions.Add(("Schnellangriff", commands.QuickAttack));
-        if (!operations.Incident.IsExplored)
-            actions.Add(("Lage erkunden", commands.Explore));
-        if (mayEnter)
-            actions.Add(("Person retten (Atemschutz)", commands.RescueInside));
-        if (operations.CanRescueByWindow)
-        {
-            if (operations.Incident.Casualty.Cell.Floor <= IncidentOperations.HighestFloorForLadder)
-                actions.Add(("Person über Steckleiter retten", commands.RescueByLadder));
-            actions.Add(("Sprungpolster (letztes Mittel)", commands.RescueByCushion));
-        }
+    /// <summary>Nach dem Feuer tritt an die Stelle des Löschangriffs das Ablöschen der Glutnester.</summary>
+    private static CommandEntry FirstForFire(TacticalCommands commands) =>
+        !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers
+            ? Entry(commands, "Glutnester ablöschen", SiteCommand.MopUp, commands.MopUp)
+            : Entry(commands, "Löschangriff aufbauen", SiteCommand.StartFireAttack, commands.StartFireAttack);
 
-        if (mayEnter)
-            actions.Add(("Innenangriff (Atemschutz)", commands.AttackInside));
-        actions.Add(("Außenangriff", commands.AttackOutside));
-        if (operations.CanShield)
-            actions.Add(("Riegelstellung (Nachbarn kühlen)", commands.Shield));
-        if (mayEnter)
-            actions.Add(("Sicherheitstrupp stellen", commands.StandBy));
-        actions.Add(("Lüfter aufstellen", commands.Ventilate));
-        return actions;
-    }
-
-    private static IReadOnlyList<(string Text, Action Run)> ForMedics(TacticalCommands commands)
+    private static IReadOnlyList<CommandEntry> ForMedics(TacticalCommands commands)
     {
-        var actions = new List<(string, Action)>();
+        var actions = new List<CommandEntry>();
         IncidentOperations operations = commands.Operations;
         if (operations.IsPatientHere)
         {
             if (operations.NeedsTriage)
-                actions.Add(("Verletzte sichten", commands.Triage));
-            actions.Add(("Patient versorgen", commands.Treat));
-            actions.Add(("In den Rettungswagen bringen", commands.LoadPatient));
+                actions.Add(Entry(commands, "Verletzte sichten", SiteCommand.Triage, commands.Triage));
+            actions.Add(Entry(commands, "Patient versorgen", SiteCommand.Treat, commands.Treat));
+            actions.Add(Entry(commands, "In den Rettungswagen bringen", SiteCommand.LoadPatient, commands.LoadPatient));
         }
 
         if (!HasCrew(commands))
-            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+            actions.Add(new("Zum Einsatzort fahren", commands.DriveToIncident, commands.ObstacleToDrive()));
         return actions;
     }
 
-    private static IReadOnlyList<(string Text, Action Run)> ForPolice(TacticalCommands commands)
+    private static IReadOnlyList<CommandEntry> ForPolice(TacticalCommands commands)
     {
-        var actions = new List<(string, Action)>();
-        if (!commands.Operations.Incident.IsCordoned)
-            actions.Add(("Einsatzstelle absperren", commands.CordonOff));
+        var actions = new List<CommandEntry>();
+        actions.Add(Entry(commands, "Einsatzstelle absperren", SiteCommand.CordonOff, commands.CordonOff));
         if (!HasCrew(commands))
-            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+            actions.Add(new("Zum Einsatzort fahren", commands.DriveToIncident, commands.ObstacleToDrive()));
         return actions;
     }
 
-    private static IReadOnlyList<(string Text, Action Run)> ForLeaders(TacticalCommands commands)
+    private static IReadOnlyList<CommandEntry> ForLeaders(TacticalCommands commands)
     {
-        var actions = new List<(string, Action)>();
-        if (HasCrew(commands) && !commands.Operations.Incident.IsExplored)
-            actions.Add(("Lage erkunden", commands.Explore));
-        actions.Add(("Einsatz führen", commands.Lead));
+        var actions = new List<CommandEntry>();
+        if (HasCrew(commands))
+            actions.Add(Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore));
+        actions.Add(new("Einsatz führen", commands.Lead));
         if (!HasCrew(commands))
-            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+            actions.Add(new("Zum Einsatzort fahren", commands.DriveToIncident, commands.ObstacleToDrive()));
         return actions;
     }
 

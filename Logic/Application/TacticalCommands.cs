@@ -18,7 +18,7 @@ namespace FireCommand.Application
     /// Befehle des Spielers für die aktuelle Auswahl aus Einsatzkräften und Fahrzeugen.
     /// Nicht ausführbare Befehle werden über <see cref="CommandFeedback"/> begründet.
     /// </summary>
-    public sealed class TacticalCommands
+    public sealed partial class TacticalCommands
     {
         /// <summary>Weit genug vom Feuer, dass das Fahrzeug keinen Schaden nimmt.</summary>
         private const double DistanceOfLadder = 15.5;
@@ -122,11 +122,7 @@ namespace FireCommand.Application
             // Drehleitern zuerst, damit sie den Platz direkt am Objekt bekommen.
             foreach (string id in vehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
             {
-                bool refused = RefuseIf(Crew.CrewOf(id).Count == 0, id, RefusalReason.NoCrew)
-                    || RefuseIf(Center.PatientIn(id) != null, id, RefusalReason.PatientAboard)
-                    || RefuseIf(Center.Heat.IsWrecked(id), id, RefusalReason.VehicleWrecked)
-                    || RefuseIf(Operations.Water.HasHoses(id), id, RefusalReason.HosesConnected)
-                    || RefuseIf(Ladders.StateOf(id) != LadderState.Stowed, id, RefusalReason.LadderRaised)
+                bool refused = (ObstacleToDrive(id) is { } reason && RefuseIf(true, id, reason))
                     || RefuseIf(!Traffic.CanReach(id, target), id, RefusalReason.NoRoadNearby);
                 if (!refused)
                     VehicleOrders.Move(new[] { id }, target);
@@ -136,12 +132,10 @@ namespace FireCommand.Application
         public void Board(string vehicleId)
         {
             // Feuerwehr, Rettungsdienst und Polizei fahren nur mit eigenen Fahrzeugen. Sonst fehlt später jemand im Rettungswagen.
-            VehicleType type = Traffic.VehicleOf(vehicleId).Type;
             var own = new List<string>();
             foreach (string id in SelectedUnits)
             {
-                Firefighter unit = Center.Roster.Units.FirstOrDefault(other => other.Id == id);
-                if (unit == null || (unit.IsMedical == type.IsMedical && unit.IsPolice == type.IsPolice))
+                if (IsOwnVehicle(id, vehicleId))
                     own.Add(id);
                 else
                     _feedback.Refuse(id, RefusalReason.OtherService);
@@ -411,10 +405,14 @@ namespace FireCommand.Application
 
         private List<string> TakeOverUnits()
         {
-            // Führungskräfte in einer gemischten Auswahl führen weiter, der Befehl gilt den Trupps.
-            List<string> units = SelectedUnits;
+            return TakeOver(SquadsOrLeaders(SelectedUnits));
+        }
+
+        /// <summary>Führungskräfte in einer gemischten Auswahl führen weiter, der Befehl gilt den Trupps.</summary>
+        private List<string> SquadsOrLeaders(List<string> units)
+        {
             List<string> squads = units.Where(id => !Center.Roster[id].IsLeader).ToList();
-            return TakeOver(squads.Count > 0 ? squads : units);
+            return squads.Count > 0 ? squads : units;
         }
 
         private List<string> TakeOver(List<string> units)
@@ -433,14 +431,14 @@ namespace FireCommand.Application
 
         private List<string> TakeOverMedics() => TakeOverCrewsOf(type => type.IsMedical);
 
+        private List<string> TakeOverCrewsOf(Func<VehicleType, bool> isMeant) => TakeOver(CrewsOf(isMeant));
+
         /// <summary>Bei Rettungsdienst und Polizei genügt es, das Fahrzeug auszuwählen, dann ist seine Besatzung gemeint.</summary>
-        private List<string> TakeOverCrewsOf(Func<VehicleType, bool> isMeant)
+        private List<string> CrewsOf(Func<VehicleType, bool> isMeant)
         {
             IEnumerable<string> crews = SelectedVehicles.Where(id => isMeant(Traffic.VehicleOf(id).Type))
                 .SelectMany(Center.MembersOf).Where(id => Crew.VehicleOf(id) == null);
-            List<string> units = SelectedUnits.Union(crews).ToList();
-            Center.TakeOver(units);
-            return units;
+            return SelectedUnits.Union(crews).ToList();
         }
 
         /// <summary>Wer Einheiten auswählt, will deren Einsatz sehen.</summary>

@@ -328,13 +328,13 @@ namespace FireCommand.Application.Incidents
         /// </summary>
         public void StartFireAttack(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, !Incident.Fire.IsBurning, RefusalReason.NothingBurning))
+            if (Allows(SiteCommand.StartFireAttack, unitIds))
                 Join(AttackGoal.Complete, unitIds);
         }
 
         public void AttackOutside(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.Fire.IsBurning && !Incident.Surroundings.IsBurning, RefusalReason.NothingBurning))
+            if (!Allows(SiteCommand.AttackOutside, unitIds))
                 return;
 
             // Brennt nur noch die Umgebung, ist das dieselbe Arbeit wie eine Riegelstellung.
@@ -348,29 +348,20 @@ namespace FireCommand.Application.Incidents
 
         public void AttackInside(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds)
-                && !RefuseAll(unitIds, !Incident.IsExplored, RefusalReason.NotExplored)
-                && !RefuseAll(unitIds, Incident.IsUnsafe, RefusalReason.CollapseDanger)
-                && !RefuseAll(unitIds, IsDefensive, RefusalReason.RetreatOrdered)
-                && !RefuseAll(unitIds, !Incident.Fire.IsBurning, RefusalReason.NothingBurning))
+            if (Allows(SiteCommand.AttackInside, unitIds))
                 Join(AttackGoal.Inside, unitIds);
         }
 
         public void RescueInside(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds)
-                && !RefuseAll(unitIds, !Incident.IsExplored, RefusalReason.NotExplored)
-                && !RefuseAll(unitIds, Incident.Casualty?.State != CasualtyState.Located, RefusalReason.NobodyMissing)
-                && !RefuseAll(unitIds, Incident.IsUnsafe, RefusalReason.CollapseDanger)
-                && !RefuseAll(unitIds, IsDefensive, RefusalReason.RetreatOrdered))
+            if (Allows(SiteCommand.RescueInside, unitIds))
                 StartPerSquad(CrewTaskKind.RescueInside, unitIds, Incident.Entrance);
         }
 
         /// <summary>Stellt einen Trupp mit Atemschutz vor dem Eingang bereit, der Trupps in Not heraushilft.</summary>
         public void StandBy(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, !NeedsDistributor, RefusalReason.NothingBurning)
-                && !RefuseAll(unitIds, IsDefensive, RefusalReason.RetreatOrdered))
+            if (Allows(SiteCommand.StandBy, unitIds))
                 StartPerSquad(CrewTaskKind.StandBy, unitIds, PlaceForSafetySquad);
         }
 
@@ -380,8 +371,7 @@ namespace FireCommand.Application.Incidents
         /// </summary>
         public void QuickAttack(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !Incident.Fire.IsBurning, RefusalReason.NothingBurning)
-                || RefuseAll(unitIds, PumpForQuickAttack == null, RefusalReason.TooFarForQuickAttack))
+            if (!Allows(SiteCommand.QuickAttack, unitIds))
                 return;
 
             List<string> ids = unitIds.ToList();
@@ -421,7 +411,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt einen Trupp den Lüfter vor den Eingang stellen. Er drückt den Rauch hinaus, facht offenes Feuer aber an.</summary>
         public void Ventilate(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !NeedsFan, RefusalReason.NoSmoke))
+            if (!Allows(SiteCommand.Ventilate, unitIds))
                 return;
 
             List<string> ids = unitIds.ToList();
@@ -431,9 +421,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt Glutnester ablöschen. Droht der Einsturz, geschieht das von außen.</summary>
         public void MopUp(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds)
-                || RefuseAll(unitIds, Incident.Fire.IsBurning, RefusalReason.StillBurning)
-                || RefuseAll(unitIds, !Incident.Fire.HasEmbers, RefusalReason.NoEmbers))
+            if (!Allows(SiteCommand.MopUp, unitIds))
                 return;
 
             if (Incident.IsUnsafe)
@@ -445,17 +433,14 @@ namespace FireCommand.Application.Incidents
         /// <summary>Stellt an einer Unfallstelle den Brandschutz sicher, bevor sich Kraftstoff entzündet.</summary>
         public void Secure(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, !Incident.HasFuelLeak, RefusalReason.NothingLeaking))
+            if (Allows(SiteCommand.Secure, unitIds))
                 StartPerSquad(CrewTaskKind.Secure, unitIds, new MapPoint(Incident.Area.East, Incident.Area.South - DistanceToSecure));
         }
 
         /// <summary>Befreit eine eingeklemmte Person mit dem Rettungsgerät eines Fahrzeugs.</summary>
         public void FreeTrapped(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds)
-                && !RefuseAll(unitIds, !Incident.IsExplored, RefusalReason.NotExplored)
-                && !RefuseAll(unitIds, !IsSomeoneTrapped, RefusalReason.NobodyTrapped)
-                && !RefuseAll(unitIds, IsBurningAtCasualty, RefusalReason.BurningAtPerson))
+            if (Allows(SiteCommand.FreeTrapped, unitIds))
                 StartPerSquad(CrewTaskKind.FreeTrapped, unitIds, Incident.Entrance);
         }
 
@@ -471,7 +456,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt Streifen den Einsatzort absperren.</summary>
         public void CordonOff(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, Incident.IsCordoned, RefusalReason.AlreadyCordoned))
+            if (Allows(SiteCommand.CordonOff, unitIds))
                 StartPerSquad(CrewTaskKind.CordonOff, unitIds, Incident.CordonPlace);
         }
 
@@ -486,20 +471,8 @@ namespace FireCommand.Application.Incidents
         /// <summary>Holt die Person über die aufgebaute Drehleiter aus dem Fenster.</summary>
         public void RescueWithLadder(string vehicleId)
         {
-            if (Incident.Phase != IncidentPhase.Active)
-                _feedback.Refuse(vehicleId, RefusalReason.NoIncident);
-            else if (!_traffic.VehicleOf(vehicleId).Type.HasLadder)
-                _feedback.Refuse(vehicleId, RefusalReason.NoLadder);
-            else if (!Incident.IsExplored)
-                _feedback.Refuse(vehicleId, RefusalReason.NotExplored);
-            else if (Incident.Casualty?.State != CasualtyState.Located)
-                _feedback.Refuse(vehicleId, RefusalReason.NobodyMissing);
-            else if (_ladders.StateOf(vehicleId) != LadderState.Raised)
-                _feedback.Refuse(vehicleId, RefusalReason.LadderNotReady);
-            else if (_crew.CrewOf(vehicleId).Count == 0)
-                _feedback.Refuse(vehicleId, RefusalReason.NoCrew);
-            else if (!LadderReachesCasualty(vehicleId))
-                _feedback.Refuse(vehicleId, RefusalReason.PersonOutOfReach);
+            if (ObstacleToLadderRescue(vehicleId) is { } reason)
+                _feedback.Refuse(vehicleId, reason);
             else
             {
                 Incident.Casualty.PickUp();
@@ -704,9 +677,7 @@ namespace FireCommand.Application.Incidents
                 List<string> members = squad.ToList();
                 bool inside = goal == AttackGoal.Inside;
                 if (RefuseByRole(CrewTaskKind.AttackOutside, members[0])
-                    || (inside && RefuseIf(!HaveApparatus(members), members[0], RefusalReason.NoBreathingApparatus))
-                    || (inside && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
-                    || (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
+                    || (inside && ObstacleToEnter(members) is { } reason && RefuseIf(true, members[0], reason))
                     || RefuseIf(PumpForAttack == null, members[0], RefusalReason.NoPumpNearby)
                     || (goal is AttackGoal.Inside or AttackGoal.Outside or AttackGoal.Shield && RefuseIf(attackers >= HoseDistributor.Outlets, members[0], RefusalReason.AllOutletsUsed)))
                     continue;
@@ -799,11 +770,9 @@ namespace FireCommand.Application.Incidents
                     continue;
                 if (loading && RefuseIf(supplier == null, members[0], RefusalReason.NoAmbulanceNearby))
                     continue;
-                if (inside && RefuseIf(members.Any(id => !_roster[id].HasBreathingApparatus), members[0], RefusalReason.NoBreathingApparatus))
+                if (inside && ObstacleToEnter(members) is { } reason && RefuseIf(true, members[0], reason))
                     continue;
-                if ((inside || mopping || freeing) && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
-                    continue;
-                if (inside && RefuseIf(members.Any(id => _roster.AirOf(id) < MinAirToEnter), members[0], RefusalReason.AirLow))
+                if ((mopping || freeing) && RefuseIf(members.Count < MinSquadSize, members[0], RefusalReason.SquadIncomplete))
                     continue;
                 if (needsPump && RefuseIf(supplier == null, members[0], RefusalReason.NoPumpNearby))
                     continue;

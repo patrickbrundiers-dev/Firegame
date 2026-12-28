@@ -28,6 +28,7 @@ namespace FireCommand.Application.Vehicles
         HosesConnected,
         NoIncident,
         NotExplored,
+        AlreadyExplored,
         NobodyMissing,
         NobodyInTrouble,
         NothingBurning,

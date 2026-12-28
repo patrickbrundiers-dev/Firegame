@@ -412,6 +412,18 @@ public partial class ScreenshotTour : Node
         GetViewport().PushInput(new InputEventMouseMotion { Position = place, GlobalPosition = place, Relative = Vector2.One }, true);
         await Play(1.5);
         await Save("befehle-hinweis");
+        LookAtIncident(14);
+        await Play(0.3);
+        MapPoint entrance = commands.Operations.Incident.Entrance;
+        Vector2 door = GetViewport().GetCamera3D().UnprojectPosition(new MapPoint(entrance.X - 5, entrance.Z + 3).ToWorld(3));
+        GetViewport().PushInput(new InputEventMouseMotion { Position = door, GlobalPosition = door, Relative = Vector2.One }, true);
+        await Play(0.5);
+        await Save("befehle-mauszeiger");
+        commands.Explore();
+        await PlayUntil(() => commands.Operations.Incident.IsExplored);
+        commands.StartFireAttack();
+        await Play(3);
+        await Save("befehle-abbrechen");
     }
 
     /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>
