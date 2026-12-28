@@ -12,6 +12,7 @@
 - Der Schlauch läuft im Innenangriff ohne Lücke durch die offene Haustür und über die Treppe. Das Treppenhaus ist bis zum Erdgeschoss zu sehen.
 - Das HLF 20 ist nach Fotos eines echten Fahrzeugs neu gebaut: kurzes Fahrerhaus, Mannschaftsraum im Aufbau mit schwarzem Glasband, weiße Stoßstange, runde Blaulichter, Ortsbild auf den Rollläden. Wappen und Ortsbild sind erfunden, Herstellerzeichen fehlen.
 - LF 10, TLF 4000, Rüstwagen, Gerätewagen und Drehleiter haben dasselbe Fahrerhaus und denselben Anstrich bekommen.
+- Das Fahrerhaus ist danach noch einmal aus dem Blickwinkel des Fotos abgeglichen: steile Front, dunkle Maske mit drei Lamellen, breite Scheinwerfer, Sonnenblende, offene Einstiegsstufen, breite weiße Kotflügel und Blaulichter mit Schutzbügel. Das Glasband reicht bis unter das Dach, der gelbe Streifen mit blauer Linie läuft um das ganze Fahrzeug.
 - Rettungswagen, Notarztfahrzeug und Streifenwagen sind überarbeitet: neue Front, Leichtmetallfelgen, breite Farbbänder und klare Scheinwerfer. Der Rettungswagen trägt dasselbe Ortsbild wie die Löschfahrzeuge.
 - Zwei weitere Modelle liegen bereit, sind aber noch nicht im Einsatz: Gerätewagen Logistik und Mannschaftswagen für die Freiwillige Feuerwehr im Dorf.
 - Wer hinter einem Fahrzeug fährt, das gleich rückwärts einparkt, hält von Anfang an genug Abstand. Vorher konnten sich beide vor der Halle blockieren.

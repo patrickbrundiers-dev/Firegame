@@ -10,7 +10,7 @@ using Godot;
 
 namespace FireCommand.Game.Tests;
 
-/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ und --nur=vehicle.hlf-01,vehicle.dlk-01 für eine Reihe aus bestimmten Fahrzeugen.</summary>
+/// <summary>Kontrollbild der Fahrzeuge für die Arbeit an den Modellen. Aufruf mit -- --bild=Pfad, wahlweise --kamera=x,y,z,zielX,zielY,zielZ, --winkel=Öffnungswinkel, --licht=Drehung der Sonne in Grad und --nur=vehicle.hlf-01,vehicle.dlk-01 für eine Reihe aus bestimmten Fahrzeugen.</summary>
 public partial class VehiclePreview : Node3D
 {
     private static readonly Vehicle[] All =
@@ -23,11 +23,17 @@ public partial class VehiclePreview : Node3D
 
     public override void _Ready()
     {
-        AddChild(new Daylight());
+        var light = new Node3D();
+        AddChild(light);
+        light.AddChild(new Daylight());
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--licht=")) is { } turn)
+            light.RotationDegrees = new Vector3(0, turn.Split('=')[1].ToFloat(), 0);
         AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(80, 80) }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.25f, 0.26f) } });
         var camera = new Camera3D { Fov = 30, Position = new Vector3(13, 9, -21) };
         AddChild(camera);
         camera.LookAt(new Vector3(-1, 1.2f, 0));
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--winkel=")) is { } angle)
+            camera.Fov = angle.Split('=')[1].ToFloat();
         string view = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--kamera="));
         if (view != null)
         {

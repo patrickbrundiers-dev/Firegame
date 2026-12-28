@@ -47,6 +47,8 @@ namespace FireCommand.Application.Incidents
 
         public IEnumerable<string> SquadIds => _squads.Select(squad => squad.Id);
 
+        internal IEnumerable<(string SquadId, IReadOnlyList<string> UnitIds)> Squads => _squads.Select(squad => (squad.Id, squad.UnitIds));
+
         internal bool IsOver => _squads.Count == 0
             || (!Owner.NeedsWater && (Goal != AttackGoal.Complete || !(IsPersonMissing || Owner.Incident.Fire.HasEmbers)))
             || (Goal == AttackGoal.Inside && (Owner.Incident.IsUnsafe || Owner.IsDefensive))

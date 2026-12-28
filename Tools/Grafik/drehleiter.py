@@ -12,7 +12,7 @@ def truss(name,w,LL,h,m='Weiss'):
     T.join()
 
 def ladder(name,out):
-    aufbau.layout(10.0,2.55,top=2.50); L,f,ax,rx,yb,top=aufbau.L,aufbau.F,aufbau.AX,aufbau.RX,aufbau.CAB,aufbau.TOP
+    aufbau.layout(10.0,2.55,top=2.50,sill=1.62); L,f,ax,rx,yb,top=aufbau.L,aufbau.F,aufbau.AX,aufbau.RX,aufbau.CAB,aufbau.TOP
     start(); M=Mesh('Aufbau'); C,doors=cab(M); front(M,C); r=-f+.08; ya=yb-.08; deck=1.38
     z1=deck-.13; spans=[(ya-.10,ya-1.55),(ya-1.68,rx+.80),(rx-.80,r+.38)]; N=[((s*W/2,(a+b)/2,(.62+z1)/2),(.12,a-b,z1-.62)) for a,b in spans for s in(-1,1)]; shell(M,W,ya,r,deck,rx,.6,N,arch=.64)
     treads(M,-W/2+.05,W/2-.05,r+.05,ya-.05,deck+.006)

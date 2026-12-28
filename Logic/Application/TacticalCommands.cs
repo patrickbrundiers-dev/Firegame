@@ -75,7 +75,8 @@ namespace FireCommand.Application
         {
             foreach (string id in SelectedVehicles.Where(id => Center.PatientIn(id) == null))
                 Center.Assign(id, Operations);
-            Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
+            foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
+                Drive(Center.StopFor(id, Operations), new[] { id });
         }
 
         /// <summary>

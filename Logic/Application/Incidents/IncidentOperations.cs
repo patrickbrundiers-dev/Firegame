@@ -663,6 +663,10 @@ namespace FireCommand.Application.Incidents
             if (joining.Count == 0)
                 return;
 
+            // Später eingetroffene Trupps verstärken den laufenden Löschangriff, die Aufgaben werden neu verteilt.
+            if (goal == AttackGoal.Complete && CompleteAttack != null)
+                joining.InsertRange(0, CompleteAttack.Squads.Where(squad => joining.All(other => other.Item1 != squad.SquadId)).ToList());
+
             _roster.Join(new FireAttack(this, goal, joining));
             AdvanceAttacks();
         }

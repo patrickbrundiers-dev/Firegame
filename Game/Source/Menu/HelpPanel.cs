@@ -30,6 +30,7 @@ public partial class HelpPanel : Control
         "Danach steht der Wassertrupp als Sicherheitstrupp vor dem Eingang und kommt Trupps in Not entgegen. Der Angriffstrupp geht mit Rohr vor und hängt einen Rauchvorhang in die Tür. In einen Raum mit eigenem Trupp kommt kein Wasser von außen.",
         "Droht einer Person der Tod, geht der Trupp sofort ohne Rohr hinein. Trupps mit Fortbildung erkennen das früher und kommen im Rauch schneller voran.",
         "Der „Schnellangriff“ spart den Verteiler: Ein Trupp löscht gleich mit der Leitung am Fahrzeug, aber mit weniger Wasser. Das Löschfahrzeug muss dafür höchstens 50 Meter vom Eingang stehen.",
+        "Am Einsatzort stellen sich die Fahrzeuge selbst auf: Löschfahrzeuge vor und hinter dem Gebäude, die Drehleiter davor, der Rettungsdienst mit freier Abfahrt. Von Hand umgestellte Fahrzeuge bleiben stehen.",
         "Fahrzeuge fahren mit Rechtsklick auch über Höfe und Wiesen. „Nah heranfahren“ bringt sie vor das Gebäude, mit Abstand zur Hitze.",
         "Jeder andere Befehl nimmt einen Trupp aus dem Löschangriff heraus. An einen Verteiler passen drei Rohre. Der Rettungsdienst versorgt Patienten selbstständig.",
         "In die Klinik geht es erst auf deinen Befehl. Bei Lebensgefahr gehört ein Notarzt dazu.",

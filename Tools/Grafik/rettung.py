@@ -2,7 +2,8 @@
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import lkw
 from lkw import *
-from aufbau import skyline,STRIPE
+from aufbau import skyline
+STRIPE=(1.20,1.36)
 OUT=sys.argv[1]
 
 def more(): mat('Milchglas',(.42,.46,.48),.35); mat('Lackrot',(.52,.012,.010),.35)
@@ -92,7 +93,7 @@ def ambulance():
     for s in(-1,1):
         fc='+x' if s>0 else '-x'; well(M,rx,arch-.004,h); arch_trim(M,s,h,rx,arch,z0,.035); e=h+.004
         # Rotes Band, darüber Leuchtgelb mit demselben Ortsbild wie an den Löschfahrzeugen
-        M.box((s*e,(ya+b)/2,1.02),(.006,ya-b-.10,.34),'Leuchtrot'); skyline(M,s,s*(e+.002),[(ya-.05,b+.05)],-.43,.75)
+        M.box((s*e,(ya+b)/2,1.02),(.006,ya-b-.10,.34),'Leuchtrot'); skyline(M,s,s*(e+.002),[(ya-.05,b+.05)],-.43,.75,STRIPE)
         M.text('RETTUNGSDIENST',(s*(h+.006),(ya-1.25+b)/2-.05 if s>0 else ya-2.15,2.37),.15,'Lackrot',fc,2.0)
         M.box((s*(h+.002),(ya+b)/2,roof-.085),(.006,ya-b-.2,.05),'Leuchtgelb')
         for y in(ya-.5,b+.5): M.box((s*(h+.012),y,roof-.20),(.035,.34,.07),'Scheinwerfer',.008)
