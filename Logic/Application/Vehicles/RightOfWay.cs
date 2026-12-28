@@ -218,7 +218,7 @@ namespace FireCommand.Application.Vehicles
                 if (length < 0.01)
                     continue;
 
-                double heading = RoadTraffic.Course(position, next.Position) + (next.Reverse ? 180 : 0);
+                double heading = double.IsNaN(next.Heading) ? RoadTraffic.Course(position, next.Position) + (next.Reverse ? 180 : 0) : next.Heading;
                 double limit = Math.Max(1, Math.Min(next.Reverse ? Math.Max(next.SpeedLimit, 1) : driver.Vehicle.Type.MaxSpeed, driver.Vehicle.Type.MaxSpeed));
                 int steps = Math.Max(1, (int)Math.Ceiling(length / SampleMeters));
                 MapPoint from = position;

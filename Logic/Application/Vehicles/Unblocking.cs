@@ -14,6 +14,7 @@ namespace FireCommand.Application.Vehicles
     {
         private const double Clearance = 0.05;
         private const double SecondsUntilBacking = 1.5;
+        private const double MetersOfCreeping = 0.3;
         private const double SecondsUntilStuck = 20;
         private const double SecondsUntilGivingUp = 4;
         private const double BackingMeters = 7;
@@ -72,8 +73,13 @@ namespace FireCommand.Application.Vehicles
         {
             foreach (Driver driver in driving)
             {
-                bool stands = driver.Pose.Position.DistanceTo(driver.PreviousPose.Position) < 0.001;
-                driver.SecondsStanding = stands ? driver.SecondsStanding + seconds : 0;
+                driver.SecondsStanding += seconds;
+                if (driver.Pose.Position.DistanceTo(driver.StoodAt) > MetersOfCreeping)
+                {
+                    driver.StoodAt = driver.Pose.Position;
+                    driver.SecondsStanding = 0;
+                }
+
                 if (driver.TimesBacked > 0 && driver.Pose.Position.DistanceTo(driver.BackedAt) > MetersUntilFree)
                     driver.TimesBacked = 0;
                 if (driver.HoldsFor != null)
@@ -143,7 +149,11 @@ namespace FireCommand.Application.Vehicles
                     // Dicht an dicht schwenkt beim Zurückdrehen die Front ins andere Fahrzeug. Gerade zurück geht es oft trotzdem.
                     next = new VehiclePose(next.Position, driver.Pose.HeadingDegrees);
                     if (BlockerOf(driver, next, all) != null)
+                    {
+                        RollStraightBack(driver, all, remaining);
                         break;
+                    }
+
                     driver.BlockedBy = null;
                 }
 
@@ -164,6 +174,18 @@ namespace FireCommand.Application.Vehicles
 
             if (!driver.IsBacking)
                 driver.IsRetracing = false;
+        }
+
+        /// <summary>Auch der eigenen Spur nach geht es nicht: Dann rollt das Fahrzeug mit gerader Lenkung aus der Enge.</summary>
+        private static void RollStraightBack(Driver driver, IEnumerable<Driver> all, double meters)
+        {
+            var straight = new VehiclePose(driver.Pose.Local(-meters, 0), driver.Pose.HeadingDegrees);
+            if (BlockerOf(driver, straight, all) != null)
+                return;
+            driver.BlockedBy = null;
+            driver.Pose = straight;
+            driver.MetersToBack -= meters;
+            driver.Trail.RemoveAll(point => RoadTraffic.ForwardDistance(straight, point.Pose.Position) > 0);
         }
 
         /// <summary>

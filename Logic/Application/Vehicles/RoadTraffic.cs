@@ -52,10 +52,6 @@ namespace FireCommand.Application.Vehicles
         private const double LargestSlip = 25;
 
         internal const double Acceleration = 3;
-        private const double TurnDegreesPerSecond = 80;
-
-        /// <summary>Kürzere Fahrzeuge folgen einer Kurve schneller, sonst rutscht ein Streifenwagen quer um die Ecke.</summary>
-        private const double LengthForTurnRate = 8;
         private const double SpotSpacing = 2;
         private const double CrossingClearance = 14;
         private const double DrivewayClearance = 9;
@@ -173,7 +169,7 @@ namespace FireCommand.Application.Vehicles
                 legs.Add(new RoadLeg(new MapPoint(aisle.X, start.Z), _roads.PointAt(parking), false));
                 legs.AddRange(_roads.FindPath(parking, home, 0, TurnPenalty));
                 legs.Add(new RoadLeg(_roads.PointAt(home), goal, true));
-                way.AddRange(DrivingPath.Build(start, legs, 0));
+                way.AddRange(DrivingPath.Build(start, legs, 0, rearAxle: VehicleMotion.RearAxleOf(car.Vehicle.Type)));
             }
             else
             {
@@ -181,7 +177,7 @@ namespace FireCommand.Application.Vehicles
                 legs.AddRange(_roads.FindPath(home, parking, car.Pose.HeadingDegrees, TurnPenalty));
                 legs.Add(new RoadLeg(_roads.PointAt(parking), aisle, false));
                 legs.Add(new RoadLeg(aisle, goal, true));
-                way.AddRange(DrivingPath.Build(start, legs, car.Pose.HeadingDegrees, parkForward: true));
+                way.AddRange(DrivingPath.Build(start, legs, car.Pose.HeadingDegrees, parkForward: true, rearAxle: VehicleMotion.RearAxleOf(car.Vehicle.Type)));
             }
 
             car.Goal = goal;
@@ -223,6 +219,9 @@ namespace FireCommand.Application.Vehicles
             Driver driver = _drivers[vehicleId];
             return driver.Path.Skip(driver.NextPoint).Select(p => p.Position);
         }
+
+        /// <summary>Wie das Fahrzeug gerade beschleunigt, bremst und blinkt.</summary>
+        public VehicleMotion MotionOf(string vehicleId) => _drivers[vehicleId].Motion;
 
         public MovementState StateOf(string vehicleId) => _drivers[vehicleId].State;
 
@@ -339,7 +338,7 @@ namespace FireCommand.Application.Vehicles
             IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(driver.Pose), goal, driver.Pose.HeadingDegrees, NeverTurn);
             if (legs.Count == 0 || legs[0].IsAgainst(driver.Pose.HeadingDegrees))
                 return;
-            Follow(driver, DrivingPath.Build(driver.Pose.Position, legs, driver.Pose.HeadingDegrees));
+            Follow(driver, DrivingPath.Build(driver.Pose.Position, legs, driver.Pose.HeadingDegrees, rearAxle: VehicleMotion.RearAxleOf(driver.Vehicle.Type)));
             driver.MetersToBack = 0;
             driver.HoldsFor = null;
         }
@@ -365,7 +364,7 @@ namespace FireCommand.Application.Vehicles
                 if (begun.Count > 0)
                     driver.Path.Add(new DrivingPoint(driver.Pose.Position, double.MaxValue, false));
                 driver.Path.AddRange(begun);
-                driver.Path.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start)));
+                driver.Path.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start), rearAxle: VehicleMotion.RearAxleOf(driver.Vehicle.Type)));
             }
 
             driver.NextPoint = Math.Min(1, driver.Path.Count);
@@ -421,7 +420,7 @@ namespace FireCommand.Application.Vehicles
                 points.Add(new DrivingPoint(driver.Pose.Position, double.MaxValue, false));
             points.AddRange(begun);
             IReadOnlyList<RoadLeg> legs = _roads.FindPath(here, access.Road, start.HeadingDegrees, TurnPenalty);
-            points.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start), access.Pose.Position));
+            points.AddRange(DrivingPath.Build(start.Position, legs, start.HeadingDegrees, MetersBeforeTurn(driver, start), access.Pose.Position, rearAxle: VehicleMotion.RearAxleOf(driver.Vehicle.Type)));
             points.AddRange(way);
             return points;
         }
@@ -443,7 +442,7 @@ namespace FireCommand.Application.Vehicles
                 return false;
 
             double course = access.Pose.HeadingDegrees;
-            way.AddRange(DrivingPath.Build(access.Pose.Position, _roads.FindPath(_roads.NearestTo(access.Pose.Position, skipDriveways: true), spot, course, TurnPenalty), course));
+            way.AddRange(DrivingPath.Build(access.Pose.Position, _roads.FindPath(_roads.NearestTo(access.Pose.Position, skipDriveways: true), spot, course, TurnPenalty), course, rearAxle: VehicleMotion.RearAxleOf(driver.Vehicle.Type)));
             Follow(driver, way);
             return true;
         }
@@ -577,9 +576,9 @@ namespace FireCommand.Application.Vehicles
             if (driver.Obstacle != null)
                 Unblocking.PassObstacle(driver, _drivers.Values);
             double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), driver.YieldSpeed);
-            driver.Speed = driver.Speed < allowed
-                ? Math.Min(allowed, driver.Speed + Acceleration * seconds)
-                : allowed;
+            driver.Motion.Approach(allowed, driver.Vehicle.Type, Grip, seconds);
+            if (driver.Motion.IsShifting(driver.Path[driver.NextPoint].Reverse, seconds))
+                return;
 
             double remaining = driver.Speed * seconds;
             MapPoint position = driver.Pose.Position;
@@ -593,8 +592,12 @@ namespace FireCommand.Application.Vehicles
                 if (distance > 0.01)
                 {
                     double course = Course(position, next.Position) + (next.Reverse ? 180 : 0);
-                    double turnRate = TurnDegreesPerSecond * Math.Max(1, LengthForTurnRate / driver.Vehicle.Type.Length);
-                    heading = TurnTowards(heading, course, turnRate * seconds);
+                    double rolled = Math.Min(distance, remaining);
+                    heading = next.Reverse
+                        ? driver.Motion.HeadingInReverse(driver, position, heading, rolled)
+                        : double.IsNaN(next.Heading)
+                            ? VehicleMotion.HeadingAfter(heading, course, rolled, driver.Vehicle.Type)
+                            : VehicleMotion.HeadingTowards(heading, next.Heading, rolled, distance, driver.Vehicle.Type);
                 }
 
                 if (distance > remaining)
@@ -609,6 +612,9 @@ namespace FireCommand.Application.Vehicles
                 position = next.Position;
                 remaining -= distance;
                 driver.NextPoint++;
+                // Zum Wechsel zwischen vorwärts und rückwärts steht es erst.
+                if (driver.IsMoving && driver.Path[driver.NextPoint].Reverse != next.Reverse)
+                    break;
             }
 
             var pose = new VehiclePose(position, heading);
@@ -635,6 +641,7 @@ namespace FireCommand.Application.Vehicles
             VehiclePose before = driver.Pose;
             driver.Pose = pose;
             Unblocking.Remember(driver, before, towards);
+            driver.Motion.LookAhead(driver);
             if (driver.IsMoving)
                 return;
 
@@ -665,7 +672,7 @@ namespace FireCommand.Application.Vehicles
 
             DrivingPoint next = driver.Path[driver.NextPoint];
             if (next.Reverse)
-                allowed = Math.Min(allowed, next.SpeedLimit);
+                allowed = Math.Min(allowed, Math.Max(next.SpeedLimit, DrivingPath.ReverseSpeed));
 
             // Beim Wenden langsam fahren, bis das Fahrzeug in Fahrtrichtung zeigt.
             double course = Course(driver.Pose.Position, next.Position) + (next.Reverse ? 180 : 0);
@@ -811,12 +818,6 @@ namespace FireCommand.Application.Vehicles
             return angle;
         }
 
-        private static double TurnTowards(double from, double to, double maxChange)
-        {
-            double heading = from + Math.Clamp(AngleBetween(from, to), -maxChange, maxChange);
-            return (heading % 360 + 360) % 360;
-        }
-
         internal sealed class Driver
         {
             public Driver(Vehicle vehicle, VehiclePose pose, bool onDriveway, bool inHall, bool longExit)
@@ -845,7 +846,14 @@ namespace FireCommand.Application.Vehicles
             public bool HomeOnDriveway { get; }
             public bool HomeInHall { get; }
             public bool HasLongExit { get; }
-            public double Speed { get; set; }
+            /// <summary>Geschwindigkeit, Beschleunigung und Lenkung.</summary>
+            public VehicleMotion Motion { get; } = new VehicleMotion();
+
+            public double Speed
+            {
+                get => Motion.Speed;
+                set => Motion.Set(value);
+            }
 
             /// <summary>Höchstens so schnell, um einem anderen Fahrzeug rechtzeitig Platz zu lassen.</summary>
             public double YieldSpeed { get; set; } = double.MaxValue;
@@ -865,6 +873,9 @@ namespace FireCommand.Application.Vehicles
             public Driver Obstacle { get; set; }
             public int TimesSwung { get; set; }
             public double SecondsStanding { get; set; }
+
+            /// <summary>Hier begann der Halt. Wer sich nur zentimeterweise bewegt, steht noch.</summary>
+            public MapPoint StoodAt { get; set; }
 
             /// <summary>So weit setzt das Fahrzeug noch zurück, um Platz zu machen.</summary>
             public double MetersToBack { get; set; }

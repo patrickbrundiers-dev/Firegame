@@ -23,7 +23,7 @@ namespace FireCommand.Application.Tests
         private readonly CityLayout _layout = City.Create();
 
         [Test]
-        public void ManyVehicles_OnFewStreets_NeverOverlap_NorGetStuck([Range(1, 8)] int seed)
+        public void ManyVehicles_OnFewStreets_NeverOverlap_NorGetStuck([Range(1, 16)] int seed)
         {
             var random = new Random(seed);
             var traffic = new RoadTraffic(_layout.Roads);
