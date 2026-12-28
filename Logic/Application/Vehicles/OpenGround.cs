@@ -153,7 +153,7 @@ namespace FireCommand.Application.Vehicles
             for (Node node = end; node.Before != null; node = node.Before)
             {
                 AddPoint(way, node.Middle, node.IsCurve, reverse: node.Forward);
-                AddPoint(way, node.Before.Pose.Position, node.IsCurve, reverse: node.Forward);
+                AddPoint(way, node.Before.Pose, node.IsCurve, reverse: node.Forward);
             }
 
             return (SlowForShifts(way), AccessAt(end, roads).Value);
@@ -211,8 +211,8 @@ namespace FireCommand.Application.Vehicles
                 {
                     for (int steering = -1; steering <= 1; steering++)
                     {
-                        VehiclePose middle = Move(node.Pose, forward, steering, 0.5);
-                        VehiclePose end = Move(node.Pose, forward, steering, 1);
+                        VehiclePose middle = Move(type, node.Pose, forward, steering, 0.5);
+                        VehiclePose end = Move(type, node.Pose, forward, steering, 1);
                         double cost = node.Cost + ArcLength * (forward != backwards ? CostPerMeter : CostPerMeter * CostOfReversing)
                             + (node.Before != null && node.Forward != forward ? CostOfShifting : 0) + (steering != 0 ? CostOfSteering : 0);
                         (int, int, int) key = KeyOf(end);
@@ -220,7 +220,7 @@ namespace FireCommand.Application.Vehicles
                             continue;
 
                         best[key] = cost;
-                        open.Add(new Node(end, node, middle.Position, forward, steering != 0, cost, cost + costAhead(end), number++));
+                        open.Add(new Node(end, node, middle, forward, steering != 0, cost, cost + costAhead(end), number++));
                     }
                 }
             }
@@ -228,15 +228,18 @@ namespace FireCommand.Application.Vehicles
             return null;
         }
 
-        private static VehiclePose Move(VehiclePose pose, bool forward, int steering, double share)
+        /// <summary>Die Hinterachse rollt auf dem Bogen, die Front schwenkt weiter aus. So passt der Weg zum gefahrenen Platzbedarf.</summary>
+        private static VehiclePose Move(VehicleType type, VehiclePose pose, bool forward, int steering, double share)
         {
             double distance = (forward ? 1 : -1) * ArcLength * share;
             if (steering == 0)
                 return new VehiclePose(pose.Local(distance, 0), pose.HeadingDegrees);
 
             double turn = distance / TurnRadius;
-            MapPoint position = pose.Local(TurnRadius * Math.Sin(turn), steering * TurnRadius * (1 - Math.Cos(turn)));
-            return new VehiclePose(position, pose.HeadingDegrees + steering * turn * 180 / Math.PI);
+            double axle = VehicleMotion.RearAxleOf(type);
+            MapPoint rear = pose.Local(TurnRadius * Math.Sin(turn) - axle, steering * TurnRadius * (1 - Math.Cos(turn)));
+            double heading = pose.HeadingDegrees + steering * turn * 180 / Math.PI;
+            return new VehiclePose(new VehiclePose(rear, heading).Local(axle, 0), heading);
         }
 
         private static (int, int, int) KeyOf(VehiclePose pose) => (
@@ -253,14 +256,14 @@ namespace FireCommand.Application.Vehicles
             foreach (Node node in nodes)
             {
                 AddPoint(way, node.Middle, node.IsCurve, reverse: !node.Forward);
-                AddPoint(way, node.Pose.Position, node.IsCurve, reverse: !node.Forward);
+                AddPoint(way, node.Pose, node.IsCurve, reverse: !node.Forward);
             }
 
             return SlowForShifts(way);
         }
 
-        private static void AddPoint(List<DrivingPoint> way, MapPoint place, bool isCurve, bool reverse) =>
-            way.Add(new DrivingPoint(place, reverse ? ReverseSpeed : isCurve ? SpeedInCurves : GroundSpeed, reverse, onGround: true));
+        private static void AddPoint(List<DrivingPoint> way, VehiclePose place, bool isCurve, bool reverse) =>
+            way.Add(new DrivingPoint(place.Position, reverse ? ReverseSpeed : isCurve ? SpeedInCurves : GroundSpeed, reverse, onGround: true, heading: place.HeadingDegrees));
 
         /// <summary>Zum Schalten zwischen vorwärts und rückwärts hält das Fahrzeug fast an.</summary>
         private static List<DrivingPoint> SlowForShifts(List<DrivingPoint> way)
@@ -268,7 +271,7 @@ namespace FireCommand.Application.Vehicles
             for (int i = 0; i + 1 < way.Count; i++)
             {
                 if (way[i].Reverse != way[i + 1].Reverse)
-                    way[i] = new DrivingPoint(way[i].Position, ShiftSpeed, way[i].Reverse, onGround: true);
+                    way[i] = new DrivingPoint(way[i].Position, ShiftSpeed, way[i].Reverse, onGround: true, heading: way[i].Heading);
             }
 
             return way;
@@ -345,7 +348,7 @@ namespace FireCommand.Application.Vehicles
 
         private sealed class Node
         {
-            public Node(VehiclePose pose, Node before, MapPoint middle, bool forward, bool isCurve, double cost, double estimate, int number)
+            public Node(VehiclePose pose, Node before, VehiclePose middle, bool forward, bool isCurve, double cost, double estimate, int number)
             {
                 Pose = pose;
                 Before = before;
@@ -359,7 +362,7 @@ namespace FireCommand.Application.Vehicles
 
             public VehiclePose Pose { get; }
             public Node Before { get; }
-            public MapPoint Middle { get; }
+            public VehiclePose Middle { get; }
             public bool Forward { get; }
             public bool IsCurve { get; }
             public double Cost { get; }

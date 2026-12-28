@@ -5,6 +5,7 @@
 - Der Aufbau nickt beim Bremsen und neigt sich in Kurven. Bremslichter und Blinker leuchten.
 - Autos fahren durch die Stadt, halten an roten Ampeln und vor Menschen, machen bei Sondersignal Platz und stauen sich vor der Einsatzstelle.
 - Behoben: Fahrzeuge setzten etwa alle 20 Sekunden grundlos einige Meter zurück.
+- Behoben: Fahrzeuge fuhren auf langen Geraden leicht schräg, streiften im Hof Hausecken und fuhren sich hinter einem haltenden Fahrzeug fest oder parkten danach quer.
 - Regeln und Vereinfachungen: `Docs/FAHRVERHALTEN.md`.
 
 ## Pumpe, Garagenbrand und Nachlöschen von außen (zur Abnahme)

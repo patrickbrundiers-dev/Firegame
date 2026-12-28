@@ -33,8 +33,13 @@ namespace FireCommand.Application.Vehicles
         private const double ShortRamp = 5;
         private const double SwingSpacing = 1;
 
+        /// <summary>Schräger soll ein Fahrzeug am Ende nicht am Rand stehen.</summary>
+        private const double MostAskew = 6;
+        private static readonly int[] MetersPastGoal = { 0, 4, 8 };
+        private static readonly double[] MetersLonger = { 0, 12, 24 };
+
         /// <summary>Erst nach links über die Fahrbahn, dann nach rechts zum Randstein.</summary>
-        private static readonly double[] SwingWidths = { 1, 2, 3, 4, -1, -2 };
+        private static readonly double[] SwingWidths = { 1, 1.5, 2, 2.5, 3, 4, -1, -2 };
 
         /// <summary>Fahrzeug, das der nächste Schritt berühren würde, null bei freier Bahn.</summary>
         public static Driver BlockerOf(Driver driver, VehiclePose next, IEnumerable<Driver> all)
@@ -199,16 +204,113 @@ namespace FireCommand.Application.Vehicles
             if (obstacle.IsMoving)
                 return;
 
+            // Nach einem missglückten Versuch zählt wieder der ursprüngliche Weg, sonst baut ein Bogen auf dem anderen auf.
+            if (driver.SwungPath == driver.Path && driver.SwungFrom != null)
+            {
+                driver.Path = WayAheadOf(driver.SwungFrom, driver.Pose.Position);
+                driver.NextPoint = 0;
+            }
+
             double length = driver.Pose.Position.DistanceTo(obstacle.Pose.Position)
                 + (driver.Vehicle.Type.Length + obstacle.Vehicle.Type.Length) / 2 + 2 * SwingRamp;
+            // Am liebsten schert es erst kurz vor dem Hindernis aus. Steht dort schon jemand daneben, gleich von hier aus.
+            int late = Math.Max(0, (int)((length - 3 * SwingRamp - driver.Vehicle.Type.Length - obstacle.Vehicle.Type.Length) / SwingSpacing));
+            var ways = new List<Swing>();
+            var askew = new List<Swing>();
+            var tight = new List<Swing>();
+            // Steht dahinter gleich das nächste Fahrzeug, bleibt es länger ausgeschert.
+            foreach (double longer in MetersLonger)
+            {
+                List<VehiclePose> line = LineAhead(driver, length + longer, out int next);
+                if (line == null)
+                    break;
+                bool endsHere = next >= driver.Path.Count && line.Count > 0;
+                // Liegt das Ziel gleich hinter dem Hindernis, stünde es dort quer. Dann rollt es ein Stück weiter, bis es gerade steht.
+                foreach (int further in endsHere && !driver.GoalOnDriveway ? MetersPastGoal : MetersPastGoal.Take(1))
+                {
+                    VehiclePose last = line.Count > 0 ? line[line.Count - 1] : driver.Pose;
+                    List<VehiclePose> whole = line.Concat(Enumerable.Range(1, further).Select(meters => new VehiclePose(last.Local(meters, 0), last.HeadingDegrees))).ToList();
+                    foreach ((double width, int start, double rampOut, double rampIn) in SwingShapes(late))
+                    {
+                        List<MapPoint> points = whole.Select((pose, i) => pose.Local(
+                            0, -width * Math.Max(0, Math.Min(1, Math.Min((i + 1 - start) * SwingSpacing / rampOut, (whole.Count - 1 - i) * SwingSpacing / rampIn))))).ToList();
+                        var swing = new Swing(points, next, endsHere);
+                        if (!IsClear(driver, points, all, out double heading))
+                        {
+                            if (longer == 0 && IsClearOnRails(driver, points, all))
+                                tight.Add(swing);
+                            continue;
+                        }
+
+                        bool endsAskew = endsHere && Math.Abs(RoadTraffic.AngleBetween(last.HeadingDegrees, heading)) > MostAskew;
+                        (endsAskew ? askew : ways).Add(swing);
+                    }
+
+                    if (ways.Count > 0)
+                        break;
+                }
+
+                if (ways.Count > 0 || endsHere)
+                    break;
+            }
+
+            ways = ways.Count > 0 ? ways : askew.Count > 0 ? askew : tight;
+
+            // Hat der erste Weg nicht gereicht, kommt der nächste dran.
+            if (ways.Count > 0)
+            {
+                Swing swing = ways[driver.TimesSwung++ % ways.Count];
+                bool onGround = driver.Path[driver.NextPoint].OnGround;
+                driver.SwungFrom = driver.Path.Skip(driver.NextPoint).Prepend(new DrivingPoint(driver.Pose.Position, DrivingPath.CornerSpeed, false, onGround)).ToList();
+                driver.Path = driver.SwungPath = swing.Points.Select(point => new DrivingPoint(point, DrivingPath.CornerSpeed, false, onGround))
+                    .Concat(driver.Path.Skip(swing.Next + 1)).ToList();
+                driver.NextPoint = 0;
+                if (swing.EndsHere)
+                    driver.Goal = swing.Points[swing.Points.Count - 1];
+                return;
+            }
+
+            // Das Ziel liegt gleich dahinter und es gibt keinen Weg vorbei: Dann hält es eben davor.
+            if (LineAhead(driver, length, out int after) == null || after < driver.Path.Count)
+                return;
+            driver.Goal = driver.Pose.Position;
+            driver.Path = new List<DrivingPoint> { new DrivingPoint(driver.Pose.Position, DrivingPath.CornerSpeed, false, driver.IsOnGround) };
+            driver.NextPoint = 0;
+        }
+
+        /// <summary>Der Rest des Weges ab der Stelle, die dem Ort am nächsten liegt.</summary>
+        private static List<DrivingPoint> WayAheadOf(List<DrivingPoint> path, MapPoint place)
+        {
+            int nearest = path.Count - 1;
+            double least = double.MaxValue;
+            for (int i = 1; i < path.Count; i++)
+            {
+                MapPoint from = path[i - 1].Position;
+                MapPoint to = path[i].Position;
+                double length = Math.Max(0.01, from.DistanceTo(to));
+                double along = Math.Max(0, Math.Min(1, ((place.X - from.X) * (to.X - from.X) + (place.Z - from.Z) * (to.Z - from.Z)) / (length * length)));
+                double distance = place.DistanceTo(new MapPoint(from.X + (to.X - from.X) * along, from.Z + (to.Z - from.Z) * along));
+                if (distance >= least)
+                    continue;
+                least = distance;
+                nearest = i;
+            }
+
+            return path.Skip(nearest).ToList();
+        }
+
+        /// <summary>Punkte im festen Abstand entlang des Weges. null, wenn ein Stück davon rückwärts führt.</summary>
+        /// <param name="next">Wegpunkt, an dem das Stück endet.</param>
+        private static List<VehiclePose> LineAhead(Driver driver, double length, out int next)
+        {
             var line = new List<VehiclePose>();
-            int next = driver.NextPoint;
+            next = driver.NextPoint;
             MapPoint position = driver.Pose.Position;
             double driven = 0;
             while (driven < length && next < driver.Path.Count)
             {
                 if (driver.Path[next].Reverse)
-                    return;
+                    return null;
                 MapPoint target = driver.Path[next].Position;
                 double distance = position.DistanceTo(target);
                 double heading = RoadTraffic.Course(position, target);
@@ -222,43 +324,45 @@ namespace FireCommand.Application.Vehicles
                 position = target;
             }
 
-            // Der letzte Punkt liegt auf der alten Spur, von dort geht es wie geplant weiter.
-            // Am liebsten schert es erst kurz vor dem Hindernis aus. Steht dort schon jemand daneben, gleich von hier aus.
-            int late = Math.Max(0, (int)((length - 3 * SwingRamp - driver.Vehicle.Type.Length - obstacle.Vehicle.Type.Length) / SwingSpacing));
-            var ways = new List<List<MapPoint>>();
-            foreach ((double width, int start, double ramp) in SwingWidths.SelectMany(width => new[] { (width, late, SwingRamp), (width, 0, SwingRamp), (width, 0, ShortRamp) }))
-            {
-                List<MapPoint> swing = line.Select((pose, i) => pose.Local(
-                    0, -width * Math.Max(0, Math.Min(1, Math.Min(i + 1 - start, line.Count - 1 - i) * SwingSpacing / ramp)))).ToList();
-                bool isFree = true;
-                for (int i = 1; i < swing.Count && isFree; i++)
-                {
-                    var pose = new VehiclePose(swing[i], RoadTraffic.Course(swing[i - 1], swing[i]));
-                    isFree = all.All(other => other == driver || other.IsMoving || !RightOfWay.Overlap(driver, pose, other, other.Pose, 4 * Clearance));
-                }
-
-                if (isFree)
-                    ways.Add(swing);
-            }
-
-            // Hat der erste Weg nicht gereicht, weil das Fahrzeug nicht so schnell einschlägt, kommt der nächste dran.
-            if (ways.Count > 0)
-            {
-                List<MapPoint> swing = ways[driver.TimesSwung++ % ways.Count];
-                bool onGround = driver.Path[driver.NextPoint].OnGround;
-                driver.Path = swing.Select(point => new DrivingPoint(point, DrivingPath.CornerSpeed, false, onGround))
-                    .Concat(driver.Path.Skip(next + 1)).ToList();
-                driver.NextPoint = 0;
-                return;
-            }
-
-            // Das Ziel liegt gleich dahinter und es gibt keinen Weg vorbei: Dann hält es eben davor.
-            if (next < driver.Path.Count)
-                return;
-            driver.Goal = driver.Pose.Position;
-            driver.Path = new List<DrivingPoint> { new DrivingPoint(driver.Pose.Position, DrivingPath.CornerSpeed, false, driver.IsOnGround) };
-            driver.NextPoint = 0;
+            return line;
         }
+
+        /// <summary>Verschieden weite und verschieden scharfe Bögen, die sanftesten zuerst.</summary>
+        private static IEnumerable<(double Width, int Start, double RampOut, double RampIn)> SwingShapes(int late) =>
+            from width in SwingWidths
+            from shape in new[] { (late, SwingRamp, SwingRamp), (0, SwingRamp, SwingRamp), (0, ShortRamp, SwingRamp), (0, SwingRamp, ShortRamp), (0, ShortRamp, ShortRamp) }
+            select (width, shape.Item1, shape.Item2, shape.Item3);
+
+        /// <summary>Geprüft wird die gefahrene Lage: Der Aufbau folgt der Lenkung verzögert.</summary>
+        private static bool IsClear(Driver driver, IReadOnlyList<MapPoint> swing, IReadOnlyCollection<Driver> all, out double heading)
+        {
+            heading = driver.Pose.HeadingDegrees;
+            MapPoint before = driver.Pose.Position;
+            foreach (MapPoint place in swing)
+            {
+                heading = VehicleMotion.HeadingAfter(heading, RoadTraffic.Course(before, place), before.DistanceTo(place), driver.Vehicle.Type);
+                if (!IsClear(driver, new VehiclePose(place, heading), all))
+                    return false;
+                before = place;
+            }
+
+            return true;
+        }
+
+        /// <summary>Gröbere Prüfung, als läge das Fahrzeug immer genau in Fahrtrichtung. Beim Versuch kommt es oft doch vorbei.</summary>
+        private static bool IsClearOnRails(Driver driver, IReadOnlyList<MapPoint> swing, IReadOnlyCollection<Driver> all)
+        {
+            for (int i = 1; i < swing.Count; i++)
+            {
+                if (!IsClear(driver, new VehiclePose(swing[i], RoadTraffic.Course(swing[i - 1], swing[i])), all))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsClear(Driver driver, VehiclePose pose, IReadOnlyCollection<Driver> all) =>
+            all.All(other => other == driver || other.IsMoving || !RightOfWay.Overlap(driver, pose, other, other.Pose, 4 * Clearance));
 
         /// <summary>Hinten geht es auch nicht weiter, dann eben wieder nach vorn.</summary>
         private static void GiveUpBacking(Driver driver)
@@ -308,6 +412,25 @@ namespace FireCommand.Application.Vehicles
 
         private static bool HasPassed(Driver driver, Driver other) =>
             driver.Pose.Position.DistanceTo(other.Pose.Position) > (driver.Vehicle.Type.Length + other.Vehicle.Type.Length) / 2 + BackingMeters + 4;
+    }
+
+    /// <summary>Bogen um ein Hindernis.</summary>
+    internal readonly struct Swing
+    {
+        public Swing(List<MapPoint> points, int next, bool endsHere)
+        {
+            Points = points;
+            Next = next;
+            EndsHere = endsHere;
+        }
+
+        public List<MapPoint> Points { get; }
+
+        /// <summary>Wegpunkt des ursprünglichen Weges, an dem der Bogen endet.</summary>
+        public int Next { get; }
+
+        /// <summary>Mit dem Bogen ist auch die Fahrt zu Ende.</summary>
+        public bool EndsHere { get; }
     }
 
     /// <summary>Lage, die ein Fahrzeug vor Kurzem hatte, und wie es von dort weiterfuhr.</summary>

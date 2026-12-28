@@ -82,7 +82,10 @@ namespace FireCommand.Application.Tests
             RunUntil(() => sent.All(id => Center.MissionOf(id) == VehicleMission.OnScene), 300);
             // Einmündungen bleiben frei, deshalb darf ein Fahrzeug ein Stück neben seinem Platz halten.
             foreach (string id in sent)
+            {
                 Assert.That(_traffic.PoseOf(id).Position.DistanceTo(Center.StopFor(id, Operations)), Is.LessThan(16), id);
+                Assert.That(System.Math.Abs(System.Math.Sin(_traffic.PoseOf(id).HeadingDegrees * System.Math.PI / 180)), Is.LessThan(0.35), $"{id} steht längs der Straße");
+            }
 
             MapPoint planned = Center.StopFor(LadderTruck, Operations);
             MapPoint wanted = new MapPoint(planned.X, planned.Z + 60);

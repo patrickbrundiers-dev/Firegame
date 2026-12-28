@@ -598,7 +598,7 @@ namespace FireCommand.Application.Vehicles
                     double rolled = Math.Min(distance, remaining);
                     heading = next.Reverse
                         ? driver.Motion.HeadingInReverse(driver, position, heading, rolled)
-                        : double.IsNaN(next.Heading)
+                        : double.IsNaN(next.Heading) || distance > VehicleMotion.ManoeuvreMeters
                             ? VehicleMotion.HeadingAfter(heading, course, rolled, driver.Vehicle.Type)
                             : VehicleMotion.HeadingTowards(heading, next.Heading, rolled, distance, driver.Vehicle.Type);
                 }
@@ -876,6 +876,11 @@ namespace FireCommand.Application.Vehicles
             /// <summary>Stehendes Fahrzeug im Weg, an dem es nach dem Zurücksetzen vorbei will.</summary>
             public Driver Obstacle { get; set; }
             public int TimesSwung { get; set; }
+
+            /// <summary>Weg mit einem Bogen um ein Hindernis und der Weg, von dem er abweicht.</summary>
+            public List<DrivingPoint> SwungPath { get; set; }
+            public List<DrivingPoint> SwungFrom { get; set; }
+
             public double SecondsStanding { get; set; }
 
             /// <summary>Hier begann der Halt. Wer sich nur zentimeterweise bewegt, steht noch.</summary>

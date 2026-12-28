@@ -34,6 +34,9 @@ namespace FireCommand.Application.Vehicles
         private const double BrakeLightThreshold = 0.6;
         private const double RollStep = 0.25;
 
+        /// <summary>Erst auf den letzten Metern stellt sich ein Fahrzeug auf eine feste Richtung ein. Davor rollt es seinem Weg nach.</summary>
+        internal const double ManoeuvreMeters = 4;
+
         /// <summary>Erst ab dieser Richtungsänderung blinkt das Fahrzeug.</summary>
         private const double SignalDegrees = 35;
         private const double SignalMeters = 28;
