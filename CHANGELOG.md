@@ -12,6 +12,7 @@
 - Der Schlauch läuft im Innenangriff ohne Lücke durch die offene Haustür und über die Treppe. Das Treppenhaus ist bis zum Erdgeschoss zu sehen.
 - Das HLF 20 ist nach Fotos eines echten Fahrzeugs neu gebaut: kurzes Fahrerhaus, Mannschaftsraum im Aufbau mit schwarzem Glasband, weiße Stoßstange, runde Blaulichter, Ortsbild auf den Rollläden. Wappen und Ortsbild sind erfunden, Herstellerzeichen fehlen.
 - LF 10, TLF 4000, Rüstwagen, Gerätewagen und Drehleiter haben dasselbe Fahrerhaus und denselben Anstrich bekommen.
+- Rettungswagen, Notarztfahrzeug und Streifenwagen sind überarbeitet: neue Front, Leichtmetallfelgen, breite Farbbänder und klare Scheinwerfer. Der Rettungswagen trägt dasselbe Ortsbild wie die Löschfahrzeuge.
 - Wer hinter einem Fahrzeug fährt, das gleich rückwärts einparkt, hält von Anfang an genug Abstand. Vorher konnten sich beide vor der Halle blockieren.
 
 ## Innenangriff und Ablauf nach Vorschrift 1.5.0-rc1 (zur Abnahme)
