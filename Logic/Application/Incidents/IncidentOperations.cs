@@ -47,6 +47,11 @@ namespace FireCommand.Application.Incidents
         VehicleTooClose,
         /// <summary>Vor Ort sieht es anders aus, als der Anrufer es gemeldet hat.</summary>
         CallCorrected,
+        /// <summary>Gilt für die ganze Leitstelle, nicht nur für diesen Einsatz.</summary>
+        AlarmLevelRaised,
+        AlarmLevelLowered,
+        /// <summary>Gas oder Ruß hat sich entzündet, weil niemand rechtzeitig fertig war.</summary>
+        GasIgnited,
         /// <summary>Schaulustige behindern die Arbeit.</summary>
         OnlookersInWay,
         SceneCordoned,
@@ -245,7 +250,7 @@ namespace FireCommand.Application.Incidents
         internal Func<string, bool> CanTakePatient { get; set; } = _ => true;
 
         /// <summary>Rettungswagen, der gerade eine Person aufgenommen hat.</summary>
-        internal event Action<string> PatientLoaded;
+        internal event Action<string, Patient> PatientLoaded;
 
         /// <summary>Drehleiter, die gerade eine Person rettet, sonst null.</summary>
         public string RescueLadder => _rescueLadder;
@@ -422,8 +427,14 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt Rettungskräfte die Person versorgen.</summary>
         public void Treat(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds) && !RefuseAll(unitIds, !IsPatientHere, RefusalReason.NoPatient))
-                StartPerSquad(CrewTaskKind.Treat, unitIds, Incident.PatientPlace);
+            if (!IsActive(unitIds) || RefuseAll(unitIds, !IsPatientHere, RefusalReason.NoPatient))
+                return;
+
+            foreach (var squad in unitIds.GroupBy(id => _roster[id].SquadId).ToList())
+            {
+                Patient patient = PatientFor(squad.Key);
+                StartPerSquad(CrewTaskKind.Treat, squad, Incident.PlaceOf(patient), patient: patient);
+            }
         }
 
         /// <summary>Lässt Streifen den Einsatzort absperren.</summary>
@@ -439,7 +450,14 @@ namespace FireCommand.Application.Incidents
             if (IsActive(unitIds)
                 && !RefuseAll(unitIds, !IsPatientHere, RefusalReason.NoPatient)
                 && !RefuseAll(unitIds, !Incident.Patient.IsReadyForTransport, RefusalReason.PatientNotReady))
-                StartPerSquad(CrewTaskKind.LoadPatient, unitIds, Incident.PatientPlace);
+            {
+                foreach (var squad in unitIds.GroupBy(id => _roster[id].SquadId).ToList())
+                {
+                    Patient patient = PatientToLoad(squad.Key);
+                    if (!RefuseIf(patient == null, squad.First(), RefusalReason.PatientNotReady))
+                        StartPerSquad(CrewTaskKind.LoadPatient, squad, Incident.PlaceOf(patient), patient: patient);
+                }
+            }
         }
 
         /// <summary>Liegt hier jemand, um den sich der Rettungsdienst kümmern kann?</summary>
@@ -529,7 +547,8 @@ namespace FireCommand.Application.Incidents
             bool wasLeaking = Incident.HasFuelLeak;
             bool wasUnsafe = Incident.IsCollapseImminent;
             bool hadCollapsed = Incident.Fire.HasCollapsed;
-            bool wasDead = Incident.Patient?.State == PatientState.Dead;
+            int dead = Incident.Patients.Count(patient => patient.State == PatientState.Dead);
+            bool couldFlash = Incident.CanFlash;
             bool hadOnlookers = Incident.HasOnlookers;
             bool wasLost = Incident.Casualty?.State == CasualtyState.Lost;
             Incident.Fire.IsVentilated = Fan != null;
@@ -546,7 +565,9 @@ namespace FireCommand.Application.Incidents
                 Notify(IncidentNotice.OnlookersInWay);
             if (!wasLost && Incident.Casualty?.State == CasualtyState.Lost)
                 Notify(IncidentNotice.PersonLost);
-            if (!wasDead && Incident.Patient?.State == PatientState.Dead)
+            if (couldFlash && Incident.Fire.IsBurning)
+                Notify(IncidentNotice.GasIgnited);
+            if (Incident.Patients.Count(patient => patient.State == PatientState.Dead) > dead)
                 Notify(IncidentNotice.PatientDied);
             if (!wasUnsafe && Incident.IsCollapseImminent)
                 Notify(IncidentNotice.CollapseImminent);
@@ -744,8 +765,9 @@ namespace FireCommand.Application.Incidents
         /// <summary>Teilt die Auswahl nach Trupps auf und prüft jeden Trupp für sich.</summary>
         private void StartPerSquad(
             CrewTaskKind kind, IEnumerable<string> unitIds, MapPoint start, Hydrant hydrant = null, bool isPartOfAttack = false,
-            bool isQuick = false)
+            bool isQuick = false, Patient patient = null)
         {
+            bool working = kind == CrewTaskKind.Work;
             // Zur Rettung nimmt der Trupp ein Rohr mit, wenn schon Wasser da ist.
             bool takesLine = isPartOfAttack && (kind != CrewTaskKind.RescueInside || (Incident.Fire.IsBurning && IsWaterReady));
             bool mopping = kind == CrewTaskKind.MopUp;
@@ -756,11 +778,12 @@ namespace FireCommand.Application.Incidents
             bool policing = kind == CrewTaskKind.CordonOff;
             bool leading = kind is CrewTaskKind.Lead or CrewTaskKind.SetUpCommandPost;
             bool loading = kind == CrewTaskKind.LoadPatient;
-            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing && !leading;
+            bool needsPump = kind != CrewTaskKind.Explore && (kind != CrewTaskKind.RescueInside || takesLine) && !standingBy && !mopping && !freeing && !medical && !policing && !leading && !working;
             string supplier = isQuick && needsPump ? PumpForQuickAttack
                 : isPartOfAttack && needsPump ? PumpForAttack
                 : needsPump ? Water.NearestPump(start)
                 : freeing ? Water.NearestRescueTools(start)
+                : working ? NearestEquipment(start)
                 : loading ? NearestAmbulance(start) : null;
             var starting = new List<CrewTask>();
 
@@ -780,10 +803,12 @@ namespace FireCommand.Application.Incidents
                     continue;
                 if (needsPump && RefuseIf(supplier == null, members[0], RefusalReason.NoPumpNearby))
                     continue;
+                if (working && RefuseIf(supplier == null, members[0], RefusalReason.NoEquipmentNearby))
+                    continue;
                 if (freeing && RefuseIf(supplier == null, members[0], RefusalReason.NoRescueToolsNearby))
                     continue;
 
-                var task = new CrewTask(this, kind, squad.Key, members, supplier, hydrant) { Destination = start, TakesLine = takesLine, IsQuick = isQuick };
+                var task = new CrewTask(this, kind, squad.Key, members, supplier, hydrant) { Destination = start, TakesLine = takesLine, IsQuick = isQuick, Patient = patient };
                 AddStops(task);
                 starting.Add(task);
             }
@@ -806,7 +831,7 @@ namespace FireCommand.Application.Incidents
 
         private void AddStops(CrewTask task)
         {
-            if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Ventilate)
+            if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Ventilate or CrewTaskKind.Work)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToEquip));
             else if (task.IsQuick && task.UsesNozzle)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToTakeLine));
@@ -1028,6 +1053,9 @@ namespace FireCommand.Application.Incidents
                 case CrewTaskKind.LoadPatient:
                     LoadPatient(task, seconds);
                     break;
+                case CrewTaskKind.Work:
+                    AdvanceWork(task, seconds);
+                    break;
                 case CrewTaskKind.FreeTrapped:
                     FreeCasualty(task, seconds * Incident.WorkPace * (HasHeavyTools(task.SupplierId) ? PaceWithHeavyTools : 1));
                     break;
@@ -1040,7 +1068,7 @@ namespace FireCommand.Application.Incidents
 
         private void TreatPatient(CrewTask task, double seconds)
         {
-            Patient patient = Incident.Patient;
+            Patient patient = task.Patient;
             if (patient.State != PatientState.OnScene)
             {
                 Finish(task);
@@ -1054,14 +1082,14 @@ namespace FireCommand.Application.Incidents
                 return;
 
             // Alle Helfer hören zugleich auf, gemeldet wird nur einmal.
-            foreach (CrewTask other in _tasks.Where(t => t.Kind == CrewTaskKind.Treat && t.Phase == CrewTaskPhase.Working).ToList())
+            foreach (CrewTask other in _tasks.Where(t => t.Kind == CrewTaskKind.Treat && t.Patient == patient && t.Phase == CrewTaskPhase.Working).ToList())
                 Finish(other);
             Notify(patient.NeedsDoctor ? IncidentNotice.DoctorNeeded : IncidentNotice.PatientTreated, task.SquadId);
         }
 
         private void LoadPatient(CrewTask task, double seconds)
         {
-            if (!IsPatientHere)
+            if (task.Patient.State != PatientState.OnScene)
             {
                 Finish(task);
             }
@@ -1083,16 +1111,17 @@ namespace FireCommand.Application.Incidents
             }
             else
             {
-                Incident.Patient.Load();
+                task.Patient.Load();
                 Finish(task);
-                PatientLoaded?.Invoke(task.SupplierId);
+                PatientLoaded?.Invoke(task.SupplierId, task.Patient);
                 Notify(IncidentNotice.PatientLoaded, task.SupplierId);
             }
         }
 
         private string NearestAmbulance(MapPoint point)
         {
-            return _traffic.Vehicles.Where(v => v.Type.CarriesPatients && !_traffic.IsMoving(v.Id) && CanTakePatient(v.Id))
+            return _traffic.Vehicles.Where(v => v.Type.CarriesPatients && !_traffic.IsMoving(v.Id) && CanTakePatient(v.Id)
+                    && !_tasks.Any(task => task.Kind == CrewTaskKind.LoadPatient && task.SupplierId == v.Id))
                 .Select(v => v.Id)
                 .Where(id => DistanceTo(id, point) <= MaxDistanceToAmbulance)
                 .OrderBy(id => DistanceTo(id, point))

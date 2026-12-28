@@ -78,6 +78,8 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Ist noch jemand auf dem Weg zu diesem Fahrzeug?</summary>
         public bool IsBoarding(string vehicleId) => _boarding.Values.Any(entry => entry.VehicleId == vehicleId);
 
+        internal Func<string, bool> IsContaminated { get; set; } = _ => false;
+
         public void Board(IEnumerable<string> unitIds, string vehicleId)
         {
             if (_traffic.IsMoving(vehicleId))
@@ -91,6 +93,12 @@ namespace FireCommand.Application.Vehicles
                 if (_aboard.ContainsKey(unitId))
                 {
                     _feedback.Refuse(unitId, RefusalReason.UnitAboard);
+                    continue;
+                }
+
+                if (IsContaminated(unitId))
+                {
+                    _feedback.Refuse(unitId, RefusalReason.Contaminated);
                     continue;
                 }
 

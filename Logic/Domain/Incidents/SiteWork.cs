@@ -1,0 +1,71 @@
+using System;
+
+namespace FireCommand.Domain.Incidents
+{
+    /// <summary>Arbeit der Feuerwehr, bei der es nicht um Feuer geht.</summary>
+    public enum WorkKind
+    {
+        /// <summary>Brandmeldeanlage prüfen und zurückstellen.</summary>
+        ResetAlarm,
+        /// <summary>Piepsenden Rauchmelder in der Wohnung abschalten.</summary>
+        SilenceDetector,
+        OpenDoor,
+        /// <summary>Ölspur mit Bindemittel abstreuen.</summary>
+        SpreadBinder,
+        SweepBinder,
+        SawTree,
+        ClearRoad,
+        ShutOffGas,
+        /// <summary>Räume lüften und nachmessen.</summary>
+        MeasureGas,
+        PumpWater,
+        FreeLift,
+        SweepChimney,
+        SecureRoofPart,
+        RescueAnimal,
+        /// <summary>Unfallfahrzeug gegen Wegrollen sichern und die Batterie abklemmen.</summary>
+        SecureVehicle,
+        SealLeak,
+        CollectHazmat,
+        RescueFromWater
+    }
+
+    /// <summary>Ein Arbeitsschritt am Einsatzort. Mehrere Trupps können zugleich daran arbeiten.</summary>
+    public sealed class SiteWork
+    {
+        public SiteWork(WorkKind kind) => Kind = kind;
+
+        public WorkKind Kind { get; }
+
+        /// <summary>Erledigter Anteil, 0 bis 1.</summary>
+        public double Progress { get; private set; }
+
+        public bool IsDone => Progress >= 1;
+
+        /// <summary>Dauer für einen Trupp ohne besonderes Gerät.</summary>
+        public double Seconds => Kind switch
+        {
+            WorkKind.ResetAlarm => 15,
+            WorkKind.SilenceDetector => 12,
+            WorkKind.OpenDoor => 35,
+            WorkKind.SpreadBinder => 50,
+            WorkKind.SweepBinder => 40,
+            WorkKind.SawTree => 60,
+            WorkKind.ClearRoad => 35,
+            WorkKind.ShutOffGas => 25,
+            WorkKind.MeasureGas => 45,
+            WorkKind.PumpWater => 90,
+            WorkKind.FreeLift => 50,
+            WorkKind.SweepChimney => 80,
+            WorkKind.SecureRoofPart => 60,
+            WorkKind.RescueAnimal => 45,
+            WorkKind.SecureVehicle => 25,
+            WorkKind.SealLeak => 60,
+            WorkKind.CollectHazmat => 60,
+            WorkKind.RescueFromWater => 40,
+            _ => throw new InvalidOperationException($"Keine Dauer für {Kind}.")
+        };
+
+        public void Advance(double seconds) => Progress = Math.Min(1, Progress + seconds / Seconds);
+    }
+}

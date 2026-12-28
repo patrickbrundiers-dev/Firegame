@@ -255,13 +255,15 @@ namespace FireCommand.Domain.Management
                 throw new InvalidOperationException($"Die Wache kann nicht ausrücken: {problem}");
 
             ulong seed = _random.NextUInt64();
+            int shifts = IncidentCount / IncidentsPerLevel;
+            ShiftConditions conditions = ShiftConditions.Create(shifts, seed);
             return new Deployment(
                 _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).Concat(RescueService.Crew).Concat(PoliceService.Crew)
                     .Concat(VolunteerService.Crew).Concat(LeadersOnDuty()).Concat(CommandService.Crew).ToList(),
                 _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).Concat(_stations.SelectMany(station => station.Reserve))
                     .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles)
                     .Concat(VolunteerService.Station.AllVehicles).Concat(CommandService.Station.Vehicles).ToList(),
-                seed, ShiftPlan.Create(IncidentCount / IncidentsPerLevel, _stations.Count, LastScenarioId, seed));
+                seed, ShiftPlan.Create(shifts, _stations.Count, LastScenarioId, seed, conditions), conditions);
         }
 
         /// <summary>Ein Gruppenführer fährt nur mit, wenn das Löschfahrzeug seiner Wache einsatzbereit ist.</summary>

@@ -107,6 +107,16 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.townhouse-01", BuildingOf("building.townhouse-c-3"), "road.townhouse-01"),
                     new MapLocation("location.industrial-03", BuildingOf("building.industrial-03"), "road.industrial-03"),
                     new MapLocation("location.parking-03", new MapArea(new MapPoint(-5, 353), 10.5, 4.5), "road.parking-03"),
+                    new MapLocation("location.store-01", BuildingOf("building.store-01"), "road.store-01"),
+                    new MapLocation("location.school-01", BuildingOf("building.school-01"), "road.school"),
+                    new MapLocation("location.bins-02", new MapArea(new MapPoint(66, 344.5), 4.4, 1.6), "road.railway-station"),
+                    new MapLocation("location.container-01", new MapArea(new MapPoint(440, 186.5), 20, 2.6), "road.quay-harbour"),
+                    new MapLocation("location.hazmat-01", new MapArea(new MapPoint(432, 264), 3, 3), "road.industrial-03"),
+                    new MapLocation("location.oil-01", new MapArea(new MapPoint(215, 169.4), 9, 3), "road.quay-middle"),
+                    new MapLocation("location.tree-01", new MapArea(new MapPoint(-136, 334.5), 3, 9), "road.city-park"),
+                    new MapLocation("location.animal-01", new MapArea(new MapPoint(-112, 316), 3, 3), "road.city-park"),
+                    new MapLocation("location.water-01", new MapArea(new MapPoint(-124, 243.5), 3, 2), "road.park-last"),
+                    new MapLocation("location.collision-01", new MapArea(new MapPoint(322, 187.5), 9, 4.5), "road.school"),
                     new MapLocation("location.medical-07", new MapArea(new MapPoint(88, 192), 2, 2), "road.market-square"),
                     new MapLocation("location.medical-08", new MapArea(new MapPoint(66, 351), 2, 2), "road.railway-station"),
                     new MapLocation("location.medical-09", new MapArea(new MapPoint(-108, 312), 2, 2), "road.city-park"),
@@ -143,7 +153,7 @@ namespace FireCommand.Domain.World
         {
             Street(roads, Quay, ("road.quay-west", West), ("road.quay-old", Old), ("road.market-square", 88), ("road.quay-middle", Middle),
                 ("road.quay-east", East), ("road.school", 300), ("road.quay-harbour", Harbour), ("road.quay-edge", 499));
-            Street(roads, Market, ("road.market-west", West), ("road.townhouse-01", 2.75), ("road.market-old", Old), ("road.market-middle", Middle),
+            Street(roads, Market, ("road.market-west", West), ("road.townhouse-01", 2.75), ("road.market-old", Old), ("road.store-01", 102), ("road.market-middle", Middle),
                 ("road.market-east", East), ("road.market-harbour", Harbour), ("road.industrial-03", 455), ("road.market-edge", 499));
             Street(roads, Station, ("road.station-edge-west", -169), ("road.city-park", -108), ("road.station-west", West), ("road.parking-03", -5),
                 ("road.station-old", Old), ("road.railway-station", 102), ("road.station-middle", Middle), ("road.station-east", East),

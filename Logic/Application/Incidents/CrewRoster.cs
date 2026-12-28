@@ -13,9 +13,12 @@ namespace FireCommand.Application.Incidents
         private const double AirBonusPerLevel = 0.1;
         private const double SecondsToChangeBottle = 40;
         private const double SecondsWithAirSupply = 12;
+        private const double SecondsToDecontaminate = 15;
+        private const double PaceOfDecontaminationVehicle = 3;
 
         private readonly Dictionary<string, Firefighter> _units;
         private readonly Dictionary<string, double> _air;
+        private readonly Dictionary<string, double> _contaminated = new Dictionary<string, double>();
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
         private readonly Dictionary<string, FireAttack> _attacks = new Dictionary<string, FireAttack>();
 
@@ -31,6 +34,29 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Restliche Atemluft, 0 bis 1.</summary>
         public double AirOf(string unitId) => _air[unitId];
+
+        /// <summary>Hat mit Gefahrstoff gearbeitet und muss vor dem Einsteigen gereinigt werden.</summary>
+        public bool IsContaminated(string unitId) => _contaminated.ContainsKey(unitId);
+
+        /// <summary>Verbleibende Arbeit bis zur Reinigung in Sekunden ohne Gerätewagen, 0 für alle anderen.</summary>
+        public double SecondsToClean(string unitId) => _contaminated.TryGetValue(unitId, out double seconds) ? seconds : 0;
+
+        internal void Contaminate(IEnumerable<string> unitIds)
+        {
+            foreach (string id in unitIds)
+                _contaminated[id] = SecondsToDecontaminate;
+        }
+
+        /// <summary>Reinigt alle, die gerade keinen Auftrag haben. Mit dem Gerätewagen am Einsatzort geht es dreimal so schnell.</summary>
+        internal void Decontaminate(double seconds, Func<string, bool> hasEquipment)
+        {
+            foreach (string id in _contaminated.Keys.Where(id => TaskOf(id) == null).ToList())
+            {
+                _contaminated[id] -= seconds * (hasEquipment(id) ? PaceOfDecontaminationVehicle : 1);
+                if (_contaminated[id] <= 0)
+                    _contaminated.Remove(id);
+            }
+        }
 
         public CrewTask TaskOf(string unitId) => _tasks.Find(task => task.UnitIds.Contains(unitId));
 

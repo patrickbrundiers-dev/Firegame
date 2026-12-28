@@ -72,6 +72,21 @@ namespace FireCommand.Application.Tests
             Assert.That(Center.Reported.Count(), Is.EqualTo(2), "Wer mehr aushält, bekommt den Notruf sofort");
         }
 
+        private static IEnumerable<string> TechnicalIds => IncidentCatalog.Technical.Select(scenario => scenario.Id);
+
+        [TestCaseSource(nameof(TechnicalIds))]
+        public void TechnicalIncidents_RunFromTheCall_ToTheReport(string scenarioId)
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.Id == scenarioId)));
+            FollowUntil(() => Center.IsOver, secondsToThink: 4, MaxSeconds);
+            Incident incident = Center.All.Single().Incident;
+            TestContext.Out.WriteLine($"BALANCE {scenarioId,-24} {incident.Report.Points,3} Punkte, {incident.Report.Seconds:0} s, {incident.Patients.Count} Patienten, "
+                + $"{incident.Patients.Count(p => p.State == PatientState.Dead)} verstorben, Schaden {incident.Report.Damage:P0}");
+            Assert.That(incident.Works.All(work => work.IsDone), Is.True);
+            Assert.That(incident.Report.Points, Is.GreaterThanOrEqualTo(60));
+            Assert.That(incident.Patients.Count(patient => patient.State == PatientState.Dead), Is.LessThanOrEqualTo(1));
+        }
+
         [Test]
         public void UnclearCall_IsCorrectedByTheFirstVehicle()
         {
@@ -436,7 +451,10 @@ namespace FireCommand.Application.Tests
                 }
             }
 
-            Assert.That(condition(), Is.True, string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + string.Join("\n", Center.VehiclesAt(Center.Focused).Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
+            Assert.That(condition(), Is.True, string.Join("\n", Center.Reported.Where(o => o.Incident.Phase == IncidentPhase.Active).Select(o =>
+                $"offen: {o.Incident.Scenario.Id}, bereit {o.ReadyWork?.Kind}, unsicher {o.Incident.IsUnsafe}, "
+                + string.Join(" ", Center.Roster.Units.Where(u => Center.AssignmentOfUnit(u.Id) == o).Select(u => $"{u.SquadId}:{_commands.Crew.VehicleOf(u.Id)}:{Center.Roster.AttackOf(u.SquadId)?.Goal}:{Center.Roster.TaskOf(u.Id)?.Kind}")) + $"Feuer {o.Incident.Fire.IsBurning}, Glut {o.Incident.Fire.HasEmbers}, erkundet {o.Incident.IsExplored}, "
+                + string.Join(" ", o.Tasks.Select(task => $"{task.Kind}/{task.Phase}")))) + "\n" + string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + string.Join("\n", Center.VehiclesAt(Center.Focused).Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
         }
 
         private bool Follow(GuideStep step, IncidentOperations operations)
@@ -453,7 +471,9 @@ namespace FireCommand.Application.Tests
                     return true;
                 case GuideStep.DispatchVehicles:
                 case GuideStep.DispatchAmbulance:
-                    IReadOnlyList<string> advice = DispatchAdvice.For(operations.Incident.Scenario, Center);
+                    IReadOnlyList<string> advice = step == GuideStep.DispatchAmbulance
+                        ? Center.FreeVehicles.Where(v => v.Type.CarriesPatients).Select(v => v.Id).Take(1).ToList()
+                        : DispatchAdvice.For(operations.Incident.Scenario, Center);
                     Center.Dispatch(advice, operations);
                     return advice.Count > 0;
                 case GuideStep.LoadPatient:
@@ -486,6 +506,9 @@ namespace FireCommand.Application.Tests
                     return true;
                 case GuideStep.SecureFuel:
                     _commands.Secure();
+                    return true;
+                case GuideStep.Work:
+                    _commands.Work();
                     return true;
                 case GuideStep.FreeTrapped:
                     _commands.FreeTrapped();

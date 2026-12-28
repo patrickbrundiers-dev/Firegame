@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FireCommand.Domain.Fire;
+using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
 
 namespace FireCommand.Application.Incidents
@@ -41,6 +42,8 @@ namespace FireCommand.Application.Incidents
         LoadPatient,
         /// <summary>Die Polizei hält Schaulustige zurück und sperrt ab.</summary>
         CordonOff,
+        /// <summary>Technische Hilfe: der nächste offene Arbeitsschritt.</summary>
+        Work,
         /// <summary>Der Führungstrupp richtet am Einsatzleitwagen die Führungsstelle ein.</summary>
         SetUpCommandPost,
         /// <summary>Eine Führungskraft leitet die Trupps an.</summary>
@@ -120,6 +123,9 @@ namespace FireCommand.Application.Incidents
 
         public Hydrant Hydrant { get; }
 
+        /// <summary>Person, um die sich der Rettungsdienst mit diesem Auftrag kümmert, sonst null.</summary>
+        public Patient Patient { get; internal set; }
+
         public CrewTaskPhase Phase { get; internal set; }
 
         /// <summary>Zielwohnung bei Angriff, Rettung und Nachlöschen.</summary>
@@ -134,7 +140,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Aufbau und Handarbeit im Freien gehen unter Anleitung schneller.</summary>
         internal bool GainsFromLead => Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine
             or CrewTaskKind.LayAttackLines or CrewTaskKind.Ventilate or CrewTaskKind.RescueByLadder or CrewTaskKind.RescueByCushion
-            or CrewTaskKind.Secure or CrewTaskKind.FreeTrapped;
+            or CrewTaskKind.Secure or CrewTaskKind.FreeTrapped or CrewTaskKind.Work;
 
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;

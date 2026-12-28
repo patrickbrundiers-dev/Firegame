@@ -110,6 +110,14 @@ namespace FireCommand.Application.Units
         /// <summary>Nur im eigentlichen Dienst trägt eine Freiwillige oder ein Freiwilliger Schutzkleidung.</summary>
         public bool WearsCivilianClothes(string unitId) => IsAway(unitId);
 
+        /// <summary>Nachts sind mehr Freiwillige zu Hause als tagsüber.</summary>
+        public bool IsNight { get; set; }
+
+        /// <summary>Bei erhöhter Alarmstufe lässt jeder alles stehen und liegen.</summary>
+        public bool IsFullAlarm { get; set; }
+
+        private double ShareAbsent => IsFullAlarm ? 0 : IsNight ? 0.12 : 0.35;
+
         /// <summary>Alarmiert die Besatzung eines Fahrzeugs. Wer schon da ist, bleibt gleich im Dienst.</summary>
         public void Alarm(string vehicleId, IEnumerable<string> unitIds)
         {
@@ -125,7 +133,7 @@ namespace FireCommand.Application.Units
                     continue;
                 }
 
-                bool isAbsent = VolunteerService.MayBeAbsent(volunteer.Unit) && _random.NextDouble() < 0.35;
+                bool isAbsent = VolunteerService.MayBeAbsent(volunteer.Unit) && _random.NextDouble() < ShareAbsent;
                 volunteer.State = isAbsent ? VolunteerState.Absent : VolunteerState.Alerted;
                 volunteer.Seconds = Between(ShortestReaction, LongestReaction);
             }

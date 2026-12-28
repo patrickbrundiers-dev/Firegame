@@ -38,11 +38,16 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsBetweenFires = 420;
         private const double SecondsBetweenFiresWithTwoStations = 170;
         private const double SecondsToFirstMedical = 75;
+        private const double SecondsToFirstMinor = 130;
+        private const int MedicalPerEvent = 2;
+        private const int MinorPerEvent = 2;
+        private const int ShiftsBeforeBigIncidents = 6;
         private const double MaxDelay = 40;
 
         /// <param name="shifts">Bisher geleistete Dienste.</param>
-        public static IReadOnlyList<PlannedCall> Create(int shifts, int stationCount, string lastScenarioId, ulong seed)
+        public static IReadOnlyList<PlannedCall> Create(int shifts, int stationCount, string lastScenarioId, ulong seed, ShiftConditions conditions = null)
         {
+            conditions ??= ShiftConditions.Default;
             var random = new SeededRandom(seed);
             int fires = Math.Min(shifts < 2 ? 1 : 2, IncidentCatalog.All.Count) + (stationCount > 1 ? 1 : 0);
             int emergencies = shifts < 1 ? 1 : shifts < 4 ? 2 : 3;
@@ -56,20 +61,43 @@ namespace FireCommand.Domain.Incidents
                 IncidentScenario scenario;
                 do
                     scenario = IncidentCatalog.Next(last, random.NextUInt64());
-                while (!used.Add(scenario.Id));
+                while (!used.Add(scenario.SiteId));
                 last = scenario.Id;
                 calls.Add(Plan(FirstCall + i * gap + (i == 0 ? 0 : random.NextDouble() * MaxDelay), scenario, random));
             }
 
-            List<IncidentScenario> medical = IncidentCatalog.Medical.ToList();
-            for (int i = 0; i < emergencies; i++)
+            List<IncidentScenario> medical = IncidentCatalog.Medical.Where(scenario => !used.Contains(scenario.SiteId)).ToList();
+            List<IncidentScenario> ofEvent = medical.Where(scenario => conditions.MedicalOfEvent.Contains(scenario.Id)).ToList();
+            for (int i = 0; i < emergencies + Math.Min(ofEvent.Count, MedicalPerEvent); i++)
             {
-                IncidentScenario scenario = medical[random.NextInt(0, medical.Count)];
-                medical.Remove(scenario);
+                IncidentScenario scenario = i >= emergencies ? ofEvent.FirstOrDefault(medical.Contains) : medical[random.NextInt(0, medical.Count)];
+                if (scenario == null)
+                    break;
+                medical.RemoveAll(other => other.SiteId == scenario.SiteId);
+                used.Add(scenario.SiteId);
                 calls.Add(Plan(SecondsToFirstMedical + i * (gap / 2) + random.NextDouble() * MaxDelay, scenario, random));
             }
 
+            // Kleinere Einsätze füllen die Zeit dazwischen. Am selben Haus passiert im Dienst nur einmal etwas.
+            int minor = shifts < 1 ? 0 : shifts < 4 ? 1 : 2 + (stationCount > 1 ? 1 : 0) + (conditions.Event == CityEvent.None ? 0 : MinorPerEvent);
+            for (int i = 0; i < minor; i++)
+            {
+                List<IncidentScenario> open = IncidentCatalog.Technical
+                    .Where(scenario => !used.Contains(scenario.SiteId) && (shifts >= ShiftsBeforeBigIncidents || scenario.PatientsAtStart <= 2)
+                        && conditions.FactorFor(scenario) > 0).ToList();
+                IncidentScenario next = Pick(open, conditions, random);
+                used.Add(next.SiteId);
+                calls.Add(Plan(SecondsToFirstMinor + i * (gap / 2) + random.NextDouble() * MaxDelay, next, random));
+            }
+
             return calls.OrderBy(call => call.StartsAt).ToList();
+        }
+
+        private static IncidentScenario Pick(IReadOnlyList<IncidentScenario> scenarios, ShiftConditions conditions, SeededRandom random)
+        {
+            double WeightOf(IncidentScenario scenario) => scenario.Weight * conditions.FactorFor(scenario);
+            double ticket = random.NextDouble() * scenarios.Sum(WeightOf);
+            return scenarios.FirstOrDefault(scenario => (ticket -= WeightOf(scenario)) < 0) ?? scenarios[scenarios.Count - 1];
         }
 
         /// <summary>Der erste Einsatz einer neuen Wache ist immer richtig gemeldet.</summary>

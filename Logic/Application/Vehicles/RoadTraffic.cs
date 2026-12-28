@@ -567,10 +567,13 @@ namespace FireCommand.Application.Vehicles
                 driver.State = MovementState.Arrived;
         }
 
+        /// <summary>Anteil der üblichen Geschwindigkeit, den die Straße zulässt. Bei Regen unter 1.</summary>
+        public double Grip { get; set; } = 1;
+
         /// <summary>Bremst rechtzeitig vor Kurven und dem Ziel, bleibt aber immer schnell genug, um anzukommen.</summary>
-        private static double AllowedSpeed(Driver driver)
+        private double AllowedSpeed(Driver driver)
         {
-            double allowed = driver.Vehicle.Type.MaxSpeed;
+            double allowed = driver.Vehicle.Type.MaxSpeed * Grip;
             double distance = 0;
             MapPoint from = driver.Pose.Position;
             for (int i = driver.NextPoint; i < driver.Path.Count && distance < LookAheadMeters; i++)

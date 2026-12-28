@@ -47,7 +47,7 @@ public partial class DistrictScene : Node3D
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
     private readonly List<StationInterior> _interiors = new();
-    private readonly Dictionary<IncidentOperations, List<CarBody>> _cars = new();
+    private readonly Dictionary<IncidentOperations, List<SiteObject>> _objects = new();
     private Daylight _daylight;
 
     /// <summary>Der Spieler verlässt den ausgewerteten Dienst.</summary>
@@ -263,9 +263,9 @@ public partial class DistrictScene : Node3D
             AddChild(node);
         foreach (IncidentOperations operations in center.All)
         {
-            // Autos gehören zur Stadt, damit Personen um sie herumgehen.
-            _cars[operations] = CarBody.CreateFor(operations.Incident);
-            _cars[operations].ForEach(car => City.AddChild(car));
+            // Autos und andere Gegenstände gehören zur Stadt, damit Personen um sie herumgehen.
+            _objects[operations] = SiteObject.CreateFor(operations.Incident);
+            _objects[operations].ForEach(body => City.AddChild(body));
         }
 
         Commands = new TacticalCommands(selection, crewOrders, vehicleOrders, traffic, crew, ladders, center, _feedback);
@@ -349,11 +349,11 @@ public partial class DistrictScene : Node3D
         AddChild(paths);
         paths.Initialize(SelectedPaths, new Color(1f, 0.75f, 0.1f), 0.18f, markEnd: true);
 
-        foreach ((IncidentOperations operations, List<CarBody> cars) in _cars)
+        foreach ((IncidentOperations operations, List<SiteObject> objects) in _objects)
         {
             var incidentView = new IncidentView { Name = "Einsatz" };
             AddChild(incidentView);
-            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, cars, Settings);
+            incidentView.Initialize(Commands, operations, Units, Vehicles, Layout, City, objects, Settings);
         }
 
         var inputLayer = new CanvasLayer { Layer = 0 };

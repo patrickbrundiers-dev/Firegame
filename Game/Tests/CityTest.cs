@@ -45,7 +45,7 @@ public partial class CityTest : SceneTest
         Check(await Until(() => HasArrived(Engine) && HasArrived(EastEngine), 120), "Fahrzeuge beider Wachen treffen sich am Unfall");
         await LeaveVehicles();
 
-        Vector3 car = Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f;
+        Vector3 car = Scene.City.GetChildren().OfType<SiteObject>().First().GlobalPosition + Vector3.Up * 0.8f;
         Select(Attack);
         await ChooseAt(car, "Lage erkunden");
         Select(East);
@@ -66,7 +66,7 @@ public partial class CityTest : SceneTest
         Check(await Until(() => HasArrived(EastEngine)), "Das Löschfahrzeug der Ostwache ist vor Ort");
         await LeaveVehicles();
         Select(East);
-        await ChooseAt(Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f, "Feuer löschen");
+        await ChooseAt(Scene.City.GetChildren().OfType<SiteObject>().First().GlobalPosition + Vector3.Up * 0.8f, "Feuer löschen");
         Check(await Until(() => East.Any(id => Scene.Units[id].Activity == FigureActivity.Spray)), "Eine Einsatzkraft hält beim Löschen das Strahlrohr");
         Check(await Until(() => Incident.Phase == IncidentPhase.Closed, 300), "Der Fahrzeugbrand ist gelöscht");
         Report();
@@ -82,7 +82,7 @@ public partial class CityTest : SceneTest
             Select(Attack);
             Building building = Scene.Layout.Buildings.SingleOrDefault(b => b.Id == Incident.Site.BuildingId);
             Vector3 target = building?.Center.ToWorld((float)building.Height - 0.5f)
-                ?? Scene.City.GetChildren().OfType<CarBody>().First().GlobalPosition + Vector3.Up * 0.8f;
+                ?? Scene.City.GetChildren().OfType<SiteObject>().First().GlobalPosition + Vector3.Up * 0.8f;
             await ChooseAt(target, "Lage erkunden");
             await Frames(5);
             bool walking = Scene.Commands.Operations.TaskOf("unit.01") != null

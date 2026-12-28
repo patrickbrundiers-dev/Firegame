@@ -6,6 +6,7 @@ using FireCommand.Application.Incidents;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
+using FireCommand.Game.Incidents;
 
 namespace FireCommand.Game.Presentation;
 
@@ -26,13 +27,8 @@ public static class IncidentActions
             return scenario switch
             {
                 { IsMedical: true } => Array.Empty<(string, Action)>(),
-                { Kind: IncidentKind.TrafficAccident } => new (string, Action)[]
-                {
-                    ("Lage erkunden", commands.Explore),
-                    ("Brandschutz sicherstellen", commands.Secure),
-                    ("Person befreien (Rettungsgerät)", commands.FreeTrapped),
-                    ("Feuer löschen", commands.AttackOutside)
-                },
+                { IsCasualtyTrapped: true } or { HasFuelLeak: true } => ForAccident(commands),
+                { Works.Count: > 0 } when !commands.Operations.Incident.Fire.IsBurning && !commands.Operations.Incident.Fire.HasEmbers => ForWork(commands),
                 { HasInterior: false } => ForOpenFire(commands),
                 _ when !commands.Operations.Incident.Fire.IsBurning && commands.Operations.Incident.Fire.HasEmbers => new (string, Action)[]
                 {
@@ -48,7 +44,7 @@ public static class IncidentActions
         var actions = new List<(string, Action)> { ("Zum Einsatzort fahren", commands.DriveToIncident) };
         if (scenario.HasInterior && commands.Operations.Incident.Phase == IncidentPhase.Active)
             actions.Add(("Nah heranfahren", commands.DriveCloser));
-        if (commands.Operations.Incident.Fire.IsBurning && scenario.Kind != IncidentKind.TrafficAccident && commands.Operations.CanReachFire)
+        if (commands.Operations.Incident.Fire.IsBurning && !scenario.IsCrash && commands.Operations.CanReachFire)
             actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
         if (commands.Operations.Incident.Fire.IsBurning && commands.Traffic.Vehicles.Any(vehicle => vehicle.Type.IsTanker && commands.Selection.Contains(vehicle.Id)))
             actions.Add(("Wasserwerfer an oder aus", commands.ToggleMonitor));
@@ -58,6 +54,35 @@ public static class IncidentActions
             actions.Add(("Person über Drehleiter retten", commands.RescueWithLadder));
         }
 
+        return actions;
+    }
+
+    private static IReadOnlyList<(string Text, Action Run)> ForAccident(TacticalCommands commands)
+    {
+        Incident incident = commands.Operations.Incident;
+        var actions = new List<(string, Action)> { ("Lage erkunden", commands.Explore) };
+        if (incident.Scenario.HasFuelLeak)
+            actions.Add(("Brandschutz sicherstellen", commands.Secure));
+        if (incident.Scenario.IsCasualtyTrapped)
+            actions.Add(("Person befreien (Rettungsgerät)", commands.FreeTrapped));
+        if (incident.OpenWork != null)
+            actions.Add((IncidentTexts.OrderOf(incident.OpenWork.Kind), commands.Work));
+        if (incident.Scenario.HasFuelLeak)
+            actions.Add(("Feuer löschen", commands.AttackOutside));
+        return actions;
+    }
+
+    /// <summary>Technische Hilfe: erkunden und dann Schritt für Schritt arbeiten.</summary>
+    private static IReadOnlyList<(string Text, Action Run)> ForWork(TacticalCommands commands)
+    {
+        Incident incident = commands.Operations.Incident;
+        var actions = new List<(string, Action)>();
+        if (!incident.IsExplored)
+            actions.Add(("Lage erkunden", commands.Explore));
+        if (incident.OpenWork != null)
+            actions.Add((IncidentTexts.OrderOf(incident.OpenWork.Kind), commands.Work));
+        if (incident.Scenario.HasInterior && incident.Fire.MaxSmoke > 0.3)
+            actions.Add(("Lüfter aufstellen", commands.Ventilate));
         return actions;
     }
 

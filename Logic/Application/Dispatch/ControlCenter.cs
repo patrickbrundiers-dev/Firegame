@@ -80,6 +80,9 @@ namespace FireCommand.Application.Dispatch
             _crew = crew;
             _ladders = ladders;
             _feedback = feedback;
+            _crew.IsContaminated = id => Roster.IsContaminated(id);
+            Conditions = deployment.Conditions;
+            Weather = Conditions.CreateWeather();
             Roster = new CrewRoster(deployment.Crew);
             Water = new WaterSupply(traffic);
             Heat = new HeatDamage(traffic);
@@ -110,8 +113,9 @@ namespace FireCommand.Application.Dispatch
                 };
                 operations.IsLeaderAtHand = () => LeadersAt(operations).Any();
                 operations.Notified += (notice, id) => Notified?.Invoke(operations, notice, id);
+                operations.WorkCompleted += kind => WorkCompleted?.Invoke(operations, kind);
                 operations.Closed += () => OnClosed(operations);
-                operations.PatientLoaded += vehicleId => OnPatientLoaded(operations, vehicleId);
+                operations.PatientLoaded += OnPatientLoaded;
                 if (!call.ViaControlCenter)
                     _answered.Add(operations);
                 HasCalls |= call.ViaControlCenter;
@@ -126,6 +130,9 @@ namespace FireCommand.Application.Dispatch
 
         /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>
         public event Action<IncidentOperations, IncidentNotice, string> Notified;
+
+        /// <summary>Ein Arbeitsschritt der technischen Hilfe ist erledigt.</summary>
+        public event Action<IncidentOperations, WorkKind> WorkCompleted;
 
         /// <summary>Anzeige und Befehle beziehen sich ab jetzt auf einen anderen Einsatz.</summary>
         public event Action FocusChanged;
@@ -190,7 +197,7 @@ namespace FireCommand.Application.Dispatch
         public bool IsFree(string vehicleId)
         {
             Assignment assignment = _assignments[vehicleId];
-            return !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && (IsManned(vehicleId) || SquadFor(vehicleId).Count > 0)
+            return IsOnDuty(vehicleId) && !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && (IsManned(vehicleId) || SquadFor(vehicleId).Count > 0)
                 && (assignment.Operations == null || assignment.Mission == VehicleMission.Returning);
         }
 
@@ -224,6 +231,8 @@ namespace FireCommand.Application.Dispatch
             {
                 if (_aboard.ContainsKey(id))
                     _feedback.Refuse(id, RefusalReason.PatientAboard);
+                else if (!IsOnDuty(id))
+                    _feedback.Refuse(id, RefusalReason.OffDuty);
                 else if (Heat.IsWrecked(id))
                     _feedback.Refuse(id, RefusalReason.VehicleWrecked);
                 else if (!IsManned(id) && !Man(id))
@@ -291,13 +300,14 @@ namespace FireCommand.Application.Dispatch
         public void Tick(double seconds)
         {
             SkipQuietTime();
+            TickConditions(seconds);
             Water.Tick(seconds);
             Volunteers.Tick(seconds);
             Workload.Tick(_operations, _assignments.Count(entry => entry.Value.Mission != VehicleMission.None), seconds);
             foreach (IncidentOperations operations in _operations)
             {
                 bool wasWaiting = operations.Incident.Phase == IncidentPhase.Waiting;
-                if (wasWaiting && _canWait.Contains(operations.Incident) && operations.Incident.SecondsToAlarm <= seconds && !Workload.AllowsCall)
+                if (wasWaiting && _canWait.Contains(operations.Incident) && operations.Incident.SecondsToAlarm <= seconds && (IsAlarmLevelRaised || !Workload.AllowsCall))
                     continue;
 
                 operations.Tick(seconds);
@@ -327,7 +337,10 @@ namespace FireCommand.Application.Dispatch
             List<Incident> waiting = _operations.Select(o => o.Incident).Where(i => i.Phase == IncidentPhase.Waiting).ToList();
             double quiet = waiting.Min(incident => incident.SecondsToAlarm) - MaxQuietSeconds;
             if (quiet > 0)
+                {
                 waiting.ForEach(incident => incident.Tick(quiet));
+                _shiftSeconds += quiet;
+            }
         }
 
         private void Advance(string id, Assignment assignment, double seconds)
@@ -376,7 +389,6 @@ namespace FireCommand.Application.Dispatch
 
         private void CareForPatient(string vehicleId, IncidentOperations operations)
         {
-            Patient patient = operations.Incident.Patient;
             if (!operations.IsPatientHere)
                 return;
 
@@ -386,7 +398,7 @@ namespace FireCommand.Application.Dispatch
                 return;
             }
 
-            if (patient.IsReadyForTransport && !(patient.NeedsDoctor && HasDoctor(vehicleId)))
+            if (!operations.HasPatientFor(HasDoctor(vehicleId)))
                 return;
 
             List<string> idle = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && Roster.TaskOf(id) == null).ToList();
@@ -508,6 +520,13 @@ namespace FireCommand.Application.Dispatch
             List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !Volunteers.IsAway(id)).ToList();
             if (missing.Count > 0 && _traffic.IsMoving(vehicleId))
                 return false;
+            // Wer mit Gefahrstoff gearbeitet hat, steigt erst nach der Dekontamination ein.
+            if (missing.Any(Roster.IsContaminated))
+            {
+                ReleaseCrew(missing);
+                return false;
+            }
+
             if (missing.Count > 0)
             {
                 List<string> idle = ReleaseCrew(missing).Where(id => _crewOrders.LatestOrderOf(id)?.IsFinished != false).ToList();
@@ -556,9 +575,9 @@ namespace FireCommand.Application.Dispatch
                 Focus(next);
         }
 
-        private void OnPatientLoaded(IncidentOperations operations, string vehicleId)
+        private void OnPatientLoaded(string vehicleId, Patient patient)
         {
-            _aboard.Add(vehicleId, operations.Incident.Patient);
+            _aboard.Add(vehicleId, patient);
             _used.Add(vehicleId);
             _assignments[vehicleId].Begin(VehicleMission.Returning, null);
         }

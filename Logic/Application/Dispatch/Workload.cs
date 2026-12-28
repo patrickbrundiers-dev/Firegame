@@ -50,17 +50,18 @@ namespace FireCommand.Application.Dispatch
             points += Math.Min(MaxPointsForFire, PointsPerFire * incident.Fire.Cells.Count(cell => cell.State == FireCellState.Burning));
             if (incident.Casualty?.IsWaiting == true)
                 points += PointsPerPerson;
-            if (incident.Patient?.State == PatientState.OnScene)
-                points += PointsPerPerson;
+            points += PointsPerPerson * incident.Patients.Count(patient => patient.State == PatientState.OnScene);
             return points;
         }
 
         private static double ValueOf(IncidentScenario scenario) => scenario.Kind switch
         {
             IncidentKind.MedicalEmergency => scenario.IsSevere ? 40 : 20,
-            IncidentKind.VehicleFire => 40,
-            IncidentKind.TrafficAccident => 80,
-            _ => 100
+            IncidentKind.PatientTransfer => 10,
+            IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.RearEndCollision => 40,
+            IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad or IncidentKind.HazmatLeak => 80,
+            IncidentKind.BusAccident => 150,
+            _ => scenario.IsTechnical ? 30 : 100
         };
     }
 }

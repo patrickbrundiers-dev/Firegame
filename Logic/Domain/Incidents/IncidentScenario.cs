@@ -12,7 +12,34 @@ namespace FireCommand.Domain.Incidents
         VehicleFire,
         TrafficAccident,
         /// <summary>Erkrankte oder verletzte Person ohne Feuer und Technik.</summary>
-        MedicalEmergency
+        MedicalEmergency,
+        /// <summary>Liegender Patient ohne Eile, etwa von der Praxis in die Klinik.</summary>
+        PatientTransfer,
+        /// <summary>Die Brandmeldeanlage hat ausgelöst, meist ohne Feuer.</summary>
+        AutomaticAlarm,
+        /// <summary>Nachbarn hören einen Rauchmelder.</summary>
+        SmokeDetector,
+        BinFire,
+        /// <summary>Brand auf einem Feld.</summary>
+        FieldFire,
+        ContainerFire,
+        RoofFire,
+        ChimneyFire,
+        OilSpill,
+        FallenTree,
+        DoorOpening,
+        /// <summary>Auffahrunfall ohne Eingeklemmte.</summary>
+        RearEndCollision,
+        /// <summary>Busunfall mit vielen Verletzten.</summary>
+        BusAccident,
+        PersonUnderLoad,
+        GasLeak,
+        StuckLift,
+        FloodedCellar,
+        LooseRoofPart,
+        AnimalRescue,
+        HazmatLeak,
+        WaterRescue
     }
 
     /// <summary>Beschreibung einer Einsatzlage. Den Verlauf bestimmen dieselben Regeln für alle Einsatzarten.</summary>
@@ -41,9 +68,39 @@ namespace FireCommand.Domain.Incidents
         public (int Floor, int Column)? CasualtyAt { get; init; }
 
         /// <summary>Ein Gebäude lässt sich betreten, ein Auto nicht.</summary>
-        public bool HasInterior => Kind != IncidentKind.VehicleFire && Kind != IncidentKind.TrafficAccident && !IsMedical;
+        public bool HasInterior => Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.CommercialFire or IncidentKind.RoofFire
+            or IncidentKind.ChimneyFire or IncidentKind.AutomaticAlarm or IncidentKind.SmokeDetector or IncidentKind.DoorOpening or IncidentKind.GasLeak
+            or IncidentKind.StuckLift or IncidentKind.FloodedCellar or IncidentKind.LooseRoofPart;
 
-        public bool IsMedical => Kind == IncidentKind.MedicalEmergency;
+        public bool IsMedical => Kind is IncidentKind.MedicalEmergency or IncidentKind.PatientTransfer;
+
+        /// <summary>Am Einsatzort im Freien steht etwas, das brennen oder jemanden einklemmen kann.</summary>
+        public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BinFire
+            or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident;
+
+        /// <summary>Unfall mit Autos auf der Straße, vor dem Notruf ist davon nichts zu sehen.</summary>
+        public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BusAccident;
+
+        /// <summary>Technische Hilfe, bei der es zu Beginn nicht brennt.</summary>
+        public bool IsTechnical => Works.Count > 0 && InitialIntensity <= 0;
+
+        /// <summary>Arbeitsschritte der Feuerwehr in dieser Reihenfolge, nachdem ein Feuer aus ist.</summary>
+        public IReadOnlyList<WorkKind> Works { get; init; } = Array.Empty<WorkKind>();
+
+        /// <summary>Wie wahrscheinlich es zu Beginn wirklich brennt.</summary>
+        public double FireChance { get; init; } = 1;
+
+        /// <summary>Verletzte, die von Anfang an auf den Rettungsdienst warten. Jeder dritte schwebt in Lebensgefahr.</summary>
+        public int PatientsAtStart { get; init; }
+
+        /// <summary>Hinter der Tür, im Aufzug oder im Wasser ist jemand, der danach den Rettungsdienst braucht.</summary>
+        public double ChanceOfPatientAfterWork { get; init; }
+
+        /// <summary>Nach dieser Zeit entzündet sich ausströmendes Gas oder Ruß, wenn der erste Arbeitsschritt nicht fertig ist. 0 ohne Gefahr.</summary>
+        public double SecondsToIgnition { get; init; }
+
+        /// <summary>Häufigkeit im Vergleich zu anderen Einsätzen.</summary>
+        public int Weight { get; init; } = 2;
 
         /// <summary>Beschwerden bei einem medizinischen Notfall, wie sie der Anrufer schildert.</summary>
         public string Complaint { get; init; }
@@ -52,14 +109,14 @@ namespace FireCommand.Domain.Incidents
         public bool IsSevere { get; init; }
 
         /// <summary>Eingeklemmte Person, die nur mit hydraulischem Rettungsgerät freikommt.</summary>
-        public bool IsCasualtyTrapped => Kind == IncidentKind.TrafficAccident;
+        public bool IsCasualtyTrapped => Kind is IncidentKind.TrafficAccident or IncidentKind.PersonUnderLoad;
 
         /// <summary>Auslaufender Kraftstoff entzündet sich, wenn niemand den Brandschutz sicherstellt.</summary>
-        public bool HasFuelLeak => Kind == IncidentKind.TrafficAccident;
+        public bool HasFuelLeak => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.BusAccident;
     }
 
     /// <summary>Alle Einsatzlagen. Neue Lagen kommen nur hier und bei den Einsatzorten der Stadt dazu.</summary>
-    public static class IncidentCatalog
+    public static partial class IncidentCatalog
     {
         /// <summary>Erster Einsatz jeder neuen Wache.</summary>
         public static readonly IncidentScenario First = Apartments("incident.apartments-01", "location.apartments-01", "Weststadt");
@@ -125,10 +182,15 @@ namespace FireCommand.Domain.Incidents
             Emergency("incident.medical-09", "location.medical-09", "Stadtpark, Nordstadt", "Beim Joggen zusammengebrochen, kein Puls", true),
             Emergency("incident.medical-10", "location.medical-10", "Schulhof, Nordstadt", "Vom Klettergerüst gefallen, das Bein ist gebrochen", false),
             Emergency("incident.medical-11", "location.medical-11", "Dorfplatz, Wiesenbrück", "Hitzschlag, die Person ist verwirrt", false),
+            Transfer("incident.transfer-01", "location.transfer-01", "Ärztehaus, Weststadt", "Verlegung in die Klinik, der Patient liegt"),
+            Transfer("incident.transfer-02", "location.medical-11", "Dorfplatz, Wiesenbrück", "Fahrt zur Dialyse, der Patient kann nicht laufen"),
+            Emergency("incident.medical-13", "location.collision-01", "Uferstraße, Nordstadt", "Schlaganfall, das Gesicht hängt herab", true),
+            Emergency("incident.medical-14", "location.medical-06", "Südstraße, Oststadt", "Lebensmittelvergiftung, die Person erbricht sich", false),
+            Emergency("incident.medical-15", "location.medical-03", "Nordstraße, Weststadt", "Betrunken und kaum ansprechbar", false),
             Emergency("incident.medical-12", "location.medical-12", "Bauernhof, Wiesenbrück", "Von der Leiter gestürzt, die Person ist bewusstlos", true)
         };
 
-        public static bool Contains(string id) => All.Any(scenario => scenario.Id == id);
+        public static bool Contains(string id) => All.Concat(Technical).Any(scenario => scenario.Id == id);
 
         /// <summary>Wählt eine Lage, die sich vom letzten Einsatz unterscheidet.</summary>
         public static IncidentScenario Next(string lastId, ulong seed)
@@ -144,6 +206,11 @@ namespace FireCommand.Domain.Incidents
         {
             Id = id, Kind = IncidentKind.MedicalEmergency, SiteId = siteId, Place = place, InitialIntensity = 0,
             Complaint = complaint, IsSevere = isSevere
+        };
+
+        private static IncidentScenario Transfer(string id, string siteId, string place, string complaint) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.PatientTransfer, SiteId = siteId, Place = place, InitialIntensity = 0, Complaint = complaint
         };
 
         private static IncidentScenario Apartments(string id, string siteId, string district) => new IncidentScenario

@@ -72,6 +72,13 @@ namespace FireCommand.Application.Incidents
                 ?? Nearest(_traffic.Vehicles.Where(v => v.Type.HasRescueTools).Select(v => v.Id), point);
         }
 
+        /// <summary>Stehendes Lösch- oder Rüstfahrzeug mit Werkzeug in Reichweite oder null. Das am besten geeignete geht vor.</summary>
+        internal string NearestEquipment(MapPoint point, Func<VehicleType, bool> isBest)
+        {
+            IEnumerable<string> Suited(Func<VehicleType, bool> suits) => _traffic.Vehicles.Where(v => suits(v.Type)).Select(v => v.Id);
+            return Nearest(Suited(isBest), point) ?? Nearest(Suited(type => type.TankLiters > 0 || type.HasRescueTools), point);
+        }
+
         private string Nearest(IEnumerable<string> vehicleIds, MapPoint point)
         {
             return vehicleIds

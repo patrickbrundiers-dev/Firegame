@@ -16,8 +16,10 @@ namespace FireCommand.Domain.Management
         {
         }
 
-        public Deployment(IReadOnlyList<Firefighter> crew, IReadOnlyList<Vehicle> vehicles, ulong seed, IReadOnlyList<PlannedCall> calls)
+        public Deployment(IReadOnlyList<Firefighter> crew, IReadOnlyList<Vehicle> vehicles, ulong seed, IReadOnlyList<PlannedCall> calls,
+            ShiftConditions conditions = null)
         {
+            Conditions = conditions ?? ShiftConditions.Default;
             Crew = crew;
             Vehicles = vehicles;
             Seed = seed;
@@ -26,6 +28,9 @@ namespace FireCommand.Domain.Management
 
         public IReadOnlyList<Firefighter> Crew { get; }
         public IReadOnlyList<Vehicle> Vehicles { get; }
+
+        /// <summary>Uhrzeit, Wetter und Besonderheiten des Dienstes.</summary>
+        public ShiftConditions Conditions { get; }
 
         /// <summary>Startwert für den Verlauf des Einsatzes.</summary>
         public ulong Seed { get; }

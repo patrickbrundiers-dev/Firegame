@@ -20,7 +20,7 @@ public partial class IncidentView : Node3D
 {
     /// <summary>Wasserwerfer auf dem Dach hinter dem Fahrerhaus.</summary>
     private static readonly Vector3 MonitorPlace = new(0, 3.3f, -1.5f);
-    private const float CarFireHeight = 1.2f;
+    private const float ObjectHeight = 1.2f;
 
     private readonly Dictionary<FireCell, CellEffects> _cells = new();
     private readonly Dictionary<string, (CpuParticles3D Jet, CpuParticles3D Spray)> _jets = new();
@@ -31,16 +31,11 @@ public partial class IncidentView : Node3D
     /// <summary>Lage der getragenen Person vor der Einsatzkraft: Kopf nach links, Gesicht nach oben.</summary>
     private static readonly Transform3D InArms = new(new Basis(Vector3.Back, Vector3.Right, Vector3.Up), new Vector3(-0.95f, 1.12f, 0.36f));
 
-    /// <summary>Lage am Boden oder auf der Trage: Kopf nach vorn, Gesicht nach oben.</summary>
-    private static readonly Basis OnBack = new(Vector3.Left, Vector3.Forward, Vector3.Up);
-
     private const double SecondsToCarry = 5;
-    private const float LyingHeight = 0.13f;
     private const float WalkingSpeed = 1.3f;
 
     /// <summary>So weit reichen die Beine einer Person am Fenster unter die Fensterbank.</summary>
     private const float HeightBelowSill = 0.88f;
-    private const float StretcherDistance = 1.55f;
 
     private const float PumpHeight = 0.72f;
     private const float LongestReach = 2.2f;
@@ -58,6 +53,7 @@ public partial class IncidentView : Node3D
     private FirefighterNode _carrier;
     private double _carrySeconds;
     private readonly Node3D _stretcher = Stretcher.Create();
+    private readonly List<PatientView> _others = new();
     private readonly Node3D _distributor = Manifold.Create();
     private EntranceDoor _door;
     private readonly HoseView _hoses = new() { Name = "Schlaeuche" };
@@ -73,7 +69,7 @@ public partial class IncidentView : Node3D
     private TacticalCommands _commands;
     private IReadOnlyDictionary<string, FirefighterNode> _units;
     private IReadOnlyDictionary<string, VehicleNode> _vehicles;
-    private IReadOnlyList<CarBody> _cars;
+    private IReadOnlyList<SiteObject> _objects;
     private FacadePlan _plan;
 
     private IncidentOperations _operations;
@@ -82,14 +78,14 @@ public partial class IncidentView : Node3D
 
     public void Initialize(
         TacticalCommands commands, IncidentOperations operations, IReadOnlyDictionary<string, FirefighterNode> units,
-        IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, Node3D city, IReadOnlyList<CarBody> cars, GameSettings settings)
+        IReadOnlyDictionary<string, VehicleNode> vehicles, CityLayout layout, Node3D city, IReadOnlyList<SiteObject> objects, GameSettings settings)
     {
         _settings = settings;
         _commands = commands;
         _operations = operations;
         _units = units;
         _vehicles = vehicles;
-        _cars = cars;
+        _objects = objects;
         if (Incident.Scenario.HasInterior)
         {
             _building = layout.Buildings.Single(b => b.Id == Incident.Site.BuildingId);
@@ -105,16 +101,17 @@ public partial class IncidentView : Node3D
 
         ProcessMode = ProcessModeEnum.Pausable;
 
-        foreach (FireCell cell in Incident.Scenario.IsMedical ? Enumerable.Empty<FireCell>() : Incident.Fire.Cells)
+        foreach (FireCell cell in Incident.Scenario.HasInterior || Incident.Scenario.HasObjects ? Incident.Fire.Cells : Enumerable.Empty<FireCell>())
         {
             CellEffects effects = Incident.Scenario.HasInterior
                 ? CellEffects.Create(FacadesOf(cell), _plan)
-                : CellEffects.CreateOpen(_cars[cell.Column].ToGlobal(new Vector3(0, CarFireHeight, -1.4f)), _cars[cell.Column].ToGlobal(new Vector3(0, CarFireHeight + 0.4f, 0.4f)));
+                : CellEffects.CreateOpen(_objects[cell.Column].FirePlaces.Select(_objects[cell.Column].ToGlobal).ToArray());
             _cells.Add(cell, effects);
             AddChild(effects);
         }
 
         AddCasualty();
+        AddChild(SiteProps.Create(Incident, _building));
 
         AddChild(Onlookers.Create(Incident, layout));
         AddChild(_hoses);
@@ -136,11 +133,11 @@ public partial class IncidentView : Node3D
             effects.Visible = _interior?.OpenFloor == null || cell.Floor < _interior.OpenFloor;
         }
 
-        for (int i = 0; i < _cars.Count; i++)
+        for (int i = 0; i < _objects.Count; i++)
         {
-            _cars[i].ShowDamage(Incident.Fire.CellAt(0, i));
+            _objects[i].ShowDamage(Incident.Fire.CellAt(0, i));
             // Vor dem Notruf ist auf der Straße noch nichts passiert.
-            _cars[i].Visible = Incident.Scenario.Kind != IncidentKind.TrafficAccident || Incident.Phase != IncidentPhase.Waiting;
+            _objects[i].Visible = !Incident.Scenario.IsCrash || Incident.Phase != IncidentPhase.Waiting;
         }
 
         if (Incident.Fire.HasCollapsed && !_showsCollapse)
@@ -180,7 +177,7 @@ public partial class IncidentView : Node3D
             FireCell cell = Incident.Casualty.Cell;
             _casualty.Position = Incident.Scenario.HasInterior
                 ? SouthSideOf(cell) + Vector3.Down
-                : _cars[cell.Column].GlobalPosition;
+                : _objects[cell.Column].GlobalPosition;
             _casualty.Visible = true;
         }
         else if (notice == IncidentNotice.PersonRescued)
@@ -246,34 +243,48 @@ public partial class IncidentView : Node3D
             }
         }
 
-        else if (Incident.Patient is { } patient)
+        else if (Incident.Patients.FirstOrDefault() is { } patient)
         {
             (activity, speed) = ShowPatient(patient, delta);
         }
 
         if (_figure.Visible)
             _civilian.Animate(activity, speed, delta);
+        ShowOtherPatients(delta);
+    }
+
+    private void ShowOtherPatients(float delta)
+    {
+        for (int i = 1; i < Incident.Patients.Count; i++)
+        {
+            if (_others.Count < i)
+            {
+                _others.Add(PatientView.Create(Incident.Scenario.Id.Length + i));
+                AddChild(_others[i - 1]);
+            }
+
+            Patient patient = Incident.Patients[i];
+            _others[i - 1].Show(patient, Incident.PlaceOf(patient), PatientView.CarrierOf(_operations, patient), _units, delta);
+        }
     }
 
     /// <summary>Wer kann, geht selbst zum Behandlungsplatz, sonst liegt die Person dort. Danach geht es auf der Trage weiter.</summary>
     private (FigureActivity Activity, float Speed) ShowPatient(Patient patient, float delta)
     {
-        CrewTask carrying = _operations.Tasks.FirstOrDefault(task => task.CarriesStretcher);
+        CrewTask carrying = PatientView.CarrierOf(_operations, patient);
         _stretcher.Visible = carrying != null && patient.State == PatientState.OnScene;
         _casualty.Visible = _figure.Visible = patient.State == PatientState.OnScene;
         if (_stretcher.Visible)
         {
-            Transform3D bearer = _units[carrying.UnitIds[0]].FigureTransform;
-            _stretcher.GlobalTransform = bearer.TranslatedLocal(new Vector3(0, 0, StretcherDistance));
+            _stretcher.GlobalTransform = PatientView.PlaceOfStretcher(_units[carrying.UnitIds[0]].FigureTransform);
             _casualty.Position = Vector3.Zero;
-            _figure.GlobalTransform = _stretcher.GlobalTransform
-                * new Transform3D(new Basis(Vector3.Up, Mathf.Pi) * OnBack, new Vector3(0, Stretcher.Height + LyingHeight, -0.85f));
+            _figure.GlobalTransform = PatientView.PlaceOnStretcher(_stretcher.GlobalTransform);
             return (FigureActivity.Lie, 0);
         }
 
         Vector3 place = Incident.PatientPlace.ToWorld();
         Vector3 way = place - _casualty.Position;
-        if (!Incident.Scenario.IsMedical && !patient.IsSevere && way.Length() > 0.3f)
+        if (Incident.Casualty != null && !patient.IsSevere && way.Length() > 0.3f)
         {
             _casualty.Position += way.Normalized() * Mathf.Min(way.Length(), WalkingSpeed * delta);
             _figure.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(way.X, way.Z)), Vector3.Zero);
@@ -281,9 +292,7 @@ public partial class IncidentView : Node3D
         }
 
         _casualty.Position = place;
-        _figure.Transform = patient.IsSevere
-            ? new Transform3D(new Basis(Vector3.Up, 0.7f) * OnBack, Vector3.Up * LyingHeight)
-            : Transform3D.Identity;
+        _figure.Transform = PatientView.PlaceOnGround(patient.IsSevere);
         return (patient.IsSevere ? FigureActivity.Lie : FigureActivity.Sit, 0);
     }
 
@@ -432,9 +441,14 @@ public partial class IncidentView : Node3D
         CrewTaskKind.CordonOff => (FigureActivity.Idle, FigureActivity.Idle, Incident.CordonPlace.ToWorld() * 2 - Incident.Entrance.ToWorld()),
         CrewTaskKind.FreeTrapped => (FigureActivity.UseTool, FigureActivity.Kneel, Incident.Area.Center.ToWorld()),
         CrewTaskKind.Treat or CrewTaskKind.LoadPatient when !task.CarriesStretcher =>
-            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.PatientPlace.ToWorld()),
+            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.PlaceOf(task.Patient).ToWorld()),
+        CrewTaskKind.Work => (IsHeavyWork ? FigureActivity.UseTool : FigureActivity.Kneel, IsHeavyWork ? FigureActivity.UseTool : FigureActivity.Idle, Incident.Area.Center.ToWorld()),
         _ => (FigureActivity.Idle, FigureActivity.Idle, Incident.Area.Center.ToWorld())
     };
+
+    /// <summary>Sägen, Kehren und Hebeln geht im Stehen, Messen und Abdichten im Knien.</summary>
+    private bool IsHeavyWork => Incident.OpenWork?.Kind is WorkKind.OpenDoor or WorkKind.SpreadBinder or WorkKind.SweepBinder or WorkKind.SawTree
+        or WorkKind.ClearRoad or WorkKind.FreeLift or WorkKind.RescueFromWater;
 
     /// <summary>Der Lüfter wird vor dem Trupp hergeschoben und läuft dann vor der Tür.</summary>
     private void ShowBlower()
@@ -641,7 +655,7 @@ public partial class IncidentView : Node3D
 
     private Vector3 SouthSideOf(FireCell cell)
     {
-        float height = Incident.Scenario.HasInterior ? (cell.Floor + FacadePlan.WindowShare) * _plan.FloorHeight : CarFireHeight;
+        float height = Incident.Scenario.HasInterior ? (cell.Floor + FacadePlan.WindowShare) * _plan.FloorHeight : ObjectHeight;
         return Incident.SouthSideOf(cell).ToWorld(height);
     }
 

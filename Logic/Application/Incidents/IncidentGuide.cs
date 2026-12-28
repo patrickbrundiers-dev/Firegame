@@ -38,6 +38,8 @@ namespace FireCommand.Application.Incidents
         Ventilate,
         /// <summary>Glutnester können wieder aufflammen.</summary>
         MopUp,
+        /// <summary>Technische Hilfe leisten.</summary>
+        Work,
         WaitForCrews
     }
 
@@ -115,7 +117,8 @@ namespace FireCommand.Application.Incidents
             if (patient?.State != PatientState.OnScene)
                 return GuideStep.None;
 
-            Vehicle ambulance = sent.Find(vehicle => vehicle.Type.CarriesPatients);
+            Vehicle ambulance = sent.Where(vehicle => vehicle.Type.CarriesPatients)
+                .OrderBy(vehicle => center.MissionOf(vehicle.Id) is VehicleMission.Turnout or VehicleMission.Driving).FirstOrDefault();
             if (ambulance == null)
                 return GuideStep.DispatchAmbulance;
 
@@ -149,6 +152,8 @@ namespace FireCommand.Application.Incidents
                 return GuideStep.RescuePerson;
             }
 
+            if (operations.ReadyWork != null)
+                return !IsRunning(operations, CrewTaskKind.Work) && FreeSquads(commands).Any() ? GuideStep.Work : GuideStep.WaitForCrews;
             if (!incident.Fire.IsBurning)
                 return incident.Fire.HasEmbers ? StepAfterFire(commands) : GuideStep.WaitForCrews;
             if (!attacking)

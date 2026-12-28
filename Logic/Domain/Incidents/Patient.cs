@@ -22,11 +22,14 @@ namespace FireCommand.Domain.Incidents
         private const double CareWithoutDoctor = 0.5;
         private const double WeightOfHealth = 0.6;
 
+        private readonly bool _isStable;
         private bool _isTreated;
         private bool _hadDoctor;
 
-        public Patient(bool isSevere, double health = 1)
+        /// <param name="isStable">Der Zustand verschlechtert sich nicht, etwa bei einem Krankentransport.</param>
+        public Patient(bool isSevere, double health = 1, bool isStable = false)
         {
+            _isStable = isStable;
             IsSevere = isSevere;
             Health = health;
         }
@@ -82,7 +85,7 @@ namespace FireCommand.Domain.Incidents
             if (State != PatientState.OnScene)
                 return;
 
-            if (!_isTreated && Care < 1)
+            if (!_isTreated && !_isStable && Care < 1)
                 Health -= seconds * (1 - Care) / (IsSevere ? SecondsToLiveSevere : SecondsToLive);
             _isTreated = false;
             IsSevere |= Health < HealthOfSevere && Care < 1;

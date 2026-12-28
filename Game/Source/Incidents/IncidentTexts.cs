@@ -16,6 +16,27 @@ public static class IncidentTexts
         IncidentKind.VehicleFire => "Fahrzeugbrand",
         IncidentKind.TrafficAccident => "Verkehrsunfall",
         IncidentKind.MedicalEmergency => "Medizinischer Notfall",
+        IncidentKind.PatientTransfer => "Krankentransport",
+        IncidentKind.AutomaticAlarm => "Brandmeldeanlage",
+        IncidentKind.SmokeDetector => "Rauchmelder",
+        IncidentKind.BinFire => "Mülltonnenbrand",
+        IncidentKind.FieldFire => "Feldbrand",
+        IncidentKind.ContainerFire => "Containerbrand",
+        IncidentKind.RoofFire => "Dachstuhlbrand",
+        IncidentKind.ChimneyFire => "Schornsteinbrand",
+        IncidentKind.OilSpill => "Ölspur",
+        IncidentKind.FallenTree => "Baum auf Straße",
+        IncidentKind.DoorOpening => "Türöffnung",
+        IncidentKind.RearEndCollision => "Auffahrunfall",
+        IncidentKind.BusAccident => "Busunfall",
+        IncidentKind.PersonUnderLoad => "Person unter Last",
+        IncidentKind.GasLeak => "Gasgeruch",
+        IncidentKind.StuckLift => "Person im Aufzug",
+        IncidentKind.FloodedCellar => "Wasser im Keller",
+        IncidentKind.LooseRoofPart => "Loses Dachteil",
+        IncidentKind.AnimalRescue => "Tierrettung",
+        IncidentKind.HazmatLeak => "Gefahrstoffaustritt",
+        IncidentKind.WaterRescue => "Person im Wasser",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -29,6 +50,8 @@ public static class IncidentTexts
         {
             { IsMedical: true } => scenario.Complaint,
             { IsCasualtyTrapped: true } => "eine Person ist eingeklemmt",
+            { PatientsAtStart: > 1 } => "viele Verletzte",
+            { PatientsAtStart: 1 } => "eine Person ist verletzt",
             { CasualtyAt: not null } => "eine Person wird vermisst",
             _ => "keine Person gemeldet"
         };
@@ -56,6 +79,27 @@ public static class IncidentTexts
             IncidentKind.VehicleFire => "„Auf dem Parkplatz brennt ein Auto, die Wagen daneben werden schon heiß.“",
             IncidentKind.TrafficAccident when !call.ReportsPerson => "„Zwei Autos sind zusammengestoßen. Ich glaube, es ist nur Blechschaden.“",
             IncidentKind.TrafficAccident => "„Zwei Autos sind zusammengestoßen, eine Person ist eingeklemmt! Es riecht nach Benzin.“",
+            IncidentKind.PatientTransfer => $"„Wir brauchen einen Krankentransport. {scenario.Complaint}. Es eilt nicht.“",
+            IncidentKind.AutomaticAlarm => "Die Brandmeldeanlage hat automatisch ausgelöst. Vor Ort hat noch niemand nachgesehen.",
+            IncidentKind.SmokeDetector => "„Bei den Nachbarn piept seit Minuten ein Rauchmelder, und niemand macht auf.“",
+            IncidentKind.BinFire => "„Hier brennen Mülltonnen, das Feuer greift schon auf die nächste über.“",
+            IncidentKind.FieldFire => "„Auf dem Stoppelfeld brennt es, der Wind treibt das Feuer weiter!“",
+            IncidentKind.ContainerFire => "„Aus einem Container am Hafen schlägt Qualm, daneben stehen noch mehr.“",
+            IncidentKind.RoofFire => "„Der Dachstuhl brennt, die Flammen schlagen oben heraus!" + person + "“",
+            IncidentKind.ChimneyFire => "„Aus unserem Schornstein fliegen Funken, und es dröhnt wie ein Zug.“",
+            IncidentKind.OilSpill => "„Hier ist eine lange Ölspur auf der Straße, gerade ist jemand mit dem Rad gerutscht.“",
+            IncidentKind.FallenTree => "„Ein Baum ist umgestürzt und liegt halb auf der Straße.“",
+            IncidentKind.DoorOpening => "„Meine Nachbarin macht seit gestern nicht auf, ich mache mir Sorgen.“",
+            IncidentKind.RearEndCollision => "„Hier ist einer aufgefahren. Einem Fahrer tut der Nacken weh, und es läuft etwas aus.“",
+            IncidentKind.BusAccident => "„Ein Reisebus ist von der Straße abgekommen! Da sind viele Verletzte!“",
+            IncidentKind.PersonUnderLoad => "„Eine Palette ist umgekippt, unser Kollege liegt darunter! Schnell!“",
+            IncidentKind.GasLeak => "„Im ganzen Haus riecht es nach Gas. Wir sind schon draußen.“",
+            IncidentKind.StuckLift => "„Der Aufzug hängt zwischen den Stockwerken, und wir sind drin!“",
+            IncidentKind.FloodedCellar => "„Unser Keller läuft voll, das Wasser steht schon kniehoch.“",
+            IncidentKind.LooseRoofPart => "„Am Dach hat sich ein Blech gelöst, das kann jeden Moment auf den Gehweg fallen.“",
+            IncidentKind.AnimalRescue => "„Eine Katze sitzt seit heute früh im Baum und kommt nicht mehr herunter.“",
+            IncidentKind.HazmatLeak => "„Uns ist ein Fass umgefallen, da läuft etwas aus, und es brennt in den Augen.“",
+            IncidentKind.WaterRescue => "„Im Teich ist jemand, der sich kaum noch über Wasser hält!“",
             _ when call.ReportsSevere == scenario.IsSevere => $"„Bitte schnell einen Rettungswagen! {scenario.Complaint}.“",
             _ when call.ReportsSevere => $"„Kommen Sie sofort, ich glaube, hier stirbt jemand! {scenario.Complaint}.“",
             _ => "„Hier geht es jemandem nicht gut. So schlimm sieht es aber nicht aus.“"
@@ -97,8 +141,10 @@ public static class IncidentTexts
             : "Einen Trupp das Feuer löschen lassen.",
         GuideStep.ReinforceAttack => "Das Feuer breitet sich aus. Setze einen weiteren Trupp zum Löschen ein.",
         GuideStep.Ventilate => "Das Feuer ist aus, der Rauch steht noch im Haus. Einen Trupp den Lüfter aufstellen lassen.",
+        GuideStep.Work => "Einen Trupp der Feuerwehr auswählen und den nächsten Arbeitsschritt beginnen lassen. Mit passendem Gerät geht es schneller.",
         GuideStep.MopUp => "Glutnester können wieder aufflammen. Einen Trupp „Glutnester ablöschen“ lassen.",
         GuideStep.WaitForCrews when scenario.IsMedical => "Der Rettungsdienst versorgt den Patienten. Danach entscheidest du über den Transport.",
+        GuideStep.WaitForCrews when scenario.IsTechnical => "Die Trupps arbeiten. Weitere Trupps machen es schneller.",
         GuideStep.WaitForCrews => "Die Trupps arbeiten. Behalte Feuer und Atemluft im Blick.",
         _ => throw new ArgumentOutOfRangeException(nameof(step))
     };
@@ -107,7 +153,14 @@ public static class IncidentTexts
     public static string PlaceOf(FireCell cell, Incident incident)
     {
         if (!incident.Scenario.HasInterior)
-            return "im Auto";
+        {
+            return incident.Scenario.Kind switch
+            {
+                IncidentKind.TrafficAccident => "im Auto",
+                IncidentKind.PersonUnderLoad => "unter der Last",
+                _ => "im Freien"
+            };
+        }
 
         string floor = cell.Floor == 0 ? "Erdgeschoss" : $"{cell.Floor}. OG";
         double middle = (incident.Fire.Columns - 1) / 2.0;
@@ -130,11 +183,20 @@ public static class IncidentTexts
         Danger.PersonHelpless => incident.Scenario.HasInterior
             ? $"• Person {PlaceOf(ahead.Cell, incident)} ist zu schwach zum Klettern"
             : "• Person ist in Lebensgefahr",
-        Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt {When(ahead, isExact)} auf das nächste Auto über",
+        Danger.FireSpreads when !incident.Scenario.HasInterior => $"• Feuer springt {When(ahead, isExact)} {NextObject(incident.Scenario.Kind)} über",
         Danger.FireSpreads => $"• Feuer springt {When(ahead, isExact)} über: {PlaceOf(ahead.Cell, incident)}",
         Danger.CollapseNear => $"• Einsturzgefahr {When(ahead, isExact)}",
         Danger.SmokeCanIgnite => $"• Rauch kann durchzünden: {PlaceOf(ahead.Cell, incident)}",
         _ => throw new ArgumentOutOfRangeException(nameof(ahead))
+    };
+
+    private static string NextObject(IncidentKind kind) => kind switch
+    {
+        IncidentKind.BinFire => "auf die nächste Tonne",
+        IncidentKind.ContainerFire => "auf den nächsten Container",
+        IncidentKind.FieldFire => "weiter über das Feld",
+        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => "auf das nächste Auto",
+        _ => "auf die Umgebung"
     };
 
     private static string When(DangerAhead ahead, bool isExact) => isExact ? $"in etwa {Rounded(ahead.Seconds)} s" : "bald";
@@ -159,6 +221,60 @@ public static class IncidentTexts
         IncidentKind.ApartmentFire => count == 1 ? "1 Wohnung brennt" : $"{count} Wohnungen brennen",
         IncidentKind.HouseFire => count == 1 ? "1 Zimmer brennt" : $"{count} Zimmer brennen",
         IncidentKind.CommercialFire => count == 1 ? "1 Abschnitt brennt" : $"{count} Abschnitte brennen",
-        _ => count == 1 ? "1 Auto brennt" : $"{count} Autos brennen"
+        IncidentKind.VehicleFire or IncidentKind.TrafficAccident or IncidentKind.RearEndCollision => count == 1 ? "1 Auto brennt" : $"{count} Autos brennen",
+        IncidentKind.BinFire => count == 1 ? "1 Tonne brennt" : $"{count} Tonnen brennen",
+        IncidentKind.ContainerFire => count == 1 ? "1 Container brennt" : $"{count} Container brennen",
+        IncidentKind.FieldFire => count == 1 ? "1 Teil des Felds brennt" : $"{count} Teile des Felds brennen",
+        IncidentKind.BusAccident => "der Bus brennt",
+        IncidentKind.PersonUnderLoad => "die Umgebung brennt",
+        _ => count == 1 ? "1 Raum brennt" : $"{count} Räume brennen"
+    };
+
+    /// <summary>Befehl für einen Arbeitsschritt.</summary>
+    public static string OrderOf(WorkKind kind) => kind switch
+    {
+        WorkKind.ResetAlarm => "Anlage prüfen und zurückstellen",
+        WorkKind.SilenceDetector => "Rauchmelder abschalten",
+        WorkKind.OpenDoor => "Tür öffnen",
+        WorkKind.SpreadBinder => "Ölspur abstreuen",
+        WorkKind.SweepBinder => "Bindemittel aufkehren",
+        WorkKind.SawTree => "Baum zersägen",
+        WorkKind.ClearRoad => "Straße räumen",
+        WorkKind.ShutOffGas => "Gas abstellen",
+        WorkKind.MeasureGas => "Lüften und nachmessen",
+        WorkKind.PumpWater => "Keller auspumpen",
+        WorkKind.FreeLift => "Aufzug öffnen",
+        WorkKind.SweepChimney => "Schornstein kehren",
+        WorkKind.SecureRoofPart => "Dachteil sichern",
+        WorkKind.RescueAnimal => "Tier retten",
+        WorkKind.SecureVehicle => "Fahrzeug sichern",
+        WorkKind.SealLeak => "Leck abdichten",
+        WorkKind.CollectHazmat => "Gefahrstoff aufnehmen",
+        WorkKind.RescueFromWater => "Person aus dem Wasser holen",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    /// <summary>Meldung nach einem Arbeitsschritt.</summary>
+    public static string ResultOf(WorkKind kind) => kind switch
+    {
+        WorkKind.ResetAlarm => "Kein Feuer mehr, die Anlage ist zurückgestellt",
+        WorkKind.SilenceDetector => "Der Rauchmelder ist aus",
+        WorkKind.OpenDoor => "Die Tür ist offen",
+        WorkKind.SpreadBinder => "Die Ölspur ist abgestreut",
+        WorkKind.SweepBinder => "Die Straße ist wieder sauber",
+        WorkKind.SawTree => "Der Baum ist zersägt",
+        WorkKind.ClearRoad => "Die Straße ist wieder frei",
+        WorkKind.ShutOffGas => "Das Gas ist abgestellt",
+        WorkKind.MeasureGas => "Kein Gas mehr messbar",
+        WorkKind.PumpWater => "Der Keller ist leer gepumpt",
+        WorkKind.FreeLift => "Alle sind aus dem Aufzug heraus",
+        WorkKind.SweepChimney => "Der Schornstein ist frei",
+        WorkKind.SecureRoofPart => "Das Dachteil ist gesichert",
+        WorkKind.RescueAnimal => "Die Katze ist wieder unten",
+        WorkKind.SecureVehicle => "Das Fahrzeug ist gesichert",
+        WorkKind.SealLeak => "Das Leck ist dicht",
+        WorkKind.CollectHazmat => "Der Gefahrstoff ist aufgenommen",
+        WorkKind.RescueFromWater => "Die Person ist an Land",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }

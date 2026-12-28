@@ -106,10 +106,19 @@ public partial class ScreenshotTour : Node
             await ShowVillage(ready);
         if (IsWanted("aufstellung"))
             await ShowPlaces(ready);
+        foreach (IncidentScenario scenario in IncidentCatalog.Technical)
+        {
+            // Der ganze Rundgang zeigt nur eine Auswahl, einzeln geht jeder Einsatz.
+            if (IsWanted(scenario.Id) && (TourOfTechnical.Contains(scenario.Id) || OS.GetCmdlineUserArgs().Contains(OnlyArgument + scenario.Id)))
+                await ShowTechnical(ready, scenario);
+        }
+
         if (IsWanted("schaden"))
             await ShowDamage();
         GetTree().Quit();
     }
+
+    private static readonly string[] TourOfTechnical = { "incident.tree-01", "incident.oil-01", "incident.bins-01", "incident.bus-01" };
 
     private static bool IsWanted(string part) =>
         OS.GetCmdlineUserArgs().All(a => !a.StartsWith(OnlyArgument, StringComparison.Ordinal) || a == OnlyArgument + part);
@@ -579,6 +588,45 @@ public partial class ScreenshotTour : Node
         Zoom(62);
         await Play(1);
         await Save(name);
+    }
+
+    /// <summary>Technische Hilfe oder kleiner Brand mit den Kräften, die die Leitstelle vorschlägt.</summary>
+    private async Task ShowTechnical(Deployment ready, IncidentScenario scenario)
+    {
+        await Load(new Deployment(ready.Crew, ready.Vehicles, ready.Seed, new[] { new PlannedCall(2, scenario) }));
+        TacticalCommands commands = _district.Commands;
+        ControlCenter center = commands.Center;
+        IncidentOperations operations = center.All[0];
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        IReadOnlyList<string> sent = DispatchAdvice.For(operations.Incident, center);
+        center.Dispatch(sent, operations);
+        await PlayUntil(() => sent.All(id => center.MissionOf(id) == VehicleMission.OnScene));
+        commands.Selection.Set(center.VehiclesAt(operations).Where(vehicle => vehicle.Type.TankLiters > 0 || vehicle.Type.HasRescueTools).Select(vehicle => vehicle.Id));
+        commands.Leave();
+        List<string> crew = operations.Units.Where(unit => unit.IsFireService && !unit.IsLeader && commands.Selection.Contains(unit.Id)).Select(unit => unit.Id).ToList();
+        await Play(3);
+        await Order(commands.Explore, () => operations.Incident.IsExplored);
+        if (operations.Incident.HasFuelLeak)
+            await Order(commands.Secure, () => !operations.Incident.HasFuelLeak);
+        if (operations.Incident.Fire.IsBurning)
+            await Order(commands.StartFireAttack, () => operations.Tasks.Any(task => task.IsSpraying));
+        else if (operations.Incident.Casualty != null)
+            await Order(commands.FreeTrapped, () => operations.Tasks.Any(task => task.Kind == CrewTaskKind.FreeTrapped && task.Phase == CrewTaskPhase.Working));
+        else
+            await Order(commands.Work, () => operations.Incident.Works.Any(work => work.Progress is > 0.3 and < 1));
+        MapArea area = operations.Incident.Area;
+        _district.StrategyCamera.LookAt(new MapPoint(area.Center.X, area.South - 1));
+        Zoom(Math.Max(20, area.Width * 1.6));
+        await Play(1);
+        await Save(scenario.Id.Replace("incident.", "technik-"));
+
+        async Task Order(Action order, Func<bool> isDone)
+        {
+            commands.Selection.Set(crew);
+            order();
+            await PlayUntil(isDone);
+        }
     }
 
     /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>

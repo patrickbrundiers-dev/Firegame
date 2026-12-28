@@ -207,6 +207,9 @@ namespace FireCommand.Application
 
         public void Secure() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Secure);
 
+        /// <summary>Nächster Arbeitsschritt der technischen Hilfe.</summary>
+        public void Work() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Work);
+
         public void FreeTrapped() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeTrapped);
 
         public void ToggleHydrant(Hydrant hydrant) => Order(TakeOverUnits(), unit => unit.IsFireService, ToggleAt(Operations, hydrant));

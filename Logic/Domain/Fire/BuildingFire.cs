@@ -123,6 +123,13 @@ namespace FireCommand.Domain.Fire
         private const double SecondsToIgniteBeside = 140;
         private const double SecondsToIgniteBelow = 350;
 
+        /// <summary>So stark ändert Sturm die Ausbreitung zur Seite, im Freien und im Gebäude.</summary>
+        private const double WindOutside = 0.7;
+        private const double WindInside = 0.25;
+        private const double SlowdownInRain = 0.45;
+
+        private double _pushEast;
+        private double _rain;
         private readonly FireCell[] _cells;
         private readonly bool _isEnclosed;
 
@@ -310,6 +317,15 @@ namespace FireCommand.Domain.Fire
             SpreadSmoke(seconds);
         }
 
+        /// <summary>Wind treibt das Feuer zur Seite, Regen bremst es im Freien.</summary>
+        /// <param name="pushEast">Wind nach Osten 1, nach Westen -1, windstill 0.</param>
+        /// <param name="rain">0 bis 1.</param>
+        public void SetWeather(double pushEast, double rain)
+        {
+            _pushEast = pushEast;
+            _rain = rain;
+        }
+
         private void Burn(FireCell cell, double seconds)
         {
             if (cell.State != FireCellState.Burning)
@@ -345,7 +361,7 @@ namespace FireCommand.Domain.Fire
         private double GrowthOf(FireCell cell)
         {
             if (!_isEnclosed)
-                return GrowthPerSecond;
+                return GrowthPerSecond * (1 - SlowdownInRain * _rain);
 
             // Aus Q = a * t² folgt dQ/dt = 2 * Wurzel(a * Q), hier bezogen auf die volle Leistung in MW.
             double growth = 2 * Math.Sqrt(GrowthRate * Math.Max(LeastIntensity, cell.Intensity) / FireCell.FullHeatRelease);
@@ -458,7 +474,10 @@ namespace FireCommand.Domain.Fire
         private double HeatRateAt(FireCell cell) => (1 - ShieldOfMoisture * cell.Moisture)
             * (IntensityAt(cell.Floor - 1, cell.Column) * SpreadUpFrom(cell.Floor - 1, cell.Column) / SecondsToIgniteAbove
                 + IntensityAt(cell.Floor + 1, cell.Column) / SecondsToIgniteBelow
-                + (IntensityAt(cell.Floor, cell.Column - 1) + IntensityAt(cell.Floor, cell.Column + 1)) / SecondsToIgniteBeside);
+                + (IntensityAt(cell.Floor, cell.Column - 1) * SpreadWithWind(_pushEast) + IntensityAt(cell.Floor, cell.Column + 1) * SpreadWithWind(-_pushEast)) / SecondsToIgniteBeside);
+
+        /// <summary>Im Freien wirkt der Wind voll, in einem Gebäude nur über offene Fenster und das Dach.</summary>
+        private double SpreadWithWind(double push) => (1 + push * (_isEnclosed ? WindInside : WindOutside)) * (_isEnclosed ? 1 : 1 - SlowdownInRain * _rain);
 
         private void SpreadSmoke(double seconds)
         {

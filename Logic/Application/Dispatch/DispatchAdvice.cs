@@ -43,6 +43,11 @@ namespace FireCommand.Application.Dispatch
                 yield break;
             }
 
+            foreach (System.Func<Vehicle, bool> need in NeedsOfSpecialKind(scenario, call))
+                yield return need;
+            if (IsSpecialKind(scenario.Kind))
+                yield break;
+
             if (scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
             else
@@ -62,6 +67,45 @@ namespace FireCommand.Application.Dispatch
 
             yield return vehicle => vehicle.Type.CarriesPatients;
             if (scenario.IsCasualtyTrapped)
+                yield return vehicle => vehicle.Type.CarriesDoctor;
+        }
+
+        /// <summary>Einsätze mit eigener Alarmordnung. Für alle anderen gilt die für Brände und Unfälle.</summary>
+        private static bool IsSpecialKind(IncidentKind kind) => kind is not (IncidentKind.ApartmentFire or IncidentKind.HouseFire
+            or IncidentKind.CommercialFire or IncidentKind.VehicleFire or IncidentKind.TrafficAccident);
+
+        private static IEnumerable<System.Func<Vehicle, bool>> NeedsOfSpecialKind(IncidentScenario scenario, EmergencyCall call)
+        {
+            if (!IsSpecialKind(scenario.Kind))
+                yield break;
+
+            IncidentKind kind = scenario.Kind;
+            // Was mehr als Wasser braucht, geht an das Fahrzeug mit Werkzeug.
+            if (scenario.Works.Count > 0 || scenario.IsCasualtyTrapped)
+                yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
+            else
+                yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
+            if (kind is IncidentKind.AutomaticAlarm or IncidentKind.RoofFire or IncidentKind.ChimneyFire or IncidentKind.LooseRoofPart or IncidentKind.AnimalRescue)
+                yield return vehicle => vehicle.Type.HasLadder;
+            if (kind is IncidentKind.FieldFire or IncidentKind.ContainerFire)
+                yield return vehicle => vehicle.Type.IsTanker;
+            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak)
+                yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
+            if (kind is IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident
+                or IncidentKind.FloodedCellar or IncidentKind.FallenTree)
+                yield return vehicle => vehicle.Type.HasHeavyRescueTools;
+            if (kind is IncidentKind.RoofFire or IncidentKind.GasLeak or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.BusAccident)
+                yield return vehicle => vehicle.Type.IsCommand;
+            if (scenario.IsCrash || kind is IncidentKind.OilSpill or IncidentKind.FallenTree or IncidentKind.DoorOpening or IncidentKind.GasLeak
+                or IncidentKind.HazmatLeak or IncidentKind.PersonUnderLoad or IncidentKind.WaterRescue)
+                yield return vehicle => vehicle.Type.IsPolice;
+            if (!call.ReportsPerson && kind != IncidentKind.RoofFire)
+                yield break;
+
+            yield return vehicle => vehicle.Type.CarriesPatients;
+            if (scenario.PatientsAtStart > 2)
+                yield return vehicle => vehicle.Type.CarriesPatients;
+            if (call.ReportsSevere)
                 yield return vehicle => vehicle.Type.CarriesDoctor;
         }
     }

@@ -48,6 +48,13 @@ namespace FireCommand.Application.Vehicles
         VehicleWrecked,
         NobodyTrapped,
         NoRescueToolsNearby,
+        /// <summary>Kein Fahrzeug der Feuerwehr mit Werkzeug in der Nähe.</summary>
+        NoEquipmentNearby,
+        NothingToDo,
+        /// <summary>Die Besatzung hat laut Dienstplan frei.</summary>
+        OffDuty,
+        /// <summary>Hat Gefahrstoff an der Kleidung und darf noch nicht einsteigen.</summary>
+        Contaminated,
         BurningAtPerson,
         NoSmoke,
         StillBurning,

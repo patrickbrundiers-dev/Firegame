@@ -63,13 +63,19 @@ namespace FireCommand.Domain.Tests
         [Test]
         public void OpenSites_AreClearOfRoadsAndBuildings()
         {
-            foreach (MapLocation site in _layout.IncidentSites.Where(s => s.BuildingId == null))
+            Assert.Multiple(() => _layout.IncidentSites.Where(s => s.BuildingId == null).ToList().ForEach(AssertClear));
+
+            void AssertClear(MapLocation site)
             {
+                // Ölspur und Baum liegen auf oder an der Straße, der Krankentransport wartet vor der Praxis. Dort wird nichts gelöscht.
+                bool isOnRoad = new[] { "location.oil", "location.tree", "location.transfer" }.Any(start => site.Id.StartsWith(start, StringComparison.Ordinal));
                 MapArea area = site.Area;
                 foreach (Building building in _layout.Buildings)
                     Assert.That(Overlaps(building, area.Center, area.Width, area.Depth), Is.False, $"{site.Id} / {building.Id}");
                 double toRoad = _layout.Roads.PointAt(_layout.Roads.NearestTo(new MapPoint(area.Center.X, area.South))).DistanceTo(
                     new MapPoint(area.Center.X, area.South));
+                if (isOnRoad)
+                    return;
                 Assert.That(toRoad, Is.GreaterThan(_layout.RoadWidth / 2 + 6), $"{site.Id}: Platz für den Löschangriff");
             }
         }

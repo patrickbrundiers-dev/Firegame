@@ -176,15 +176,17 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add($"○ Feuer löschen: {IncidentTexts.BurningUnits(scenario.Kind, burning)}");
         else if (Incident.HasFuelLeak)
             lines.Add("○ Brandschutz sicherstellen: Kraftstoff läuft aus");
-        else
-            lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : "✓ Feuer gelöscht");
+        else if (Incident.Fire.Damage > 0 || CanBurn(scenario))
+            lines.Add(scenario.HasFuelLeak ? "✓ Brandschutz steht" : DescribeNoFire());
+        if (Incident.IsExplored)
+            lines.AddRange(Incident.Works.Select(work => $"{(work.IsDone ? "✓" : "○")} {IncidentTexts.OrderOf(work.Kind)}{(work.Progress is > 0 and < 1 ? $": {work.Progress * 100:0} %" : string.Empty)}"));
         int glowing = Incident.Fire.Cells.Count(cell => cell.Embers > 0);
         if (burning == 0 && glowing > 0)
             lines.Add(glowing == 1 ? "○ Nachlöschen: noch 1 Glutnest" : $"○ Nachlöschen: noch {glowing} Glutnester");
         if (scenario.HasInterior && Incident.Fire.MaxSmoke > 0.3)
             lines.Add(_commands.Operations.Fan != null ? "Rauch zieht ab, der Lüfter läuft" : "Dichter Rauch im Gebäude");
         if (Incident.Patient != null)
-            lines.Add(DescribePatient());
+            lines.Add(Incident.Patients.Count > 1 ? DescribePatients() : DescribePatient());
         if (Incident.Fire.HasCollapsed)
             lines.Add("✖ Das Dach ist eingestürzt, Betreten verboten");
         else if (Incident.IsCollapseImminent)
@@ -193,6 +195,16 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add($"Gebäudeschaden: {Incident.Fire.Damage * 100:0} %");
         lines.AddRange(DescribeWater());
         return string.Join('\n', lines);
+    }
+
+    /// <summary>Bei Ölspur, Aufzug oder Katze fragt niemand nach Feuer.</summary>
+    private static bool CanBurn(IncidentScenario scenario) => scenario.HasFuelLeak || scenario.InitialIntensity > 0 || scenario.SecondsToIgnition > 0;
+
+    private string DescribeNoFire()
+    {
+        if (Incident.Fire.Damage > 0)
+            return "✓ Feuer gelöscht";
+        return Incident.CanFlash ? "! Es kann sich jeden Moment entzünden" : Incident.IsExplored ? "✓ Hier brennt nichts" : "– Kein Feuer zu sehen";
     }
 
     private string DescribeComplaint()
@@ -207,6 +219,10 @@ public partial class IncidentPanel : CanvasLayer
         Casualty person = Incident.Casualty;
         if (!Incident.IsExplored && person?.IsResolved != true && _commands.Center.HasCalls)
             return Incident.Call.ReportsPerson ? "○ Laut Anrufer ist jemand in Gefahr" : "– Laut Anrufer ist niemand in Gefahr";
+        if (person == null && Incident.Patients.Count > 0)
+            return Incident.Patients.Count == 1 ? "! Eine Person ist verletzt" : $"! {Incident.Patients.Count} Personen sind verletzt";
+        if (person == null && Incident.Scenario.ChanceOfPatientAfterWork > 0 && Incident.OpenWork != null)
+            return Incident.Scenario.Kind == IncidentKind.WaterRescue ? "! Eine Person ist im Wasser" : "– Hinter der Tür antwortet niemand";
         if (person == null)
             return Incident.IsExplored ? "✓ Niemand in Gefahr" : "– Keine Person gemeldet";
 
@@ -232,6 +248,24 @@ public partial class IncidentPanel : CanvasLayer
             PatientState.Dead => "✖ Patient verstorben",
             _ => "✓ Patient auf dem Weg in die Klinik"
         };
+    }
+
+    private string DescribePatients()
+    {
+        int waiting = Incident.Patients.Count(patient => patient.State == PatientState.OnScene && patient.Care < 1);
+        int ready = Incident.Patients.Count(patient => patient.State == PatientState.OnScene && patient.Care >= 1);
+        int dead = Incident.Patients.Count(patient => patient.State == PatientState.Dead);
+        int gone = Incident.Patients.Count - waiting - ready - dead;
+        var parts = new List<string>();
+        if (waiting > 0)
+            parts.Add($"{waiting} zu versorgen");
+        if (ready > 0)
+            parts.Add($"{ready} transportbereit");
+        if (gone > 0)
+            parts.Add($"{gone} abgeholt");
+        if (dead > 0)
+            parts.Add($"{dead} verstorben");
+        return $"{(waiting + ready > 0 ? "○" : dead > 0 ? "✖" : "✓")} Verletzte: {string.Join(", ", parts)}";
     }
 
     private static string DescribeHealth(double health) => health switch

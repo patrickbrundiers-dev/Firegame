@@ -30,7 +30,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>Alles stimmt.</summary>
         public static EmergencyCall Accurate(IncidentScenario scenario) =>
-            new EmergencyCall(true, scenario.CasualtyAt != null, scenario.IsSevere || scenario.IsCasualtyTrapped);
+            new EmergencyCall(
+            true, scenario.CasualtyAt != null || scenario.PatientsAtStart > 0 || scenario.ChanceOfPatientAfterWork >= 0.5,
+            scenario.IsSevere || scenario.IsCasualtyTrapped || scenario.PatientsAtStart > 1);
 
         /// <summary>Aufgeregter Anrufer, der sich in Teilen irren kann.</summary>
         public static EmergencyCall Of(IncidentScenario scenario, SeededRandom random)
@@ -40,9 +42,12 @@ namespace FireCommand.Domain.Incidents
             bool isRightAboutPeople = random.NextDouble() < ShareRightAboutPeople;
             bool isRightAboutSeverity = random.NextDouble() < ShareRightAboutSeverity;
             // Bei Bränden im Freien gibt es niemanden, der noch drinnen sein könnte.
-            bool canErrAboutPeople = scenario.HasInterior || scenario.IsCasualtyTrapped;
+            bool canErrAboutPeople = scenario.Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.CommercialFire
+                or IncidentKind.RoofFire or IncidentKind.TrafficAccident;
+            // Nur wo es raucht oder kracht, bleibt das Stichwort offen.
+            bool isObvious = !canErrAboutPeople && scenario.Kind is not (IncidentKind.VehicleFire or IncidentKind.BinFire or IncidentKind.FieldFire or IncidentKind.ContainerFire);
             return new EmergencyCall(
-                isKeywordClear || scenario.IsMedical,
+                isKeywordClear || isObvious,
                 isRightAboutPeople || !canErrAboutPeople ? truth.ReportsPerson : !truth.ReportsPerson,
                 isRightAboutSeverity || !scenario.IsMedical ? truth.ReportsSevere : !truth.ReportsSevere);
         }

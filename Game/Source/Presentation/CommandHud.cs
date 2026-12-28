@@ -65,6 +65,7 @@ public partial class CommandHud : CanvasLayer
         _commands.VehicleOrders.StatusChanged += ReportProblem;
         _feedback.Refused += ReportRefusal;
         _commands.Center.Notified += ReportNotice;
+        _commands.Center.WorkCompleted += ReportWork;
         ProcessMode = ProcessModeEnum.Always;
 
         if (!commands.Center.HasCalls)
@@ -95,6 +96,7 @@ public partial class CommandHud : CanvasLayer
         _commands.VehicleOrders.StatusChanged -= ReportProblem;
         _feedback.Refused -= ReportRefusal;
         _commands.Center.Notified -= ReportNotice;
+        _commands.Center.WorkCompleted -= ReportWork;
     }
 
     public override void _Process(double delta)
@@ -328,6 +330,9 @@ public partial class CommandHud : CanvasLayer
         _messages.Add(id == null ? text : $"{text} ({NameOf(id)})");
     }
 
+    private void ReportWork(IncidentOperations operations, WorkKind kind) =>
+        _messages.Add(IncidentTexts.ResultOf(kind) + (operations == _commands.Operations ? string.Empty : $", {operations.Incident.Scenario.Place}"));
+
     /// <summary>So viele Freiwillige sind schon umgezogen und so viele werden erwartet.</summary>
     private string DescribeTurnout(string vehicleId)
     {
@@ -384,6 +389,7 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.StandBy => "Sicherheitstrupp",
             CrewTaskKind.Secure => "Brandschutz",
             CrewTaskKind.FreeTrapped => "befreit Person",
+            CrewTaskKind.Work => "Technische Hilfe",
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             CrewTaskKind.CordonOff => "sperrt ab",
@@ -440,6 +446,7 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.CommandPostReady => "Führungsstelle steht, der Einsatzleiter führt",
         IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",
         IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
+        IncidentNotice.GasIgnited => "! Es hat sich entzündet, das Gebäude brennt",
         IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
         IncidentNotice.HydrantConnected => "Wasserversorgung vom Hydranten steht",
         IncidentNotice.DistributorPlaced => "Verteiler steht",
@@ -506,6 +513,8 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.LadderBusy => "Auf der Leiter läuft gerade die Rettung",
         RefusalReason.NothingLeaking => "Der Brandschutz ist nicht mehr nötig",
         RefusalReason.NobodyTrapped => "Es ist niemand mehr eingeklemmt",
+        RefusalReason.NoEquipmentNearby => "Kein Feuerwehrfahrzeug mit Werkzeug steht in der Nähe",
+        RefusalReason.NothingToDo => "Hier ist gerade nichts zu arbeiten",
         RefusalReason.NoRescueToolsNearby => "Weder HLF noch Rüstwagen stehen mit Rettungsgerät in der Nähe",
         RefusalReason.BurningAtPerson => "Erst das Feuer an der Person löschen",
         RefusalReason.NoSmoke => "Hier braucht es keinen Lüfter",

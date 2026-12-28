@@ -1,0 +1,101 @@
+using System.Collections.Generic;
+
+namespace FireCommand.Domain.Incidents
+{
+    public static partial class IncidentCatalog
+    {
+        /// <summary>Kleinere Brände und technische Hilfe, die zwischen den großen Einsätzen kommen.</summary>
+        public static readonly IReadOnlyList<IncidentScenario> Technical = new[]
+        {
+            AutomaticAlarm("incident.alarm-01", "location.store-01", "Kaufhaus, Innenstadt", 3, 5),
+            AutomaticAlarm("incident.alarm-02", "location.school-01", "Schule, Nordstadt", 2, 6),
+            AutomaticAlarm("incident.alarm-03", "location.commercial-02", "Einkaufsmarkt, Oststadt", 1, 5),
+            AutomaticAlarm("incident.alarm-04", "location.industrial-01", "Lagerhalle, Oststadt", 1, 6),
+            SmokeDetector("incident.detector-01", "location.apartments-02", "Mehrfamilienhaus, Oststadt", 3, 4),
+            SmokeDetector("incident.detector-02", "location.townhouse-01", "Altbau, Innenstadt", 4, 2),
+            SmokeDetector("incident.detector-03", "location.house-01", "Einfamilienhaus, Weststadt", 2, 2),
+            Object("incident.bins-01", IncidentKind.BinFire, "location.bins-01", "Müllplatz am Mehrfamilienhaus, Weststadt", 3),
+            Object("incident.bins-02", IncidentKind.BinFire, "location.bins-02", "Müllplatz am Bahnhof, Nordstadt", 3),
+            Object("incident.container-01", IncidentKind.ContainerFire, "location.container-01", "Containerplatz, Hafen", 3),
+            Object("incident.field-01", IncidentKind.FieldFire, "location.field-01", "Stoppelfeld an der Landstraße, Wiesenbrück", 4),
+            new IncidentScenario
+            {
+                Id = "incident.roof-01", Kind = IncidentKind.RoofFire, SiteId = "location.townhouse-01", Place = "Altbau, Innenstadt",
+                Floors = 4, Columns = 2, FireStart = (3, 0), Weight = 1
+            },
+            new IncidentScenario
+            {
+                Id = "incident.roof-02", Kind = IncidentKind.RoofFire, SiteId = "location.house-02", Place = "Einfamilienhaus, Oststadt",
+                Floors = 2, Columns = 2, FireStart = (1, 1), Weight = 1
+            },
+            Work("incident.chimney-01", IncidentKind.ChimneyFire, "location.house-03", "Einfamilienhaus, Wiesenbrück", 2, 2, 420, WorkKind.SweepChimney),
+            Work("incident.chimney-02", IncidentKind.ChimneyFire, "location.house-01", "Einfamilienhaus, Weststadt", 2, 2, 420, WorkKind.SweepChimney),
+            Work("incident.gas-01", IncidentKind.GasLeak, "location.house-02", "Einfamilienhaus, Oststadt", 2, 2, 360, WorkKind.ShutOffGas, WorkKind.MeasureGas),
+            Work("incident.gas-02", IncidentKind.GasLeak, "location.apartments-01", "Mehrfamilienhaus, Weststadt", 3, 4, 360, WorkKind.ShutOffGas, WorkKind.MeasureGas),
+            Work("incident.lift-01", IncidentKind.StuckLift, "location.store-01", "Kaufhaus, Innenstadt", 3, 5, 0, WorkKind.FreeLift),
+            Work("incident.lift-02", IncidentKind.StuckLift, "location.apartments-02", "Mehrfamilienhaus, Oststadt", 3, 4, 0, WorkKind.FreeLift),
+            Work("incident.cellar-01", IncidentKind.FloodedCellar, "location.house-01", "Einfamilienhaus, Weststadt", 2, 2, 0, WorkKind.PumpWater),
+            Work("incident.cellar-02", IncidentKind.FloodedCellar, "location.house-03", "Einfamilienhaus, Wiesenbrück", 2, 2, 0, WorkKind.PumpWater),
+            Work("incident.loose-roof-01", IncidentKind.LooseRoofPart, "location.townhouse-01", "Altbau, Innenstadt", 4, 2, 0, WorkKind.SecureRoofPart),
+            DoorOpening("incident.door-01", "location.apartments-01", "Mehrfamilienhaus, Weststadt", 3, 4),
+            DoorOpening("incident.door-02", "location.townhouse-01", "Altbau, Innenstadt", 4, 2),
+            DoorOpening("incident.door-03", "location.house-03", "Einfamilienhaus, Wiesenbrück", 2, 2),
+            Work("incident.oil-01", IncidentKind.OilSpill, "location.oil-01", "Uferstraße, Innenstadt", 1, 1, 0, WorkKind.SpreadBinder, WorkKind.SweepBinder),
+            Work("incident.oil-02", IncidentKind.OilSpill, "location.oil-02", "Landstraße, Weststadt", 1, 1, 0, WorkKind.SpreadBinder, WorkKind.SweepBinder),
+            Work("incident.tree-01", IncidentKind.FallenTree, "location.tree-01", "Straße am Stadtpark, Nordstadt", 1, 1, 0, WorkKind.SawTree, WorkKind.ClearRoad),
+            Work("incident.tree-02", IncidentKind.FallenTree, "location.tree-02", "Landstraße vor Wiesenbrück", 1, 1, 0, WorkKind.SawTree, WorkKind.ClearRoad),
+            Work("incident.animal-01", IncidentKind.AnimalRescue, "location.animal-01", "Baum im Stadtpark, Nordstadt", 1, 1, 0, WorkKind.RescueAnimal),
+            Work("incident.hazmat-01", IncidentKind.HazmatLeak, "location.hazmat-01", "Hafenlager, Nordstadt", 1, 1, 0, WorkKind.SealLeak, WorkKind.CollectHazmat),
+            new IncidentScenario
+            {
+                Id = "incident.water-01", Kind = IncidentKind.WaterRescue, SiteId = "location.water-01", Place = "Teich im Stadtpark, Nordstadt",
+                InitialIntensity = 0, Works = new[] { WorkKind.RescueFromWater }, ChanceOfPatientAfterWork = 1, IsSevere = true, Weight = 1
+            },
+            new IncidentScenario
+            {
+                Id = "incident.collision-01", Kind = IncidentKind.RearEndCollision, SiteId = "location.collision-01", Place = "Uferstraße an der Schule, Nordstadt",
+                Columns = 2, InitialIntensity = 0, PatientsAtStart = 1, Works = new[] { WorkKind.SecureVehicle }, Weight = 3
+            },
+            new IncidentScenario
+            {
+                Id = "incident.load-01", Kind = IncidentKind.PersonUnderLoad, SiteId = "location.load-01", Place = "Baustelle an der Lagerhalle, Oststadt",
+                InitialIntensity = 0, CasualtyAt = (0, 0)
+            },
+            new IncidentScenario
+            {
+                Id = "incident.bus-01", Kind = IncidentKind.BusAccident, SiteId = "location.bus-01", Place = "Reisebus auf der Landstraße, Wiesenbrück",
+                InitialIntensity = 0, PatientsAtStart = 6, Works = new[] { WorkKind.SecureVehicle }, Weight = 1
+            }
+        };
+
+        private static IncidentScenario AutomaticAlarm(string id, string siteId, string place, int floors, int columns) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.AutomaticAlarm, SiteId = siteId, Place = place, Floors = floors, Columns = columns, FireStart = (0, columns / 2),
+            InitialIntensity = 0.15, FireChance = 0.2, Works = new[] { WorkKind.ResetAlarm }, Weight = 3
+        };
+
+        private static IncidentScenario SmokeDetector(string id, string siteId, string place, int floors, int columns) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.SmokeDetector, SiteId = siteId, Place = place, Floors = floors, Columns = columns, FireStart = (floors - 1, 0),
+            InitialIntensity = 0.12, FireChance = 0.5, Works = new[] { WorkKind.SilenceDetector }, Weight = 3
+        };
+
+        private static IncidentScenario DoorOpening(string id, string siteId, string place, int floors, int columns) => new IncidentScenario
+        {
+            Id = id, Kind = IncidentKind.DoorOpening, SiteId = siteId, Place = place, Floors = floors, Columns = columns, InitialIntensity = 0,
+            Works = new[] { WorkKind.OpenDoor }, ChanceOfPatientAfterWork = 0.7, IsSevere = true, Weight = 3
+        };
+
+        private static IncidentScenario Object(string id, IncidentKind kind, string siteId, string place, int columns) => new IncidentScenario
+        {
+            Id = id, Kind = kind, SiteId = siteId, Place = place, Columns = columns, FireStart = (0, 0), InitialIntensity = 0.4
+        };
+
+        private static IncidentScenario Work(
+            string id, IncidentKind kind, string siteId, string place, int floors, int columns, double secondsToIgnition, params WorkKind[] works) => new IncidentScenario
+        {
+            Id = id, Kind = kind, SiteId = siteId, Place = place, Floors = floors, Columns = columns, FireStart = (floors - 1, 0), InitialIntensity = 0,
+            Works = works, SecondsToIgnition = secondsToIgnition
+        };
+    }
+}

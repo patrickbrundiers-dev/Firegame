@@ -19,7 +19,10 @@ namespace FireCommand.Application.Tests
 
         private static IEnumerable<string> ScenarioIds => IncidentCatalog.All.Select(scenario => scenario.Id);
 
+        private static IEnumerable<string> TechnicalIds => IncidentCatalog.Technical.Select(scenario => scenario.Id);
+
         [TestCaseSource(nameof(ScenarioIds))]
+        [TestCaseSource(nameof(TechnicalIds))]
         public void FollowingTheHints_WinsEveryIncident(string scenarioId)
         {
             IncidentReport report = Play(scenarioId, secondsToThink: 10);
@@ -28,6 +31,7 @@ namespace FireCommand.Application.Tests
         }
 
         [TestCaseSource(nameof(ScenarioIds))]
+        [TestCaseSource(nameof(TechnicalIds))]
         public void SlowPlayers_AreStillRewarded(string scenarioId)
         {
             Assert.That(Play(scenarioId, secondsToThink: 25).Points, Is.GreaterThanOrEqualTo(50));
@@ -42,7 +46,7 @@ namespace FireCommand.Application.Tests
         private IncidentReport Play(string scenarioId, double secondsToThink)
         {
             StationSite station = City.Create().Stations[0];
-            Begin(IncidentCatalog.All.Single(s => s.Id == scenarioId), station.Bays[0], station.Bays[1]);
+            Begin(IncidentCatalog.All.Concat(IncidentCatalog.Technical).Single(s => s.Id == scenarioId), station.Bays[0], station.Bays[1]);
             var steps = new List<GuideStep>();
             double wait = secondsToThink;
             for (double t = 0; t < MaxSeconds && Incident.Phase != IncidentPhase.Closed; t += Step)
@@ -96,6 +100,10 @@ namespace FireCommand.Application.Tests
                 case GuideStep.SecureFuel:
                     Select(WaterSquad);
                     Commands.Secure();
+                    break;
+                case GuideStep.Work:
+                    SelectFreeSquad();
+                    Commands.Work();
                     break;
                 case GuideStep.FreeTrapped:
                     Select(Attack);
