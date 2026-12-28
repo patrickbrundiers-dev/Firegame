@@ -52,6 +52,9 @@ namespace FireCommand.Application.Incidents
     {
         private const double SpreadSoon = 60;
         private const double CollapseSoon = 60;
+
+        /// <summary>Um so viel weiter blickt der Einsatzleiter an der Führungsstelle voraus.</summary>
+        private const double ForesightAtPost = 1.5;
         private const double TimeToGetOut = 25;
         private const double GasToWarn = 0.3;
         private const double HealthForLadder = 0.55;
@@ -59,12 +62,16 @@ namespace FireCommand.Application.Incidents
         /// <summary>Brennt so viel vom Gebäude, lohnt der Schutz der Nachbarn mehr als der Angriff.</summary>
         private const double ShareToGiveUp = 0.6;
 
-        private SituationReport(TacticalStance stance, IReadOnlyList<DangerAhead> dangers, TacticalAdvice advice)
+        private SituationReport(TacticalStance stance, IReadOnlyList<DangerAhead> dangers, TacticalAdvice advice, CommandLevel level)
         {
+            IsExact = level != CommandLevel.None;
             Stance = stance;
             Dangers = dangers;
             Advice = advice;
         }
+
+        /// <summary>Eine Führungskraft schätzt Zeiten in Sekunden. Ohne sie melden die Trupps nur, dass es bald so weit ist.</summary>
+        public bool IsExact { get; }
 
         public TacticalStance Stance { get; }
 
@@ -82,18 +89,19 @@ namespace FireCommand.Application.Incidents
 
             List<DangerAhead> dangers = DangersOf(operations).ToList();
             TacticalStance stance = StanceOf(operations, dangers);
-            return new SituationReport(stance, dangers, AdviceFor(operations, stance, dangers));
+            return new SituationReport(stance, dangers, AdviceFor(operations, stance, dangers), operations.CommandLevel);
         }
 
         private static IEnumerable<DangerAhead> DangersOf(IncidentOperations operations)
         {
             Incident incident = operations.Incident;
             BuildingFire fire = incident.Fire;
+            double foresight = operations.HasCommandPost ? ForesightAtPost : 1;
             if (incident.Casualty is { State: CasualtyState.Located, IsTrapped: false } person)
                 yield return new DangerAhead(person.CanHelpItself ? Danger.PersonWaiting : Danger.PersonHelpless, person.Cell, double.PositiveInfinity);
-            if (incident.Scenario.HasInterior && !incident.IsUnsafe && fire.SecondsToUnstable < CollapseSoon)
+            if (incident.Scenario.HasInterior && !incident.IsUnsafe && fire.SecondsToUnstable < CollapseSoon * foresight)
                 yield return new DangerAhead(Danger.CollapseNear, null, fire.SecondsToUnstable);
-            if (operations.ShieldTarget() is { } next && fire.SecondsToSpread(next) < SpreadSoon)
+            if (operations.ShieldTarget() is { } next && fire.SecondsToSpread(next) < SpreadSoon * foresight)
                 yield return new DangerAhead(Danger.FireSpreads, next, fire.SecondsToSpread(next));
             FireCell gas = fire.Cells.Where(cell => !cell.HasOpenDoor && !cell.HasBrokenWindows && cell.UnburntGas > GasToWarn)
                 .OrderByDescending(cell => cell.UnburntGas).FirstOrDefault();

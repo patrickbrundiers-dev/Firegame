@@ -72,7 +72,8 @@ namespace FireCommand.Application.Dispatch
             Ladder,
             Rescue,
             Medical,
-            Police
+            Police,
+            Command
         }
 
         /// <summary>Halteplatz auf der Straße. Jedes Fahrzeug behält seinen Platz im ganzen Einsatz.</summary>
@@ -110,6 +111,8 @@ namespace FireCommand.Application.Dispatch
             double before = _back - gap - halfLength;
             return OnRoad(role switch
             {
+                // Vor der Einsatzstelle in Anfahrtsrichtung: Wer später kommt, fährt am Einsatzleitwagen vorbei.
+                VehicleRole.Command => before - Slot - (index + 2) * SmallSlot,
                 VehicleRole.Ladder => index * Slot,
                 // Das erste zieht am Gebäude vorbei, das zweite bleibt davor. Dazwischen hat die Drehleiter Platz.
                 VehicleRole.Pump => index % 2 == 0 ? behind + index / 2 * Slot : before - index / 2 * Slot,
@@ -126,6 +129,7 @@ namespace FireCommand.Application.Dispatch
             double before = _back - BesideAccident - halfLength;
             return OnRoad(role switch
             {
+                VehicleRole.Command => before - 2 * Slot - index * SmallSlot,
                 // Das erste Löschfahrzeug schirmt die Unfallstelle gegen den Verkehr ab.
                 VehicleRole.Pump or VehicleRole.Ladder => before - index * Slot,
                 VehicleRole.Rescue => behind + index * Slot,
@@ -141,6 +145,8 @@ namespace FireCommand.Application.Dispatch
         {
             if (type.IsPolice)
                 return VehicleRole.Police;
+            if (type.IsCommand)
+                return VehicleRole.Command;
             if (type.IsMedical)
                 return VehicleRole.Medical;
             if (type.HasLadder)

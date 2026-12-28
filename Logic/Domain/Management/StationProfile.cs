@@ -18,6 +18,15 @@ namespace FireCommand.Domain.Management
         public IReadOnlyList<Vehicle> Vehicles { get; init; }
 
         /// <summary>
+        /// Gruppenführer auf dem Löschfahrzeug, null ohne eigenen. Ihn stellt die Stadt, deshalb zählt er nicht zu den
+        /// Plätzen der Wache und taucht nicht in der Verwaltung auf.
+        /// </summary>
+        public Firefighter Leader { get; init; }
+
+        /// <summary>Trupps der Wache und dazu der Gruppenführer als eigene Einheit.</summary>
+        public IEnumerable<Squad> AllSquads => Leader == null ? Squads : Squads.Prepend(new Squad(Leader.SquadId, Leader.Name));
+
+        /// <summary>
         /// Fahrzeuge ohne eigene Besatzung. Rücken sie aus, wechselt ein Trupp der Wache herüber. Den Unterhalt
         /// trägt die Stadt, deshalb tauchen sie nicht in der Verwaltung auf.
         /// </summary>
@@ -55,6 +64,7 @@ namespace FireCommand.Domain.Management
             Squads = StarterCrew.Squads,
             Vehicles = new[] { StarterFleet.Engine, StarterFleet.Ladder },
             Reserve = new[] { StarterFleet.Tanker, StarterFleet.RescueTruck, StarterFleet.AirSupplyTruck },
+            Leader = GroupLeader("leader.01", "Stefan Kurz"),
             Capacity = 9,
             DailyGrant = 1000
         };
@@ -65,6 +75,7 @@ namespace FireCommand.Domain.Management
             Name = "Feuerwache Ost",
             Squads = new[] { new Squad("squad.east-attack", "Angriffstrupp Ost"), new Squad("squad.east-water", "Wassertrupp Ost") },
             Vehicles = new[] { StarterFleet.EastEngine },
+            Leader = GroupLeader("leader.02", "Aylin Berger"),
             Capacity = 6,
             Price = 25000,
             DailyGrant = 500
@@ -72,13 +83,17 @@ namespace FireCommand.Domain.Management
 
         public static readonly IReadOnlyList<StationProfile> All = new[] { Main, East };
 
-        /// <summary>Alle Standorte in der Stadt, auch Rettungswache, Polizei und die Freiwilligen im Dorf.</summary>
-        public static IEnumerable<StationProfile> WithPartners => All.Append(RescueService.Station).Append(PoliceService.Station).Append(VolunteerService.Station);
+        /// <summary>Alle Standorte in der Stadt, auch Rettungswache, Polizei, die Freiwilligen im Dorf und der Führungsdienst.</summary>
+        public static IEnumerable<StationProfile> WithPartners => All.Append(RescueService.Station).Append(PoliceService.Station).Append(VolunteerService.Station)
+            .Append(CommandService.Station);
 
         public static StationProfile OfSquad(string squadId) =>
-            WithPartners.Single(station => station.Squads.Any(squad => squad.Id == squadId));
+            WithPartners.Single(station => station.AllSquads.Any(squad => squad.Id == squadId));
 
         public static StationProfile OfVehicle(string vehicleId) =>
             WithPartners.Single(station => station.AllVehicles.Any(vehicle => vehicle.Id == vehicleId));
+
+        private static Firefighter GroupLeader(string id, string name) =>
+            new Firefighter(id, name, $"squad.{id}", hasBreathingApparatus: false, role: CrewRole.GroupLeader);
     }
 }

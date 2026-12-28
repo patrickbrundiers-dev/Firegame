@@ -19,6 +19,8 @@ public static class IncidentActions
             return ForMedics(commands);
         if (HasOnly(commands, unit => unit.IsPolice, type => type.IsPolice))
             return ForPolice(commands);
+        if (HasOnly(commands, unit => unit.IsLeader, type => type.IsCommand))
+            return ForLeaders(commands);
         if (HasCrew(commands))
         {
             return scenario switch
@@ -120,6 +122,17 @@ public static class IncidentActions
         var actions = new List<(string, Action)>();
         if (!commands.Operations.Incident.IsCordoned)
             actions.Add(("Einsatzstelle absperren", commands.CordonOff));
+        if (!HasCrew(commands))
+            actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
+        return actions;
+    }
+
+    private static IReadOnlyList<(string Text, Action Run)> ForLeaders(TacticalCommands commands)
+    {
+        var actions = new List<(string, Action)>();
+        if (HasCrew(commands) && !commands.Operations.Incident.IsExplored)
+            actions.Add(("Lage erkunden", commands.Explore));
+        actions.Add(("Einsatz führen", commands.Lead));
         if (!HasCrew(commands))
             actions.Add(("Zum Einsatzort fahren", commands.DriveToIncident));
         return actions;

@@ -66,7 +66,7 @@ public partial class VehicleNode : AnimatableBody3D
     /// <summary>Höhe des Kabinenbodens über der Straße.</summary>
     public float FloorHeight => Vehicle.Type.IsFireService && !IsVan ? 1.05f : 0.45f;
 
-    private bool IsVan => Vehicle.Type.Name == CrewVan;
+    private bool IsVan => Vehicle.Type.Name == CrewVan || Vehicle.Type.IsCommand;
 
     /// <summary>Länge eines Leiterteils, vom Drehkranz bis zur Fahrzeugfront.</summary>
     private float LadderLength => _length - 1.5f;
@@ -242,7 +242,7 @@ public partial class VehicleNode : AnimatableBody3D
     {
         string name = type switch
         {
-            { Name: CrewVan } => "mtw",
+            { Name: CrewVan } or { IsCommand: true } => "mtw",
             { Name: LogisticsTruck } => "gwl",
             { IsPolice: true } => "streifenwagen",
             { CarriesPatients: true } => "rtw",

@@ -40,7 +40,11 @@ namespace FireCommand.Application.Incidents
         /// <summary>Patienten in den Rettungswagen bringen.</summary>
         LoadPatient,
         /// <summary>Die Polizei hält Schaulustige zurück und sperrt ab.</summary>
-        CordonOff
+        CordonOff,
+        /// <summary>Der Führungstrupp richtet am Einsatzleitwagen die Führungsstelle ein.</summary>
+        SetUpCommandPost,
+        /// <summary>Eine Führungskraft leitet die Trupps an.</summary>
+        Lead
     }
 
     public enum NozzleUse
@@ -126,6 +130,11 @@ namespace FireCommand.Application.Incidents
 
         /// <summary>Führt der Auftrag ins Gebäude? Gilt auch schon auf dem Weg dorthin.</summary>
         public bool LeadsInside => Kind is CrewTaskKind.AttackInside or CrewTaskKind.RescueInside or CrewTaskKind.MopUp;
+
+        /// <summary>Aufbau und Handarbeit im Freien gehen unter Anleitung schneller.</summary>
+        internal bool GainsFromLead => Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine
+            or CrewTaskKind.LayAttackLines or CrewTaskKind.Ventilate or CrewTaskKind.RescueByLadder or CrewTaskKind.RescueByCushion
+            or CrewTaskKind.Secure or CrewTaskKind.FreeTrapped;
 
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;

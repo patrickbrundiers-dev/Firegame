@@ -5,6 +5,9 @@ namespace FireCommand.Application.Vehicles
     public enum RefusalReason
     {
         NoCrew,
+        /// <summary>Führungskräfte erkunden und leiten an, sie nehmen kein Rohr vor.</summary>
+        LeaderDoesNotWork,
+        NotLeader,
         NoRoadNearby,
         LadderRaised,
         VehicleMoving,

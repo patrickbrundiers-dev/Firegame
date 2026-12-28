@@ -319,7 +319,7 @@ public partial class DistrictScene : Node3D
         map.Initialize(Layout, Commands, StrategyCamera, Units, CommandHud.MapWidth);
         var hud = new CommandHud { Name = "Anzeige" };
         AddChild(hud);
-        hud.Initialize(StationCatalog.WithPartners.SelectMany(station => station.Squads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
+        hud.Initialize(StationCatalog.WithPartners.SelectMany(station => station.AllSquads).ToList(), Deployment.Crew, Commands, _feedback, Settings, map, () => MenuRequested?.Invoke());
         var bar = new ActionBar { Name = "Befehle" };
         AddChild(bar);
         bar.Initialize(Commands, hud.NameOf);

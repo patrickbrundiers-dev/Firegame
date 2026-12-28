@@ -46,6 +46,9 @@ namespace FireCommand.Application.Dispatch
                 yield return vehicle => vehicle.Type.IsTanker;
             if (scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
+            // Ab einem Gebäudebrand oder einer Befreiung führt ein eigener Einsatzleiter.
+            if (scenario.HasInterior || scenario.IsCasualtyTrapped)
+                yield return vehicle => vehicle.Type.IsCommand;
             yield return vehicle => vehicle.Type.IsPolice;
             if (scenario.CasualtyAt == null)
                 yield break;

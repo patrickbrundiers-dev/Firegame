@@ -257,12 +257,17 @@ namespace FireCommand.Domain.Management
             ulong seed = _random.NextUInt64();
             return new Deployment(
                 _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).Concat(RescueService.Crew).Concat(PoliceService.Crew)
-                    .Concat(VolunteerService.Crew).ToList(),
+                    .Concat(VolunteerService.Crew).Concat(LeadersOnDuty()).Concat(CommandService.Crew).ToList(),
                 _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).Concat(_stations.SelectMany(station => station.Reserve))
                     .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles)
-                    .Concat(VolunteerService.Station.AllVehicles).ToList(),
+                    .Concat(VolunteerService.Station.AllVehicles).Concat(CommandService.Station.Vehicles).ToList(),
                 seed, ShiftPlan.Create(IncidentCount / IncidentsPerLevel, _stations.Count, LastScenarioId, seed));
         }
+
+        /// <summary>Ein Gruppenführer fährt nur mit, wenn das Löschfahrzeug seiner Wache einsatzbereit ist.</summary>
+        private IEnumerable<Firefighter> LeadersOnDuty() => _stations
+            .Where(station => station.Leader != null && _vehicles.Any(v => v.IsDeployable && v.Vehicle.Type.TankLiters > 0 && station.Vehicles.Contains(v.Vehicle)))
+            .Select(station => station.Leader);
 
         /// <summary>Verbucht einen beendeten Dienst und beendet den Tag. Bezahlt wird nach dem Durchschnitt aller Einsätze.</summary>
         /// <param name="vehicleDamage">Hitzeschäden je Fahrzeug, 0 bis 1.</param>

@@ -111,6 +111,18 @@ namespace FireCommand.Application.Vehicles
             }
         }
 
+        /// <summary>Eine einzelne Führungskraft steigt aus, die übrige Besatzung bleibt sitzen.</summary>
+        /// <param name="place">Platz neben dem Fahrzeug, von vorn gezählt.</param>
+        internal void LeaveAlone(string unitId, int place)
+        {
+            if (!_aboard.TryGetValue(unitId, out string vehicleId) || _traffic.IsMoving(vehicleId))
+                return;
+
+            _aboard.Remove(unitId);
+            _placement.Show(unitId, PlaceFor(vehicleId, place));
+            Changed?.Invoke(unitId);
+        }
+
         private void OnCrewOrderChanged(MoveOrder order)
         {
             if (!order.IsFinished || !_boarding.TryGetValue(order.UnitId, out Boarding boarding))

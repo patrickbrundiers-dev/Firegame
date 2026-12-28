@@ -25,6 +25,9 @@ namespace FireCommand.Domain.World
         /// <summary>Polizeiwache an der Südstraße.</summary>
         public const string PoliceId = "location.police-01";
 
+        /// <summary>Stellplatz des Einsatzleitwagens neben der Feuerwache.</summary>
+        public const string CommandId = "location.command-01";
+
         /// <summary>Stellplätze in der Fahrzeughalle.</summary>
         public const string Bay1 = "road.station-bay-1";
         public const string Bay2 = "road.station-bay-2";
@@ -41,38 +44,38 @@ namespace FireCommand.Domain.World
                 new Building("building.police-01", BuildingKind.Police, new MapPoint(27, -88), 26, 14, 8),
                 new Building("building.apartments-01", BuildingKind.ApartmentBlock, new MapPoint(95, 67), 44, 14, 15),
                 new Building("building.commercial-01", BuildingKind.Commercial, new MapPoint(-5, -17), 50, 30, 7),
-                Homes.Villa("building.house-nw-01", -145, 44),
-                Homes.House("building.house-nw-02", -92, 42),
-                Homes.House("building.house-n-01", -25, 67),
-                Homes.House("building.house-n-02", 15, 67),
+                Houses.Villa("building.house-nw-01", -145, 44),
+                Houses.House("building.house-nw-02", -92, 42),
+                Houses.House("building.house-n-01", -25, 67),
+                Houses.House("building.house-n-02", 15, 67),
                 new Building("building.clinic-01", BuildingKind.Clinic, new MapPoint(98, -17), 44, 34, 12),
                 new Building("building.clinic-01-hall", BuildingKind.VehicleHall, new MapPoint(70.2, -17), 11.4, 32, 4.9),
-                Homes.House("building.house-e-02", 145, -17),
-                Homes.House("building.house-sw-01", -110, -86),
-                Homes.House("building.house-s-01", -5, -86),
-                Homes.House("building.house-se-01", 110, -86),
-                Homes.Bungalow("building.house-nw-03", -166, 43),
-                Homes.Cottage("building.house-nw-04", -72, 43),
-                Homes.Cottage("building.house-n-03", -46, 39),
-                Homes.Cottage("building.house-n-04", 16, 39),
-                Homes.Bungalow("building.house-n-05", 34, 40),
-                Homes.Villa("building.house-n-06", -46, 86),
-                Homes.Bungalow("building.house-n-07", -5, 87),
-                Homes.Villa("building.house-n-08", 35, 86),
+                Houses.House("building.house-e-02", 145, -17),
+                Houses.House("building.house-sw-01", -110, -86),
+                Houses.House("building.house-s-01", -5, -86),
+                Houses.House("building.house-se-01", 110, -86),
+                Houses.Bungalow("building.house-nw-03", -166, 43),
+                Houses.Cottage("building.house-nw-04", -72, 43),
+                Houses.Cottage("building.house-n-03", -46, 39),
+                Houses.Cottage("building.house-n-04", 16, 39),
+                Houses.Bungalow("building.house-n-05", 34, 40),
+                Houses.Villa("building.house-n-06", -46, 86),
+                Houses.Bungalow("building.house-n-07", -5, 87),
+                Houses.Villa("building.house-n-08", 35, 86),
                 new Building("building.apartments-05", BuildingKind.ApartmentBlock, new MapPoint(-147, -6), 44, 14, 15),
                 new Building("building.doctors-01", BuildingKind.Commercial, new MapPoint(150, 2), 24, 12, 12.5, "ÄRZTEHAUS"),
-                Homes.Bungalow("building.house-sw-02", -162, -84),
-                Homes.Cottage("building.house-sw-03", -136, -80),
-                Homes.Villa("building.house-sw-04", -83, -84),
-                Homes.Cottage("building.house-s-02", -46, -80),
-                Homes.Villa("building.house-s-03", -26, -85),
-                Homes.Bungalow("building.house-se-02", 72, -83),
-                Homes.Cottage("building.house-se-03", 92, -80),
-                Homes.Villa("building.house-se-04", 131, -85),
-                Homes.Bungalow("building.house-se-05", 155, -82)
+                Houses.Bungalow("building.house-sw-02", -162, -84),
+                Houses.Cottage("building.house-sw-03", -136, -80),
+                Houses.Villa("building.house-sw-04", -83, -84),
+                Houses.Cottage("building.house-s-02", -46, -80),
+                Houses.Villa("building.house-s-03", -26, -85),
+                Houses.Bungalow("building.house-se-02", 72, -83),
+                Houses.Cottage("building.house-se-03", 92, -80),
+                Houses.Villa("building.house-se-04", 131, -85),
+                Houses.Bungalow("building.house-se-05", 155, -82)
             };
-            buildings.AddRange(Homes.Terrace("a", 128, 40, 5));
-            buildings.AddRange(Homes.Terrace("b", 128, 87, 5));
+            buildings.AddRange(Houses.Terrace("a", 128, 40, 5));
+            buildings.AddRange(Houses.Terrace("b", 128, 87, 5));
 
             var hydrants = new[]
             {
@@ -114,7 +117,8 @@ namespace FireCommand.Domain.World
                         ClinicId, "building.clinic-01", "road.commercial-01",
                         new[] { "road.clinic-bay-1", "road.clinic-bay-2", "road.clinic-bay-3" }, 270, new MapPoint(61, -11), hallId: "building.clinic-01-hall"),
                     new StationSite(
-                        PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5))
+                        PoliceId, "building.police-01", "road.police-exit-1", new[] { "road.police-bay-1", "road.police-bay-2" }, 0, new MapPoint(28, -76.5)),
+                    new StationSite(CommandId, "building.station-01", "road.command-exit", new[] { "road.command-bay" }, 90, new MapPoint(-73, 2))
                 },
                 IncidentSites = new[]
                 {
@@ -147,6 +151,8 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.edge-south-e", new MapPoint(EastRoad, -107));
 
             roads.AddNode("road.station-01", new MapPoint(WestRoad, -17));
+            roads.AddNode("road.command-exit", new MapPoint(WestRoad, -2));
+            roads.AddNode("road.command-bay", new MapPoint(-72.5, -2));
             roads.AddNode("road.station-exit-1", new MapPoint(WestRoad, -11));
             roads.AddNode("road.station-exit-2", new MapPoint(WestRoad, -23));
             roads.AddNode(Bay1, new MapPoint(-87, -11));
@@ -172,7 +178,9 @@ namespace FireCommand.Domain.World
             roads.Connect("road.edge-north-w", "road.crossing-nw");
             roads.Connect("road.edge-north-w", "road.edge-north-e");
             roads.Connect("road.edge-north-e", "road.river-edge");
-            roads.Connect("road.crossing-nw", "road.station-exit-1");
+            roads.Connect("road.crossing-nw", "road.command-exit");
+            roads.Connect("road.command-exit", "road.station-exit-1");
+            roads.Connect("road.command-exit", "road.command-bay", isDriveway: true);
             roads.Connect("road.station-exit-1", "road.station-01");
             roads.Connect("road.station-01", "road.station-exit-2");
             roads.Connect("road.station-exit-2", "road.station-exit-3");

@@ -45,29 +45,29 @@ namespace FireCommand.Domain.World
                 new Building("building.village-shop-01", BuildingKind.Farmhouse, new MapPoint(-428, 4), 16, 11, 9, "DORFLADEN"),
 
                 // Am Dorfplatz und an der Südgasse
-                Homes.Cottage("building.house-v-01", -485, -46),
-                Homes.House("building.house-v-02", -426, -46),
-                Homes.Villa("building.house-v-03", -426, -85),
-                Homes.Cottage("building.house-v-04", -450, -82),
-                Homes.House("building.house-v-05", -472, -84),
-                Homes.Bungalow("building.house-v-06", -496, -84),
+                Houses.Cottage("building.house-v-01", -485, -46),
+                Houses.House("building.house-v-02", -426, -46),
+                Houses.Villa("building.house-v-03", -426, -85),
+                Houses.Cottage("building.house-v-04", -450, -82),
+                Houses.House("building.house-v-05", -472, -84),
+                Houses.Bungalow("building.house-v-06", -496, -84),
 
                 // An der Landstraße
-                Homes.Cottage("building.house-v-07", -385, 43),
-                Homes.House("building.house-v-08", -406, 45),
+                Houses.Cottage("building.house-v-07", -385, 43),
+                Houses.House("building.house-v-08", -406, 45),
                 Farmhouse("building.farmhouse-03", -430, 46),
-                Homes.Bungalow("building.house-v-09", -454, 44),
-                Homes.Cottage("building.house-v-10", -489, 43),
-                Homes.House("building.house-v-11", -516, 52),
-                Homes.House("building.house-v-12", -543, 45),
+                Houses.Bungalow("building.house-v-09", -454, 44),
+                Houses.Cottage("building.house-v-10", -489, 43),
+                Houses.House("building.house-v-11", -516, 52),
+                Houses.House("building.house-v-12", -543, 45),
 
                 // Nordgasse
-                Homes.House("building.house-v-13", -486, 73),
-                Homes.Cottage("building.house-v-14", -540, 74),
-                Homes.Bungalow("building.house-v-15", -482, 108),
-                Homes.Cottage("building.house-v-16", -505, 107),
-                Homes.House("building.house-v-17", -533, 108),
-                Homes.Bungalow("building.house-v-18", -558, 108),
+                Houses.House("building.house-v-13", -486, 73),
+                Houses.Cottage("building.house-v-14", -540, 74),
+                Houses.Bungalow("building.house-v-15", -482, 108),
+                Houses.Cottage("building.house-v-16", -505, 107),
+                Houses.House("building.house-v-17", -533, 108),
+                Houses.Bungalow("building.house-v-18", -558, 108),
 
                 // Höfe am Westrand
                 Farmhouse("building.farmhouse-01", -538, -2),

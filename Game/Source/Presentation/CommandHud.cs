@@ -368,6 +368,8 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.Treat => "versorgt Patient",
             CrewTaskKind.LoadPatient => "bringt Patient zum RTW",
             CrewTaskKind.CordonOff => "sperrt ab",
+            CrewTaskKind.SetUpCommandPost => "richtet die Führungsstelle ein",
+            CrewTaskKind.Lead => "führt",
             _ => "Rettung"
         };
         if (task.IsInside)
@@ -406,6 +408,7 @@ public partial class CommandHud : CanvasLayer
 
     private static string Describe(IncidentNotice notice) => notice switch
     {
+        IncidentNotice.CommandPostReady => "Führungsstelle steht, der Einsatzleiter führt",
         IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",
         IncidentNotice.SiteSecured => "Brandschutz steht, Kraftstoff gebunden",
         IncidentNotice.FuelIgnited => "! Auslaufender Kraftstoff brennt",
@@ -480,6 +483,8 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.StillBurning => "Erst das Feuer löschen",
         RefusalReason.NoEmbers => "Hier glimmt nichts mehr",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
+        RefusalReason.LeaderDoesNotWork => "Führungskräfte erkunden und führen, dafür die Trupps auswählen",
+        RefusalReason.NotLeader => "Führen können nur Gruppenführer und Einsatzleiter",
         RefusalReason.NotFireCrew => "Das ist eine Aufgabe für die Feuerwehr",
         RefusalReason.NotMedicalCrew => "Das kann nur der Rettungsdienst",
         RefusalReason.NotPoliceCrew => "Absperren kann nur die Polizei",
