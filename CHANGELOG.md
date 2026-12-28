@@ -1,5 +1,10 @@
 # Changelog
 
+## Befehle als Icons (zur Abnahme)
+- Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
+- Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.
+- Das Menü beim Rechtsklick auf den Einsatzort behält seine Texte.
+
 ## Schäden und Schaulustige 1.11.0-rc1 (zur Abnahme)
 - Verkehrsunfälle zeigen den Schaden: eingedrückte Karosserien mit Falten, gesplitterte Scheiben, schiefe Räder, Glas und Teile auf der Fahrbahn, Kühlwasser und Bremsspuren. Der Reisebus ist an Front und Seite beschädigt.
 - Unfall- und Einsatzstellen neben der Straße haben keine Parkplatzlinien mehr. Feldstreifen ragen nicht mehr unter Fahrzeuge.

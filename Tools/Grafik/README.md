@@ -11,6 +11,7 @@ Voraussetzung: Python 3.13 mit `bpy` 5.3.1, `numpy`, `scipy` und `pillow`.
 | `rettung.py <Ausgabe> [rtw\|nef\|streifenwagen\|mtw\|elw]` | dasselbe für Rettungswagen, Notarztfahrzeug, Streifenwagen, Mannschaftswagen und Einsatzleitwagen |
 | `autos.py <Ausgabe>` | `Stadt/autos.glb`, `autos_schatten.png` |
 | `stadt.py <Ausgabe>` | `Stadt/pflanzen.glb`, `moebel.glb`, `laub.png`, `rauschen.png` |
+| `befehle.py` | `Oberflaeche/Befehle/*.svg`, Icons der Befehlsleiste. Nach dem ersten Import `svg/scale=3` und `mipmaps/generate=true` setzen |
 | `effekte.py <Ausgabe>` | `Effekte/rauch.png`, `flamme.png` |
 | `spielfigur.py <Muster> <Ausgabe>`, dann `farbe.py <Muster> <Ausgabe>`, dann `rig.py <Ausgabe> <Muster>` | `Figuren/*` |
 

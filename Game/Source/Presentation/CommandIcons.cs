@@ -1,0 +1,76 @@
+using System.Collections.Generic;
+using FireCommand.Domain.Incidents;
+using FireCommand.Game.Incidents;
+using Godot;
+
+namespace FireCommand.Game.Presentation;
+
+/// <summary>Icons der Befehlsleiste. Gezeichnet werden sie von <c>Tools/Grafik/befehle.py</c>.</summary>
+public static class CommandIcons
+{
+    public const string People = "auswahl-kraefte";
+    public const string Vehicles = "auswahl-fahrzeuge";
+
+    private const string Folder = "res://Assets/Oberflaeche/Befehle/";
+
+    private static readonly Dictionary<string, string> Files = new()
+    {
+        ["Löschangriff aufbauen"] = "loeschangriff",
+        ["Schnellangriff"] = "schnellangriff",
+        ["Innenangriff (Atemschutz)"] = "innenangriff",
+        ["Außenangriff"] = "aussenangriff",
+        ["Feuer löschen"] = "feuer-loeschen",
+        ["Riegelstellung (Nachbarn kühlen)"] = "riegelstellung",
+        ["Sicherheitstrupp stellen"] = "sicherheitstrupp",
+        ["Lüfter aufstellen"] = "luefter",
+        ["Glutnester ablöschen"] = "glutnester",
+        ["Trupp in Not helfen"] = "trupp-in-not",
+        ["Brandschutz sicherstellen"] = "brandschutz",
+        ["Person retten (Atemschutz)"] = "person-retten",
+        ["Person über Steckleiter retten"] = "steckleiter-retten",
+        ["Sprungpolster (letztes Mittel)"] = "sprungpolster",
+        ["Person über Drehleiter retten"] = "drehleiter-retten",
+        ["Person befreien (Rettungsgerät)"] = "befreien",
+        ["Sofortrettung (Lebensgefahr)"] = "sofortrettung",
+        ["Lage erkunden"] = "erkunden",
+        ["Einsatz führen"] = "fuehren",
+        ["Einsatzstelle absperren"] = "absperren",
+        ["Verletzte sichten"] = "sichten",
+        ["Patient versorgen"] = "versorgen",
+        ["In den Rettungswagen bringen"] = "in-rettungswagen",
+        ["Zum Einsatzort fahren"] = "zum-einsatzort",
+        ["Nah heranfahren"] = "nah-heranfahren",
+        ["Zur Wache fahren"] = "zur-wache",
+        ["Absitzen (V)"] = "absitzen",
+        ["Drehleiter auf- oder abbauen"] = "drehleiter",
+        ["Wasserwerfer an oder aus"] = "wasserwerfer",
+        ["Wasser im Pendelverkehr holen"] = "pendelverkehr",
+        ["Abbrechen (X)"] = "abbrechen",
+        [IncidentTexts.OrderOf(WorkKind.ResetAlarm)] = "arbeit-anlage",
+        [IncidentTexts.OrderOf(WorkKind.SilenceDetector)] = "arbeit-rauchmelder",
+        [IncidentTexts.OrderOf(WorkKind.OpenDoor)] = "arbeit-tuer",
+        [IncidentTexts.OrderOf(WorkKind.SpreadBinder)] = "arbeit-oel-streuen",
+        [IncidentTexts.OrderOf(WorkKind.SweepBinder)] = "arbeit-kehren",
+        [IncidentTexts.OrderOf(WorkKind.SawTree)] = "arbeit-baum",
+        [IncidentTexts.OrderOf(WorkKind.ClearRoad)] = "arbeit-strasse",
+        [IncidentTexts.OrderOf(WorkKind.ShutOffGas)] = "arbeit-gas",
+        [IncidentTexts.OrderOf(WorkKind.MeasureGas)] = "arbeit-messen",
+        [IncidentTexts.OrderOf(WorkKind.PumpWater)] = "arbeit-pumpen",
+        [IncidentTexts.OrderOf(WorkKind.FreeLift)] = "arbeit-aufzug",
+        [IncidentTexts.OrderOf(WorkKind.SweepChimney)] = "arbeit-schornstein",
+        [IncidentTexts.OrderOf(WorkKind.SecureRoofPart)] = "arbeit-dachteil",
+        [IncidentTexts.OrderOf(WorkKind.RescueAnimal)] = "arbeit-tier",
+        [IncidentTexts.OrderOf(WorkKind.SecureVehicle)] = "arbeit-fahrzeug",
+        [IncidentTexts.OrderOf(WorkKind.SealLeak)] = "arbeit-leck",
+        [IncidentTexts.OrderOf(WorkKind.CollectHazmat)] = "arbeit-gefahrstoff",
+        [IncidentTexts.OrderOf(WorkKind.RescueFromWater)] = "arbeit-wasserrettung"
+    };
+
+    /// <summary>Alle Befehle, für die ein Icon hinterlegt ist.</summary>
+    public static IReadOnlyCollection<string> Commands => Files.Keys;
+
+    /// <returns>Icon zum Befehl oder null, wenn noch keins gezeichnet ist.</returns>
+    public static Texture2D Of(string command) => Files.TryGetValue(command, out string file) ? Load(file) : null;
+
+    public static Texture2D Load(string file) => GD.Load<Texture2D>($"{Folder}{file}.svg");
+}
