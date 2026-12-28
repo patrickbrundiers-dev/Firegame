@@ -5,6 +5,14 @@ using Godot;
 
 namespace FireCommand.Game.Units;
 
+/// <summary>Was ein Trupp beim Aufbau des Löschangriffs vom Fahrzeug zum Ziel trägt.</summary>
+public enum SetupGear
+{
+    Distributor,
+    Standpipe,
+    HoseBasket
+}
+
 /// <summary>
 /// Gerät in der Hand einer Einsatzkraft. Der Griff liegt im Ursprung, +Z zeigt nach vorn. Im Trupp trägt jeder etwas
 /// anderes: einer den Spreizer, der zweite das Schneidgerät.
@@ -12,6 +20,7 @@ namespace FireCommand.Game.Units;
 public sealed class HandTool
 {
     private static readonly Dictionary<(Tool, bool), HandTool> Cache = new();
+    private static readonly Dictionary<SetupGear, HandTool> Gear = new();
 
     private static readonly Material Orange = CityMaterials.Plain("warnorange", new Color(0.80f, 0.20f, 0.02f), 0.6f);
     private static readonly Material Yellow = CityMaterials.Plain("werkzeuggelb", new Color(0.82f, 0.60f, 0.03f), 0.5f);
@@ -57,7 +66,72 @@ public sealed class HandTool
         return created;
     }
 
+    /// <summary>Material für den Aufbau, das am Ziel verbaut wird.</summary>
+    public static HandTool Of(SetupGear gear)
+    {
+        if (!Gear.TryGetValue(gear, out HandTool created))
+        {
+            created = gear switch
+            {
+                SetupGear.Distributor => new HandTool(Distributor(), 0.42f, false),
+                SetupGear.Standpipe => new HandTool(Standpipe(), 0.55f, false),
+                _ => new HandTool(HoseBasket(), 0.42f, false)
+            };
+            Gear.Add(gear, created);
+        }
+
+        return created;
+    }
+
     public MeshInstance3D CreateNode() => new() { Name = "Geraet", Mesh = _mesh };
+
+    /// <summary>Verteiler am Tragegriff: ein B-Eingang, drei Abgänge mit Handrädern.</summary>
+    private static ArrayMesh Distributor()
+    {
+        var body = new SurfaceBuilder();
+        Vector3 middle = new(0, -0.24f, 0);
+        body.Lathe(CityMaterials.Red, middle + Vector3.Forward * 0.18f, Vector3.Back, 14, true, new(0.05f, 0), new(0.055f, 0.12f), new(0.09f, 0.2f), new(0.05f, 0.3f));
+        foreach (float side in new[] { -1f, 0f, 1f })
+        {
+            Vector3 way = new Vector3(side * 0.7f, 0, 1).Normalized();
+            body.Lathe(CityMaterials.Red, middle + way * 0.05f, way, 12, true, new(0.035f, 0), new(0.035f, 0.17f));
+            body.Lathe(Steel, middle + way * 0.21f, way, 12, true, new(0.045f, 0), new(0.045f, 0.05f), new(0.001f, 0.05f));
+            body.Lathe(CityMaterials.Dark, middle + way * 0.13f + Vector3.Up * 0.03f, Vector3.Up, 10, true, new(0.012f, 0), new(0.012f, 0.05f), new(0.035f, 0.05f), new(0.035f, 0.065f), new(0.001f, 0.065f));
+        }
+
+        body.Lathe(Steel, middle + Vector3.Forward * 0.23f, Vector3.Back, 12, true, new(0.001f, 0), new(0.058f, 0), new(0.058f, 0.06f));
+        Strap(body, 0.12f, -0.2f);
+        return body.BuildMesh();
+    }
+
+    /// <summary>Standrohr mit zwei Abgängen, dazu der Hydrantenschlüssel.</summary>
+    private static ArrayMesh Standpipe()
+    {
+        var body = new SurfaceBuilder();
+        body.Lathe(Steel, new Vector3(0, -0.55f, 0.05f), Vector3.Up, 14, true, new(0.001f, 0), new(0.06f, 0), new(0.06f, 0.08f), new(0.032f, 0.10f), new(0.032f, 0.75f), new(0.05f, 0.80f), new(0.001f, 0.84f));
+        foreach (float side in new[] { -1f, 1f })
+            body.Lathe(CityMaterials.Red, new Vector3(0, 0.18f, 0.05f), Vector3.Right * side, 12, true, new(0.03f, 0), new(0.03f, 0.13f), new(0.045f, 0.13f), new(0.045f, 0.19f), new(0.001f, 0.19f));
+        body.Lathe(Handle, new Vector3(0.05f, -0.5f, -0.06f), Vector3.Up, 8, false, new(0.014f, 0), new(0.014f, 0.85f));
+        body.Box(Steel, new Vector3(0.05f, 0.35f, -0.06f), new Vector3(0.03f, 0.03f, 0.4f));
+        return body.BuildMesh();
+    }
+
+    /// <summary>Tragekorb mit C-Schläuchen in Buchten.</summary>
+    private static ArrayMesh HoseBasket()
+    {
+        var body = new SurfaceBuilder();
+        for (int i = 0; i < 5; i++)
+            body.Box(CityMaterials.HoseFabric(false), new Vector3((i - 2) * 0.034f, -0.25f, 0), new Vector3(0.026f, 0.24f, 0.62f));
+        foreach (float z in new[] { -0.2f, 0.2f })
+        {
+            body.Box(Steel, new Vector3(0, -0.385f, z), new Vector3(0.20f, 0.02f, 0.03f));
+            foreach (float side in new[] { -1f, 1f })
+                body.Box(Steel, new Vector3(side * 0.095f, -0.26f, z), new Vector3(0.012f, 0.26f, 0.03f));
+        }
+
+        Strap(body, 0.2f, -0.12f);
+        return body.BuildMesh();
+    }
 
     private static ArrayMesh Axe()
     {

@@ -251,6 +251,15 @@ public static class IncidentTexts
         _ => throw new ArgumentOutOfRangeException(nameof(advice))
     };
 
+    /// <summary>Teile eines Gebäudes im Dativ, etwa "2 von 5 Wohnungen".</summary>
+    public static string UnitsOf(IncidentKind kind, int count) => kind switch
+    {
+        IncidentKind.ApartmentFire => count == 1 ? "Wohnung" : "Wohnungen",
+        IncidentKind.HouseFire => count == 1 ? "Zimmer" : "Zimmern",
+        IncidentKind.CommercialFire => count == 1 ? "Abschnitt" : "Abschnitten",
+        _ => count == 1 ? "Raum" : "Räumen"
+    };
+
     /// <summary>Schätzung in Schritten von fünf Sekunden, genauer weiß es vor Ort niemand.</summary>
     private static int Rounded(double seconds) => Math.Max(5, (int)Math.Round(seconds / 5) * 5);
 

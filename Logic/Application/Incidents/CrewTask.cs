@@ -110,6 +110,12 @@ namespace FireCommand.Application.Incidents
 
         internal MapPoint Destination { get; set; }
 
+        /// <summary>Hier arbeitet der zweite im Trupp, während der erste am Ziel bleibt. null, wenn beide dasselbe Ziel haben.</summary>
+        internal MapPoint? PlaceOfSecond { get; set; }
+
+        /// <summary>Der zweite im Trupp zieht die Leitung, der erste trägt das Gerät dazu. Allein muss einer beides tun.</summary>
+        public string HoseCarrierId => UnitIds.Count > 1 ? UnitIds[1] : UnitIds[0];
+
         /// <summary>Der Trupp hat am Zwischenhalt aufgenommen, was er braucht, und zieht eine Leitung hinter sich her.</summary>
         public bool HasEquipment { get; internal set; }
 

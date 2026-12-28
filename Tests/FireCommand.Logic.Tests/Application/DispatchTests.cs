@@ -546,7 +546,7 @@ namespace FireCommand.Application.Tests
                 _commands.CordonOff, _commands.RecallAll, _commands.StartFireAttack, _commands.Explore, _commands.AttackOutside, _commands.AttackInside,
                 _commands.RescueInside, _commands.Shield, _commands.RescueByLadder, _commands.RescueByCushion, _commands.OrderRetreat, _commands.AllowEntry,
                 _commands.Ventilate, _commands.StandBy, _commands.QuickAttack, _commands.HelpSquad, _commands.MopUp, _commands.Secure, _commands.FreeTrapped,
-                _commands.FreeAtOnce, _commands.RescueWithLadder, _commands.Leave, _commands.ToggleMonitor, _commands.FetchWater, _commands.ToggleLadder,
+                _commands.FreeAtOnce, _commands.RescueWithLadder, _commands.Leave, _commands.ToggleMonitor, _commands.FetchWater, _commands.ToggleLadder, _commands.ToggleLadderAttack,
                 _commands.Cancel, _commands.Lead, _commands.Leave, _commands.Leave, Center.RaiseAlarmLevel, _commands.Work, _commands.Work,
                 () => _commands.ToggleHydrant(Pick(_layout.Hydrants)),
                 () => _commands.Board(Pick(_traffic.Vehicles.ToList()).Id),

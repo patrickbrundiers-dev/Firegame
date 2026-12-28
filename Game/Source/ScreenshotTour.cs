@@ -83,6 +83,12 @@ public partial class ScreenshotTour : Node
             await ShowApartments();
         if (IsWanted("leiter"))
             await ShowLadderRescue();
+        if (IsWanted("korb"))
+            await ShowLadderAttack();
+        if (IsWanted("aufbau"))
+            await ShowSetup();
+        if (IsWanted("zweiter-trupp"))
+            await ShowSecondSquad(ready);
         if (IsWanted("rettung"))
             await ShowRescue();
         if (IsWanted("innen"))
@@ -212,6 +218,105 @@ public partial class ScreenshotTour : Node
     {
         _district.StrategyCamera.LookAt(place);
         Zoom(distance);
+    }
+
+    /// <summary>Fährt mit Löschfahrzeug und Drehleiter zum Wohnhausbrand, die Besatzungen bleiben noch sitzen.</summary>
+    private async Task<IncidentOperations> ArriveAtApartments()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => !commands.Traffic.IsMoving(StarterFleet.Engine.Id) && !commands.Traffic.IsMoving(StarterFleet.Ladder.Id));
+        await _district.Walkable.WaitUntilReady();
+        return commands.Operations;
+    }
+
+    /// <summary>Löschangriff aus dem Korb der Drehleiter, zugleich gehen die Trupps innen vor.</summary>
+    private async Task ShowLadderAttack()
+    {
+        IncidentOperations operations = await ArriveAtApartments();
+        TacticalCommands commands = _district.Commands;
+        string ladder = StarterFleet.Ladder.Id;
+        commands.Selection.Set(new[] { ladder });
+        commands.ToggleLadderAttack();
+        await PlayUntil(() => operations.LadderAttackOf(ladder)?.IsSpraying == true, step: 0.5);
+        await Play(1.5);
+        MapPoint place = commands.Traffic.PoseOf(ladder).Position;
+        MapPoint house = operations.Incident.Area.Center;
+        LookAtSetup(new MapPoint((place.X + house.X) / 2, (place.Z + house.Z) / 2), 34);
+        await Save("korb-angriff");
+        LookAtSetup(new MapPoint(place.X * 0.4 + house.X * 0.6, place.Z * 0.4 + house.Z * 0.6), 17);
+        await Save("korb-nah");
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+        commands.StartFireAttack();
+        await PlayUntil(() => operations.Tasks.Any(task => task.Kind == CrewTaskKind.AttackInside && task.IsInside && task.IsSpraying)
+            || !operations.Incident.Fire.IsBurning, step: 0.5);
+        LookAtSetup(new MapPoint((place.X + house.X) / 2, (place.Z + house.Z) / 2), 34);
+        commands.Selection.Set(new[] { ladder });
+        await Save("korb-und-innen");
+    }
+
+    /// <summary>Aufbau des Löschangriffs: Jeder im Trupp hat seine eigene Aufgabe.</summary>
+    private async Task ShowSetup()
+    {
+        IncidentOperations operations = await ArriveAtApartments();
+        TacticalCommands commands = _district.Commands;
+        commands.Selection.Set(new[] { StarterFleet.Engine.Id, StarterFleet.Ladder.Id });
+        commands.Leave();
+        await Play(5);
+        commands.Selection.Set(operations.Units.Where(unit => unit.IsFireService && _district.Units[unit.Id].Visible).Select(unit => unit.Id).ToList());
+        commands.StartFireAttack();
+        commands.Selection.Set(Array.Empty<string>());
+        foreach ((CrewTaskKind kind, CrewTaskPhase phase, string name, double wait) in new[]
+        {
+            (CrewTaskKind.PlaceDistributor, CrewTaskPhase.Equipping, "aufbau-fahrzeug", 1.2),
+            (CrewTaskKind.PlaceDistributor, CrewTaskPhase.Approaching, "aufbau-tragen", 1.2),
+            (CrewTaskKind.LayMainLine, CrewTaskPhase.Working, "aufbau-verteiler", 1.0),
+            (CrewTaskKind.LayAttackLines, CrewTaskPhase.Approaching, "aufbau-schlauchkoerbe", 1.0),
+            (CrewTaskKind.ConnectHydrant, CrewTaskPhase.Approaching, "aufbau-standrohr", 1.5),
+            (CrewTaskKind.LayAttackLines, CrewTaskPhase.Working, "aufbau-leitungen", 1.0),
+            (CrewTaskKind.ConnectHydrant, CrewTaskPhase.Working, "aufbau-hydrant", 1.0)
+        })
+        {
+            CrewTask Current() => operations.Tasks.FirstOrDefault(task => task.Kind == kind && task.Phase == phase
+                && (phase != CrewTaskPhase.Approaching || task.HasEquipment));
+            await PlayUntil(() => Current() != null, step: 0.2);
+            if (Current() is not { } task)
+                continue;
+
+            await Play(wait);
+            Vector3 middle = (_district.Units[task.UnitIds[0]].GlobalPosition + _district.Units[task.HoseCarrierId].GlobalPosition) / 2;
+            LookAtSetup(middle.ToMap(), 9);
+            await Save(name);
+        }
+    }
+
+    /// <summary>Starker Brand: Ein zweiter Trupp geht mit hinein, vor der Tür steht der Sicherheitstrupp.</summary>
+    private async Task ShowSecondSquad(Deployment ready)
+    {
+        // Drei Trupps mit Atemschutz, so wie nach dem Eintreffen eines weiteren Löschfahrzeugs.
+        await Load(new Deployment(ready.Crew.Select(unit => new Firefighter(unit.Id, unit.Name, unit.SquadId, unit.IsFireService || unit.HasBreathingApparatus)).ToList(),
+            ready.Vehicles, ready.Seed, IncidentCatalog.All.Single(scenario => scenario.Id == "incident.apartments-01")));
+        TacticalCommands commands = _district.Commands;
+        await DriveEveryoneToIncident();
+        IncidentOperations operations = commands.Operations;
+        foreach (FireCell cell in operations.Incident.Fire.Cells.Take(2))
+            operations.Incident.Fire.Ignite(cell, 0.3);
+        commands.Selection.Set(operations.Units.Where(unit => unit.IsFireService && unit.HasBreathingApparatus).Select(unit => unit.Id).ToList());
+        commands.StartFireAttack();
+        await PlayUntil(() => operations.Tasks.Count(task => task.Kind == CrewTaskKind.AttackInside && task.IsInside && task.IsSpraying) > 1
+            || !operations.Incident.Fire.IsBurning, step: 0.25);
+        MapPoint entrance = operations.Incident.Entrance;
+        LookAtSetup(new MapPoint(entrance.X - 9, entrance.Z + 5), 27);
+        await Save("zweiter-trupp");
+        await Play(25);
+        await Save("zweiter-trupp-spaeter");
     }
 
     private async Task ShowRescue()

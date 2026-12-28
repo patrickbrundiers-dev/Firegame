@@ -18,6 +18,14 @@ namespace FireCommand.Application.Incidents
         CommandPostReady,
         /// <summary>Der Wasserwerfer ruht, weil ein Trupp im Gebäude ist.</summary>
         MonitorHeld,
+        /// <summary>Die Drehleiter steht, aber in Reichweite ist kein Löschfahrzeug.</summary>
+        LadderNeedsPump,
+        /// <summary>Im Korb der Drehleiter ist Wasser am Rohr.</summary>
+        LadderLineLaid,
+        /// <summary>Es brennt an mehreren Stellen, ein zweiter Trupp geht mit hinein.</summary>
+        SecondSquadEnters,
+        /// <summary>Für einen zweiten Trupp im Haus fehlt draußen der Sicherheitstrupp.</summary>
+        SecondSquadMissing,
         PersonLocated,
         NobodyInDanger,
         SiteSecured,
@@ -120,6 +128,13 @@ namespace FireCommand.Application.Incidents
         /// <summary>Seitlich versetzt, damit vor dem Auto Platz für das Rettungsgerät bleibt.</summary>
         private const double DistanceToSecure = 3;
         private const double SecondsToExplore = 8;
+
+        /// <summary>So weit neben und vor dem Eingang sieht sich der zweite bei der Erkundung um.</summary>
+        private const double SecondLooksAside = 6;
+        private const double SecondLooksFrom = 3;
+
+        /// <summary>So weit legt der zweite die Leitungen vom Verteiler in Richtung Eingang aus.</summary>
+        private const double LengthOfLaidLine = 5;
         private const double SecondsAtHydrant = 8;
         private const double SecondsToEquip = 3;
         private const double SecondsToPlaceDistributor = 3;
@@ -198,6 +213,7 @@ namespace FireCommand.Application.Incidents
         private readonly CommandFeedback _feedback;
         private readonly List<CrewTask> _tasks = new List<CrewTask>();
         private HoseDistributor _distributor;
+        private bool _isMainLineAtDistributor;
         private (string VehicleId, MapPoint Position)? _fan;
         private string _rescueLadder;
         private bool _warnedOfMissingSafety;
@@ -576,6 +592,7 @@ namespace FireCommand.Application.Incidents
             foreach (CrewTask task in _tasks.ToList())
                 Advance(task, seconds);
             AdvanceMonitors(seconds);
+            AdvanceLadderAttacks(seconds);
             WatchCrewsInside();
             AdvanceAttacks(seconds);
             AdvanceLadderRescue(seconds);
@@ -651,6 +668,9 @@ namespace FireCommand.Application.Incidents
             }
         }
 
+        /// <summary>Verlegte Leitungen am Verteiler, an denen noch kein Trupp hängt.</summary>
+        internal int FreeLines => (Distributor?.Lines ?? 0) - _tasks.Count(task => task.UsesNozzle && !task.IsQuick);
+
         /// <summary>Beginnt die nächste Aufgabe eines Trupps im Löschangriff.</summary>
         /// <returns>null, wenn sie sich gerade nicht beginnen lässt.</returns>
         internal CrewTask Begin(CrewTaskKind kind, IReadOnlyList<string> unitIds, bool isQuick = false)
@@ -677,7 +697,7 @@ namespace FireCommand.Application.Incidents
         {
             List<string> free = Available(unitIds);
             var joining = new List<(string, IReadOnlyList<string>)>();
-            int attackers = _tasks.Count(task => task.UsesNozzle && !task.IsQuick)
+            int attackers = _tasks.Count(task => task.UsesNozzle && !task.IsQuick && _roster.AttackOf(task.SquadId)?.Goal is null or AttackGoal.Complete)
                 + _roster.Attacks.Where(attack => attack.Owner == this && attack.Goal is AttackGoal.Inside or AttackGoal.Outside or AttackGoal.Shield).Sum(attack => attack.SquadIds.Count());
             foreach (var squad in free.GroupBy(id => _roster[id].SquadId))
             {
@@ -804,6 +824,8 @@ namespace FireCommand.Application.Incidents
             _orders.Move(starting.SelectMany(task => task.UnitIds).ToList(), first);
             foreach (CrewTask task in starting)
             {
+                if (task.Stops.Count == 0)
+                    SendSecondApart(task);
                 if (task.Kind == CrewTaskKind.RescueInside && isPartOfAttack && !takesLine && Incident.Fire.IsBurning)
                     Notify(IncidentNotice.RescueWithoutLine, task.SquadId);
                 _tasks.Add(task);
@@ -815,9 +837,14 @@ namespace FireCommand.Application.Incidents
 
         private void AddStops(CrewTask task)
         {
+            task.PlaceOfSecond = PlaceOfSecondFor(task);
             if (ToolFor(task) is { } tool)
                 FetchTool(task, tool);
-            else if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Work)
+            else if (task.Kind == CrewTaskKind.LayMainLine && _isMainLineAtDistributor)
+                task.HasEquipment = true;
+            // Jeder im Trupp trägt die Schläuche für ein Rohr, nach zwei Leitungen holt der Trupp neue.
+            else if (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.Work
+                || (task.Kind == CrewTaskKind.LayAttackLines && Distributor.Lines % task.UnitIds.Count == 0))
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToEquip));
             else if (task.IsQuick && task.UsesNozzle)
                 task.Stops.Enqueue((RearOf(task.SupplierId), SecondsToTakeLine));
@@ -825,6 +852,35 @@ namespace FireCommand.Application.Incidents
                 task.Stops.Enqueue((Distributor.Position, SecondsToTakeLine));
             if (task.Kind == CrewTaskKind.Ventilate)
                 PlanExhaust(task);
+        }
+
+        /// <summary>
+        /// Im Trupp hat jeder seine Aufgabe: Bei der Erkundung sieht der erste am Eingang nach und der zweite an der Hausecke.
+        /// Bei den Leitungen für die Rohre kuppelt der erste am Verteiler, der zweite legt sie zum Eingang hin aus.
+        /// </summary>
+        private MapPoint? PlaceOfSecondFor(CrewTask task)
+        {
+            if (task.UnitIds.Count < MinSquadSize || !Incident.Scenario.HasInterior)
+                return null;
+
+            MapPoint entrance = Incident.Entrance;
+            if (task.Kind == CrewTaskKind.Explore)
+            {
+                double side = entrance.X - Incident.Area.West > Incident.Area.East - entrance.X ? -1 : 1;
+                return new MapPoint(entrance.X + side * SecondLooksAside, entrance.Z - SecondLooksFrom);
+            }
+
+            if (task.Kind != CrewTaskKind.LayAttackLines)
+                return null;
+            double distance = Math.Max(1, task.Destination.DistanceTo(entrance));
+            double share = Math.Min(LengthOfLaidLine, distance / 2) / distance;
+            return new MapPoint(task.Destination.X + (entrance.X - task.Destination.X) * share, task.Destination.Z + (entrance.Z - task.Destination.Z) * share);
+        }
+
+        private void SendSecondApart(CrewTask task)
+        {
+            if (task.PlaceOfSecond is { } place)
+                _orders.Move(new[] { task.UnitIds[1] }, place);
         }
 
         private void Advance(CrewTask task, double seconds)
@@ -864,6 +920,14 @@ namespace FireCommand.Application.Incidents
             bool failed = orders.Any(order => order.Status == OrderStatus.Failed || order.Status == OrderStatus.Cancelled);
             if (failed && task.IsFetching && GetsAroundObstacle(task))
                 return;
+            // Ist der eigene Platz des zweiten versperrt, bleibt er beim ersten.
+            if (failed && task.PlaceOfSecond != null && task.Stops.Count == 0)
+            {
+                task.PlaceOfSecond = null;
+                _orders.Move(task.UnitIds, task.Destination);
+                return;
+            }
+
             if (failed && !task.CarriesStretcher)
             {
                 _orders.Cancel(task.UnitIds);
@@ -900,6 +964,8 @@ namespace FireCommand.Application.Incidents
                 _orders.Move(task.UnitIds, task.Destination, task.Cell == null ? Incident.Area.Center : Incident.SouthSideOf(task.Cell));
             else
                 _orders.Move(task.UnitIds, task.Destination);
+            if (task.Stops.Count == 0)
+                SendSecondApart(task);
         }
 
         private void StepInside(CrewTask task)
@@ -1186,6 +1252,8 @@ namespace FireCommand.Application.Incidents
             }
 
             _distributor = Water.PlaceDistributor(task.SupplierId, task.Destination);
+            // Der zweite hat die Leitung vom Fahrzeug gleich mitgezogen, sie muss nur noch gekuppelt werden.
+            _isMainLineAtDistributor = task.UnitIds.Count > 1;
             Notify(IncidentNotice.DistributorPlaced, task.SquadId);
         }
 
@@ -1199,6 +1267,7 @@ namespace FireCommand.Application.Incidents
             if (task.Kind == CrewTaskKind.LayMainLine)
             {
                 distributor.IsConnected = true;
+                _isMainLineAtDistributor = false;
                 Notify(IncidentNotice.MainLineLaid, task.SquadId);
             }
             else
@@ -1295,8 +1364,9 @@ namespace FireCommand.Application.Incidents
                 return;
             }
 
-            // Nach den Flammen bleibt der Trupp drin und löscht die Glut ab, solange die Luft gut reicht.
-            if (task.Cell.Embers > 0 && !Incident.Fire.IsBurning)
+            // Brennt anderswo noch etwas, um das sich drinnen niemand kümmert, geht das vor. Sonst löscht der Trupp diese
+            // Einheit ganz ab, bevor er zur nächsten geht, solange die Luft gut reicht.
+            if (task.Cell.Embers > 0 && !BurningCells().Any(cell => !IsAttackedInside(cell, task)))
             {
                 if (task.UnitIds.Any(id => _roster.AirOf(id) < AirToMopUp))
                 {
@@ -1427,17 +1497,26 @@ namespace FireCommand.Application.Incidents
             if (task.Kind == CrewTaskKind.RescueInside)
                 return Incident.Casualty?.State == CasualtyState.Located ? Incident.Casualty.Cell : null;
 
+            bool IsTaken(FireCell cell) => _tasks.Any(other => other != task && other.IsInside && other.Cell == cell);
+            FireCell glowing = Incident.Fire.Cells.Where(cell => cell.Embers > 0)
+                .OrderBy(IsTaken).ThenBy(cell => cell.Floor).ThenByDescending(cell => cell.SecondsSmouldering).FirstOrDefault();
             if (!Incident.Fire.IsBurning)
-                return Incident.Fire.Cells.Where(cell => cell.Embers > 0)
-                    .OrderBy(cell => _tasks.Any(other => other != task && other.IsInside && other.Cell == cell))
-                    .ThenBy(cell => cell.Floor).ThenByDescending(cell => cell.SecondsSmouldering).FirstOrDefault();
+                return glowing;
             // Ohne Strahlrohr geht es nicht ins Feuer.
             if (!task.UsesNozzle)
                 return null;
 
-            // Von unten nach oben, damit dem Trupp der Rückweg nicht abgeschnitten wird.
-            return BurningCells().OrderBy(cell => cell.Floor).ThenByDescending(cell => cell.Intensity).FirstOrDefault();
+            // Sind alle Flammen in Arbeit, löscht der Trupp schon einmal ab, was hinter den anderen noch glimmt.
+            if (glowing != null && !IsTaken(glowing) && BurningCells().All(cell => IsAttackedInside(cell, task)))
+                return glowing;
+
+            // Jeder Trupp nimmt sich eine eigene Einheit vor, von unten nach oben, damit der Rückweg frei bleibt.
+            return BurningCells().OrderBy(cell => IsAttackedInside(cell, task)).ThenBy(cell => cell.Floor).ThenByDescending(cell => cell.Intensity).FirstOrDefault();
         }
+
+        /// <summary>Löscht dort schon ein anderer Trupp von innen, oder ist er dorthin unterwegs?</summary>
+        private bool IsAttackedInside(FireCell cell, CrewTask except) => _tasks.Any(other => other != except && other.Kind == CrewTaskKind.AttackInside
+            && other.IsInside && other.Phase != CrewTaskPhase.Leaving && other.Cell == cell);
 
         private bool IsSomeoneTrapped => Incident.Casualty?.IsTrapped == true && Incident.Casualty.State == CasualtyState.Located;
 

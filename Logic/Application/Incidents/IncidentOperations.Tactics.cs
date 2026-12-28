@@ -99,6 +99,23 @@ namespace FireCommand.Application.Incidents
                 AllowEntry();
         }
 
+        private bool _reportedSecondSquad;
+        private bool _reportedMissingSquad;
+
+        internal void ReportSecondSquad(string squadId)
+        {
+            if (!_reportedSecondSquad)
+                Notify(IncidentNotice.SecondSquadEnters, squadId);
+            _reportedSecondSquad = true;
+        }
+
+        internal void ReportMissingSecondSquad()
+        {
+            if (!_reportedMissingSquad)
+                Notify(IncidentNotice.SecondSquadMissing);
+            _reportedMissingSquad = true;
+        }
+
         /// <summary>Droht das Feuer auf etwas überzuspringen, das sich noch von außen schützen lässt?</summary>
         public bool CanShield => ShieldTarget() != null || ThreatenedExposure() != null;
 

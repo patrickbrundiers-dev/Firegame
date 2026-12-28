@@ -48,6 +48,11 @@ public partial class IncidentView : Node3D
     private const float StretcherDistance = 1.55f;
     private static readonly Vector3 BesidePatient = new(0.95f, 0, 0.7f);
 
+    /// <summary>Beim Aufrichten steht schon jemand im Korb, beim Abstützen noch nicht.</summary>
+    private const double ProgressWithCrew = 0.25;
+    private const float HoseAboveLadder = 0.45f;
+    private readonly Dictionary<string, FigureModel> _basketCrews = new();
+
     private const float PumpHeight = 0.72f;
     private const float LongestReach = 2.2f;
     private const float DistributorPump = 0.55f;
@@ -208,7 +213,8 @@ public partial class IncidentView : Node3D
         _distributor.Visible = _operations.Distributor != null;
         if (_operations.Distributor is { } distributor)
             _distributor.GlobalTransform = PlaceOf(distributor);
-        _hoses.Show(MainLines().Concat(AttackLines()));
+        ShowBasketCrews((float)delta);
+        _hoses.Show(MainLines().Concat(AttackLines()).Concat(BasketLines()));
 
         ShowJets();
         ShowActivities();
@@ -465,6 +471,13 @@ public partial class IncidentView : Node3D
             AimJet(monitor.VehicleId, nozzle, WindowFor(monitor.Cell, nozzle));
         }
 
+        foreach (LadderAttack attack in _operations.LadderAttacks.Where(attack => attack.IsSpraying))
+        {
+            active.Add(attack.VehicleId);
+            Vector3 nozzle = _basketCrews[attack.VehicleId].NozzleEnds.Tip;
+            AimJet(attack.VehicleId, nozzle, NearestWindowOf(attack.Cell, nozzle).Origin);
+        }
+
         foreach ((string squadId, (CpuParticles3D jet, CpuParticles3D spray)) in _jets)
             jet.Emitting = spray.Emitting = active.Contains(squadId);
     }
@@ -482,6 +495,45 @@ public partial class IncidentView : Node3D
 
         ParticleFactory.Aim(water.Jet, from, target);
         water.Spray.GlobalPosition = target + Vector3.Back * 0.4f;
+    }
+
+    /// <summary>Wer den Korb besetzt, zeigt sich dort mit dem Strahlrohr. Für die Spiellogik sitzt die Besatzung im Fahrzeug.</summary>
+    private void ShowBasketCrews(float delta)
+    {
+        foreach (string id in _operations.LadderAttacks.Select(attack => attack.VehicleId).Where(id => !_basketCrews.ContainsKey(id)))
+        {
+            FigureModel created = FigureModel.CreateFirefighter(withApparatus: true, phase: 0);
+            AddChild(created);
+            _basketCrews.Add(id, created);
+        }
+
+        foreach ((string vehicleId, FigureModel figure) in _basketCrews)
+        {
+            LadderAttack attack = _operations.LadderAttackOf(vehicleId);
+            figure.Visible = attack?.Cell != null && _operations.RescueLadder != vehicleId && _commands.Ladders.ProgressOf(vehicleId) > ProgressWithCrew;
+            if (!figure.Visible)
+                continue;
+
+            Transform3D basket = _vehicles[vehicleId].BasketPlace;
+            Vector3 way = NearestWindowOf(attack.Cell, basket.Origin).Origin - basket.Origin;
+            figure.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(way.X, way.Z)), basket.Origin);
+            figure.HoldsNozzle = attack.PumpId != null;
+            figure.Animate(attack.IsSpraying ? FigureActivity.Spray : FigureActivity.Idle, 0, delta);
+        }
+    }
+
+    /// <summary>Leitung vom Löschfahrzeug zum Drehkranz und über die Leiter bis in den Korb.</summary>
+    private IEnumerable<HoseLine> BasketLines()
+    {
+        foreach (LadderAttack attack in _operations.LadderAttacks.Where(attack => attack.PumpId != null && attack.Cell != null))
+        {
+            VehicleNode ladder = _vehicles[attack.VehicleId];
+            HosePort foot = PumpOf(attack.VehicleId, _vehicles[attack.PumpId].GlobalPosition, HydrantPump);
+            HoseLine line = Lay($"korb/{attack.VehicleId}", PumpOf(attack.PumpId, foot.Position, HydrantPump), foot, isMain: false, hasWater: true);
+            Vector3 onLadder = Vector3.Up * HoseAboveLadder;
+            HosePath.Extend(line.Points, ladder.LadderFoot + onLadder, ladder.BasketPlace.Origin + onLadder, _basketCrews[attack.VehicleId].NozzleEnds.Rear);
+            yield return line;
+        }
     }
 
     private void ShowActivities()
@@ -509,16 +561,25 @@ public partial class IncidentView : Node3D
     private (FigureActivity First, FigureActivity Second, Vector3 Focus) ActivityOf(CrewTask task) => task.Kind switch
     {
         _ when task.Phase == CrewTaskPhase.Equipping && task.IsFetching => (FigureActivity.TakeOut, FigureActivity.TakeOut, FocusWhileEquipping(task)),
+        // Am Fahrzeug nimmt einer das Gerät aus dem Fach, der andere kuppelt die Leitung an oder nimmt ebenfalls Schläuche auf.
+        CrewTaskKind.ConnectHydrant or CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine when task.Phase == CrewTaskPhase.Equipping =>
+            (FigureActivity.TakeOut, FigureActivity.Kneel, FocusWhileEquipping(task)),
+        CrewTaskKind.LayAttackLines when task.Phase == CrewTaskPhase.Equipping => (FigureActivity.TakeOut, FigureActivity.TakeOut, FocusWhileEquipping(task)),
         _ when task.Phase == CrewTaskPhase.Equipping => (FigureActivity.Kneel, FigureActivity.Kneel, FocusWhileEquipping(task)),
-        CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.LayAttackLines =>
-            (FigureActivity.Kneel, FigureActivity.Kneel, Incident.Entrance.ToWorld()),
+        // Einer richtet den Verteiler aus und bedient ihn, der andere kuppelt.
+        CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine => (FigureActivity.UseTool, FigureActivity.Kneel, task.CurrentPlace.ToWorld()),
+        CrewTaskKind.LayAttackLines => (FigureActivity.Kneel, FigureActivity.UseTool, Incident.Entrance.ToWorld()),
+        // Einer behält die Lage im Blick, der andere hält Leitung und Rettungstasche bereit.
+        CrewTaskKind.StandBy => (FigureActivity.Idle, FigureActivity.Kneel, Incident.Entrance.ToWorld()),
         CrewTaskKind.RescueByLadder => (FigureActivity.UseTool, FigureActivity.BraceHose, SouthSideOf(task.Cell)),
         CrewTaskKind.RescueByCushion => (FigureActivity.Idle, FigureActivity.Idle, SouthSideOf(task.Cell)),
         CrewTaskKind.AttackOutside or CrewTaskKind.Shield => (FigureActivity.Spray, FigureActivity.BraceHose,
             task.Exposure != null ? _exposures[task.Exposure].Target : task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
-        CrewTaskKind.ConnectHydrant => (FigureActivity.Kneel, FigureActivity.BraceHose, task.Hydrant.Position.ToWorld()),
+        // Einer öffnet den Hydranten mit dem Schlüssel, der andere kuppelt die Leitung an.
+        CrewTaskKind.ConnectHydrant => (FigureActivity.UseTool, FigureActivity.Kneel, task.Hydrant.Position.ToWorld()),
         CrewTaskKind.Secure => (FigureActivity.Spray, FigureActivity.BraceHose, Incident.Area.Center.ToWorld()),
-        CrewTaskKind.Ventilate => (FigureActivity.Kneel, FigureActivity.Idle, Incident.Entrance.ToWorld()),
+        // Einer startet den Lüfter, der andere hält die Tür auf.
+        CrewTaskKind.Ventilate => (FigureActivity.Kneel, FigureActivity.TakeOut, Incident.Entrance.ToWorld()),
         CrewTaskKind.CordonOff => (FigureActivity.Idle, FigureActivity.Idle, Incident.CordonPlace.ToWorld() * 2 - Incident.Entrance.ToWorld()),
         CrewTaskKind.FreeTrapped => (FigureActivity.UseTool, FigureActivity.Kneel, Incident.Area.Center.ToWorld()),
         CrewTaskKind.Treat or CrewTaskKind.LoadPatient when !task.CarriesStretcher =>
@@ -610,9 +671,10 @@ public partial class IncidentView : Node3D
             yield return Lay("verteiler", PumpOf(distributor.VehicleId, inlet.Position, DistributorPump), inlet, isMain: true, hasWater: true);
         }
 
-        foreach (CrewTask task in _operations.Tasks.Where(task => task.HasEquipment && task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.LayMainLine))
+        foreach (CrewTask task in _operations.Tasks.Where(task => task.HasEquipment && (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.LayMainLine
+            || (task.Kind == CrewTaskKind.PlaceDistributor && task.UnitIds.Count > 1))))
         {
-            FirefighterNode carrier = _units[task.UnitIds[0]];
+            FirefighterNode carrier = _units[task.HoseCarrierId];
             float place = task.Kind == CrewTaskKind.ConnectHydrant ? HydrantPump : DistributorPump;
             yield return Lay(task.Kind == CrewTaskKind.ConnectHydrant ? $"hydrant/{task.SupplierId}" : "verteiler",
                 PumpOf(task.SupplierId, carrier.GlobalPosition, place), carrier.HoseEnd, isMain: true, hasWater: false);

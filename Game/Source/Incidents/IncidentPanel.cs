@@ -152,6 +152,8 @@ public partial class IncidentPanel : CanvasLayer
         }
     }
 
+    private const int MostPlacesShown = 2;
+
     private string DescribeSituation()
     {
         if (Incident.Scenario.IsMedical)
@@ -184,8 +186,9 @@ public partial class IncidentPanel : CanvasLayer
         foreach (var burningNearby in Incident.Surroundings.All.Where(exposure => exposure.IsBurning).GroupBy(exposure => exposure.Kind))
             lines.Add($"○ Übergegriffen: {IncidentTexts.NameOf(burningNearby.Key)}{(burningNearby.Count() > 1 ? $" ({burningNearby.Count()})" : string.Empty)}");
         int glowing = Incident.Fire.Cells.Count(cell => cell.Embers > 0);
-        if (burning == 0 && glowing > 0)
+        if (burning == 0 && glowing > 0 && !(scenario.HasInterior && Incident.IsExplored))
             lines.Add(glowing == 1 ? "○ Nachlöschen: noch 1 Glutnest" : $"○ Nachlöschen: noch {glowing} Glutnester");
+        lines.AddRange(DescribeUnits());
         if (scenario.HasInterior && Incident.Fire.MaxSmoke > 0.3)
             lines.Add(_commands.Operations.Fan != null ? "Rauch zieht ab, der Lüfter läuft" : "Dichter Rauch im Gebäude");
         if (Incident.Patients.Count > 0)
@@ -198,6 +201,26 @@ public partial class IncidentPanel : CanvasLayer
             lines.Add($"Gebäudeschaden: {Incident.Fire.Damage * 100:0} %");
         lines.AddRange(DescribeWater());
         return string.Join('\n', lines);
+    }
+
+    /// <summary>Wie weit die Trupps im Haus sind: Fertig ist eine Wohnung erst, wenn auch die Glut aus ist.</summary>
+    private IEnumerable<string> DescribeUnits()
+    {
+        if (!Incident.Scenario.HasInterior || !Incident.IsExplored)
+            yield break;
+
+        List<FireCell> affected = Incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning || cell.Embers > 0 || cell.Damage != DamageLevel.None).ToList();
+        List<FireCell> open = affected.Where(cell => cell.State == FireCellState.Burning || cell.Embers > 0).ToList();
+        if (affected.Count == 0)
+            yield break;
+
+        yield return $"{(open.Count == 0 ? "✓" : "○")} Abgelöscht: {affected.Count - open.Count} von {affected.Count} {IncidentTexts.UnitsOf(Incident.Scenario.Kind, affected.Count)}";
+        var places = open.OrderBy(cell => cell.Floor).ThenBy(cell => cell.Column).GroupBy(cell => IncidentTexts.PlaceOf(cell, Incident)).ToList();
+        int shown = places.Count > MostPlacesShown ? MostPlacesShown - 1 : places.Count;
+        foreach (var place in places.Take(shown))
+            yield return $"    {place.Key}: {(place.Any(cell => cell.State == FireCellState.Burning) ? "brennt" : "Glut")}";
+        if (places.Count > shown)
+            yield return $"    und an {places.Count - shown} weiteren Stellen";
     }
 
     /// <summary>Bei Ölspur, Aufzug oder Katze fragt niemand nach Feuer.</summary>

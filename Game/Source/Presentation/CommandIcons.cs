@@ -29,6 +29,8 @@ public static class CommandIcons
         ["Person retten (Atemschutz)"] = "person-retten",
         ["Person über Steckleiter retten"] = "steckleiter-retten",
         ["Sprungpolster (letztes Mittel)"] = "sprungpolster",
+        ["Löschangriff über Drehleiter"] = "drehleiter-loeschen",
+        ["Löschangriff über Drehleiter beenden"] = "drehleiter-loeschen-beenden",
         ["Person über Drehleiter retten"] = "drehleiter-retten",
         ["Person befreien (Rettungsgerät)"] = "befreien",
         ["Sofortrettung (Lebensgefahr)"] = "sofortrettung",

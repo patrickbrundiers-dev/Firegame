@@ -581,6 +581,8 @@ namespace FireCommand.Application.Dispatch
                 && Volunteers.MustWait(vehicleId, MembersOf(vehicleId).ToList(), _crew.CrewOf(vehicleId).Count, SecondsBetweenAttempts))
                 return false;
 
+            foreach (IncidentOperations operations in All)
+                operations.StopLadderAttack(vehicleId);
             Water.PackUp(vehicleId);
             LadderState ladder = _ladders.StateOf(vehicleId);
             if (ladder == LadderState.Raised || ladder == LadderState.Raising)
