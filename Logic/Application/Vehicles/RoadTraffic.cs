@@ -254,7 +254,8 @@ namespace FireCommand.Application.Vehicles
             }
 
             Drive(driver, spot);
-            driver.State = MovementState.Moving;
+            // Steht es schon dort, ist der Auftrag sofort erledigt.
+            driver.State = driver.IsMoving ? MovementState.Moving : MovementState.Arrived;
             return true;
         }
 

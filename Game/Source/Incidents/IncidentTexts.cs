@@ -160,6 +160,7 @@ public static class IncidentTexts
         GuideStep.AnswerCall => "Es klingelt in der Leitstelle. Nimm den Notruf oben in der Mitte an.",
         GuideStep.DispatchVehicles => "Oben sind passende Fahrzeuge vorgeschlagen. Mit „Alarmieren“ rücken sie aus.",
         GuideStep.DispatchAmbulance => "Eine Person ist verletzt. Alarmiere über „Kräfte nachalarmieren“ einen Rettungswagen.",
+        GuideStep.CallBackup => "Für die Rettung fehlt ein Trupp mit Atemschutz. Alarmiere über „Kräfte nachalarmieren“ ein Löschfahrzeug.",
         GuideStep.LoadPatient => "Der Patient ist versorgt. Rettungswagen auswählen und „In den Rettungswagen bringen“ wählen.",
         GuideStep.BoardCrew => "Trupps auswählen und mit Rechtsklick auf ein Löschfahrzeug einsteigen lassen.",
         GuideStep.DriveToIncident => "Fahrzeug auswählen und unten „Zum Einsatzort fahren“ wählen. Auf der Karte pulsiert der Ort orange.",

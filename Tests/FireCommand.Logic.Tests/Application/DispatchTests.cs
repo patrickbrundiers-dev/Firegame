@@ -482,6 +482,9 @@ namespace FireCommand.Application.Tests
         [TestCase(7UL)]
         [TestCase(8UL)]
         [TestCase(9UL)]
+        [TestCase(21UL)]
+        [TestCase(44UL)]
+        [TestCase(121UL)]
         public void RandomOrders_NeverLeaveADeadEnd(ulong seed)
         {
             Begin(ShiftPlan.Create(5, 1, null, seed).ToArray());
@@ -635,10 +638,17 @@ namespace FireCommand.Application.Tests
                 }
             }
 
-            Assert.That(condition(), Is.True, string.Join("\n", Center.Reported.Where(o => o.Incident.Phase == IncidentPhase.Active).Select(o =>
-                $"offen: {o.Incident.Scenario.Id}, bereit {o.ReadyWork?.Kind}, unsicher {o.Incident.IsUnsafe}, "
-                + string.Join(" ", Center.Roster.Units.Where(u => Center.AssignmentOfUnit(u.Id) == o).Select(u => $"{u.SquadId}:{_commands.Crew.VehicleOf(u.Id)}:{Center.Roster.AttackOf(u.SquadId)?.Goal}:{Center.Roster.TaskOf(u.Id)?.Kind}")) + $"Feuer {o.Incident.Fire.IsBurning}, Glut {o.Incident.Fire.HasEmbers}, erkundet {o.Incident.IsExplored}, "
-                + string.Join(" ", o.Tasks.Select(task => $"{task.Kind}/{task.Phase}")))) + "\n" + string.Join("\n", steps.TakeLast(5)) + $"\nHinweis {IncidentGuide.NextStep(_commands)}, frei {string.Join(",", IncidentGuide.FreeSquads(_commands))}\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + $"Ort {Center.Focused.Incident.Entrance.X:0}/{Center.Focused.Incident.Entrance.Z:0}\n" + string.Join("\n", _traffic.Vehicles.Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.StateOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
+            Assert.That(condition(), Is.True, () => string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n"
+                + $"offen: {Center.Focused.Incident.Scenario.Id}, Hinweis {IncidentGuide.NextStep(_commands)}\n" + string.Join("\n", _traffic.Vehicles.Select(StateOf)));
+        }
+
+        private string StateOf(Vehicle vehicle)
+        {
+            MapPoint at = _traffic.PoseOf(vehicle.Id).Position;
+            return $"{vehicle.Id} {Center.MissionOf(vehicle.Id)} {Center.AssignmentOf(vehicle.Id)?.Incident.Scenario.Id} {at.X:0}/{at.Z:0}"
+                + $"{(_traffic.IsMoving(vehicle.Id) ? " faehrt" : "")}{(Center.PatientIn(vehicle.Id) != null ? " Patient" : "")}, an Bord {_commands.Crew.CrewOf(vehicle.Id).Count}: "
+                + string.Join(", ", Center.MembersOf(vehicle.Id).Select(
+                    id => $"{id.Substring(id.IndexOf('.') + 1)}={_commands.Crew.VehicleOf(id)?.Substring(8) ?? (Center.Roster.TaskOf(id) is { } task ? $"{task.Kind}-{task.Phase}" : "frei")}"));
         }
 
         private bool Follow(GuideStep step, IncidentOperations operations)
@@ -655,6 +665,7 @@ namespace FireCommand.Application.Tests
                     return true;
                 case GuideStep.DispatchVehicles:
                 case GuideStep.DispatchAmbulance:
+                case GuideStep.CallBackup:
                     IReadOnlyList<string> advice = step == GuideStep.DispatchAmbulance
                         ? Center.FreeVehicles.Where(v => v.Type.CarriesPatients).Select(v => v.Id).Take(1).ToList()
                         : DispatchAdvice.For(operations.Incident.Scenario, Center);

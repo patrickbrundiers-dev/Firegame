@@ -29,7 +29,10 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Lücke zwischen zwei Fahrzeugen, damit jedes für sich wieder herausfährt.</summary>
         private const double Gap = 2;
         private const int MaxSlots = 12;
-        private const double FarFromSite = 75;
+
+        /// <summary>Weiter weg soll kein Fahrzeug halten, sonst dauert jeder Weg mit Gerät oder Trage zu lange.</summary>
+        private const double MaxDistance = 110;
+        private const double SearchStep = 10;
 
         private readonly Incident _incident;
         private readonly RoadGraph _roads;
@@ -85,35 +88,36 @@ namespace FireCommand.Application.Dispatch
 
             VehicleRole role = RoleOf(vehicle.Type);
             double halfLength = vehicle.Type.Length / 2;
-            bool IsFree(MapPoint at) => _places.Values.All(taken => taken.Place.DistanceTo(at) > taken.HalfLength + halfLength + Gap);
-
+            MapPoint? place = null;
             // Ist ein Platz vergeben oder endet die Straße dort, rückt das Fahrzeug einen Platz weiter.
-            MapPoint first = PlaceOf(role, 0, halfLength);
-            MapPoint place = Enumerable.Range(0, MaxSlots).Select(index => PlaceOf(role, index, halfLength)).Where(IsFree)
-                .DefaultIfEmpty(PlaceOf(role, MaxSlots - 1, halfLength)).First();
-            if (!IsFree(place) || place.DistanceTo(_anchor) > Math.Max(_front, -_back) + FarFromSite)
-                place = NextFree(first, IsFree) ?? place;
-
-            _places.Add(vehicle.Id, (place, halfLength));
-            return place;
-        }
-
-        /// <summary>Alle Plätze der eigenen Art sind vergeben: der freie Platz, der dem ersten am nächsten liegt, gleich auf welcher Seite.</summary>
-        private MapPoint? NextFree(MapPoint first, Func<MapPoint, bool> isFree)
-        {
-            double at = (first.X - _anchor.X) * _x + (first.Z - _anchor.Z) * _z;
-            for (double distance = SmallSlot / 2; distance < MaxSlots * Slot; distance += SmallSlot / 2)
+            for (int index = 0; index < MaxSlots; index++)
             {
-                foreach (double meters in at > 0 ? new[] { at + distance, at - distance } : new[] { at - distance, at + distance })
-                {
-                    MapPoint place = OnRoad(meters);
-                    bool isBesideSite = meters > _front + BesideAccident || meters < _back - BesideAccident;
-                    if (isBesideSite && isFree(place))
-                        return place;
-                }
+                MapPoint next = PlaceOf(role, index, halfLength);
+                if (next.DistanceTo(_anchor) > MaxDistance)
+                    break;
+                if (!IsFree(next, halfLength))
+                    continue;
+                place = next;
+                break;
             }
 
-            return null;
+            MapPoint chosen = place ?? NearestFreePlace(halfLength) ?? PlaceOf(role, 0, halfLength);
+            _places.Add(vehicle.Id, (chosen, halfLength));
+            return chosen;
+        }
+
+        private bool IsFree(MapPoint place, double halfLength) =>
+            _places.Values.All(taken => taken.Place.DistanceTo(place) > taken.HalfLength + halfLength + Gap);
+
+        /// <summary>Ist die Straße vor dem Einsatzort voll, hält das Fahrzeug in der nächsten Querstraße.</summary>
+        private MapPoint? NearestFreePlace(double halfLength)
+        {
+            int steps = (int)(MaxDistance / SearchStep);
+            return Enumerable.Range(-steps, 2 * steps + 1)
+                .SelectMany(east => Enumerable.Range(-steps, 2 * steps + 1).Select(north => new MapPoint(_anchor.X + east * SearchStep, _anchor.Z + north * SearchStep)))
+                .Select(point => _roads.PointAt(_roads.NearestTo(point, skipDriveways: true)))
+                .Where(point => point.DistanceTo(_anchor) is > Slot and < MaxDistance && IsFree(point, halfLength))
+                .OrderBy(point => point.DistanceTo(_anchor)).Select(point => (MapPoint?)point).FirstOrDefault();
         }
 
         /// <summary>Gibt die Plätze dieser Fahrzeuge wieder frei.</summary>
