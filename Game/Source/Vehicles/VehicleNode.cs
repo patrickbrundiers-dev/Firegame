@@ -101,6 +101,9 @@ public partial class VehicleNode : AnimatableBody3D
     /// <summary>Standfläche im Korb der Drehleiter in der Welt.</summary>
     public Transform3D BasketPlace => _basket.GlobalTransform.TranslatedLocal(new Vector3(0, -0.41f, -0.58f));
 
+    /// <summary>Drehkranz, an dem die Leiter beginnt, in der Welt.</summary>
+    public Vector3 LadderFoot => _turntable.GlobalPosition;
+
     /// <summary>Anteil, zu dem die Türen offen stehen.</summary>
     public float DoorOpening => _doorOpening;
 

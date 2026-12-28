@@ -447,10 +447,24 @@ public partial class CommandHud : CanvasLayer
         _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
         _ when _commands.Center.MissionOf(id) == VehicleMission.Shuttle => DescribeShuttle(id),
         _ when _commands.Operations.Water.Feeds.ContainsKey(id) => "speist das Löschfahrzeug",
+        _ when _commands.Center.All.FirstOrDefault(operations => operations.LadderAttackOf(id) != null) is { } site => Describe(site.LadderAttackOf(id), site.Incident),
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
         LadderState.Lowering => "Leiter fährt ein",
         _ => Describe(_commands.VehicleOrders.LatestOrderOf(id))
+    };
+
+    private static string Describe(LadderAttack attack, Incident incident) => attack.Stage switch
+    {
+        LadderAttackStage.GettingReady => "macht sich zum Löschen bereit",
+        LadderAttackStage.Moving => "Korb fährt vor das Fenster",
+        LadderAttackStage.WaitingForPump => "Korb steht, wartet auf Wasser",
+        LadderAttackStage.LayingLine => "verlegt die Leitung in den Korb",
+        LadderAttackStage.Rescuing => "rettet Person",
+        LadderAttackStage.Spraying when attack.UsesMonitor => $"Wenderohr: {IncidentTexts.PlaceOf(attack.Cell, incident)}",
+        LadderAttackStage.Spraying when attack.IsShielding => $"kühlt aus dem Korb: {IncidentTexts.PlaceOf(attack.Cell, incident)}",
+        LadderAttackStage.Spraying => $"löscht aus dem Korb: {IncidentTexts.PlaceOf(attack.Cell, incident)}",
+        _ => "Rohr im Korb ist zu"
     };
 
     private string DescribeShuttle(string id) => _commands.Center.ShuttleStepOf(id) switch
@@ -473,6 +487,10 @@ public partial class CommandHud : CanvasLayer
 
     private static string Describe(IncidentNotice notice) => notice switch
     {
+        IncidentNotice.LadderNeedsPump => "! Die Drehleiter braucht Wasser, ein Löschfahrzeug muss näher heran",
+        IncidentNotice.LadderLineLaid => "Wasser im Korb der Drehleiter",
+        IncidentNotice.SecondSquadEnters => "Starker Brand, ein zweiter Trupp geht mit hinein",
+        IncidentNotice.SecondSquadMissing => "! Für einen zweiten Trupp im Haus fehlt ein Sicherheitstrupp, Kräfte nachfordern",
         IncidentNotice.MonitorHeld => "Wasserwerfer ruht, solange ein Trupp im Gebäude ist",
         IncidentNotice.CommandPostReady => "Führungsstelle steht, der Einsatzleiter führt",
         IncidentNotice.NobodyInDanger => "Erkundung: niemand in Gefahr",

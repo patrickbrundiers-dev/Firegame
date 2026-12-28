@@ -115,10 +115,11 @@ public partial class FirefighterNode : PersonWalker
     }
 
     /// <summary>Gerät, das der Trupp vom Fahrzeug geholt hat, null mit leeren Händen.</summary>
-    public void Carry(Tool? tool, bool isSecond)
+    /// <param name="gear">Material für den Aufbau. Solange es getragen wird, ist das Gerät nicht zu sehen.</param>
+    public void Carry(Tool? tool, bool isSecond, SetupGear? gear = null)
     {
         if (!_wearsCivilianClothes)
-            _figure.Carry(tool, isSecond);
+            _figure.Carry(tool, isSecond, gear);
     }
 
     public FigureActivity Activity { get; private set; }

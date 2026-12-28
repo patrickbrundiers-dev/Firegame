@@ -55,6 +55,9 @@ public static class IncidentActions
 
         if (scenario.HasInterior && HasLadder(commands))
         {
+            bool isAttacking = commands.Selection.UnitIds.Any(id => commands.Operations.LadderAttackOf(id) != null);
+            if (isAttacking || (commands.Operations.Incident.Phase == IncidentPhase.Active && commands.Operations.Incident.Fire.IsBurning))
+                actions.Insert(0, (isAttacking ? "Löschangriff über Drehleiter beenden" : "Löschangriff über Drehleiter", commands.ToggleLadderAttack));
             actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));
             actions.Add(("Person über Drehleiter retten", commands.RescueWithLadder));
         }

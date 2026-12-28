@@ -38,7 +38,7 @@ public partial class FigureModel : Node3D
     private ShaderMaterial _person;
     private Node3D _mask;
     private Vector3 _nozzleTip;
-    private (Tool Tool, bool IsSecond)? _carried;
+    private (Tool? Tool, bool IsSecond, SetupGear? Gear)? _carried;
     private HandTool _tool;
     private MeshInstance3D _toolNode;
     private Vector3 _palmLeft;
@@ -77,15 +77,15 @@ public partial class FigureModel : Node3D
 
     /// <summary>Gibt der Figur ein Gerät in die Hand oder nimmt es ihr weg.</summary>
     /// <param name="isSecond">Der zweite im Trupp trägt das Gegenstück, etwa das Schneidgerät zum Spreizer.</param>
-    public void Carry(Tool? tool, bool isSecond)
+    public void Carry(Tool? tool, bool isSecond, SetupGear? gear = null)
     {
-        (Tool, bool)? wanted = tool is { } some ? (some, isSecond) : null;
+        (Tool?, bool, SetupGear?)? wanted = tool == null && gear == null ? null : (tool, isSecond, gear);
         if (wanted == _carried)
             return;
 
         _carried = wanted;
         _toolNode?.QueueFree();
-        _tool = tool is { } chosen ? HandTool.Of(chosen, isSecond) : null;
+        _tool = gear is { } material ? HandTool.Of(material) : tool is { } chosen ? HandTool.Of(chosen, isSecond) : null;
         _toolNode = _tool?.CreateNode();
         if (_toolNode == null)
             return;

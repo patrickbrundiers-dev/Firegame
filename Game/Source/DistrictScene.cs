@@ -51,6 +51,14 @@ public partial class DistrictScene : Node3D
 
     private readonly List<(StationSite Site, StationGates Gates)> _gates = new();
     private readonly Dictionary<string, string> _squadLeaders = new();
+
+    /// <summary>Punkt, auf den jede ausgefahrene Leiter gerade zeigt.</summary>
+    private readonly Dictionary<string, Vector3> _baskets = new();
+
+    /// <summary>Beim Löschen steht der Korb so weit vor dem Fenster, dass ihn Flammen und Hitze nicht treffen.</summary>
+    private const float BasketBeforeWindow = 3.5f;
+    private const float BasketAboveSill = 0.5f;
+
     private readonly List<IncidentView> _incidentViews = new();
     private readonly List<StationInterior> _interiors = new();
     private readonly Dictionary<IncidentOperations, List<SiteObject>> _objects = new();
@@ -147,8 +155,7 @@ public partial class DistrictScene : Node3D
             node.ShowPose(Commands.Traffic.PreviousPoseOf(id), Commands.Traffic.PoseOf(id), _clock.StepFraction, delta);
             node.ShowBeacons(Commands.Center.IsOnEmergencyRun(id), _clock.ElapsedSeconds);
             node.ShowDamage(Commands.Center.Heat.Of(id));
-            double ladder = Commands.Ladders.ProgressOf(id);
-            node.ShowLadder(ladder, ladder > 0 ? LadderAim.At(Layout, Commands.Ladders.TargetOf(id), FloorFor(id)) : default);
+            ShowLadder(id, node, delta);
         }
 
         foreach ((string id, PrivateCarNode node) in PrivateCars)
@@ -184,8 +191,24 @@ public partial class DistrictScene : Node3D
         foreach ((string id, FirefighterNode node) in Units)
         {
             string squadId = node.Unit.SquadId;
-            node.Carry(Commands.Center.Roster.ToolOf(id), _squadLeaders[squadId] != id);
+            node.Carry(Commands.Center.Roster.ToolOf(id), _squadLeaders[squadId] != id, GearOf(id));
         }
+    }
+
+    /// <summary>Material, das jemand gerade vom Fahrzeug zum Verteiler, zum Hydranten oder vor das Haus trägt.</summary>
+    private SetupGear? GearOf(string unitId)
+    {
+        CrewTask task = Commands.Center.All.Select(operations => operations.TaskOf(unitId)).FirstOrDefault(task => task != null);
+        if (task is not { HasEquipment: true, Phase: CrewTaskPhase.Approaching })
+            return null;
+
+        return task.Kind switch
+        {
+            CrewTaskKind.LayAttackLines => SetupGear.HoseBasket,
+            CrewTaskKind.PlaceDistributor when unitId == task.UnitIds[0] => SetupGear.Distributor,
+            CrewTaskKind.ConnectHydrant when unitId == task.UnitIds[0] => SetupGear.Standpipe,
+            _ => null
+        };
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -360,8 +383,37 @@ public partial class DistrictScene : Node3D
         }
     }
 
+    /// <summary>Schwenkt den Korb gleichmäßig von Fenster zu Fenster. Zum Löschen bleibt er vor der Wand stehen.</summary>
+    private void ShowLadder(string id, VehicleNode node, double delta)
+    {
+        double progress = Commands.Ladders.ProgressOf(id);
+        if (progress <= 0)
+        {
+            _baskets.Remove(id);
+            node.ShowLadder(0, default);
+            return;
+        }
+
+        Vector3 target = LadderAim.At(Layout, Commands.Ladders.TargetOf(id), FloorFor(id));
+        if (LadderAttackOf(id) is { Cell: not null } && FloorOfPerson(id) == null)
+        {
+            Vector3 way = (node.GlobalPosition - target) with { Y = 0 };
+            target += way.Normalized() * Mathf.Min(BasketBeforeWindow, way.Length() / 3) + Vector3.Up * BasketAboveSill;
+        }
+
+        if (progress >= 1 && _baskets.TryGetValue(id, out Vector3 before))
+            target = before.MoveToward(target, (float)(IncidentOperations.BasketSpeed * delta));
+        _baskets[id] = target;
+        node.ShowLadder(progress, target);
+    }
+
+    private LadderAttack LadderAttackOf(string ladderId) =>
+        Commands.Center.All.Select(operations => operations.LadderAttackOf(ladderId)).FirstOrDefault(attack => attack != null);
+
+    private int? FloorFor(string ladderId) => FloorOfPerson(ladderId) ?? LadderAttackOf(ladderId)?.Cell?.Floor;
+
     /// <summary>Geschoss der Person, die über diese Leiter zu retten ist, null ohne eine.</summary>
-    private int? FloorFor(string ladderId) => Commands.Center.All
+    private int? FloorOfPerson(string ladderId) => Commands.Center.All
         .FirstOrDefault(operations => operations.LadderAtCasualty == ladderId || operations.RescueLadder == ladderId)?.Incident.Casualty.Cell.Floor;
 
     /// <summary>Jedes Tor öffnet, sobald sein Fahrzeug ausrücken soll oder heimkommt, und schließt danach wieder.</summary>

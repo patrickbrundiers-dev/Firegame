@@ -21,7 +21,7 @@ namespace FireCommand.Application
     public sealed class TacticalCommands
     {
         /// <summary>Weit genug vom Feuer, dass das Fahrzeug keinen Schaden nimmt.</summary>
-        private const double DistanceOfLadder = 13.5;
+        private const double DistanceOfLadder = 15.5;
         private const double DistanceOfEngine = 17;
         private const double EngineBesideEntrance = 6;
 
