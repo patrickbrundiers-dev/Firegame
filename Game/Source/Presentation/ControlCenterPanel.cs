@@ -153,7 +153,7 @@ public partial class ControlCenterPanel : CanvasLayer
         _dispatchFor = operations;
         IReadOnlyList<string> advice = Center.VehiclesAt(operations).Any()
             ? Array.Empty<string>()
-            : DispatchAdvice.For(operations.Incident.Scenario, Center);
+            : DispatchAdvice.For(operations.Incident, Center);
         foreach ((string id, Button button) in _vehicleButtons)
             button.SetPressedNoSignal(advice.Contains(id));
     }
@@ -176,8 +176,8 @@ public partial class ControlCenterPanel : CanvasLayer
             return;
 
         IncidentScenario scenario = _dispatchFor.Incident.Scenario;
-        _dispatchTitle.Text = $"{IncidentTexts.NameOf(scenario.Kind)}, {scenario.Place}";
-        _dispatchText.Text = IncidentTexts.CallOf(scenario);
+        _dispatchTitle.Text = $"{IncidentTexts.NameOf(_dispatchFor.Incident)}, {scenario.Place}";
+        _dispatchText.Text = IncidentTexts.CallOf(_dispatchFor.Incident);
         foreach ((string id, Button button) in _vehicleButtons)
         {
             button.Disabled = !Center.IsFree(id);
@@ -208,7 +208,7 @@ public partial class ControlCenterPanel : CanvasLayer
             button.SetPressedNoSignal(operations == _commands.Operations);
             int sent = Center.VehiclesAt(operations).Count();
             string state = sent == 0 ? "keine Kräfte" : sent == 1 ? "1 Fahrzeug" : $"{sent} Fahrzeuge";
-            button.Text = $"{IncidentTexts.NameOf(incident.Scenario.Kind)} {(int)incident.Seconds / 60:00}:{(int)incident.Seconds % 60:00}\n{incident.Scenario.Place} · {state}";
+            button.Text = $"{IncidentTexts.NameOf(incident)} {(int)incident.Seconds / 60:00}:{(int)incident.Seconds % 60:00}\n{incident.Scenario.Place} · {state}";
         }
 
         _stripPanel.Visible = _incidentButtons.Values.Any(button => button.Visible);

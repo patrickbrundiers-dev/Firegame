@@ -14,6 +14,8 @@ namespace FireCommand.Domain.Incidents
     /// <summary>Verletzte oder erkrankte Person, um die sich der Rettungsdienst kümmert.</summary>
     public sealed class Patient
     {
+        /// <summary>Darunter ist auch ein harmloser Fall lebensbedrohlich geworden.</summary>
+        private const double HealthOfSevere = 0.6;
         private const double SecondsToLiveSevere = 540;
         private const double SecondsToLive = 1500;
         private const double SecondsOfCare = 40;
@@ -29,7 +31,9 @@ namespace FireCommand.Domain.Incidents
             Health = health;
         }
 
-        public bool IsSevere { get; }
+        /// <summary>Lebensbedrohlich. Bleibt Hilfe zu lange aus, wird es jeder Fall.</summary>
+        public bool IsSevere { get; private set; }
+
         public PatientState State { get; private set; }
 
         /// <summary>1 stabil, 0 verstorben.</summary>
@@ -81,6 +85,7 @@ namespace FireCommand.Domain.Incidents
             if (!_isTreated && Care < 1)
                 Health -= seconds * (1 - Care) / (IsSevere ? SecondsToLiveSevere : SecondsToLive);
             _isTreated = false;
+            IsSevere |= Health < HealthOfSevere && Care < 1;
             if (Health > 0)
                 return;
 

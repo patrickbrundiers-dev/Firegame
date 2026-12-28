@@ -45,6 +45,9 @@ namespace FireCommand.Application.Dispatch
         private readonly HashSet<IncidentOperations> _answered = new HashSet<IncidentOperations>();
         private readonly Dictionary<string, Assignment> _assignments = new Dictionary<string, Assignment>();
         private readonly Dictionary<string, Patient> _aboard = new Dictionary<string, Patient>();
+
+        /// <summary>Einsätze, deren Notruf warten kann, bis die Leitstelle Luft hat.</summary>
+        private readonly HashSet<Incident> _canWait = new HashSet<Incident>();
         private readonly HashSet<string> _used = new HashSet<string>();
         private const double AirSupplyRadius = 60;
 
@@ -95,7 +98,9 @@ namespace FireCommand.Application.Dispatch
             foreach (PlannedCall call in deployment.Calls)
             {
                 MapLocation site = layout.IncidentSites.Single(s => s.Id == call.Scenario.SiteId);
-                var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService);
+                var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService, call.Report);
+                if (call.CanWait)
+                    _canWait.Add(incident);
                 var operations = new IncidentOperations(
                     incident, Roster, Water, crewOrders, placement, traffic, crew, ladders, feedback)
                 {
@@ -123,6 +128,7 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Anzeige und Befehle beziehen sich ab jetzt auf einen anderen Einsatz.</summary>
         public event Action FocusChanged;
 
+        public Workload Workload { get; } = new Workload();
         public CrewRoster Roster { get; }
         public WaterSupply Water { get; }
         public HeatDamage Heat { get; }
@@ -278,10 +284,16 @@ namespace FireCommand.Application.Dispatch
             SkipQuietTime();
             Water.Tick(seconds);
             Volunteers.Tick(seconds);
+            Workload.Tick(_operations, _assignments.Count(entry => entry.Value.Mission != VehicleMission.None), seconds);
             foreach (IncidentOperations operations in _operations)
             {
                 bool wasWaiting = operations.Incident.Phase == IncidentPhase.Waiting;
+                if (wasWaiting && _canWait.Contains(operations.Incident) && operations.Incident.SecondsToAlarm <= seconds && !Workload.AllowsCall)
+                    continue;
+
                 operations.Tick(seconds);
+                if (wasWaiting && operations.Incident.Phase == IncidentPhase.Active)
+                    Workload.OnCall();
                 if (wasWaiting && operations.Incident.Phase == IncidentPhase.Active && Focused.Incident.Phase != IncidentPhase.Active)
                     Focus(operations);
                 foreach (string vehicleId in Heat.Tick(operations.Incident, seconds))
@@ -330,7 +342,10 @@ namespace FireCommand.Application.Dispatch
                 case VehicleMission.Driving:
                     OrderStatus? status = _vehicleOrders.LatestOrderOf(id)?.Status;
                     if (status == OrderStatus.Completed)
+                    {
                         assignment.Mission = VehicleMission.OnScene;
+                        assignment.Operations.Reach();
+                    }
                     else if (status == OrderStatus.Cancelled)
                         // Der Spieler hat angehalten und bestimmt ab jetzt selbst, wo das Fahrzeug steht.
                         assignment.Mission = VehicleMission.OnScene;
