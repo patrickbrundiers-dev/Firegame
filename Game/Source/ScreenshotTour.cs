@@ -86,6 +86,8 @@ public partial class ScreenshotTour : Node
             await ShowRescue();
         if (IsWanted("innen"))
             await ShowInterior();
+        if (IsWanted("befehle"))
+            await ShowCommands();
         if (IsWanted("taktik"))
             await ShowTactics();
         if (IsWanted("fuehrung"))
@@ -274,6 +276,36 @@ public partial class ScreenshotTour : Node
         commands.RescueWithLadder();
         await Play(2);
         await Save("leiter-korb");
+    }
+
+    /// <summary>Befehlsleiste mit Icons für Fahrzeuge und Trupps, dazu der Name unter der ruhenden Maus.</summary>
+    private async Task ShowCommands()
+    {
+        Deployment starter = Deployment.Starter();
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        string[] vehicles = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id };
+        commands.Selection.Set(vehicles);
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
+        LookAtIncident(8);
+        await Save("befehle-fahrzeuge");
+        commands.Leave();
+        await Play(2);
+        await _district.Walkable.WaitUntilReady();
+        commands.Selection.Set(starter.Crew.Where(unit => unit.IsFireService).Select(unit => unit.Id));
+        await Play(0.5);
+        await Save("befehle-trupps");
+        Button button = _district.FindChild("Befehle", true, false).FindChildren("*", nameof(Button), true, false).Cast<Button>()
+            .First(candidate => candidate.TooltipText.StartsWith("Innenangriff", StringComparison.Ordinal));
+        Vector2 place = button.GetGlobalRect().GetCenter();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = place, GlobalPosition = place, Relative = Vector2.One }, true);
+        await Play(1.5);
+        await Save("befehle-hinweis");
     }
 
     /// <summary>Innenangriff im geöffneten Haus, danach Lüfter und Glutnester.</summary>

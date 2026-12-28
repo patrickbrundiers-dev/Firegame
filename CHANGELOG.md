@@ -1,5 +1,10 @@
 # Changelog
 
+## Befehle als Icons (zur Abnahme)
+- Die Befehlsleiste unten in der Mitte zeigt kleine Icons statt Textknöpfen. Der Name erscheint über der Maus, sobald sie auf einem Icon stehen bleibt.
+- Statt „6 Einheiten ausgewählt“ steht links die Zahl der Kräfte und Fahrzeuge, die Namen ebenfalls erst beim Verweilen der Maus.
+- Das Menü beim Rechtsklick auf den Einsatzort behält seine Texte.
+
 ## Neue Einsätze, Tag und Nacht, Wetter 1.10.0-rc1 (zur Abnahme)
 - 35 neue Einsätze: Brandmeldeanlage, Rauchmelder, Mülltonnen, Container, Stoppelfeld, Dachstuhl, Kamin, Gasgeruch, Türöffnung, Aufzug, Keller unter Wasser, loses Dachteil, Ölspur, umgestürzter Baum, Tierrettung, Gefahrstoff, Person im Wasser, Person unter Last, Auffahrunfall und Reisebus. Dazu Krankentransporte und weitere Notfälle.
 - Notrufe kommen nach Belastung. Anrufer irren sich teilweise, das erste Fahrzeug stellt die Meldung richtig.
