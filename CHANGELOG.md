@@ -1,5 +1,12 @@
 # Changelog
 
+## Fahrverhalten und Verkehr (zur Abnahme)
+- Einsatzfahrzeuge beschleunigen nach Gewicht, bremsen rechtzeitig und fahren weite Bögen. Die Hinterachse rollt hinterher, nichts rutscht mehr seitlich.
+- Der Aufbau nickt beim Bremsen und neigt sich in Kurven. Bremslichter und Blinker leuchten.
+- Autos fahren durch die Stadt, halten an roten Ampeln und vor Menschen, machen bei Sondersignal Platz und stauen sich vor der Einsatzstelle.
+- Behoben: Fahrzeuge setzten etwa alle 20 Sekunden grundlos einige Meter zurück.
+- Regeln und Vereinfachungen: `Docs/FAHRVERHALTEN.md`.
+
 ## Weitere Ideen aus Emergency 4 (zur Abnahme)
 - Im Dunkeln stellt das nächste Löschfahrzeug seinen Lichtmast auf: Der Stromerzeuger läuft an, der Mast fährt aus, dann geht das Licht an. Beim Losfahren ist er wieder unten. Das unsichtbare Flutlicht über der Einsatzstelle entfällt.
 - Löschfahrzeuge an der Einsatzstelle warnen mit einem gelben Lauflicht am Heck.

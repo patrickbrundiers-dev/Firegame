@@ -55,4 +55,4 @@ Grundlage: eine gemeinsame Spielrunde mit dem Projektinhaber und eine Online-Suc
 
 Bewusst nicht übernommen: Einsätze, die offen bleiben, weil ein Zeuge übersehen wurde. Im Forum hat ein Spieler genau danach gefragt. Spieler von Emergency 4 bemängeln außerdem [hängenbleibende Fahrzeuge und zu viel Kleinarbeit](https://vaporlens.app/app/757210/emergency_4_deluxe).
 
-Noch offen: Wachampel (braucht zivilen Verkehr), Wärmebild als Ansicht, Verkehrsleitkegel hinter dem letzten Fahrzeug, Polizei.
+Noch offen: Wachampel (ziviler Verkehr ist da, Anschluss `CivilTraffic.Holds`), Wärmebild als Ansicht, Verkehrsleitkegel hinter dem letzten Fahrzeug, Polizei.

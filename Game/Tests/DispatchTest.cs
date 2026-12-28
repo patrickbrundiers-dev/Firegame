@@ -111,7 +111,7 @@ public partial class DispatchTest : SceneTest
     private async Task CheckMast()
     {
         VehicleNode engine = Scene.Vehicles[StarterFleet.Engine.Id];
-        Check(engine.HasNode("Heckwarnlicht") && engine.HasNode("Lichtmast"), "Das HLF hat Heckwarnlicht und Lichtmast");
+        Check(engine.Body.HasNode("Heckwarnlicht") && engine.Body.HasNode("Lichtmast"), "Das HLF hat Heckwarnlicht und Lichtmast");
         Check(!Scene.Vehicles[StarterFleet.Ladder.Id].HasNode("Lichtmast"), "Die Drehleiter hat keinen Lichtmast");
 
         LightMast mast = LightMast.Create(Vector3.Zero);

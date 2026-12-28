@@ -36,13 +36,13 @@ public sealed class SceneEquipment
                 continue;
 
             // Das Dach liegt je nach Modell verschieden hoch.
-            var body = node.GetNode<MeshInstance3D>("Aufbau");
+            var body = node.Body.GetNode<MeshInstance3D>("Aufbau");
             Aabb bounds = body.Transform * body.GetAabb();
             var mast = LightMast.Create(new Vector3(0, bounds.End.Y - 0.12f, bounds.Position.Z + bounds.Size.Z * 0.36f));
-            node.AddChild(mast);
+            node.Body.AddChild(mast);
             _masts.Add(id, mast);
             var warning = RearWarning.Create(RearEdgeOf(body, bounds.End.Y));
-            node.AddChild(warning);
+            node.Body.AddChild(warning);
             _warnings.Add(id, warning);
         }
     }

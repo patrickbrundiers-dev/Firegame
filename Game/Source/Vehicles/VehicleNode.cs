@@ -66,6 +66,9 @@ public partial class VehicleNode : AnimatableBody3D
 
     public Vehicle Vehicle { get; private set; }
 
+    /// <summary>Gefederter Aufbau. Anbauteile gehören hierhin, damit sie sich beim Bremsen und in Kurven mitneigen.</summary>
+    public Node3D Body => _body;
+
     /// <summary>Ungefähre Höhe des Aufbaus.</summary>
     private float Height => Vehicle.Type.CarriesDoctor || Vehicle.Type.IsPolice ? 1.9f : Vehicle.Type.IsCommand ? 2.5f : IsVan ? 2.1f : 3;
 
