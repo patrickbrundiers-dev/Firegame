@@ -56,6 +56,7 @@ public partial class VehicleNode : AnimatableBody3D
     private float _wheelRadius;
     private ShaderMaterial _soot;
     private GlassDamage _glass;
+    private WaterGauge _gauge;
     private float _steering;
     private float _roll;
     private float _doorOpening;
@@ -136,6 +137,21 @@ public partial class VehicleNode : AnimatableBody3D
     {
         _body.Rotation = _sway.Advance(motion, simulationStep, delta);
         _lamps.Show(motion, isDark && motion.Speed > 0, delta);
+    }
+
+    /// <summary>Zeigt den Füllstand über dem ausgewählten Löschfahrzeug und bei laufender Pumpe auch, wenn er zur Neige geht.</summary>
+    public void ShowWater(double liters, bool isPumping)
+    {
+        double capacity = Vehicle.Type.TankLiters;
+        bool isShown = capacity > 0 && Visible && (IsSelected || (isPumping && liters < capacity / 4));
+        if (_gauge == null && !isShown)
+            return;
+
+        if (_gauge == null)
+            AddChild(_gauge = WaterGauge.Create(Height));
+        _gauge.Visible = isShown;
+        if (isShown)
+            _gauge.Show(liters, capacity);
     }
 
     /// <summary>Verrußt das Fahrzeug, je länger es in der Hitze stand.</summary>

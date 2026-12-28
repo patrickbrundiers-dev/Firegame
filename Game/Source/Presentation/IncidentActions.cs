@@ -97,13 +97,19 @@ public static class IncidentActions
         return actions;
     }
 
-    private static IReadOnlyList<CommandEntry> ForOpenFire(TacticalCommands commands) => new[]
+    private static IReadOnlyList<CommandEntry> ForOpenFire(TacticalCommands commands)
     {
-        FirstForFire(commands),
-        Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore),
-        Entry(commands, "Feuer löschen", SiteCommand.AttackOutside, commands.AttackOutside),
-        Entry(commands, "Riegelstellung (Nachbarn kühlen)", SiteCommand.Shield, commands.Shield)
-    };
+        var actions = new List<CommandEntry>
+        {
+            FirstForFire(commands),
+            Entry(commands, "Lage erkunden", SiteCommand.Explore, commands.Explore),
+            Entry(commands, "Feuer löschen", SiteCommand.AttackOutside, commands.AttackOutside),
+            Entry(commands, "Riegelstellung (Nachbarn kühlen)", SiteCommand.Shield, commands.Shield)
+        };
+        if (commands.Operations.Incident.Scenario.HasGates)
+            actions.Add(Entry(commands, "Tor öffnen (Trennschleifer)", SiteCommand.OpenGate, commands.OpenGate));
+        return actions;
+    }
 
     /// <summary>Immer dieselben Befehle an derselben Stelle. Was die Lage nicht zulässt, wird grau.</summary>
     private static IReadOnlyList<CommandEntry> ForBuildingFire(TacticalCommands commands)

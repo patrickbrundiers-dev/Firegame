@@ -221,7 +221,13 @@ namespace FireCommand.Application.Incidents
             if (burning != null)
                 return burning;
             if (MustCoolFromOutside)
-                return Incident.Fire.Cells.Where(cell => cell.Embers > 0 && Reaches(cell)).OrderByDescending(cell => cell.Embers).FirstOrDefault();
+            {
+                if (attack.Cell is { Embers: > 0 } glowing && Reaches(glowing))
+                    return glowing;
+                return Incident.Fire.Cells.Where(cell => cell.Embers > 0 && Reaches(cell))
+                    .OrderBy(IsTaken).ThenBy(cell => _tasks.Any(task => task.Kind == CrewTaskKind.AttackOutside && task.Cell == cell))
+                    .ThenByDescending(cell => cell.Floor).ThenByDescending(cell => cell.SecondsSmouldering).FirstOrDefault();
+            }
 
             attack.IsShielding = true;
             if (attack.Cell is { } wet && wet.Moisture < Soaked && IsThreatened(wet) && Reaches(wet))
@@ -314,7 +320,7 @@ namespace FireCommand.Application.Incidents
 
             bool isLost = IsDefensive || Incident.IsUnsafe || BurningCells().Count() >= ShareOfLostBuilding * Incident.Fire.Cells.Count;
             attack.UsesMonitor = isLost && !isCrewInside && !attack.IsShielding;
-            double liters = Water.Draw(attack.PumpId, (attack.UsesMonitor ? BasketMonitorLitersPerSecond : NozzleLitersPerSecond) * seconds);
+            double liters = Water.Deliver(attack.PumpId, (attack.UsesMonitor ? BasketMonitorLitersPerSecond : NozzleLitersPerSecond) * seconds);
             LitersUsed += liters;
             attack.IsSpraying = liters > 0;
             if (attack.IsSpraying)
@@ -325,9 +331,10 @@ namespace FireCommand.Application.Incidents
             else
                 Incident.Fire.ApplyWater(cell, effect, throughWindow: true);
 
-            if (!attack.IsSpraying && !attack.ReportedEmptyTank)
+            bool isDry = !attack.IsSpraying && Water.IsDry(attack.PumpId);
+            if (isDry && !attack.ReportedEmptyTank)
                 Notify(IncidentNotice.TankEmpty, attack.PumpId);
-            attack.ReportedEmptyTank = !attack.IsSpraying;
+            attack.ReportedEmptyTank = isDry;
         }
     }
 }

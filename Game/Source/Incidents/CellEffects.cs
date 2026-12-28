@@ -40,6 +40,7 @@ public partial class CellEffects : Node3D
     private readonly Dictionary<ShaderValue, float> _last = new();
     private double _seconds;
     private bool _isEnclosed;
+    private bool _isDark;
 
     /// <param name="facades">Außenwände der Wohnung, Blickrichtung ist jeweils -Z.</param>
     public static CellEffects Create(IEnumerable<Transform3D> facades, FacadePlan plan)
@@ -63,6 +64,27 @@ public partial class CellEffects : Node3D
         foreach (Vector3 place in places)
             effects.AddFire(place, place + Vector3.Up * 0.8f);
         effects.AddLight(places[0] + Vector3.Up * 1.2f);
+        return effects;
+    }
+
+    /// <summary>Garage: Hinter dem geschlossenen Tor ist kein Feuerschein zu sehen, nur Rauch quillt oben aus den Ritzen.</summary>
+    /// <param name="gate">Mitte der Toröffnung am Boden, +Z zeigt nach draußen.</param>
+    public static CellEffects CreateGarage(Transform3D gate, Vector2 size)
+    {
+        var effects = new CellEffects { _isEnclosed = true, _isDark = true };
+        effects.AddFire(gate * new Vector3(0, 1.3f, 0.1f), gate * new Vector3(0, size.Y, 0.35f));
+        effects.AddFire(gate * new Vector3(0, 0.7f, -1.6f), gate * new Vector3(0, size.Y, 0.5f));
+        effects.AddLight(gate * new Vector3(0, 1.5f, 0.4f));
+        var mark = new Node3D { Transform = gate.TranslatedLocal(new Vector3(0, size.Y - 0.1f, 0.13f)) };
+        effects.AddChild(mark);
+        effects._marks.Add(mark);
+        mark.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(size.X * 1.1f, 0.75f) },
+            Position = Vector3.Up * 0.3f,
+            MaterialOverride = effects._soot,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         return effects;
     }
 
@@ -119,7 +141,7 @@ public partial class CellEffects : Node3D
         float flicker = 0.85f + 0.15f * Mathf.Sin((float)_seconds * 17) * Mathf.Sin((float)_seconds * 7.3f);
         foreach (OmniLight3D light in _lights)
         {
-            light.Visible = burning;
+            light.Visible = burning && (isOpen || !_isDark);
             light.LightEnergy = (1.2f + intensity * 4.5f) * flicker * (isOpen ? 1 : 0.45f);
         }
     }

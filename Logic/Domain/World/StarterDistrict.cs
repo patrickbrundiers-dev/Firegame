@@ -128,6 +128,7 @@ namespace FireCommand.Domain.World
                     new MapLocation("location.house-01", BuildingOf("building.house-n-01"), "road.crossing-nw"),
                     new MapLocation("location.transfer-01", new MapArea(new MapPoint(150, 11), 2, 2), "road.edge-east-n"),
                     new MapLocation("location.bins-01", new MapArea(new MapPoint(124, 62), 4.4, 1.6), "road.apartments-01"),
+                    new MapLocation("location.garage-01", new MapArea(new MapPoint(66, 84), 12.8, 6), "road.apartments-01"),
                     new MapLocation("location.oil-02", new MapArea(new MapPoint(-118, 19.4), 9, 3), "road.crossing-nw"),
                     new MapLocation("location.parking-01", new MapArea(new MapPoint(5, -40), 10.5, 4.5), "road.crossing-se"),
                     new MapLocation("location.medical-01", new MapArea(new MapPoint(-42, -42), 2, 2), "road.crossing-sw"),

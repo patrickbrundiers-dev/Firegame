@@ -97,6 +97,37 @@ public static class ParticleFactory
         return particles;
     }
 
+    /// <summary>Funkenregen vom Trennschleifer.</summary>
+    public static CpuParticles3D CreateGrindingSparks()
+    {
+        CpuParticles3D particles = Create(70, 0.5f, 0.06f, Puff, glowing: true);
+        particles.Direction = new Vector3(0.25f, 0.2f, 1);
+        particles.Spread = 20;
+        particles.Gravity = Vector3.Down * Gravity;
+        particles.InitialVelocityMin = 2.5f;
+        particles.InitialVelocityMax = 5.5f;
+        particles.ColorRamp = Ramp((0, new Color(1, 0.92f, 0.65f)), (0.6f, new Color(1, 0.55f, 0.12f)), (1, new Color(0.7f, 0.12f, 0, 0)));
+        return particles;
+    }
+
+    /// <summary>Stichflamme, die einmal aus einem gerade geöffneten Tor nach Süden schlägt.</summary>
+    public static CpuParticles3D CreateFlash()
+    {
+        CpuParticles3D particles = CreateFlames();
+        particles.Amount = 60;
+        particles.Lifetime = 0.8f;
+        particles.OneShot = true;
+        particles.Explosiveness = 0.55f;
+        particles.EmissionBoxExtents = new Vector3(0.9f, 0.6f, 0.2f);
+        particles.Direction = new Vector3(0, 0.75f, 1);
+        particles.Spread = 24;
+        particles.InitialVelocityMin = 2.5f;
+        particles.InitialVelocityMax = 5.5f;
+        particles.ScaleAmountMin = 1.1f;
+        particles.ScaleAmountMax = 2.3f;
+        return particles;
+    }
+
     public static CpuParticles3D CreateSmoke()
     {
         CpuParticles3D particles = Create(30, 7f, 1.9f, Puff, glowing: false);
@@ -124,8 +155,8 @@ public static class ParticleFactory
     public static CpuParticles3D CreateRain(float speed)
     {
         const float Seconds = 0.9f;
-        CpuParticles3D particles = Create(900, Seconds, 0.45f, Puff, glowing: false);
-        particles.Mesh = CreateStreak();
+        CpuParticles3D particles = Create(900, Seconds, 1, Puff, glowing: false);
+        particles.Mesh = CreateStreak(0.012f, 0.42f, fadesNearCamera: true);
         particles.LocalCoords = true;
         particles.ParticleFlagAlignY = true;
         particles.EmissionShape = CpuParticles3D.EmissionShapeEnum.Box;
@@ -145,7 +176,7 @@ public static class ParticleFactory
     public static CpuParticles3D CreateJet()
     {
         CpuParticles3D particles = Create(320, JetSeconds, 1, Puff, glowing: false);
-        particles.Mesh = CreateStreak();
+        particles.Mesh = CreateStreak(0.07f, 0.75f);
         particles.ParticleFlagAlignY = true;
         particles.Spread = 0.9f;
         particles.Gravity = Vector3.Down * Gravity;
@@ -217,13 +248,16 @@ public static class ParticleFactory
     };
 
     /// <summary>Zwei gekreuzte Flächen, damit der Tropfen aus jeder Richtung sichtbar ist.</summary>
-    private static ArrayMesh CreateStreak()
+    /// <param name="width">Halbe Breite in Metern.</param>
+    /// <param name="length">Halbe Länge in Metern.</param>
+    /// <param name="fadesNearCamera">Dicht vor der Kamera wäre ein Tropfen sonst so breit wie ein Fahrzeug.</param>
+    private static ArrayMesh CreateStreak(float width, float length, bool fadesNearCamera = false)
     {
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (Vector3 side in new[] { Vector3.Right * 0.07f, Vector3.Back * 0.07f })
+        foreach (Vector3 side in new[] { Vector3.Right * width, Vector3.Back * width })
         {
-            Vector3 up = Vector3.Up * 0.75f;
+            Vector3 up = Vector3.Up * length;
             (Vector3 Place, Vector2 Uv)[] corners = { (-side - up, new(0, 1)), (side - up, new(1, 1)), (side + up, new(1, 0)), (-side + up, new(0, 0)) };
             foreach (int index in new[] { 0, 1, 2, 0, 2, 3 })
             {
@@ -232,7 +266,15 @@ public static class ParticleFactory
             }
         }
 
-        tool.SetMaterial(CreateMaterial(Puff, glowing: false, BaseMaterial3D.BillboardModeEnum.Disabled));
+        StandardMaterial3D material = CreateMaterial(Puff, glowing: false, BaseMaterial3D.BillboardModeEnum.Disabled);
+        if (fadesNearCamera)
+        {
+            material.DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha;
+            material.DistanceFadeMinDistance = 4;
+            material.DistanceFadeMaxDistance = 12;
+        }
+
+        tool.SetMaterial(material);
         return tool.Commit();
     }
 

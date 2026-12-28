@@ -35,6 +35,8 @@ namespace FireCommand.Application.Incidents
                     return Tool.RescueTools;
                 case CrewTaskKind.Work:
                     return ToolOf(ReadyWork?.Kind);
+                case CrewTaskKind.OpenGate:
+                    return Tool.CutOffSaw;
                 case CrewTaskKind.CordonOff:
                     return Tool.Cones;
                 case CrewTaskKind.LoadPatient:

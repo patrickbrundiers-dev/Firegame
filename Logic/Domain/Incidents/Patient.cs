@@ -60,6 +60,12 @@ namespace FireCommand.Domain.Incidents
 
         public PatientState State { get; private set; }
 
+        /// <summary>Verletzte Einsatzkraft, für die diese Person steht, sonst null.</summary>
+        public string UnitId { get; init; }
+
+        /// <summary>Einsatzkraft, die die verletzte Person gerade vom Feuer wegträgt, sonst null.</summary>
+        public string CarriedBy { get; internal set; }
+
         /// <summary>null, solange die Person nicht gesichtet ist.</summary>
         public TriageCategory? Category { get; private set; }
 

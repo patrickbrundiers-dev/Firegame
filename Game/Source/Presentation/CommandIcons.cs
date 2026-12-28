@@ -28,6 +28,7 @@ public static class CommandIcons
         ["Schnellangriff"] = "schnellangriff",
         ["Innenangriff (Atemschutz)"] = "innenangriff",
         ["Außenangriff"] = "aussenangriff",
+        ["Tor öffnen (Trennschleifer)"] = "tor-oeffnen",
         ["Feuer löschen"] = "feuer-loeschen",
         ["Riegelstellung (Nachbarn kühlen)"] = "riegelstellung",
         ["Sicherheitstrupp stellen"] = "sicherheitstrupp",

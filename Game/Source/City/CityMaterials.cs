@@ -56,6 +56,8 @@ public static class CityMaterials
     public static Material StationWall => Surface("wache", Pattern.Plaster, new Color(0.70f, 0.69f, 0.67f));
     public static Material BlockWall => Surface("wohnblock", Pattern.Plaster, new Color(0.68f, 0.62f, 0.51f));
     public static Material BlockAccent => Surface("wohnblock-akzent", Pattern.Plaster, new Color(0.50f, 0.35f, 0.26f));
+    public static Material GarageWall => Surface("garage", Pattern.Plaster, new Color(0.63f, 0.60f, 0.53f));
+    public static Material GarageInside => Surface("garage-innen", Pattern.Plaster, new Color(0.45f, 0.45f, 0.44f));
     public static Material ClinicWall => Surface("klinik", Pattern.Plaster, new Color(0.80f, 0.80f, 0.77f));
     public static Material ClinicAccent => Plain("klinik-akzent", new Color(0.05f, 0.33f, 0.36f), 0.5f);
     public static Material Char => Plain("kohle", new Color(0.022f, 0.020f, 0.019f), 0.95f);
@@ -155,6 +157,14 @@ public static class CityMaterials
     });
 
     public static Material Glass => Cached("glas", () => new ShaderMaterial { Shader = ShaderOf("fenster") });
+
+    /// <summary>Fenster ohne Licht dahinter, wenn im Haus der Strom weg ist.</summary>
+    public static Material DarkGlass => Cached("glas-dunkel", () =>
+    {
+        var material = new ShaderMaterial { Shader = ShaderOf("fenster") };
+        material.SetShaderParameter("licht", 0f);
+        return material;
+    });
 
     public static Material Foliage => Cached("laub", () =>
     {

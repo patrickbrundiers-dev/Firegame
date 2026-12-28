@@ -20,10 +20,11 @@ public partial class PatientFigure : Node3D
     private readonly Node3D _stretcher = Stretcher.Create();
     private readonly Label3D _label = ParticleFactory.CreateLabel(string.Empty, Colors.White);
 
-    public PatientFigure(Patient patient, int look)
+    /// <param name="figure">Aussehen der verletzten Person.</param>
+    public PatientFigure(Patient patient, FigureModel figure)
     {
         _patient = patient;
-        _figure = FigureModel.CreateCivilian(look);
+        _figure = figure;
         AddChild(_figure);
         AddChild(_stretcher);
         AddChild(_label);
@@ -40,6 +41,17 @@ public partial class PatientFigure : Node3D
             TriageCategory.Minor => new Color(0.45f, 0.95f, 0.45f),
             _ => Colors.White
         };
+    }
+
+    /// <summary>Eine verletzte Einsatzkraft liegt noch auf den Armen eines Kollegen.</summary>
+    public void ShowInArms(Transform3D place, float delta)
+    {
+        Visible = true;
+        _stretcher.Visible = false;
+        _figure.GlobalTransform = place;
+        _figure.Animate(FigureActivity.BeCarried, 0, delta);
+        _label.GlobalPosition = place.Origin + Vector3.Up;
+        Mark(_label, _patient);
     }
 
     /// <param name="place">Platz in der Ablage.</param>

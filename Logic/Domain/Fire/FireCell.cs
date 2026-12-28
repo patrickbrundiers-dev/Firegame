@@ -85,6 +85,9 @@ namespace FireCommand.Domain.Fire
         /// <summary>Ein Trupp hat die Tür zum Brandraum geöffnet.</summary>
         public bool HasOpenDoor { get; internal set; }
 
+        /// <summary>Ein verschlossenes Tor hält Wasser und Luft ab. Von außen lässt sich nur das Tor kühlen.</summary>
+        public bool HasLockedGate { get; internal set; }
+
         /// <summary>Der ganze Raum hat durchgezündet.</summary>
         public bool HasFlashedOver { get; internal set; }
 

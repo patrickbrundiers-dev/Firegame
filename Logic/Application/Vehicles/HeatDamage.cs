@@ -38,14 +38,16 @@ namespace FireCommand.Application.Vehicles
         public IReadOnlyList<string> Tick(Incident incident, double seconds)
         {
             var warnings = new List<string>();
-            double heat = incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning).Sum(cell => cell.Intensity);
+            double heat = incident.Fire.Cells.Where(cell => cell.State == FireCellState.Burning && !cell.HasLockedGate).Sum(cell => cell.Intensity);
             if (heat <= 0)
                 return warnings;
 
             foreach (Vehicle vehicle in _traffic.Vehicles)
             {
                 double distance = DistanceTo(incident.Area, _traffic.PoseOf(vehicle.Id).Position);
-                if (distance >= DangerDistance)
+                // Aus einer Garage schlägt die Hitze nur durch das Tor im Süden heraus, daneben und dahinter schirmen die Wände ab.
+                bool isBehindWall = incident.Scenario.HasGates && _traffic.PoseOf(vehicle.Id).Position.Z > incident.Area.South;
+                if (distance >= DangerDistance || isBehindWall)
                     continue;
 
                 double damage = Math.Min(1, heat) * (1 - distance / DangerDistance) * DamagePerSecond * seconds;

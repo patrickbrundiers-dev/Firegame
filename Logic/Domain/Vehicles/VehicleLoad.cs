@@ -24,6 +24,8 @@ namespace FireCommand.Domain.Vehicles
         Absorbent,
         /// <summary>Werkzeug, das eine Wohnungstür ohne Schaden öffnet.</summary>
         LockKit,
+        /// <summary>Trennschleifer für Blech und Stahl, etwa ein Garagentor.</summary>
+        CutOffSaw,
         /// <summary>Notfallrucksack mit EKG.</summary>
         EmergencyBag,
         /// <summary>Notarztkoffer.</summary>
@@ -36,7 +38,7 @@ namespace FireCommand.Domain.Vehicles
     {
         private static readonly Tool[] Engine =
         {
-            Tool.EntryTools, Tool.Hoses, Tool.Fan, Tool.Extinguisher, Tool.SafetyBag, Tool.PortableLadder, Tool.Cones, Tool.Chainsaw, Tool.Absorbent
+            Tool.EntryTools, Tool.Hoses, Tool.Fan, Tool.Extinguisher, Tool.SafetyBag, Tool.PortableLadder, Tool.Cones, Tool.Chainsaw, Tool.Absorbent, Tool.CutOffSaw
         };
 
         private static readonly Tool[] Tanker = { Tool.EntryTools, Tool.Hoses, Tool.Fan, Tool.Extinguisher, Tool.PortableLadder, Tool.Cones, Tool.Chainsaw };
@@ -44,7 +46,7 @@ namespace FireCommand.Domain.Vehicles
         private static readonly Tool[] EngineWithRescueTools = Engine.Concat(RescueEngine).ToArray();
         private static readonly Tool[] HeavyRescue =
         {
-            Tool.RescueTools, Tool.EntryTools, Tool.Extinguisher, Tool.JumpCushion, Tool.Cones, Tool.Chainsaw, Tool.Absorbent, Tool.LockKit
+            Tool.RescueTools, Tool.EntryTools, Tool.Extinguisher, Tool.JumpCushion, Tool.Cones, Tool.Chainsaw, Tool.Absorbent, Tool.LockKit, Tool.CutOffSaw
         };
 
         private static readonly Tool[] Ladder = { Tool.Hoses, Tool.Extinguisher, Tool.JumpCushion, Tool.Cones };

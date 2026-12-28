@@ -52,7 +52,11 @@ public partial class IncidentView : Node3D
     /// <summary>Beim Aufrichten steht schon jemand im Korb, beim Abstützen noch nicht.</summary>
     private const double ProgressWithCrew = 0.25;
     private const float HoseAboveLadder = 0.45f;
+    private Vector3 _gatePlace;
     private readonly Dictionary<string, FigureModel> _basketCrews = new();
+    private readonly Dictionary<string, PumpOperator> _pumpOperators = new();
+    private CpuParticles3D _grinding;
+    private CpuParticles3D _flash;
 
     private const float PumpHeight = 0.72f;
     private const float LongestReach = 2.2f;
@@ -81,7 +85,13 @@ public partial class IncidentView : Node3D
     private MeshInstance3D _shell;
     private RoofHoles _roofHoles;
     private Building _building;
+    private const double DamageWithoutPower = 0.15;
+    private const double DamageWithSoot = 0.1;
+    private const float MostSoot = 0.6f;
+
     private bool _showsCollapse;
+    private Mesh _darkened;
+    private ShaderMaterial _soot;
 
     private TacticalCommands _commands;
     private IReadOnlyDictionary<string, FirefighterNode> _units;
@@ -126,6 +136,8 @@ public partial class IncidentView : Node3D
         {
             CellEffects effects = Incident.Scenario.HasInterior
                 ? CellEffects.Create(FacadesOf(cell), _plan)
+                : Incident.Scenario.HasGates
+                ? CellEffects.CreateGarage(new Transform3D(Basis.Identity, Incident.SouthSideOf(cell).ToWorld()), Garage.Opening)
                 : CellEffects.CreateOpen(_objects[cell.Column].FirePlaces.Select(_objects[cell.Column].ToGlobal).ToArray());
             _cells.Add(cell, effects);
             AddChild(effects);
@@ -148,6 +160,12 @@ public partial class IncidentView : Node3D
         AddChild(_hoses);
         AddChild(_distributor);
         AddChild(_blower);
+        if (Incident.Scenario.HasGates)
+        {
+            AddChild(_grinding = ParticleFactory.CreateGrindingSparks());
+            AddChild(_flash = ParticleFactory.CreateFlash());
+        }
+
         if (Incident.Scenario.HasInterior)
             AddChild(_windowRescue = WindowRescueView.Create());
         _operations.Notified += OnNotified;
@@ -203,6 +221,13 @@ public partial class IncidentView : Node3D
 
         if (Incident.Fire.HasCollapsed && !_showsCollapse)
             ShowCollapse();
+        if (_shell != null && _darkened != _shell.Mesh && (_showsCollapse || Incident.Fire.Damage > DamageWithoutPower))
+            TurnOffLights();
+        if (_shell != null && Incident.Fire.Damage > DamageWithSoot)
+        {
+            _soot ??= SootOverlay.CoverWalls(_shell);
+            SootOverlay.SetStrength(_soot, Mathf.Min(MostSoot, (float)(Incident.Fire.Damage - DamageWithSoot)));
+        }
 
         Casualty person = Incident.Casualty;
         if (person?.State is CasualtyState.BeingRescued or CasualtyState.Lost)
@@ -227,6 +252,8 @@ public partial class IncidentView : Node3D
 
         ShowJets();
         ShowActivities();
+        ShowPumpOperators((float)delta);
+        ShowGrinding();
         ShowBlower();
         // An einer offenen Fassade könnte keine Leiter lehnen.
         _interior?.Show(_settings.ShowInterior && !IsAtWindowNow, (float)delta);
@@ -235,8 +262,46 @@ public partial class IncidentView : Node3D
         ShowSquadsInside();
     }
 
+    /// <summary>Funken an der Scheibe, solange ein Trupp das Tor aufschneidet.</summary>
+    private void ShowGrinding()
+    {
+        if (_grinding == null)
+            return;
+
+        CrewTask cutting = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.OpenGate && task.Phase == CrewTaskPhase.Working);
+        _grinding.Emitting = cutting != null;
+        if (cutting != null)
+            _grinding.GlobalPosition = _gatePlace = SouthSideOf(cutting.Cell) with { Y = 1.05f };
+    }
+
+    /// <summary>Je Löschfahrzeug steht der Maschinist am Pumpenstand, solange die Pumpe gebraucht wird.</summary>
+    private void ShowPumpOperators(float delta)
+    {
+        foreach ((string id, VehicleNode vehicle) in _vehicles.Where(entry => entry.Value.Vehicle.Type.TankLiters > 0))
+        {
+            bool isHere = !_commands.Center.HasCalls || _commands.Center.AssignmentOf(id) == _operations;
+            bool isNeeded = isHere && _operations.Water.PumpOf(id) != PumpStage.Off;
+            if (!_pumpOperators.TryGetValue(id, out PumpOperator known))
+            {
+                if (!isNeeded)
+                    continue;
+                AddChild(known = PumpOperator.Create());
+                _pumpOperators.Add(id, known);
+            }
+
+            known.Show(vehicle, isNeeded, isHere && !_commands.Traffic.IsMoving(id), delta);
+        }
+    }
+
     private void OnNotified(IncidentNotice notice, string id)
     {
+        if (notice is IncidentNotice.GateFlash or IncidentNotice.GateFlashUnprotected && _flash != null)
+        {
+            _flash.GlobalPosition = _gatePlace;
+            _flash.Restart();
+            _flash.Emitting = true;
+        }
+
         if (notice == IncidentNotice.PersonLocated)
         {
             // Bis eine Leiter da ist, liegt die Person im Raum. Von außen zeigt nur die Beschriftung den Ort.
@@ -326,7 +391,7 @@ public partial class IncidentView : Node3D
     }
 
     /// <summary>Person, für die die Figur der vermissten oder eingeklemmten Person steht. Beim Notfall ist es die erste.</summary>
-    private Patient MainPatient => Incident.Casualty != null ? Incident.PatientOfCasualty : Incident.Patients.FirstOrDefault();
+    private Patient MainPatient => Incident.Casualty != null ? Incident.PatientOfCasualty : Incident.Patients.FirstOrDefault(patient => patient.UnitId == null);
 
     /// <summary>Weitere Verletzte liegen oder sitzen in der Verletztenablage.</summary>
     private void ShowOtherPatients(float delta)
@@ -336,7 +401,9 @@ public partial class IncidentView : Node3D
         {
             if (patient != main && !_otherPatients.ContainsKey(patient))
             {
-                var figure = new PatientFigure(patient, _otherPatients.Count + 2);
+                var figure = new PatientFigure(patient, patient.UnitId == null
+                    ? FigureModel.CreateCivilian(_otherPatients.Count + 2)
+                    : FigureModel.CreateFirefighter(_units[patient.UnitId].Unit.HasBreathingApparatus, 0));
                 AddChild(figure);
                 _otherPatients.Add(patient, figure);
             }
@@ -344,6 +411,15 @@ public partial class IncidentView : Node3D
 
         foreach ((Patient patient, PatientFigure figure) in _otherPatients)
         {
+            // Statt der Einsatzkraft ist ab jetzt die verletzte Person zu sehen.
+            if (patient.UnitId != null)
+                _units[patient.UnitId].Visible = false;
+            if (patient.CarriedBy != null)
+            {
+                figure.ShowInArms(_units[patient.CarriedBy].FigureTransform * InArms, delta);
+                continue;
+            }
+
             CrewTask bearers = _operations.Tasks.FirstOrDefault(task => task.Kind == CrewTaskKind.LoadPatient && task.Patient == patient && task.HasEquipment);
             figure.Show(Incident.PlaceOf(patient).ToWorld(), bearers, bearers == null ? default : _units[bearers.UnitIds[0]].FigureTransform, delta);
         }
@@ -389,6 +465,17 @@ public partial class IncidentView : Node3D
             ? new Transform3D(new Basis(Vector3.Up, 0.7f) * OnBack, Vector3.Up * LyingHeight)
             : Transform3D.Identity;
         return (patient.IsSevere ? FigureActivity.Lie : FigureActivity.Sit, 0);
+    }
+
+    /// <summary>Ein stark brennendes Haus hat keinen Strom mehr, alle Fenster ohne Feuer werden dunkel.</summary>
+    private void TurnOffLights()
+    {
+        _darkened = _shell.Mesh;
+        for (int i = 0; i < _darkened.GetSurfaceCount(); i++)
+        {
+            if (_darkened.SurfaceGetMaterial(i) == CityMaterials.Glass)
+                _shell.SetSurfaceOverrideMaterial(i, CityMaterials.DarkGlass);
+        }
     }
 
     /// <summary>Ersetzt das Dach durch verkohlte Reste und lässt eine Staubwolke aufsteigen.</summary>
@@ -538,7 +625,7 @@ public partial class IncidentView : Node3D
         {
             VehicleNode ladder = _vehicles[attack.VehicleId];
             HosePort foot = PumpOf(attack.VehicleId, _vehicles[attack.PumpId].GlobalPosition, HydrantPump);
-            HoseLine line = Lay($"korb/{attack.VehicleId}", PumpOf(attack.PumpId, foot.Position, HydrantPump), foot, isMain: false, hasWater: true);
+            HoseLine line = Lay($"korb/{attack.VehicleId}", PumpOf(attack.PumpId, foot.Position, HydrantPump), foot, isMain: false, _operations.Water.HasPressure(attack.PumpId));
             Vector3 onLadder = Vector3.Up * HoseAboveLadder;
             HosePath.Extend(line.Points, ladder.LadderFoot + onLadder, ladder.BasketPlace.Origin + onLadder, _basketCrews[attack.VehicleId].NozzleEnds.Rear);
             yield return line;
@@ -562,6 +649,12 @@ public partial class IncidentView : Node3D
         if (_carrier != null && _busy.Add(_carrier.Unit.Id))
             _carrier.ShowActivity(FigureActivity.Carry, _carrier.GlobalPosition * 2 - Incident.Area.Center.ToWorld());
 
+        foreach (string bearer in Incident.Patients.Where(patient => patient.CarriedBy != null).Select(patient => patient.CarriedBy))
+        {
+            _busy.Add(bearer);
+            _units[bearer].ShowActivity(FigureActivity.Carry, null);
+        }
+
         // Andere Einsatzorte zeigen ihre Kräfte selbst.
         foreach (string id in before.Where(id => !_busy.Contains(id)))
             _units[id].ShowActivity(FigureActivity.Idle, null);
@@ -584,6 +677,8 @@ public partial class IncidentView : Node3D
         CrewTaskKind.RescueByCushion => (FigureActivity.Idle, FigureActivity.Idle, SouthSideOf(task.Cell)),
         CrewTaskKind.AttackOutside or CrewTaskKind.Shield => (FigureActivity.Spray, FigureActivity.BraceHose,
             task.Exposure != null ? _exposures[task.Exposure].Target : task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
+        // Einer schneidet, der andere leuchtet und sichert ihn.
+        CrewTaskKind.OpenGate => (FigureActivity.UseTool, FigureActivity.Idle, SouthSideOf(task.Cell)),
         // Einer öffnet den Hydranten mit dem Schlüssel, der andere kuppelt die Leitung an.
         CrewTaskKind.ConnectHydrant => (FigureActivity.UseTool, FigureActivity.Kneel, task.Hydrant.Position.ToWorld()),
         CrewTaskKind.Secure => (FigureActivity.Spray, FigureActivity.BraceHose, Incident.Area.Center.ToWorld()),
@@ -671,13 +766,13 @@ public partial class IncidentView : Node3D
         foreach ((string tanker, string pump) in _operations.Water.Feeds.Where(feed => _commands.Center.AssignmentOf(feed.Key) == _operations))
         {
             HosePort outlet = PumpOf(tanker, _vehicles[pump].GlobalPosition, DistributorPump);
-            yield return Lay($"einspeisung/{tanker}", PumpOf(pump, outlet.Position, HydrantPump), outlet, isMain: true, hasWater: true);
+            yield return Lay($"einspeisung/{tanker}", PumpOf(pump, outlet.Position, HydrantPump), outlet, isMain: true, _operations.Water.HasPressure(tanker));
         }
 
         if (_operations.Distributor is { IsConnected: true } distributor)
         {
             HosePort inlet = Manifold.Inlet.In(PlaceOf(distributor));
-            yield return Lay("verteiler", PumpOf(distributor.VehicleId, inlet.Position, DistributorPump), inlet, isMain: true, hasWater: true);
+            yield return Lay("verteiler", PumpOf(distributor.VehicleId, inlet.Position, DistributorPump), inlet, isMain: true, _operations.Water.HasPressure(distributor.VehicleId));
         }
 
         foreach (CrewTask task in _operations.Tasks.Where(task => task.HasEquipment && (task.Kind is CrewTaskKind.ConnectHydrant or CrewTaskKind.LayMainLine
@@ -696,14 +791,15 @@ public partial class IncidentView : Node3D
         if (_operations.Distributor is { } distributor)
         {
             Transform3D place = PlaceOf(distributor);
+            bool hasWater = distributor.IsConnected && _operations.Water.HasPressure(distributor.VehicleId);
             List<CrewTask> nozzles = _operations.Tasks.Where(task => task.UsesNozzle && !task.IsQuick && task.HasEquipment).ToList();
             foreach ((CrewTask task, int outlet) in nozzles.Zip(OutletsFor(nozzles, place)))
             {
                 _outlets[task.SquadId] = outlet;
                 HosePort start = Manifold.Outlet(outlet).In(place);
                 yield return task.IsInside
-                    ? LayThroughDoor($"rohr/{outlet}", start, distributor.IsConnected)
-                    : LayToNozzle($"rohr/{outlet}", start, task, distributor.IsConnected);
+                    ? LayThroughDoor($"rohr/{outlet}", start, hasWater)
+                    : LayToNozzle($"rohr/{outlet}", start, task, hasWater);
             }
 
             foreach (string gone in _outlets.Keys.Where(squad => nozzles.All(task => task.SquadId != squad)).ToList())
@@ -722,12 +818,12 @@ public partial class IncidentView : Node3D
             if (task.IsInside)
             {
                 Vector3 entrance = Incident.Entrance.ToWorld();
-                yield return LayThroughDoor($"direkt/{task.SquadId}", PumpOf(task.SupplierId, entrance, HydrantPump), hasWater: true);
+                yield return LayThroughDoor($"direkt/{task.SquadId}", PumpOf(task.SupplierId, entrance, HydrantPump), _operations.Water.HasPressure(task.SupplierId));
                 continue;
             }
 
             yield return LayToNozzle($"direkt/{task.SquadId}", PumpOf(task.SupplierId, carrier.GlobalPosition, task.Kind == CrewTaskKind.FreeTrapped ? DistributorPump : HydrantPump),
-                task, task.Phase == CrewTaskPhase.Working);
+                task, task.Phase == CrewTaskPhase.Working && (!task.UsesNozzle || _operations.Water.HasPressure(task.SupplierId)));
         }
     }
 

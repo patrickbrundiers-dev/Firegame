@@ -29,6 +29,14 @@ namespace FireCommand.Application.Incidents
         public int Lines { get; internal set; }
     }
 
+    public enum PumpStage
+    {
+        Off,
+        /// <summary>Der Maschinist steigt aus, geht zum Pumpenstand und kuppelt die Pumpe ein.</summary>
+        Starting,
+        Running
+    }
+
     /// <summary>Löschwasser: Tanks der Fahrzeuge, Hydrantenanschlüsse und angeschlossene Strahlrohre.</summary>
     public sealed class WaterSupply
     {
@@ -52,7 +60,14 @@ namespace FireCommand.Application.Incidents
         /// <summary>Der Tankwagen speist ein, sobald im Löschfahrzeug so viel Platz ist.</summary>
         private const double RoomToTransfer = 0.3;
 
+        private const double SecondsToStartPump = 7;
+
+        /// <summary>So lange läuft die Pumpe weiter, wenn gerade kein Schlauch angeschlossen ist.</summary>
+        private const double SecondsToStopPump = 6;
+
         private readonly RoadTraffic _traffic;
+        private readonly Dictionary<string, double> _pumpSeconds = new Dictionary<string, double>();
+        private readonly Dictionary<string, double> _idleSeconds = new Dictionary<string, double>();
         private readonly Dictionary<string, double> _tanks = new Dictionary<string, double>();
         private readonly Dictionary<string, Hydrant> _hydrants = new Dictionary<string, Hydrant>();
         private readonly Dictionary<string, HoseDistributor> _distributors = new Dictionary<string, HoseDistributor>();
@@ -90,6 +105,28 @@ namespace FireCommand.Application.Incidents
             !_traffic.IsMoving(vehicleId) && DistanceTo(vehicleId, hydrant.Position) <= MaxHydrantLine;
 
         public double LitersIn(string vehicleId) => _tanks.TryGetValue(vehicleId, out double liters) ? liters : 0;
+
+        /// <summary>
+        /// Jedes Löschfahrzeug hat einen Maschinisten, der es fährt und die Pumpe bedient. Er gehört zu keinem Trupp und
+        /// braucht keinen Befehl.
+        /// </summary>
+        public PumpStage PumpOf(string vehicleId) => !_pumpSeconds.TryGetValue(vehicleId, out double seconds) ? PumpStage.Off
+            : seconds < SecondsToStartPump ? PumpStage.Starting : PumpStage.Running;
+
+        /// <summary>Anteil des Wegs vom Aussteigen bis zur laufenden Pumpe, 0 bis 1.</summary>
+        public double PumpProgressOf(string vehicleId) =>
+            _pumpSeconds.TryGetValue(vehicleId, out double seconds) ? Math.Min(1, seconds / SecondsToStartPump) : 0;
+
+        /// <summary>Kommt aus den Schläuchen dieses Fahrzeugs gerade Wasser?</summary>
+        public bool HasPressure(string vehicleId) => PumpOf(vehicleId) == PumpStage.Running
+            && (LitersIn(vehicleId) > 0 || _hydrants.ContainsKey(vehicleId) || IsFed(vehicleId));
+
+        /// <summary>Lässt den Maschinisten die Pumpe besetzen.</summary>
+        internal void ManPump(string vehicleId)
+        {
+            _idleSeconds[vehicleId] = 0;
+            _pumpSeconds.TryAdd(vehicleId, 0);
+        }
 
         /// <summary>Wird dieses Löschfahrzeug gerade von einem Tanklöschfahrzeug gespeist?</summary>
         public bool IsFed(string vehicleId) => _feeds.ContainsValue(vehicleId);
@@ -130,7 +167,11 @@ namespace FireCommand.Application.Incidents
                 .FirstOrDefault();
         }
 
-        public void ConnectHydrant(string vehicleId, Hydrant hydrant) => _hydrants[vehicleId] = hydrant;
+        public void ConnectHydrant(string vehicleId, Hydrant hydrant)
+        {
+            _hydrants[vehicleId] = hydrant;
+            ManPump(vehicleId);
+        }
 
         /// <returns>false, wenn an diesem Hydranten keine Leitung liegt.</returns>
         public bool DisconnectHydrant(string hydrantId)
@@ -148,8 +189,11 @@ namespace FireCommand.Application.Incidents
             _distributors.Remove(vehicleId);
         }
 
-        internal HoseDistributor PlaceDistributor(string vehicleId, MapPoint position) =>
-            _distributors[vehicleId] = new HoseDistributor(vehicleId, position);
+        internal HoseDistributor PlaceDistributor(string vehicleId, MapPoint position)
+        {
+            ManPump(vehicleId);
+            return _distributors[vehicleId] = new HoseDistributor(vehicleId, position);
+        }
 
         internal bool IsInPlace(HoseDistributor distributor) => _distributors.ContainsValue(distributor);
 
@@ -164,7 +208,11 @@ namespace FireCommand.Application.Incidents
                 _tanks[vehicleId] = _traffic.VehicleOf(vehicleId).Type.TankLiters;
         }
 
-        public void ConnectNozzle(string vehicleId) => _nozzles[vehicleId]++;
+        public void ConnectNozzle(string vehicleId)
+        {
+            _nozzles[vehicleId]++;
+            ManPump(vehicleId);
+        }
 
         public void DisconnectNozzle(string vehicleId) => _nozzles[vehicleId]--;
 
@@ -176,8 +224,22 @@ namespace FireCommand.Application.Incidents
             return drawn;
         }
 
+        /// <summary>Entnimmt Wasser über die Pumpe des Fahrzeugs. Steht sie still, kommt nichts.</summary>
+        internal double Deliver(string vehicleId, double liters) => PumpOf(vehicleId) == PumpStage.Running ? Draw(vehicleId, liters) : 0;
+
+        /// <summary>Fehlt Wasser, weil der Tank leer ist? Solange die Pumpe erst anläuft, ist das keine Meldung wert.</summary>
+        internal bool IsDry(string vehicleId) => PumpOf(vehicleId) == PumpStage.Running && LitersIn(vehicleId) <= 0;
+
         public void Tick(double seconds)
         {
+            foreach (string vehicleId in _pumpSeconds.Keys.ToList())
+            {
+                _pumpSeconds[vehicleId] += seconds;
+                _idleSeconds[vehicleId] = HasHoses(vehicleId) || _feeds.ContainsKey(vehicleId) ? 0 : _idleSeconds[vehicleId] + seconds;
+                if (_traffic.IsMoving(vehicleId) || _idleSeconds[vehicleId] > SecondsToStopPump)
+                    _pumpSeconds.Remove(vehicleId);
+            }
+
             foreach (string vehicleId in _hydrants.Keys)
             {
                 double capacity = _traffic.VehicleOf(vehicleId).Type.TankLiters;
@@ -193,7 +255,7 @@ namespace FireCommand.Application.Incidents
                 }
 
                 double room = _traffic.VehicleOf(pump).Type.TankLiters - _tanks[pump];
-                _tanks[pump] += Draw(tanker, Math.Min(room, TransferLitersPerSecond * seconds));
+                _tanks[pump] += Deliver(tanker, Math.Min(room, TransferLitersPerSecond * seconds));
                 if (_tanks[tanker] <= 0)
                     _feeds.Remove(tanker);
             }
@@ -228,6 +290,7 @@ namespace FireCommand.Application.Incidents
                 return false;
 
             _feeds.Add(tanker, pump);
+            ManPump(tanker);
             return true;
         }
 

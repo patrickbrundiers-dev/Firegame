@@ -80,7 +80,7 @@ namespace FireCommand.Application.Dispatch
 
             IncidentKind kind = scenario.Kind;
             // Was mehr als Wasser braucht, geht an das Fahrzeug mit Werkzeug.
-            if (scenario.Works.Count > 0 || scenario.IsCasualtyTrapped)
+            if (scenario.Works.Count > 0 || scenario.IsCasualtyTrapped || scenario.HasGates)
                 yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
             else
                 yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
