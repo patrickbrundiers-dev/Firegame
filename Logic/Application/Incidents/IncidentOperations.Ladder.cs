@@ -103,10 +103,12 @@ namespace FireCommand.Application.Incidents
         /// <summary>Beginnt den Löschangriff über eine Drehleiter. Was noch fehlt, holt sie selbst nach.</summary>
         internal void StartLadderAttack(string vehicleId)
         {
-            if (LadderAttackOf(vehicleId) == null
-                && !RefuseIf(Incident.Phase != IncidentPhase.Active, vehicleId, RefusalReason.NoIncident)
-                && !RefuseIf(!_traffic.VehicleOf(vehicleId).Type.HasLadder, vehicleId, RefusalReason.NoLadder)
-                && !RefuseIf(!NeedsDistributor || !NeedsWater, vehicleId, RefusalReason.NothingBurning))
+            if (LadderAttackOf(vehicleId) != null)
+                return;
+
+            if (ObstacleToLadderAttack(vehicleId) is { } reason)
+                _feedback.Refuse(vehicleId, reason);
+            else
                 _ladderAttacks.Add(new LadderAttack(vehicleId));
         }
 

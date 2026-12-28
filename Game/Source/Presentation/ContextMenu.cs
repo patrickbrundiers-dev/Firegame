@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -13,21 +12,25 @@ public partial class ContextMenu : PanelContainer
     {
         Visible = false;
         ProcessMode = ProcessModeEnum.Always;
+        Theme = UiStyle.CreateTooltipTheme();
         AddChild(_list);
     }
 
-    public void Open(Vector2 position, IEnumerable<(string Text, Action Run)> entries)
+    public void Open(Vector2 position, IEnumerable<CommandEntry> entries)
     {
         UiStyle.Clear(_list);
 
-        foreach ((string text, Action run) in entries)
+        foreach (CommandEntry entry in entries)
         {
-            Button button = UiStyle.AddButton(_list, text, () =>
+            Button button = UiStyle.AddButton(_list, entry.Text, () =>
             {
                 Close();
-                run();
+                entry.Run();
             });
             button.Alignment = HorizontalAlignment.Left;
+            button.Disabled = !entry.IsPossible;
+            if (entry.Obstacle is { } reason)
+                button.TooltipText = CommandHud.Describe(reason);
         }
 
         Visible = true;

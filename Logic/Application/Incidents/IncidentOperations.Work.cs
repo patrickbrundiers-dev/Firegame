@@ -21,10 +21,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Lässt Trupps den nächsten Arbeitsschritt erledigen. Danach machen sie mit dem folgenden weiter.</summary>
         public void Work(IEnumerable<string> unitIds)
         {
-            if (IsActive(unitIds)
-                && !RefuseAll(unitIds, !Incident.IsExplored, RefusalReason.NotExplored)
-                && !RefuseAll(unitIds, Incident.Fire.IsBurning || Incident.Fire.HasEmbers, RefusalReason.StillBurning)
-                && !RefuseAll(unitIds, ReadyWork == null, RefusalReason.NothingToDo))
+            if (Allows(SiteCommand.Work, unitIds))
                 StartPerSquad(CrewTaskKind.Work, unitIds, Incident.Entrance);
         }
 

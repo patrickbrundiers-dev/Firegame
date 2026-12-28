@@ -13,7 +13,11 @@ public static class UiStyle
     public static readonly Color Muted = new(0.68f, 0.72f, 0.78f);
     public static readonly Color Accent = new(0.80f, 0.15f, 0.11f);
 
-    public const int IconButtonSize = 46;
+    public const int IconButtonSize = 42;
+
+    public static readonly Color GeneralCommand = new(0.17f, 0.23f, 0.31f, 0.95f);
+    public static readonly Color FireCommand = new(0.36f, 0.11f, 0.10f, 0.95f);
+    public static readonly Color HelpCommand = new(0.42f, 0.35f, 0.24f, 0.95f);
 
     private static readonly Color PanelColor = new(0.055f, 0.070f, 0.095f, 0.88f);
     private static readonly Color ButtonColor = new(0.17f, 0.21f, 0.27f, 0.95f);
@@ -79,11 +83,13 @@ public static class UiStyle
     }
 
     /// <summary>Kleiner Knopf nur mit Icon. Der Text erscheint erst, wenn die Maus darauf stehen bleibt.</summary>
-    public static Button AddIconButton(Container parent, Texture2D icon, string text, Action onPressed)
+    public static Button AddIconButton(Container parent, Texture2D icon, string text, Color color, Action onPressed)
     {
         Button button = AddButton(parent, string.Empty, onPressed);
+        SetColors(button, color);
         button.Icon = icon;
         button.ExpandIcon = true;
+        button.AddThemeColorOverride("icon_disabled_color", Colors.White);
         button.IconAlignment = HorizontalAlignment.Center;
         button.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
         button.CustomMinimumSize = new Vector2(IconButtonSize, IconButtonSize);
@@ -92,6 +98,14 @@ public static class UiStyle
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
             button.GetThemeStylebox(state).SetContentMarginAll(5);
         return button;
+    }
+
+    /// <summary>Kleiner dunkler Kasten für das Icon am Mauszeiger.</summary>
+    public static StyleBox CreateHintBox()
+    {
+        var box = new StyleBoxFlat { BgColor = PanelColor };
+        box.SetCornerRadiusAll(5);
+        return box;
     }
 
     /// <summary>Gut lesbare Hinweise im Stil der Tafeln für alles unterhalb der Tafel.</summary>

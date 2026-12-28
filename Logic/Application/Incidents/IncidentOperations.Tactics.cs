@@ -143,7 +143,7 @@ namespace FireCommand.Application.Incidents
         /// </summary>
         public void Shield(IEnumerable<string> unitIds)
         {
-            if (!IsActive(unitIds) || RefuseAll(unitIds, !CanShield, RefusalReason.NothingToShield))
+            if (!Allows(SiteCommand.Shield, unitIds))
                 return;
 
             if (NeedsDistributor)
@@ -226,9 +226,7 @@ namespace FireCommand.Application.Incidents
         {
             List<string> crew = unitIds.ToList();
             bool byLadder = kind == CrewTaskKind.RescueByLadder;
-            if (!IsActive(crew)
-                || RefuseAll(crew, !Incident.IsExplored, RefusalReason.NotExplored)
-                || RefuseAll(crew, !NeedsDistributor || Incident.Casualty?.State != CasualtyState.Located, RefusalReason.NobodyMissing))
+            if (!Allows(byLadder ? SiteCommand.RescueByLadder : SiteCommand.RescueByCushion, crew))
                 return;
 
             FireCell cell = Incident.Casualty.Cell;

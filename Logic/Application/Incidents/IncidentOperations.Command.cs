@@ -81,18 +81,20 @@ namespace FireCommand.Application.Incidents
         private bool IsAtSite(string vehicleId) => !_traffic.IsMoving(vehicleId) && DistanceTo(vehicleId, Incident.Entrance) < PostRadius;
 
         /// <summary>Wer an welchen Aufträgen mitarbeiten darf. Führungskräfte erkunden und führen, sie nehmen kein Rohr vor.</summary>
-        private bool RefuseByRole(CrewTaskKind kind, string unitId)
+        private bool RefuseByRole(CrewTaskKind kind, string unitId) => ObstacleByRole(kind, unitId) is { } reason && RefuseIf(true, unitId, reason);
+
+        private RefusalReason? ObstacleByRole(CrewTaskKind kind, string unitId)
         {
             Firefighter unit = _roster[unitId];
             if (kind is CrewTaskKind.Lead or CrewTaskKind.SetUpCommandPost)
-                return RefuseIf(!unit.IsLeader, unitId, RefusalReason.NotLeader);
+                return unit.IsLeader ? (RefusalReason?)null : RefusalReason.NotLeader;
             if (kind is CrewTaskKind.Treat or CrewTaskKind.LoadPatient or CrewTaskKind.Triage)
-                return RefuseIf(!unit.IsMedical, unitId, RefusalReason.NotMedicalCrew);
+                return unit.IsMedical ? (RefusalReason?)null : RefusalReason.NotMedicalCrew;
             if (kind == CrewTaskKind.CordonOff)
-                return RefuseIf(!unit.IsPolice, unitId, RefusalReason.NotPoliceCrew);
+                return unit.IsPolice ? (RefusalReason?)null : RefusalReason.NotPoliceCrew;
             if (unit.IsLeader)
-                return RefuseIf(kind != CrewTaskKind.Explore, unitId, RefusalReason.LeaderDoesNotWork);
-            return RefuseIf(!unit.IsFireService, unitId, RefusalReason.NotFireCrew);
+                return kind == CrewTaskKind.Explore ? (RefusalReason?)null : RefusalReason.LeaderDoesNotWork;
+            return unit.IsFireService ? (RefusalReason?)null : RefusalReason.NotFireCrew;
         }
 
         private void CompleteCommandPost(CrewTask task)
