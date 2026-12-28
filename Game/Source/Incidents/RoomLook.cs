@@ -65,7 +65,8 @@ public partial class RoomLook : Node3D
     /// <summary>Heile und geplatzte Scheiben.</summary>
     public List<(Node3D Whole, Node3D Broken)> Windows { get; } = new();
 
-    public static RoomLook Create(FireCell cell) => new() { Name = $"Raum{cell.Column}", Cell = cell };
+    /// <param name="cell">Brandraum, null für Räume, in denen es nie brennt.</param>
+    public static RoomLook Create(FireCell cell) => new() { Name = $"Raum{cell?.Column}", Cell = cell };
 
     /// <param name="seat">Brandstelle, zu der das Material gehört, -1 für Boden und Wände.</param>
     public Material Paint(Color color, RoomPattern pattern = RoomPattern.Smooth, int seat = -1, float roughness = 0.8f)

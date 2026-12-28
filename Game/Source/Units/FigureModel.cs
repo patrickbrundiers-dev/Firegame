@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FireCommand.Domain.Units;
 using Godot;
 
 namespace FireCommand.Game.Units;
@@ -90,6 +91,10 @@ public partial class FigureModel : Node3D
 
     /// <summary>Streife in dunkelblauer Uniform mit gelber Warnweste.</summary>
     public static FigureModel CreatePoliceOfficer(int variant, double phase) => CreatePerson(variant, "polizei", phase);
+
+    /// <summary>Dienstkleidung, wie sie das Personal in der Wache trägt.</summary>
+    public static FigureModel CreateOffDuty(Firefighter unit, double phase) =>
+        CreatePerson(unit.Id[^1], unit.IsMedical ? "wache_rettung" : unit.IsPolice ? "wache_polizei" : "wache_feuerwehr", phase);
 
     private static FigureModel CreatePerson(int variant, string clothing, double phase)
     {

@@ -1,4 +1,4 @@
-"""Kleidet die Zivilpersonen als Rettungskräfte und als Polizei ein: nur eine neue Textur, das Modell bleibt. Aufruf: python rettungskraft.py <Figuren-Ordner>"""
+"""Kleidet die Zivilpersonen als Rettungskräfte und Polizei ein, dazu alle drei Dienste in Dienstkleidung für die Wache: nur eine neue Textur, das Modell bleibt. Aufruf: python rettungskraft.py <Figuren-Ordner>"""
 import sys,bpy,numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter,distance_transform_edt
@@ -27,7 +27,10 @@ for name in('person_a','person_b'):
     band=np.zeros_like(z,bool)
     for q in(.635,.700): band|=(np.abs(z/h-q)<.0115)
     for q in(.17,.215): band|=(np.abs(z/h-q)<.0105)
-    for word,color,bands in(('rettungskraft',c,band),('polizei',police,band&top&~arm)):
+    def daily(shirt,trousers): return np.where(top[...,None],np.array(shirt),np.array(trousers))
+    none=np.zeros_like(band); stripe=top&(np.abs(z/h-.752)<.010)
+    fire=np.where(stripe[...,None],red,daily((34,42,66.),(24,28,40.)))
+    for word,color,bands in(('rettungskraft',c,band),('polizei',police,band&top&~arm),('wache_feuerwehr',fire,none),('wache_rettung',daily((214,216,214.),(150,22,18.)),none),('wache_polizei',daily((112,146,190.),(24,28,44.)),none)):
         b=a.copy(); out=np.where(bands[...,None],silver,color)*t[...,None]; sel=near&(top|legs); shoes=near&~top&~legs
         b[...,:3]=np.where(sel[...,None],np.clip(out,0,255),b[...,:3]); b[...,:3]=np.where(shoes[...,None],lum[...,None]*.25,b[...,:3])
         Image.fromarray(b.astype('u1'),im.mode).save(f'{D}/{word}_{name[-1]}.png')

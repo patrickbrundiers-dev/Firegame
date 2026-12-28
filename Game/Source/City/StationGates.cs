@@ -25,11 +25,23 @@ public partial class StationGates : Node3D
     private readonly List<(Node3D[] Panels, float Place, int Bay)> _gates = new();
     private readonly List<OmniLight3D> _lights = new();
     private bool[] _shouldOpen;
+    private bool _isCut;
     private float[] _opening;
 
     /// <summary>Öffnet oder schließt das Tor vor einem Stellplatz.</summary>
     /// <param name="bay">Nummer des Stellplatzes in der Reihenfolge der Wache.</param>
     public void SetOpen(int bay, bool open) => _shouldOpen[bay] = open;
+
+    /// <summary>Bei geöffnetem Gebäude ist nur die unterste Sektion zu sehen.</summary>
+    public bool IsCut
+    {
+        get => _isCut;
+        set
+        {
+            _isCut = value;
+            Move(0);
+        }
+    }
 
     public bool IsMoving => Enumerable.Range(0, _opening.Length).Any(bay => _opening[bay] != (_shouldOpen[bay] ? 1 : 0));
 
@@ -94,6 +106,7 @@ public partial class StationGates : Node3D
                 panels[row].Position = overhead
                     ? new Vector3(-BehindWall - (along - Height), Height + 0.12f, place)
                     : new Vector3(-BehindWall, along, place);
+                panels[row].Visible = !IsCut || along < PanelHeight;
                 panels[row].Rotation = new Vector3(0, 0, overhead ? Mathf.Pi / 2 : 0);
             }
         }

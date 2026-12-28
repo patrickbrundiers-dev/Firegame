@@ -29,6 +29,12 @@ public enum FigureActivity
     Sit,
     /// <summary>Liegt ausgestreckt auf dem Rücken.</summary>
     Lie,
+    /// <summary>Sitzt auf einem Stuhl oder Sofa.</summary>
+    SitOnChair,
+    /// <summary>Steht am Herd und rührt.</summary>
+    Cook,
+    /// <summary>Zieht sich im Stehen um.</summary>
+    Dress,
     /// <summary>Winkt aus einem Fenster um Hilfe, die andere Hand liegt auf der Fensterbank.</summary>
     Wave
 }
@@ -135,6 +141,34 @@ public struct FigurePose
                     UpperArmLeft = new Vector3(-0.95f, 0, 0.1f), LowerArmLeft = new Vector3(-0.45f, -0.2f, 0), UpperArmRight = new Vector3(-0.95f, 0, -0.1f), LowerArmRight = new Vector3(-0.45f, 0.2f, 0),
                     ThighLeft = new Vector3(-2.2f, 0, 0.1f), ShinLeft = new Vector3(1.38f, 0, 0), FootLeft = new Vector3(0.75f, 0, 0),
                     ThighRight = new Vector3(-2.1f, 0, -0.1f), ShinRight = new Vector3(1.28f, 0, 0), FootRight = new Vector3(0.75f, 0, 0)
+                };
+            case FigureActivity.SitOnChair:
+                float nod = Mathf.Sin(time * 0.45f) * 0.05f;
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.02f, 0, 0), Chest = new Vector3(0.05f + breath, sway, 0), Head = new Vector3(0.08f + nod, sway * 4, 0),
+                    UpperArmLeft = new Vector3(-0.45f, 0, 0.06f), LowerArmLeft = new Vector3(-0.95f, -0.25f, 0),
+                    UpperArmRight = new Vector3(-0.45f, 0, -0.06f), LowerArmRight = new Vector3(-0.95f + nod, 0.25f, 0),
+                    ThighLeft = new Vector3(-1.5f, 0, 0.08f), ShinLeft = new Vector3(1.45f, 0, 0), FootLeft = new Vector3(0.05f, 0, 0),
+                    ThighRight = new Vector3(-1.45f, 0, -0.08f), ShinRight = new Vector3(1.35f, 0, 0), FootRight = new Vector3(0.10f, 0, 0)
+                };
+            case FigureActivity.Cook:
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.06f, 0, 0), Chest = new Vector3(0.10f + breath, 0, 0), Head = new Vector3(0.28f, sway * 2, 0),
+                    UpperArmRight = new Vector3(-0.60f + Mathf.Sin(time * 3) * 0.10f, 0, Mathf.Cos(time * 3) * 0.10f), LowerArmRight = new Vector3(-0.95f, 0.1f, 0),
+                    UpperArmLeft = new Vector3(-0.40f, 0, 0.08f), LowerArmLeft = new Vector3(-0.80f, -0.2f, 0)
+                };
+            case FigureActivity.Dress:
+                // Abwechselnd ein Bein in die Hose, dann die Arme in die Jacke.
+                float pull = Mathf.Sin(time * 3.4f);
+                float leg = Mathf.Max(0, Mathf.Sin(time * 1.1f));
+                return new FigurePose
+                {
+                    Belly = new Vector3(0.12f + 0.38f * leg, 0, 0), Chest = new Vector3(0.10f + 0.25f * leg, pull * 0.12f, 0), Head = new Vector3(0.2f, 0, 0),
+                    UpperArmLeft = new Vector3(-0.75f - 0.25f * pull, 0, 0.20f), LowerArmLeft = new Vector3(-0.85f + 0.35f * pull, -0.3f, 0),
+                    UpperArmRight = new Vector3(-0.75f + 0.25f * pull, 0, -0.20f), LowerArmRight = new Vector3(-0.85f - 0.35f * pull, 0.3f, 0),
+                    ThighLeft = new Vector3(-1.15f * leg, 0, 0.05f), ShinLeft = new Vector3(1.35f * leg, 0, 0), ThighRight = new Vector3(-0.08f * leg, 0, -0.05f), ShinRight = new Vector3(0.12f * leg, 0, 0)
                 };
             case FigureActivity.Wave:
                 float wave = Mathf.Sin(time * 5.5f);

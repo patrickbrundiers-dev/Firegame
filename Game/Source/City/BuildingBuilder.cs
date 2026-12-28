@@ -19,6 +19,12 @@ public sealed partial class BuildingBuilder
     private readonly SurfaceBuilder _roof = new();
     private SurfaceBuilder _surfaces;
     private readonly Node3D _signs = new() { Name = "Schilder" };
+    private readonly Node3D _doors = new() { Name = DoorNode };
+    private readonly SurfaceBuilder _lockers = new();
+
+    /// <summary>Teile der Hülle, die im Schnitt durch eine Wache fehlen oder ganz bleiben.</summary>
+    public const string DoorNode = "Innentueren";
+    public const string LockerNode = "Spinde";
     private readonly Building _building;
     private readonly FacadePlan _plan;
     private readonly float _width;
@@ -126,6 +132,8 @@ public sealed partial class BuildingBuilder
         MeshInstance3D shell = builder._surfaces.Build("Huelle");
         shell.AddChild(builder._roof.Build(Roof));
         shell.AddChild(builder._signs);
+        shell.AddChild(builder._doors);
+        shell.AddChild(builder._lockers.Build(LockerNode));
         return shell;
     }
 
@@ -220,7 +228,7 @@ public sealed partial class BuildingBuilder
         }
 
         Facade front = East;
-        AddGateFront(front, StationGates.Places, 13, 5.4f, CityMaterials.Red);
+        AddGateFront(front, StationGates.Places, (float)StationQuarters.HallDepth, 5.4f, CityMaterials.Red, passage: (float)StationQuarters.CorridorHalf);
         foreach (float z in new[] { -9f, -3f, 3f, 9f })
             AddWindow(front, z, _walls - 1.7f, new Vector2(2.4f, 1.2f), CityMaterials.Anthracite, 0, true);
         AddDoor(front, 10.2f, 1.1f, 2.2f, CityMaterials.Anthracite, canopy: true);
@@ -245,7 +253,8 @@ public sealed partial class BuildingBuilder
     }
 
     /// <summary>Wand mit offenen Toröffnungen und der Fahrzeughalle dahinter. Die Tore selbst sind beweglich, siehe <see cref="StationGates"/>.</summary>
-    private void AddGateFront(Facade front, float[] places, float hallDepth, float hallHeight, Material trim)
+    /// <param name="passage">Halbe Breite des Durchgangs in der Rückwand, 0 ohne.</param>
+    private void AddGateFront(Facade front, float[] places, float hallDepth, float hallHeight, Material trim, float passage = 0)
     {
         const float half = StationGates.Width / 2;
         void Wall(Material material, float left, float right, float bottom, float top, float offset, bool inside = false)
@@ -280,15 +289,33 @@ public sealed partial class BuildingBuilder
         Vector3 Corner(float x, float y, float depth) => front.At(x, y, -depth);
         _surfaces.Quad(CityMaterials.Lot, Corner(-inner, 0.03f, 0), Corner(inner, 0.03f, 0), Corner(inner, 0.03f, hallDepth), Corner(-inner, 0.03f, hallDepth));
         _surfaces.Quad(CityMaterials.White, Corner(-inner, hallHeight, hallDepth), Corner(inner, hallHeight, hallDepth), Corner(inner, hallHeight, 0), Corner(-inner, hallHeight, 0));
-        _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, hallDepth), Corner(inner, 0, hallDepth), Corner(inner, hallHeight, hallDepth), Corner(-inner, hallHeight, hallDepth));
+        void Rear(float left, float right, float bottom) =>
+            _surfaces.Quad(CityMaterials.White, Corner(left, bottom, hallDepth), Corner(right, bottom, hallDepth), Corner(right, hallHeight, hallDepth), Corner(left, hallHeight, hallDepth));
+        if (passage > 0)
+        {
+            const float doorHeight = 2.4f;
+            Rear(-inner, -passage, 0);
+            Rear(passage, inner, 0);
+            Rear(-passage, passage, doorHeight);
+            var door = new SurfaceBuilder();
+            door.Box(CityMaterials.Anthracite, front.At(0, doorHeight / 2, -hallDepth - 0.05f), front.Right, Vector3.Up, new Vector3(passage * 2, doorHeight, 0.08f));
+            _doors.AddChild(door.Build("Flurtuer"));
+        }
+        else
+        {
+            Rear(-inner, inner, 0);
+        }
+
         _surfaces.Quad(CityMaterials.White, Corner(-inner, 0, 0), Corner(-inner, 0, hallDepth), Corner(-inner, hallHeight, hallDepth), Corner(-inner, hallHeight, 0));
         _surfaces.Quad(CityMaterials.White, Corner(inner, 0, hallDepth), Corner(inner, 0, 0), Corner(inner, hallHeight, 0), Corner(inner, hallHeight, hallDepth));
         int lockers = Mathf.FloorToInt((front.Width - 2.4f) / 1.2f);
         for (int i = 0; i < lockers; i++)
         {
             float x = (i - (lockers - 1) / 2f) * 1.2f;
-            Box(front, i % 6 == 5 ? CityMaterials.Anthracite : trim, x, 1.05f, -hallDepth + 0.35f, 1.12f, 2.1f, 0.6f);
-            Box(front, CityMaterials.Metal, x + 0.4f, 1.1f, -hallDepth + 0.67f, 0.05f, 0.25f, 0.04f);
+            if (Mathf.Abs(x) < passage)
+                continue;
+            _lockers.Box(i % 6 == 5 ? CityMaterials.Anthracite : trim, front.At(x, 1.05f, -hallDepth + 0.35f), front.Right, Vector3.Up, new Vector3(1.12f, 2.1f, 0.6f));
+            _lockers.Box(CityMaterials.Metal, front.At(x + 0.4f, 1.1f, -hallDepth + 0.67f), front.Right, Vector3.Up, new Vector3(0.05f, 0.25f, 0.04f));
         }
 
         foreach (float place in places)

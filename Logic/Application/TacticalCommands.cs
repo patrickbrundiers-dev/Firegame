@@ -8,6 +8,7 @@ using FireCommand.Application.Selection;
 using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
@@ -65,8 +66,7 @@ namespace FireCommand.Application
             Center.TakeOver(Selection.UnitIds);
             List<string> walking = SelectedUnits.Where(id => !RefuseIf(Crew.VehicleOf(id) != null, id, RefusalReason.UnitAboard)).ToList();
             walking = Operations.Release(walking);
-            if (walking.Count > 0)
-                CrewOrders.Move(walking, target);
+            Order(walking, _ => true, units => CrewOrders.Move(units.ToList(), target));
             Drive(target);
         }
 
@@ -103,11 +103,11 @@ namespace FireCommand.Application
         /// <summary>Schickt die ausgewählten Fahrzeuge samt Besatzung zurück zur Wache.</summary>
         public void ReturnToStation() => Center.SendHome(SelectedVehicles);
 
-        public void Treat() => Operations.Treat(TakeOverMedics());
+        public void Treat() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.Treat);
 
-        public void LoadPatient() => Operations.LoadPatient(TakeOverMedics());
+        public void LoadPatient() => Order(TakeOverMedics(), unit => unit.IsMedical, Operations.LoadPatient);
 
-        public void CordonOff() => Operations.CordonOff(TakeOverCrewsOf(type => type.IsPolice));
+        public void CordonOff() => Order(TakeOverCrewsOf(type => type.IsPolice), unit => unit.IsPolice, Operations.CordonOff);
 
         private void Drive(MapPoint target) => Drive(target, SelectedVehicles);
 
@@ -173,43 +173,43 @@ namespace FireCommand.Application
             }
 
             if (Selection.UnitIds.Count > 0)
-                Operations.StartFireAttack(TakeOverUnits());
+                Order(TakeOverUnits(), unit => unit.IsFireService, Operations.StartFireAttack);
         }
 
-        public void Explore() => Operations.Explore(TakeOverUnits());
+        public void Explore() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Explore);
 
-        public void AttackOutside() => Operations.AttackOutside(TakeOverUnits());
+        public void AttackOutside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackOutside);
 
-        public void AttackInside() => Operations.AttackInside(TakeOverUnits());
+        public void AttackInside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackInside);
 
-        public void RescueInside() => Operations.RescueInside(TakeOverUnits());
+        public void RescueInside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueInside);
 
         /// <summary>Riegelstellung: kühlt von außen, was neben dem Brand noch nicht brennt.</summary>
-        public void Shield() => Operations.Shield(TakeOverUnits());
+        public void Shield() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Shield);
 
-        public void RescueByLadder() => Operations.RescueByLadder(TakeOverUnits());
+        public void RescueByLadder() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueByLadder);
 
-        public void RescueByCushion() => Operations.RescueByCushion(TakeOverUnits());
+        public void RescueByCushion() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueByCushion);
 
         /// <summary>Holt alle Trupps aus dem Gebäude. Gilt ohne Auswahl für den ganzen Einsatzort.</summary>
         public void OrderRetreat() => Operations.OrderRetreat();
 
         public void AllowEntry() => Operations.AllowEntry();
 
-        public void Ventilate() => Operations.Ventilate(TakeOverUnits());
+        public void Ventilate() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Ventilate);
 
         /// <summary>Stellt die Auswahl als Sicherheitstrupp vor den Eingang.</summary>
-        public void StandBy() => Operations.StandBy(TakeOverUnits());
+        public void StandBy() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.StandBy);
 
-        public void QuickAttack() => Operations.QuickAttack(TakeOverUnits());
+        public void QuickAttack() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.QuickAttack);
 
-        public void MopUp() => Operations.MopUp(TakeOverUnits());
+        public void MopUp() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.MopUp);
 
-        public void Secure() => Operations.Secure(TakeOverUnits());
+        public void Secure() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Secure);
 
-        public void FreeTrapped() => Operations.FreeTrapped(TakeOverUnits());
+        public void FreeTrapped() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.FreeTrapped);
 
-        public void ToggleHydrant(Hydrant hydrant) => Operations.ToggleHydrant(TakeOverUnits(), hydrant);
+        public void ToggleHydrant(Hydrant hydrant) => Order(TakeOverUnits(), unit => unit.IsFireService, ToggleAt(Operations, hydrant));
 
         public void RescueWithLadder()
         {
@@ -246,6 +246,8 @@ namespace FireCommand.Application
         public void Cancel()
         {
             Center.TakeOver(Selection.UnitIds);
+            foreach (string id in SelectedUnits)
+                Center.StandDown(id);
             CrewOrders.Cancel(Operations.Release(SelectedUnits));
             VehicleOrders.Cancel(SelectedVehicles);
         }
@@ -257,6 +259,24 @@ namespace FireCommand.Application
             VehicleOrders.Tick(seconds);
             Ladders.Tick(seconds);
             Center.Tick(seconds);
+        }
+
+        private static Action<IEnumerable<string>> ToggleAt(IncidentOperations operations, Hydrant hydrant) =>
+            units => operations.ToggleHydrant(units, hydrant);
+
+        /// <summary>Wer noch in der Wache ist, zieht sich erst um und kommt heraus. Alle anderen fangen sofort an.</summary>
+        /// <param name="suits">Für wen der Auftrag gedacht ist. Die Übrigen lehnen ihn gleich ab.</param>
+        private void Order(List<string> units, Func<Firefighter, bool> suits, Action<IEnumerable<string>> order)
+        {
+            List<string> inside = units.Where(id => Center.Life?.IsInside(id) == true && suits(Center.Roster[id])).ToList();
+            List<string> outside = units.Except(inside).ToList();
+            if (outside.Count > 0)
+                order(outside);
+            if (inside.Count == 0)
+                return;
+
+            inside.ForEach(Crew.CallOff);
+            Center.Life.CallOut(inside, order);
         }
 
         private List<string> TakeOverUnits()
