@@ -26,6 +26,8 @@ namespace FireCommand.Application.Dispatch
         Driving,
         /// <summary>Am Einsatzort. Der Rettungsdienst versorgt Patienten hier selbstständig.</summary>
         OnScene,
+        /// <summary>Tanklöschfahrzeug im Pendelverkehr zwischen Hydrant und Einsatzort.</summary>
+        Shuttle,
         /// <summary>Abbauen, aufsitzen und zurück zur Wache oder mit Patient in die Klinik.</summary>
         Returning
     }
@@ -53,6 +55,7 @@ namespace FireCommand.Application.Dispatch
         private const double AirSupplyRadius = 60;
 
         private readonly RoadGraph _roads;
+        private readonly IReadOnlyList<Hydrant> _hydrants;
         private readonly Dictionary<IncidentOperations, ScenePlan> _plans = new Dictionary<IncidentOperations, ScenePlan>();
 
         /// <summary>Fahrzeug, mit dem eine Einsatzkraft gerade fährt oder fahren soll.</summary>
@@ -77,6 +80,7 @@ namespace FireCommand.Application.Dispatch
             _vehicleOrders = vehicleOrders;
             _traffic = traffic;
             _roads = layout.Roads;
+            _hydrants = layout.Hydrants;
             _traffic.HasPriority = IsOnEmergencyRun;
             _crew = crew;
             _ladders = ladders;
@@ -370,6 +374,11 @@ namespace FireCommand.Application.Dispatch
                         CareForPatient(id, assignment.Operations);
                     else if (_traffic.VehicleOf(id).Type.IsPolice)
                         CordonOff(id, assignment.Operations);
+                    else if (_traffic.VehicleOf(id).Type.IsTanker)
+                        SupplyWater(id, assignment);
+                    break;
+                case VehicleMission.Shuttle:
+                    Shuttle(id, assignment);
                     break;
                 case VehicleMission.Returning:
                     Return(id, assignment);
@@ -628,6 +637,9 @@ namespace FireCommand.Application.Dispatch
             public IncidentOperations Operations { get; private set; }
             public double SecondsToNextAttempt { get; set; }
 
+            /// <summary>Abschnitt des Pendelverkehrs.</summary>
+            public ShuttleStep Step { get; set; }
+
             /// <summary>Die Fahrt zur Wache ist schon beauftragt.</summary>
             public bool IsHeadingHome { get; set; }
 
@@ -636,6 +648,7 @@ namespace FireCommand.Application.Dispatch
                 Mission = mission;
                 Operations = operations;
                 IsHeadingHome = false;
+                Step = ShuttleStep.GettingReady;
                 SecondsToNextAttempt = 0;
             }
         }

@@ -249,6 +249,9 @@ namespace FireCommand.Application
                 Operations.ToggleMonitor(id);
         }
 
+        /// <summary>Holt mit den ausgewählten Tanklöschfahrzeugen Wasser vom nächsten freien Hydranten.</summary>
+        public void FetchWater() => Center.FetchWater(SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsTanker));
+
         public void ToggleLadder()
         {
             foreach (string id in SelectedVehicles)

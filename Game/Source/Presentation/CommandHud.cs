@@ -435,10 +435,20 @@ public partial class CommandHud : CanvasLayer
         _ when _commands.Center.PatientIn(id) != null => "Fahrt in die Klinik",
         _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => DescribeTurnout(id),
         _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
+        _ when _commands.Center.MissionOf(id) == VehicleMission.Shuttle => DescribeShuttle(id),
+        _ when _commands.Operations.Water.Feeds.ContainsKey(id) => "speist das Löschfahrzeug",
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
         LadderState.Lowering => "Leiter fährt ein",
         _ => Describe(_commands.VehicleOrders.LatestOrderOf(id))
+    };
+
+    private string DescribeShuttle(string id) => _commands.Center.ShuttleStepOf(id) switch
+    {
+        ShuttleStep.GettingReady => "macht sich fertig zum Wasserholen",
+        ShuttleStep.ToHydrant => "Pendelverkehr, fährt zum Hydranten",
+        ShuttleStep.Filling => $"Pendelverkehr, füllt den Tank ({_commands.Operations.Water.LitersIn(id):0} l)",
+        _ => "Pendelverkehr, bringt Wasser"
     };
 
     private static string Describe(MoveOrder order) => order?.Status switch
@@ -539,6 +549,8 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.NoEmbers => "Hier glimmt nichts mehr",
         RefusalReason.CollapseDanger => "Einsturzgefahr, niemand darf hinein",
         RefusalReason.LeaderDoesNotWork => "Führungskräfte erkunden und führen, dafür die Trupps auswählen",
+        RefusalReason.NoTanker => "Pendelverkehr fährt nur das Tanklöschfahrzeug",
+        RefusalReason.NoHydrantFree => "Kein Hydrant ist frei",
         RefusalReason.NoMonitor => "Einen Wasserwerfer hat nur das Tanklöschfahrzeug",
         RefusalReason.TooFarForMonitor => "Der Wasserwerfer reicht 55 Meter weit, erst näher heranfahren",
         RefusalReason.NotLeader => "Führen können nur Gruppenführer und Einsatzleiter",

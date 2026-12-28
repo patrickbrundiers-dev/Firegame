@@ -562,6 +562,12 @@ public partial class IncidentView : Node3D
             yield return Lay($"hydrant/{vehicleId}", pump, outlet, isMain: true, hasWater: true);
         }
 
+        foreach ((string tanker, string pump) in _operations.Water.Feeds.Where(feed => _commands.Center.AssignmentOf(feed.Key) == _operations))
+        {
+            HosePort outlet = PumpOf(tanker, _vehicles[pump].GlobalPosition, DistributorPump);
+            yield return Lay($"einspeisung/{tanker}", PumpOf(pump, outlet.Position, HydrantPump), outlet, isMain: true, hasWater: true);
+        }
+
         if (_operations.Distributor is { IsConnected: true } distributor)
         {
             HosePort inlet = Manifold.Inlet.In(PlaceOf(distributor));

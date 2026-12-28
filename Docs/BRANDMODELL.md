@@ -24,6 +24,10 @@ Das Spiel rechnet jede Wohnung und jeden Hallenabschnitt als einen Raum mit zwei
 
 In der offenen Tür hockt der Trupp unter der Rauchgrenze und gibt kurze Sprühstöße in den Rauch. Reichen drei Sekunden nicht, richtet er den Strahl von der Tür aus auf das Feuer, das mit 85 % Wirkung getroffen wird. Hinein geht er erst, wenn der Rauch unter 280 °C liegt und nichts mehr durchzündet. Dann löscht er eine Brandstelle nach der anderen und rückt dabei vor. Steigt die Temperatur drinnen über 450 °C, geht er an die Tür zurück. Ohne Rohr kehrt ein Trupp vor einem heißen Brandraum um. Mit dem Schlauch von außen trifft das Wasser zuerst, was am Fenster brennt.
 
+## Übergreifen auf die Umgebung
+
+Häuser, Bäume und geparkte Autos bis 14 m um den Brand nehmen Strahlung auf. Sie fällt mit dem Quadrat des Abstands. Was heiß genug ist, brennt selbst und strahlt mit; aneinandergebaute Häuser sind ausgenommen, weil dazwischen eine Brandwand steht. Bäume und Autos fangen leichter Feuer als Häuser. Wasser kühlt und hält eine Weile nass, daher wirkt die Riegelstellung schon vor dem Übergreifen. Der Schaden an der Umgebung zählt im Bericht zum Sachschaden. Quelltext: `Logic/Domain/Fire/Exposure.cs`. Die Zündzeiten sind auf die Spieldauer gekürzt und keine Messwerte.
+
 ## Bewusst vereinfacht
 
 - Abbrand und Übergreifen auf andere Wohnungen laufen schneller als in Wirklichkeit, sonst würde ein Einsatz Stunden dauern.

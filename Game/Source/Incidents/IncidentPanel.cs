@@ -265,7 +265,8 @@ public partial class IncidentPanel : CanvasLayer
                 ? _commands.Center.AssignmentOf(v.Id) == _commands.Operations
                 : !_commands.Traffic.IsAtStation(v.Id) && _commands.Traffic.PoseOf(v.Id).Position.DistanceTo(Incident.Entrance) < MetersAroundSite))
         {
-            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? "am Hydranten" : "ohne Hydrant";
+            string supply = water.Hydrants.ContainsKey(vehicle.Id) ? $"am Hydranten, {water.FlowFromHydrant(vehicle.Id) * 60:0} l/min"
+                : water.IsFed(vehicle.Id) ? "vom Tanklöschfahrzeug gespeist" : "ohne Hydrant";
             yield return $"Wasser im {vehicle.Type.Name}: {water.LitersIn(vehicle.Id):0} l, {supply}";
         }
 
@@ -310,9 +311,22 @@ public partial class IncidentPanel : CanvasLayer
             parts.Add($"Sachschaden {report.Damage * 100:0} %");
         if (report.HasCollapsed)
             parts.Add("Dach eingestürzt");
+        if (report.SpreadTo.Count > 0)
+            parts.Add($"übergegriffen auf {DescribeSpread(report)}");
         parts.Add($"Dauer {Clock(report.Seconds)}");
         return string.Join(", ", parts);
     }
+
+    private static string DescribeSpread(IncidentReport report) => string.Join(", ", report.SpreadTo.GroupBy(kind => kind).OrderBy(group => group.Key)
+        .Select(group => (group.Key, group.Count()) switch
+        {
+            (ExposureKind.House, 1) => "ein Nachbarhaus",
+            (ExposureKind.House, int count) => $"{count} Nachbarhäuser",
+            (ExposureKind.Tree, 1) => "einen Baum",
+            (ExposureKind.Tree, int count) => $"{count} Bäume",
+            (_, 1) => "ein geparktes Auto",
+            (_, int count) => $"{count} geparkte Autos"
+        }));
 
     private static string DescribeRescued(IncidentReport report) => report.PeopleHurt > 1
         ? $"{report.PeopleSaved} von {report.PeopleHurt} Personen gerettet"
@@ -324,6 +338,12 @@ public partial class IncidentPanel : CanvasLayer
             AddLine(DescribeRescued(report), report.RescuePoints, report.MaxRescuePoints);
         if (!report.IsMedical)
             AddLine($"Sachschaden {report.Damage * 100:0} %{(report.HasCollapsed ? ", Dach eingestürzt" : string.Empty)}", report.DamagePoints, report.MaxDamagePoints);
+        if (report.SpreadTo.Count > 0)
+        {
+            UiStyle.AddLabel(_reportTable, $"Übergegriffen auf: {DescribeSpread(report)}", 19, UiStyle.Bad);
+            UiStyle.AddLabel(_reportTable, string.Empty, 19);
+        }
+
         AddLine($"Notrückzüge: {report.EmergencyRetreats}", report.SafetyPoints, IncidentReport.MaxSafetyPoints);
         AddLine($"Dauer {Clock(report.Seconds)}", report.TimePoints, IncidentReport.MaxTimePoints);
         UiStyle.AddLabel(_reportTable, "Wasserverbrauch", 19);

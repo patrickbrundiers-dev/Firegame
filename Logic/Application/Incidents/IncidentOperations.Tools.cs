@@ -60,8 +60,10 @@ namespace FireCommand.Application.Incidents
                 task.Stops.Enqueue((PlaceToTake(tool, task.ToolVehicleId, task.Destination), IsHandheld(tool) ? SecondsToTakeTool : SecondsToEquip));
         }
 
+        /// <summary>Fahrzeuge hinter dem Hallentor zählen nicht, an ihre Fächer kommt der Trupp nicht heran.</summary>
         private string NearestWith(Tool tool, MapPoint point) => _traffic.Vehicles
-            .Where(vehicle => VehicleLoad.Of(vehicle.Type).Contains(tool) && !_traffic.IsMoving(vehicle.Id) && DistanceTo(vehicle.Id, point) <= MaxDistanceToAmbulance)
+            .Where(vehicle => VehicleLoad.Of(vehicle.Type).Contains(tool) && !_traffic.IsMoving(vehicle.Id) && !_traffic.IsInHall(vehicle.Id)
+                && DistanceTo(vehicle.Id, point) <= MaxDistanceToAmbulance)
             .OrderBy(vehicle => DistanceTo(vehicle.Id, point)).FirstOrDefault()?.Id;
 
         /// <summary>Schweres liegt am Heck, Handgerät und Taschen in den Fächern der Seite, die zur Einsatzstelle zeigt.</summary>

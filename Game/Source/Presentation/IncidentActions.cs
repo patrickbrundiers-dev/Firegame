@@ -53,7 +53,11 @@ public static class IncidentActions
         if (commands.Operations.Incident.Fire.IsBurning && scenario.Kind != IncidentKind.TrafficAccident && commands.Operations.CanReachFire)
             actions.Insert(0, ("Löschangriff aufbauen", commands.StartFireAttack));
         if (commands.Operations.Incident.Fire.IsBurning && commands.Traffic.Vehicles.Any(vehicle => vehicle.Type.IsTanker && commands.Selection.Contains(vehicle.Id)))
+        {
             actions.Add(("Wasserwerfer an oder aus", commands.ToggleMonitor));
+            actions.Add(("Wasser im Pendelverkehr holen", commands.FetchWater));
+        }
+
         if (scenario.HasInterior && HasLadder(commands))
         {
             actions.Add(("Drehleiter auf- oder abbauen", commands.ToggleLadder));

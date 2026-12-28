@@ -1,5 +1,15 @@
 # Changelog
 
+## Ausrüstung, Rettung, Umgebung und Wasser (in Arbeit)
+- Trupps holen jedes Gerät am Fahrzeug, das es geladen hat, und tragen es sichtbar: Rucksack, Trage, Spreizer, Lüfter, Leitern und mehr.
+- Atemschutz mit Flaschendruck. Gerät ein Trupp in Not, holt ihn der Sicherheitstrupp heraus.
+- Unfälle laufen in fester Reihenfolge ab: Brandschutz, Unterbauen, Zugang, Dach abnehmen, befreien. Bei Lebensgefahr geht die Sofortrettung schneller, verletzt aber zusätzlich.
+- Mehrere Verletzte an einem Einsatzort. Der Rettungsdienst sichtet, versorgt und fährt nach Dringlichkeit.
+- Feuer greift auf Nachbarhäuser, Bäume und geparkte Autos über. Eine Riegelstellung verhindert das. Der Bericht nennt, was mitgebrannt ist.
+- Hydrantenleitungen reichen bis 300 Meter. Sehr lange Leitungen bringen weniger Wasser und brauchen länger. An den Höfen am Dorfrand steht kein Hydrant mehr.
+- Das Tanklöschfahrzeug speist das Löschfahrzeug und holt im Pendelverkehr Wasser, wenn kein Hydrant erreichbar ist.
+- Geräte und Wasser kommen nicht mehr aus Fahrzeugen, die hinter einem geschlossenen Hallentor stehen.
+
 ## Neue Stadt, Dorf und Freiwillige Feuerwehr 1.9.0-rc1 (zur Abnahme)
 - Die Stadt ist neu gebaut. Altbau-Blöcke mit geschlossenen Ecken und Innenhöfen, Neubauten, Bürohäuser, Stadtvillen und Lückenbebauung in gedeckten Farben lösen die einzelnen Würfel der Demo ab.
 - Fluss mit Kaimauern und Brücken, Marktplatz, Bahnhof, Hafen, Klinik, Park mit Teich und eine Siedlung mit geschwungenen Straßen, Stichstraßen und Wendeplätzen.

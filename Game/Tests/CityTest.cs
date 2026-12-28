@@ -31,9 +31,19 @@ public partial class CityTest : SceneTest
 
     protected override async Task Run()
     {
-        await RescueFromAccident();
-        await ExtinguishCars();
-        await StartEveryScenario();
+        // Ohne Angabe läuft alles. „-- fahrten“, „-- lagen-1“ und „-- lagen-2“ laufen nebeneinander in weniger Zeit.
+        string part = OS.GetCmdlineUserArgs().FirstOrDefault();
+        if (part is null or "fahrten")
+        {
+            await RescueFromAccident();
+            await ExtinguishCars();
+        }
+
+        int half = (IncidentCatalog.All.Count + 1) / 2;
+        if (part is null or "lagen-1")
+            await StartEach(IncidentCatalog.All.Take(half));
+        if (part is null or "lagen-2")
+            await StartEach(IncidentCatalog.All.Skip(half));
     }
 
     private async Task RescueFromAccident()
@@ -73,9 +83,9 @@ public partial class CityTest : SceneTest
         Check(Incident.Report.Points >= 60, "Ein schneller Löschangriff rettet die übrigen Autos");
     }
 
-    private async Task StartEveryScenario()
+    private async Task StartEach(IEnumerable<IncidentScenario> scenarios)
     {
-        foreach (IncidentScenario scenario in IncidentCatalog.All)
+        foreach (IncidentScenario scenario in scenarios)
         {
             await Load(TwoStations(scenario.Id));
             Incident.RaiseAlarm();

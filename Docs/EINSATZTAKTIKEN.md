@@ -30,14 +30,23 @@ Für andere Teile des Spiels: `IncidentOperations.HasCommandPost` und `CommandLe
 
 Löschangriff mit Aufgabenteilung nach FwDV 3, Schnellangriff, Innenangriff mit Türkontrolle und Rauchkühlung, Außenangriff, Rauchvorhang, Sicherheitstrupp, Druckabfrage nach einem und zwei Dritteln [5], Rettung über die Drehleiter, Nachlöschen, Brandschutz und Befreiung beim Unfall, Absperrung. Die Aufstellung der Fahrzeuge steht in [FAHRZEUGAUFSTELLUNG.md](FAHRZEUGAUFSTELLUNG.md), das Feuer in [BRANDMODELL.md](BRANDMODELL.md).
 
+## Atemschutz, Unfall, Verletzte und Wasser
+
+Quelltext: `BreathingAir.cs`, `TechnicalRescue.cs`, `Patient.cs`, `IncidentOperations.Medical.cs`, `WaterSupply.cs`, `ControlCenter.Water.cs`.
+
+| Thema | In Wirklichkeit | Im Spiel |
+|---|---|---|
+| Atemluft | Druck nach einem und zwei Dritteln der Zeit abfragen, für den Rückweg die doppelte Luftmenge einplanen [5]. | Jede Flasche hat einen Druck, der bei Anstrengung schneller fällt. Der Trupp geht rechtzeitig von selbst hinaus. |
+| Trupp in Not | „Mayday“, der Sicherheitstrupp geht mit Ersatzluft vor [5]. | Der Sicherheitstrupp geht hinein und holt den Trupp heraus. Ohne ihn dauert es deutlich länger. |
+| Unfallrettung | Sichern, Zugang, Versorgung, Befreiung. Bei Lebensgefahr Sofortrettung, sonst schonend [6]. | Brandschutz, dann Unterbauen, Zugang und Dachabnahme in fester Folge. Die Sofortrettung überspringt Schritte und kostet Gesundheit. |
+| Viele Verletzte | Sichtung in Kategorien, Transport nach Dringlichkeit [7]. | Der erste Trupp sichtet alle: rot, gelb oder grün. Rot wird zuerst versorgt und gefahren, je Rettungswagen eine Person. |
+| Lange Leitung | Druckverlust je 100 m B-Schlauch: 1,0 bar bei 800 l/min, 2,0 bei 1200 [8]. | Hydranten bis 300 m. Bis 250 m kommen 780 l/min an, darüber weniger. Ab 80 m dauert das Verlegen je Meter länger. Verstärkerpumpen gibt es nicht. |
+| Pendelverkehr | Tankwagen holen Wasser, wenn keine Leitung reicht [8]. | Das Tanklöschfahrzeug speist das Löschfahrzeug am Verteiler. Ist es leer und kein Hydrant in Reichweite, füllt es am nächsten freien Hydranten und kommt zurück. Auf Knopfdruck fährt es auch sonst. |
+
 ## Noch offen
 
 | Taktik | Regel aus den Quellen | Wo sie hingehört |
 |---|---|---|
-| Notfall eines Atemschutztrupps | „Mayday“, der Sicherheitstrupp geht mit Ersatzluft vor. Für den Rückweg gilt die doppelte Luftmenge [5]. | Atemschutz |
-| Unfallrettung in Phasen | Sichern, Zugang, Versorgung, Befreiung. Bei Lebensgefahr Sofortrettung, sonst schonende Rettung [6]. | Technische Rettung |
-| Viele Verletzte | Patientenablage, Sichtung in Kategorien, Halteplatz für Rettungswagen [7]. | Neue Einsatzarten |
-| Wasser über lange Wege | Druckverlust je 100 m B-Schlauch: 0,3 bar bei 400 l/min, 1,0 bei 800, 2,0 bei 1200. Danach Verstärkerpumpe oder Pendelverkehr [8]. | Dorf und Gebiete ohne Hydranten |
 | Wind | Angriff und Lüfter mit dem Wind | Wetter |
 
 ## Bewusst vereinfacht

@@ -129,6 +129,7 @@ namespace FireCommand.Application.Incidents
         private const double SecondsToPickUp = 6;
         private const double SecondsToSecure = 12;
         private const double InjuryFromImmediateRescue = 0.25;
+        private const double SecondsPerMeterOfLongLine = 0.15;
         private const double PaceWithHeavyTools = 1.8;
         private const double SecondsToCordonOff = 10;
         private const double SecondsToLoad = 4;
@@ -622,7 +623,7 @@ namespace FireCommand.Application.Incidents
                 if (pump == null || Water.Hydrants.ContainsKey(pump))
                     return null;
 
-                return Hydrants.Where(hydrant => Water.Hydrants.Values.All(used => used.Id != hydrant.Id) && Water.Reaches(pump, hydrant.Position))
+                return Hydrants.Where(hydrant => Water.Hydrants.Values.All(used => used.Id != hydrant.Id) && Water.ReachesHydrant(pump, hydrant))
                     .OrderBy(hydrant => _traffic.PoseOf(pump).Position.DistanceTo(hydrant.Position)).FirstOrDefault();
             }
         }
@@ -922,7 +923,9 @@ namespace FireCommand.Application.Incidents
                     task.SecondsLeft = SecondsToExplore;
                     break;
                 case CrewTaskKind.ConnectHydrant:
-                    task.SecondsLeft = SecondsAtHydrant;
+                    // Je weiter der Hydrant, desto mehr Schläuche sind zu kuppeln.
+                    double line = task.SupplierId == null ? 0 : DistanceTo(task.SupplierId, task.Hydrant.Position);
+                    task.SecondsLeft = SecondsAtHydrant + Math.Max(0, line - WaterSupply.MaxHoseLength) * SecondsPerMeterOfLongLine;
                     break;
                 case CrewTaskKind.PlaceDistributor:
                     task.SecondsLeft = SecondsToPlaceDistributor;
@@ -1134,7 +1137,7 @@ namespace FireCommand.Application.Incidents
         {
             Finish(task);
             // Das Fahrzeug kann inzwischen weggefahren sein.
-            string pump = Water.Reaches(task.SupplierId, task.Hydrant.Position) ? task.SupplierId : Water.NearestPump(task.Hydrant.Position);
+            string pump = Water.ReachesHydrant(task.SupplierId, task.Hydrant) ? task.SupplierId : Water.NearestPump(task.Hydrant.Position);
             if (pump == null)
             {
                 _feedback.Refuse(task.UnitIds[0], RefusalReason.NoPumpNearby);

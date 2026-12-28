@@ -9,6 +9,8 @@ namespace FireCommand.Application.Vehicles
         LeaderDoesNotWork,
         NotLeader,
         NoMonitor,
+        NoTanker,
+        NoHydrantFree,
         TooFarForMonitor,
         NoRoadNearby,
         LadderRaised,
