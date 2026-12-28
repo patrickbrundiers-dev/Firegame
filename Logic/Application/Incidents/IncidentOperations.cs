@@ -104,7 +104,7 @@ namespace FireCommand.Application.Incidents
     /// </summary>
     public sealed partial class IncidentOperations
     {
-        private const int MinSquadSize = 2;
+        internal const int MinSquadSize = 2;
         
         /// <summary>Hohlstrahlrohr mit 235 Litern je Minute.</summary>
         private const double NozzleLitersPerSecond = 3.9;
@@ -142,7 +142,7 @@ namespace FireCommand.Application.Incidents
         private const double DistanceBehindAmbulance = 1.8;
 
         /// <summary>Reicht auch dann, wenn am Einsatzort schon alles zugeparkt ist und der Rettungswagen weiter hinten hält.</summary>
-        private const double MaxDistanceToAmbulance = 100;
+        private const double MaxDistanceToAmbulance = 160;
         private const double SecondsPerFloor = 5;
         private const double SecondsPerColumn = 3;
         private const double MinAirToEnter = 0.5;

@@ -248,6 +248,11 @@ namespace FireCommand.Application.Vehicles
             double widthB = b.Vehicle.Type.Width / 2;
             double x = poseB.Position.X - poseA.Position.X;
             double z = poseB.Position.Z - poseA.Position.Z;
+            // Die meisten Paare liegen weit auseinander. Der Vergleich der Umkreise spart ihnen die Winkelrechnung.
+            double reach = lengthA + widthA + lengthB + widthB;
+            if (x * x + z * z > reach * reach)
+                return false;
+
             double angleA = poseA.HeadingDegrees * Math.PI / 180;
             double angleB = poseB.HeadingDegrees * Math.PI / 180;
             double cos = Math.Abs(Math.Cos(angleA - angleB));

@@ -39,6 +39,8 @@ namespace FireCommand.Application.Dispatch
                     _feedback.Refuse(id, RefusalReason.NoTanker);
                 else if (operations.Incident.Phase != IncidentPhase.Active)
                     _feedback.Refuse(id, RefusalReason.NoIncident);
+                else if (!IsManned(id) && !Man(id))
+                    _feedback.Refuse(id, RefusalReason.NoCrew);
                 else if (HydrantToFill(id) == null)
                     _feedback.Refuse(id, RefusalReason.NoHydrantFree);
                 else

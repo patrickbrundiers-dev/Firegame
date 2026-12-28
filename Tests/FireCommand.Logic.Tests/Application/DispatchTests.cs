@@ -110,7 +110,7 @@ namespace FireCommand.Application.Tests
         {
             string ambulance = RescueService.Ambulance2.Id;
             var bus = IncidentCatalog.Technical.Single(s => s.Id == "incident.bus-01");
-            BeginAt(At(1), new PlannedCall(1, bus), new PlannedCall(4, Fracture, canWait: true));
+            BeginAt(At(20), new PlannedCall(1, bus), new PlannedCall(4, Fracture, canWait: true));
             Center.Workload.Limit = 10000;
             Run(2);
             Assert.That(Center.CanRaiseAlarmLevel, Is.False, "Vor Ort führt noch niemand");
@@ -127,7 +127,7 @@ namespace FireCommand.Application.Tests
             Assert.That(Center.IsOnDuty(ambulance), Is.True);
 
             FollowUntil(() => operations.Incident.Phase == IncidentPhase.Closed && !Center.IsAlarmLevelRaised, secondsToThink: 4, MaxSeconds);
-            Assert.That(Center.IsOnDuty(ambulance), Is.False);
+            Assert.That(Center.IsOnDuty(ambulance), Is.False, $"Uhrzeit {Center.Hour:0.0}, {_seconds:0} s");
             Assert.That(notices, Is.SupersetOf(new[] { IncidentNotice.AlarmLevelRaised, IncidentNotice.AlarmLevelLowered }));
         }
 
@@ -473,6 +473,84 @@ namespace FireCommand.Application.Tests
             }
         }
 
+        /// <summary>Wer wild durcheinander befiehlt, darf nichts kaputt machen: Danach führen die Hinweise trotzdem zum Ende.</summary>
+        [TestCase(2UL)]
+        [TestCase(3UL)]
+        [TestCase(4UL)]
+        [TestCase(5UL)]
+        [TestCase(6UL)]
+        [TestCase(7UL)]
+        [TestCase(8UL)]
+        [TestCase(9UL)]
+        public void RandomOrders_NeverLeaveADeadEnd(ulong seed)
+        {
+            Begin(ShiftPlan.Create(5, 1, null, seed).ToArray());
+            OrderAtRandom(seed, 420);
+            FollowUntil(() => Center.IsOver, 6, MaxSeconds);
+            TestContext.Out.WriteLine($"BALANCE Durcheinander {seed}: {_seconds:0} s");
+            Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
+        }
+
+        [TestCaseSource(nameof(TechnicalIds))]
+        public void RandomOrders_AtTechnicalIncidents_NeverLeaveADeadEnd(string scenarioId)
+        {
+            Begin(new PlannedCall(1, IncidentCatalog.Technical.Single(s => s.Id == scenarioId)));
+            OrderAtRandom(7, 240);
+            FollowUntil(() => Center.IsOver, 6, MaxSeconds);
+            Assert.That(_watch.SecondsTouching, Is.LessThan(0.5), string.Join("; ", _watch.Findings));
+        }
+
+        private void OrderAtRandom(ulong seed, double seconds)
+        {
+            var random = new SeededRandom(seed);
+            T Pick<T>(IReadOnlyList<T> items) => items[random.NextInt(0, items.Count)];
+            var orders = new List<System.Action>
+            {
+                _commands.DriveToIncident, _commands.DriveCloser, _commands.ReturnToStation, _commands.Treat, _commands.Triage, _commands.LoadPatient,
+                _commands.CordonOff, _commands.RecallAll, _commands.StartFireAttack, _commands.Explore, _commands.AttackOutside, _commands.AttackInside,
+                _commands.RescueInside, _commands.Shield, _commands.RescueByLadder, _commands.RescueByCushion, _commands.OrderRetreat, _commands.AllowEntry,
+                _commands.Ventilate, _commands.StandBy, _commands.QuickAttack, _commands.HelpSquad, _commands.MopUp, _commands.Secure, _commands.FreeTrapped,
+                _commands.FreeAtOnce, _commands.RescueWithLadder, _commands.Leave, _commands.ToggleMonitor, _commands.FetchWater, _commands.ToggleLadder,
+                _commands.Cancel, _commands.Lead, _commands.Leave, _commands.Leave, Center.RaiseAlarmLevel, _commands.Work, _commands.Work,
+                () => _commands.ToggleHydrant(Pick(_layout.Hydrants)),
+                () => _commands.Board(Pick(_traffic.Vehicles.ToList()).Id),
+                () => _commands.Move(Pick(_layout.IncidentSites).Area.Center)
+            };
+            var units = Center.Roster.Units.Select(u => u.Id).ToList();
+            var vehicles = _traffic.Vehicles.Select(v => v.Id).ToList();
+            for (double t = 0; t < seconds; t += Step)
+            {
+                Advance();
+                if (t % 2 >= Step)
+                    continue;
+
+                foreach (IncidentOperations call in Center.Reported.Where(o => o.Incident.Phase == IncidentPhase.Active).ToList())
+                {
+                    Center.Answer(call);
+                    if (random.NextInt(0, 5) == 0)
+                        Center.Dispatch(Enumerable.Range(0, 3).Select(_ => Pick(vehicles)).Distinct().ToList(), call);
+                    if (random.NextInt(0, 2) == 0)
+                        Center.Focus(call);
+                }
+
+                switch (random.NextInt(0, 3))
+                {
+                    case 0:
+                        _commands.Selection.Set(Enumerable.Range(0, 2).Select(_ => Pick(vehicles)).Distinct());
+                        break;
+                    case 1:
+                        string squad = Pick(Center.Roster.Units.ToList()).SquadId;
+                        _commands.Selection.Set(Center.Roster.Units.Where(u => u.SquadId == squad).Select(u => u.Id));
+                        break;
+                    default:
+                        _commands.Selection.Set(Enumerable.Range(0, 3).Select(_ => Pick(units)).Distinct());
+                        break;
+                }
+
+                Pick(orders)();
+            }
+        }
+
         private void Begin(params PlannedCall[] calls) => BeginAt(null, calls);
 
         private void BeginAt(ShiftConditions conditions, params PlannedCall[] calls)
@@ -560,7 +638,7 @@ namespace FireCommand.Application.Tests
             Assert.That(condition(), Is.True, string.Join("\n", Center.Reported.Where(o => o.Incident.Phase == IncidentPhase.Active).Select(o =>
                 $"offen: {o.Incident.Scenario.Id}, bereit {o.ReadyWork?.Kind}, unsicher {o.Incident.IsUnsafe}, "
                 + string.Join(" ", Center.Roster.Units.Where(u => Center.AssignmentOfUnit(u.Id) == o).Select(u => $"{u.SquadId}:{_commands.Crew.VehicleOf(u.Id)}:{Center.Roster.AttackOf(u.SquadId)?.Goal}:{Center.Roster.TaskOf(u.Id)?.Kind}")) + $"Feuer {o.Incident.Fire.IsBurning}, Glut {o.Incident.Fire.HasEmbers}, erkundet {o.Incident.IsExplored}, "
-                + string.Join(" ", o.Tasks.Select(task => $"{task.Kind}/{task.Phase}")))) + "\n" + string.Join("\n", steps.TakeLast(5)) + "\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + string.Join("\n", Center.VehiclesAt(Center.Focused).Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
+                + string.Join(" ", o.Tasks.Select(task => $"{task.Kind}/{task.Phase}")))) + "\n" + string.Join("\n", steps.TakeLast(5)) + $"\nHinweis {IncidentGuide.NextStep(_commands)}, frei {string.Join(",", IncidentGuide.FreeSquads(_commands))}\n" + string.Join(", ", _refusals.TakeLast(4)) + "\n" + $"Ort {Center.Focused.Incident.Entrance.X:0}/{Center.Focused.Incident.Entrance.Z:0}\n" + string.Join("\n", _traffic.Vehicles.Select(v => $"{v.Id} {Center.MissionOf(v.Id)} {_traffic.StateOf(v.Id)} {_traffic.PoseOf(v.Id).Position.X:0}/{_traffic.PoseOf(v.Id).Position.Z:0} Patient {Center.PatientIn(v.Id)?.State}")));
         }
 
         private bool Follow(GuideStep step, IncidentOperations operations)
@@ -583,13 +661,23 @@ namespace FireCommand.Application.Tests
                     Center.Dispatch(advice, operations);
                     return advice.Count > 0;
                 case GuideStep.LoadPatient:
-                    string ambulance = Center.VehiclesAt(operations).First(v => v.Type.CarriesPatients).Id;
+                    string ambulance = Center.VehiclesAt(operations).Where(v => v.Type.CarriesPatients)
+                        .OrderBy(v => Center.MissionOf(v.Id) is VehicleMission.Turnout or VehicleMission.Driving).First().Id;
                     _commands.Selection.Set(Center.MembersOf(ambulance));
                     _commands.LoadPatient();
                     return true;
                 case GuideStep.LeaveVehicle:
-                    _commands.Selection.Set(Center.VehiclesAt(operations).Where(v => v.Type.TankLiters > 0).Select(v => v.Id));
+                    _commands.Selection.Set(Center.VehiclesAt(operations)
+                        .Where(v => IncidentGuide.HasWaitingFireCrew(_commands, v) && IncidentGuide.IsAtIncident(_commands, v)).Select(v => v.Id));
                     _commands.Leave();
+                    return true;
+                case GuideStep.DriveToIncident:
+                    _commands.Selection.Set(Center.VehiclesAt(operations).Where(v => IncidentGuide.HasWaitingFireCrew(_commands, v)).Select(v => v.Id));
+                    _commands.DriveToIncident();
+                    return true;
+                case GuideStep.BoardCrew:
+                    _commands.Selection.Set(any);
+                    _commands.Board(Center.VehiclesAt(operations).Concat(_traffic.Vehicles).First(v => v.Type.TankLiters > 0).Id);
                     return true;
             }
 

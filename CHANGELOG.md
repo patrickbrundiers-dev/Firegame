@@ -9,6 +9,10 @@
 - Besondere Tage: Hitzewelle, Volksfest, Fußballspiel, Feuerwerk und Unwetter.
 - Nach Arbeit mit Gefahrstoff müssen Trupps vor dem Einsteigen dekontaminiert werden.
 - Die Hilfe „Nächster Schritt“ erinnert auch dann ans Absitzen, wenn der Gruppenführer schon führt.
+- Fahrzeuge scheren an stehenden Fahrzeugen vorbei aus, rücken an vollen Einsatzstellen dichter auf und fahren um den Block, wenn das Wenden nicht klappt. Vorher konnten sie dort dauerhaft hängen bleiben.
+- Technische Hilfe geht auch ohne Löschfahrzeug, wenn ein Rüstwagen da ist. Werkzeug wird bis zu 130 Meter weit getragen.
+- Feuerwehr, Rettungsdienst und Polizei steigen nur noch in eigene Fahrzeuge.
+- Die Hilfe „Nächster Schritt“ kennt jetzt auch leere Löschfahrzeuge, Trupps in anderen Fahrzeugen und Glutnester, um die sich niemand kümmert.
 - Regeln: `Docs/LEITSTELLE_UND_EINSAETZE.md`.
 
 ## Ausrüstung, Rettung, Umgebung und Wasser (enthalten in 1.10.0-rc1)
@@ -20,6 +24,9 @@
 - Hydrantenleitungen reichen bis 300 Meter. Sehr lange Leitungen bringen weniger Wasser und brauchen länger. An den Höfen am Dorfrand steht kein Hydrant mehr.
 - Das Tanklöschfahrzeug speist das Löschfahrzeug und holt im Pendelverkehr Wasser, wenn kein Hydrant erreichbar ist.
 - Geräte und Wasser kommen nicht mehr aus Fahrzeugen, die hinter einem geschlossenen Hallentor stehen.
+- Rettungsdienst und Streife arbeiten von selbst weiter, wenn sie von Hand geführt wurden und dann 20 Sekunden untätig sind.
+- Sitzen fremde Kräfte auf den Plätzen der eigenen Besatzung, steigen sie beim Alarm aus. Vorher blieb das Fahrzeug stehen.
+- Die Trage erreicht den Rettungswagen auch dann, wenn er wegen vieler Fahrzeuge weiter hinten hält.
 
 ## Neue Stadt, Dorf und Freiwillige Feuerwehr 1.9.0-rc1 (zur Abnahme)
 - Die Stadt ist neu gebaut. Altbau-Blöcke mit geschlossenen Ecken und Innenhöfen, Neubauten, Bürohäuser, Stadtvillen und Lückenbebauung in gedeckten Farben lösen die einzelnen Würfel der Demo ab.

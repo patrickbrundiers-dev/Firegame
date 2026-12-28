@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using FireCommand.Game.Presentation;
 using Godot;
@@ -63,41 +62,13 @@ public partial class CarModel : MeshInstance3D
     /// <summary>Schneidet das Dach mitsamt Säulen und Scheiben ab. Zurück bleibt der offene Wagen, geliefert wird das Dach als eigenes Teil.</summary>
     public MeshInstance3D CutRoof(float height)
     {
-        var body = new ArrayMesh();
-        var roof = new ArrayMesh();
-        for (int i = 0; i < Mesh.GetSurfaceCount(); i++)
-        {
-            Godot.Collections.Array arrays = Mesh.SurfaceGetArrays(i);
-            Vector3[] vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            int[] indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-            if (indices.Length == 0)
-                indices = Enumerable.Range(0, vertices.Length).ToArray();
-            var above = new List<int>();
-            var below = new List<int>();
-            for (int t = 0; t + 2 < indices.Length; t += 3)
-            {
-                bool isAbove = (vertices[indices[t]].Y + vertices[indices[t + 1]].Y + vertices[indices[t + 2]].Y) / 3 > height;
-                (isAbove ? above : below).AddRange(new[] { indices[t], indices[t + 1], indices[t + 2] });
-            }
-
-            Material material = GetSurfaceOverrideMaterial(i) ?? Mesh.SurfaceGetMaterial(i);
-            AddPart(body, arrays, below, material);
-            AddPart(roof, arrays, above, material);
+        Mesh whole = Mesh;
+        Material[] materials = Enumerable.Range(0, whole.GetSurfaceCount()).Select(i => GetSurfaceOverrideMaterial(i) ?? whole.SurfaceGetMaterial(i)).ToArray();
+        ArrayMesh roof = ShellCut.Part(whole, materials, height, above: true);
+        for (int i = 0; i < materials.Length; i++)
             SetSurfaceOverrideMaterial(i, null);
-        }
-
-        Mesh = body;
+        Mesh = ShellCut.Part(whole, materials, height, above: false);
         return new MeshInstance3D { Name = "Dach", Mesh = roof };
-    }
-
-    private static void AddPart(ArrayMesh mesh, Godot.Collections.Array arrays, List<int> indices, Material material)
-    {
-        if (indices.Count == 0)
-            return;
-
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
     public static StandardMaterial3D Paint(Color color) => new()

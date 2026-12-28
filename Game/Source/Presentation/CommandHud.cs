@@ -536,6 +536,7 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.LadderRaised => "Erst die Drehleiter abbauen",
         RefusalReason.VehicleMoving => "Das Fahrzeug fährt noch",
         RefusalReason.VehicleFull => "Alle Plätze sind besetzt",
+        RefusalReason.OtherService => "Fährt nur mit Fahrzeugen der eigenen Organisation",
         RefusalReason.VehicleLeft => "Das Fahrzeug ist schon abgefahren",
         RefusalReason.NoLadder => "Dieses Fahrzeug hat keine Drehleiter",
         RefusalReason.NoBuildingInReach => "Kein Gebäude in Reichweite der Leiter",

@@ -51,6 +51,9 @@ namespace FireCommand.Application.Incidents
     {
         private const double LowTankShare = 0.5;
 
+        /// <summary>Von hier aus geht der Trupp zu Fuß. Ist die Straße vor dem Haus voll, stehen spätere Fahrzeuge weiter weg.</summary>
+        private const double SiteRadius = 130;
+
         public static GuideStep NextStep(TacticalCommands commands)
         {
             IncidentOperations operations = commands.Operations;
@@ -75,18 +78,27 @@ namespace FireCommand.Application.Incidents
 
             string pump = operations.Water.NearestPump(incident.Entrance);
             if (pump == null)
-                return StepToIncident(commands);
+            {
+                GuideStep step = StepToIncident(commands);
+                if (step != GuideStep.None)
+                    return step;
+            }
+
+            // Kann keiner der Trupps im Löschangriff die Glutnester ablöschen, springt ein freier Trupp ein.
+            if (operations.CompleteAttack != null && !incident.Fire.IsBurning && !incident.Surroundings.IsBurning && incident.Fire.HasEmbers
+                && !operations.Tasks.Any(task => task.UsesNozzle || task.Kind is CrewTaskKind.MopUp or CrewTaskKind.Ventilate) && FreeSquads(commands).Any())
+                return StepAfterFire(commands);
             if (operations.CompleteAttack != null)
                 return incident.Fire.IsBurning && HasCrewWaitingInEngine(commands) ? GuideStep.StartFireAttack : GuideStep.WaitForCrews;
             if (SituationReport.Of(operations)?.Advice is TacticalAdvice.RescueByLadder or TacticalAdvice.RescueByCushion && FreeSquads(commands).Any())
                 return GuideStep.RescueByWindow;
             if (operations.NeedsDistributor && incident.Fire.IsBurning
                 && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield)
-                && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
+                && (pump != null && commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
                 return GuideStep.StartFireAttack;
-            // Der Gruppenführer führt schon, wenn die Trupps noch im Fahrzeug sitzen.
-            if (operations.Tasks.All(task => task.Kind == CrewTaskKind.Lead) && commands.Crew.CrewOf(pump).Count > 0)
-                return GuideStep.LeaveVehicle;
+            GuideStep stepForSeated = StepForSeatedCrew(commands);
+            if (stepForSeated != GuideStep.None)
+                return stepForSeated;
             if (incident.IsExplored)
                 return StepAtIncident(commands);
             return IsRunning(operations, CrewTaskKind.Explore) ? GuideStep.WaitForCrews : GuideStep.Explore;
@@ -101,15 +113,64 @@ namespace FireCommand.Application.Incidents
         private static GuideStep StepToIncident(TacticalCommands commands)
         {
             if (commands.Center.HasCalls)
-                return commands.Center.VehiclesAt(commands.Operations).Any(vehicle => vehicle.Type.TankLiters > 0)
-                    ? GuideStep.WaitForArrival
-                    : GuideStep.DispatchVehicles;
+                return StepWithoutPump(commands);
 
             var engines = commands.Traffic.Vehicles.Where(vehicle => vehicle.Type.TankLiters > 0).Select(vehicle => vehicle.Id).ToList();
             if (engines.Any(commands.Traffic.IsMoving))
                 return GuideStep.WaitForArrival;
             return engines.Any(id => commands.Crew.CrewOf(id).Count >= 2) ? GuideStep.DriveToIncident : GuideStep.BoardCrew;
         }
+
+        /// <summary>Ein Löschfahrzeug fehlt noch. None, wenn die Arbeit trotzdem weitergehen kann.</summary>
+        private static GuideStep StepWithoutPump(TacticalCommands commands)
+        {
+            ControlCenter center = commands.Center;
+            Incident incident = commands.Operations.Incident;
+            List<Vehicle> engines = center.VehiclesAt(commands.Operations).Where(vehicle => vehicle.Type.TankLiters > 0).ToList();
+            if (engines.Any(vehicle => IsUnderway(commands, vehicle)))
+                return GuideStep.WaitForArrival;
+            bool isBurning = incident.Fire.IsBurning || incident.Surroundings.IsBurning;
+            if (!isBurning && commands.Operations.Water.NearestEquipment(incident.Entrance, type => type.HasRescueTools) != null)
+                return GuideStep.None;
+            if (engines.Any(vehicle => HasWaitingFireCrew(commands, vehicle)))
+                return GuideStep.DriveToIncident;
+            if (engines.Count == 0 && center.FreeVehicles.Any(vehicle => vehicle.Type.TankLiters > 0))
+                return GuideStep.DispatchVehicles;
+
+            // Das Löschfahrzeug steht leer da, die Trupps sind mit anderen Fahrzeugen unterwegs.
+            if (FreeSquads(commands).Any())
+                return GuideStep.BoardCrew;
+            List<Vehicle> waiting = center.VehiclesAt(commands.Operations).Where(vehicle => HasWaitingFireCrew(commands, vehicle)).ToList();
+            if (!isBurning && waiting.Any(vehicle => vehicle.Type.HasRescueTools && !IsAtIncident(commands, vehicle)))
+                return GuideStep.DriveToIncident;
+            return waiting.Count > 0 || engines.Count > 0 ? GuideStep.None : GuideStep.DispatchVehicles;
+        }
+
+        private static bool IsUnderway(TacticalCommands commands, Vehicle vehicle) =>
+            commands.Center.MissionOf(vehicle.Id) == VehicleMission.Turnout || commands.Traffic.IsMoving(vehicle.Id);
+
+        /// <summary>Noch arbeitet niemand von der Feuerwehr, die Trupps sitzen in stehenden Fahrzeugen. Der Gruppenführer zählt nicht.</summary>
+        private static GuideStep StepForSeatedCrew(TacticalCommands commands)
+        {
+            IncidentOperations operations = commands.Operations;
+            if (operations.Units.Any(unit => unit.IsFireService && operations.TaskOf(unit.Id) is CrewTask task && task.Kind != CrewTaskKind.Lead)
+                || FreeSquads(commands).Any())
+                return GuideStep.None;
+
+            IEnumerable<Vehicle> vehicles = commands.Center.HasCalls ? commands.Center.VehiclesAt(operations) : commands.Traffic.Vehicles;
+            List<Vehicle> waiting = vehicles.Where(vehicle => HasWaitingFireCrew(commands, vehicle)).ToList();
+            if (waiting.Count == 0)
+                return GuideStep.None;
+            return waiting.Any(vehicle => IsAtIncident(commands, vehicle)) ? GuideStep.LeaveVehicle : GuideStep.DriveToIncident;
+        }
+
+        /// <summary>Steht das Fahrzeug, und sitzen darin noch Trupps der Feuerwehr?</summary>
+        public static bool HasWaitingFireCrew(TacticalCommands commands, Vehicle vehicle) =>
+            !IsUnderway(commands, vehicle)
+            && commands.Crew.CrewOf(vehicle.Id).Any(id => commands.Center.Roster[id].IsFireService);
+
+        public static bool IsAtIncident(TacticalCommands commands, Vehicle vehicle) =>
+            commands.Traffic.PoseOf(vehicle.Id).Position.DistanceTo(commands.Operations.Incident.Entrance) < SiteRadius;
 
         private static GuideStep StepForPatient(TacticalCommands commands, IncidentOperations operations, List<Vehicle> sent)
         {

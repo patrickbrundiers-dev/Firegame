@@ -20,6 +20,15 @@ public static class ShellCut
         return new MeshInstance3D { Name = "Schnitt", Mesh = mesh, TopLevel = true };
     }
 
+    /// <summary>Teilt ein einzelnes Netz waagerecht und liefert eine der beiden Hälften in dessen eigenen Koordinaten.</summary>
+    public static ArrayMesh Part(Mesh whole, IReadOnlyList<Material> materials, float height, bool above)
+    {
+        var mesh = new ArrayMesh();
+        for (int i = 0; i < whole.GetSurfaceCount(); i++)
+            AddSurface(mesh, whole.SurfaceGetArrays(i), materials[i], Transform3D.Identity, height, above);
+        return mesh;
+    }
+
     private static IEnumerable<MeshInstance3D> PartsOf(Node node)
     {
         if (node is Node3D { Visible: false } hidden && hidden.GetParent() is MeshInstance3D)
@@ -35,7 +44,11 @@ public static class ShellCut
 
     private static void AddSurface(ArrayMesh target, MeshInstance3D part, int index, float height)
     {
-        Godot.Collections.Array arrays = part.Mesh.SurfaceGetArrays(index);
+        AddSurface(target, part.Mesh.SurfaceGetArrays(index), part.GetActiveMaterial(index), part.GlobalTransform, height, above: false);
+    }
+
+    private static void AddSurface(ArrayMesh target, Godot.Collections.Array arrays, Material material, Transform3D place, float height, bool above)
+    {
         Vector3[] points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         Vector3[] normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
         Vector2[] uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
@@ -43,7 +56,6 @@ public static class ShellCut
         float[] tangents = arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array();
         int[] indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
         int count = indices.Length > 0 ? indices.Length : points.Length;
-        Transform3D place = part.GlobalTransform;
 
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
@@ -68,9 +80,9 @@ public static class ShellCut
             {
                 Corner a = corners[k];
                 Corner b = corners[(k + 1) % 3];
-                if (a.Point.Y <= height)
+                if (a.Point.Y > height == above)
                     kept.Add(a);
-                if (a.Point.Y <= height != b.Point.Y <= height)
+                if (a.Point.Y > height != b.Point.Y > height)
                     kept.Add(a.Towards(b, (height - a.Point.Y) / (b.Point.Y - a.Point.Y)));
             }
 
@@ -91,7 +103,7 @@ public static class ShellCut
         if (!any)
             return;
         tool.Commit(target);
-        target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, part.GetActiveMaterial(index));
+        target.SurfaceSetMaterial(target.GetSurfaceCount() - 1, material);
     }
 
     private readonly record struct Corner(Vector3 Point, Vector3 Normal, Vector2 Uv, Color Color, Plane Tangent)

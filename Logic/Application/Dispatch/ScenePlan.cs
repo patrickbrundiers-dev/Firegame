@@ -29,6 +29,7 @@ namespace FireCommand.Application.Dispatch
         /// <summary>Lücke zwischen zwei Fahrzeugen, damit jedes für sich wieder herausfährt.</summary>
         private const double Gap = 2;
         private const int MaxSlots = 12;
+        private const double FarFromSite = 75;
 
         private readonly Incident _incident;
         private readonly RoadGraph _roads;
@@ -84,17 +85,42 @@ namespace FireCommand.Application.Dispatch
 
             VehicleRole role = RoleOf(vehicle.Type);
             double halfLength = vehicle.Type.Length / 2;
-            MapPoint place = PlaceOf(role, 0, halfLength);
+            bool IsFree(MapPoint at) => _places.Values.All(taken => taken.Place.DistanceTo(at) > taken.HalfLength + halfLength + Gap);
+
             // Ist ein Platz vergeben oder endet die Straße dort, rückt das Fahrzeug einen Platz weiter.
-            for (int index = 0; index < MaxSlots; index++)
-            {
-                place = PlaceOf(role, index, halfLength);
-                if (_places.Values.All(taken => taken.Place.DistanceTo(place) > taken.HalfLength + halfLength + Gap))
-                    break;
-            }
+            MapPoint first = PlaceOf(role, 0, halfLength);
+            MapPoint place = Enumerable.Range(0, MaxSlots).Select(index => PlaceOf(role, index, halfLength)).Where(IsFree)
+                .DefaultIfEmpty(PlaceOf(role, MaxSlots - 1, halfLength)).First();
+            if (!IsFree(place) || place.DistanceTo(_anchor) > Math.Max(_front, -_back) + FarFromSite)
+                place = NextFree(first, IsFree) ?? place;
 
             _places.Add(vehicle.Id, (place, halfLength));
             return place;
+        }
+
+        /// <summary>Alle Plätze der eigenen Art sind vergeben: der freie Platz, der dem ersten am nächsten liegt, gleich auf welcher Seite.</summary>
+        private MapPoint? NextFree(MapPoint first, Func<MapPoint, bool> isFree)
+        {
+            double at = (first.X - _anchor.X) * _x + (first.Z - _anchor.Z) * _z;
+            for (double distance = SmallSlot / 2; distance < MaxSlots * Slot; distance += SmallSlot / 2)
+            {
+                foreach (double meters in at > 0 ? new[] { at + distance, at - distance } : new[] { at - distance, at + distance })
+                {
+                    MapPoint place = OnRoad(meters);
+                    bool isBesideSite = meters > _front + BesideAccident || meters < _back - BesideAccident;
+                    if (isBesideSite && isFree(place))
+                        return place;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Gibt die Plätze dieser Fahrzeuge wieder frei.</summary>
+        public void Release(IEnumerable<string> vehicleIds)
+        {
+            foreach (string id in vehicleIds)
+                _places.Remove(id);
         }
 
         private MapPoint PlaceOf(VehicleRole role, int index, double halfLength)

@@ -33,6 +33,7 @@ namespace FireCommand.Application.Incidents
     public sealed class WaterSupply
     {
         public const double MaxHoseLength = 80;
+        private const double MaxCarryDistance = 130;
         public const double HydrantLitersPerSecond = 13;
 
         /// <summary>So viele B-Schläuche führen zwei Löschfahrzeuge zusammen mit.</summary>
@@ -115,14 +116,16 @@ namespace FireCommand.Application.Incidents
         /// <summary>Stehendes Lösch- oder Rüstfahrzeug mit Werkzeug in Reichweite oder null. Das am besten geeignete geht vor.</summary>
         internal string NearestEquipment(MapPoint point, Func<VehicleType, bool> isBest)
         {
+            // Werkzeug wird getragen, das geht weiter als eine Schlauchleitung.
             IEnumerable<string> Suited(Func<VehicleType, bool> suits) => _traffic.Vehicles.Where(v => suits(v.Type)).Select(v => v.Id);
-            return Nearest(Suited(isBest), point) ?? Nearest(Suited(type => type.TankLiters > 0 || type.HasRescueTools), point);
+            return Nearest(Suited(isBest), point, MaxCarryDistance)
+                ?? Nearest(Suited(type => type.TankLiters > 0 || type.HasRescueTools), point, MaxCarryDistance);
         }
 
-        private string Nearest(IEnumerable<string> vehicleIds, MapPoint point)
+        private string Nearest(IEnumerable<string> vehicleIds, MapPoint point, double maxDistance = MaxHoseLength)
         {
             return vehicleIds
-                .Where(id => Reaches(id, point))
+                .Where(id => Reaches(id, point, maxDistance))
                 .OrderBy(id => DistanceTo(id, point))
                 .FirstOrDefault();
         }
@@ -151,8 +154,8 @@ namespace FireCommand.Application.Incidents
         internal bool IsInPlace(HoseDistributor distributor) => _distributors.ContainsValue(distributor);
 
         /// <summary>Steht das Fahrzeug noch so, dass die Schläuche bis zu diesem Punkt reichen?</summary>
-        internal bool Reaches(string vehicleId, MapPoint point) =>
-            !_traffic.IsMoving(vehicleId) && !_traffic.IsInHall(vehicleId) && DistanceTo(vehicleId, point) <= MaxHoseLength;
+        internal bool Reaches(string vehicleId, MapPoint point, double maxDistance = MaxHoseLength) =>
+            !_traffic.IsMoving(vehicleId) && !_traffic.IsInHall(vehicleId) && DistanceTo(vehicleId, point) <= maxDistance;
 
         /// <summary>Füllt den Tank an der Wache wieder auf.</summary>
         public void Refill(string vehicleId)

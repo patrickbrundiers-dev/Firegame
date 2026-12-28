@@ -68,12 +68,26 @@ namespace FireCommand.Application.Vehicles
 
         /// <summary>Lücke zwischen parkenden Fahrzeugen, groß genug zum Vorbeifahren und Einscheren.</summary>
         private const double ParkingGap = 14;
+
+        /// <summary>Kleinste Lücke, aus der ein Fahrzeug noch ausscheren kann.</summary>
+        private const double TightParkingGap = 7;
+
+        /// <summary>Weiter weg als hier hilft ein Fahrzeug seinem Trupp kaum noch.</summary>
+        private const double FarFromTarget = 40;
         private const double LookAheadMeters = 45;
         private const double PullOverMeters = 45;
 
         /// <summary>Umweg um den Block, der sich gegenüber dem Wenden in drei Zügen noch lohnt.</summary>
         private const double TurnPenalty = 70;
         private const double TurnClearance = 13;
+        private const double NeverTurn = 5000;
+        private const double ProgressMeters = 25;
+        private const double SecondsUntilDetour = 40;
+        private const double DetourFromGoal = 40;
+
+        /// <summary>Ist die Straße vor dem Ziel ganz zugestellt, bleibt das Fahrzeug nach dieser Zeit stehen, statt ewig zu rangieren.</summary>
+        private const double SecondsUntilStopping = 90;
+        private const double CloseEnough = 100;
         private const double LaneWidth = 3.5;
 
         /// <summary>So weit um das Ziel kommt eine Straße zum Abbiegen infrage.</summary>
@@ -214,6 +228,10 @@ namespace FireCommand.Application.Vehicles
         public bool CanReach(string vehicleId, MapPoint target) =>
             FindSpot(_drivers[vehicleId], target, _ => true) != null || FindPlaceOnGround(_drivers[vehicleId], target).Count > 0;
 
+        /// <summary>Halteplatz an der Straße, zu dem das Fahrzeug bei diesem Ziel führe. null, wenn keiner frei ist.</summary>
+        public MapPoint? StopNear(string vehicleId, MapPoint target) =>
+            FindSpot(_drivers[vehicleId], target, _ => true) is RoadPosition spot ? _roads.PointAt(spot) : (MapPoint?)null;
+
         /// <summary>Steht oder fährt das Fahrzeug gerade neben der Straße im Gelände?</summary>
         public bool IsOnGround(string vehicleId) => _drivers[vehicleId].IsOnGround;
 
@@ -221,6 +239,8 @@ namespace FireCommand.Application.Vehicles
         public bool TryMove(string vehicleId, MapPoint target)
         {
             Driver driver = _drivers[vehicleId];
+            driver.LastProgress = driver.Pose.Position;
+            driver.SecondsWithoutProgress = 0;
             if (TryDriveOverGround(driver, target))
             {
                 driver.State = MovementState.Moving;
@@ -279,7 +299,46 @@ namespace FireCommand.Application.Vehicles
             RightOfWay.Settle(driving, HasPriority, seconds);
             Unblocking.Resolve(driving, _drivers.Values, HasPriority, seconds);
             foreach (Driver driver in driving)
+                HandleStandstill(driver, seconds);
+            foreach (Driver driver in driving)
                 Advance(driver, seconds);
+        }
+
+        /// <summary>Kommt ein Fahrzeug lange nicht voran, hält es vor der zugestellten Stelle. Klappt das Wenden zwischen anderen Fahrzeugen nicht, fährt es geradeaus weiter und um den Block.</summary>
+        private void HandleStandstill(Driver driver, double seconds)
+        {
+            if (driver.Pose.Position.DistanceTo(driver.LastProgress) > ProgressMeters)
+            {
+                driver.LastProgress = driver.Pose.Position;
+                driver.SecondsWithoutProgress = 0;
+            }
+
+            driver.SecondsWithoutProgress += seconds;
+            if (driver.SecondsWithoutProgress > SecondsUntilStopping && driver.State == MovementState.Moving && !driver.GoalOnDriveway && !driver.IsOnGround
+                && driver.Pose.Position.DistanceTo(driver.Goal) < CloseEnough)
+            {
+                driver.Goal = driver.Pose.Position;
+                Follow(driver, new List<DrivingPoint> { new DrivingPoint(driver.Pose.Position, DrivingPath.CornerSpeed, false) });
+                driver.MetersToBack = 0;
+                driver.HoldsFor = null;
+                driver.SecondsWithoutProgress = 0;
+                return;
+            }
+
+            bool isTimeForDetour = Math.Floor(driver.SecondsWithoutProgress / SecondsUntilDetour)
+                > Math.Floor((driver.SecondsWithoutProgress - seconds) / SecondsUntilDetour);
+            if (!isTimeForDetour || driver.IsPrivate || driver.IsOnGround
+                || driver.Pose.Position.DistanceTo(driver.Goal) < DetourFromGoal
+                || !driver.Path.Skip(driver.NextPoint).TakeWhile(point => point.Position.DistanceTo(driver.Pose.Position) < DetourFromGoal).Any(point => point.Reverse))
+                return;
+
+            RoadPosition goal = _roads.NearestTo(driver.Goal);
+            IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(driver.Pose), goal, driver.Pose.HeadingDegrees, NeverTurn);
+            if (legs.Count == 0 || legs[0].IsAgainst(driver.Pose.HeadingDegrees))
+                return;
+            Follow(driver, DrivingPath.Build(driver.Pose.Position, legs, driver.Pose.HeadingDegrees));
+            driver.MetersToBack = 0;
+            driver.HoldsFor = null;
         }
 
         private void Drive(Driver driver, RoadPosition spot)
@@ -296,6 +355,7 @@ namespace FireCommand.Application.Vehicles
             IReadOnlyList<RoadLeg> legs = _roads.FindPath(PositionOnRoad(start), spot, start.HeadingDegrees, TurnPenalty);
             bool alreadyThere = !driver.IsMoving && legs.Sum(leg => leg.Length) < 1;
             driver.IsRetracing = false;
+            driver.Obstacle = null;
             driver.Path = new List<DrivingPoint>();
             if (!alreadyThere)
             {
@@ -388,6 +448,7 @@ namespace FireCommand.Application.Vehicles
         private static void Follow(Driver driver, List<DrivingPoint> way)
         {
             driver.IsRetracing = false;
+            driver.Obstacle = null;
             driver.Path = way;
             driver.NextPoint = 0;
         }
@@ -510,6 +571,8 @@ namespace FireCommand.Application.Vehicles
                 return;
             }
 
+            if (driver.Obstacle != null)
+                Unblocking.PassObstacle(driver, _drivers.Values);
             double allowed = Math.Min(Math.Min(AllowedSpeed(driver), SpeedBehindOthers(driver)), driver.YieldSpeed);
             driver.Speed = driver.Speed < allowed
                 ? Math.Min(allowed, driver.Speed + Acceleration * seconds)
@@ -627,7 +690,16 @@ namespace FireCommand.Application.Vehicles
             return forward > 0 && sideways <= 2;
         }
 
+        /// <summary>Freier Platz mit bequemem Abstand. Ist dort alles voll, rücken die Fahrzeuge wie an echten Einsatzstellen dichter auf.</summary>
         private RoadPosition? FindSpot(Driver driver, MapPoint target, Func<MapPoint, bool> isSuitable)
+        {
+            RoadPosition? roomy = FindSpot(driver, target, isSuitable, ParkingGap);
+            if (roomy is RoadPosition spot && _roads.PointAt(spot).DistanceTo(target) < FarFromTarget)
+                return roomy;
+            return FindSpot(driver, target, isSuitable, TightParkingGap) ?? roomy;
+        }
+
+        private RoadPosition? FindSpot(Driver driver, MapPoint target, Func<MapPoint, bool> isSuitable, double parkingGap)
         {
             RoadPosition? best = null;
             bool isRoadNear = _spots.Any(spot => _roads.PointAt(spot).DistanceTo(target) < MaxDistanceToRoad);
@@ -637,7 +709,7 @@ namespace FireCommand.Application.Vehicles
                 MapPoint point = _roads.PointAt(spot);
                 double distance = point.DistanceTo(target);
                 bool foreignBay = spot.Segment.IsDriveway && point.DistanceTo(driver.Home) > StationSize;
-                if (distance >= bestDistance || foreignBay || !isSuitable(point) || IsTaken(driver, spot, point))
+                if (distance >= bestDistance || foreignBay || !isSuitable(point) || IsTaken(driver, spot, point, parkingGap))
                     continue;
 
                 best = spot;
@@ -647,14 +719,14 @@ namespace FireCommand.Application.Vehicles
             return best;
         }
 
-        private bool IsTaken(Driver driver, RoadPosition spot, MapPoint point)
+        private bool IsTaken(Driver driver, RoadPosition spot, MapPoint point, double parkingGap)
         {
             foreach (Driver other in _drivers.Values)
             {
                 // Stellplätze in Zufahrten liegen nebeneinander, am Straßenrand stehen Fahrzeuge hintereinander.
                 double needed = spot.Segment.IsDriveway || other.GoalOnDriveway || other.GoalOnGround
                     ? SideBySideDistance
-                    : (driver.Vehicle.Type.Length + other.Vehicle.Type.Length) / 2 + ParkingGap;
+                    : (driver.Vehicle.Type.Length + other.Vehicle.Type.Length) / 2 + parkingGap;
                 if (other != driver && other.Goal.DistanceTo(point) < needed)
                     return true;
             }
@@ -769,6 +841,14 @@ namespace FireCommand.Application.Vehicles
 
             /// <summary>Fahrzeug, das der letzte Schritt berührt hätte.</summary>
             public Driver BlockedBy { get; set; }
+
+            /// <summary>Stelle, von der aus es zuletzt spürbar vorankam.</summary>
+            public MapPoint LastProgress { get; set; }
+            public double SecondsWithoutProgress { get; set; }
+
+            /// <summary>Stehendes Fahrzeug im Weg, an dem es nach dem Zurücksetzen vorbei will.</summary>
+            public Driver Obstacle { get; set; }
+            public int TimesSwung { get; set; }
             public double SecondsStanding { get; set; }
 
             /// <summary>So weit setzt das Fahrzeug noch zurück, um Platz zu machen.</summary>

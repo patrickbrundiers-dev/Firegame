@@ -16,6 +16,8 @@ namespace FireCommand.Application.Vehicles
         LadderRaised,
         VehicleMoving,
         VehicleFull,
+        /// <summary>Das Fahrzeug gehört zu einer anderen Organisation.</summary>
+        OtherService,
         VehicleLeft,
         NoLadder,
         NoBuildingInReach,

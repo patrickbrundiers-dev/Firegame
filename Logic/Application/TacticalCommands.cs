@@ -129,7 +129,23 @@ namespace FireCommand.Application
             }
         }
 
-        public void Board(string vehicleId) => Crew.Board(Operations.Release(TakeOver(SelectedUnits)), vehicleId);
+        public void Board(string vehicleId)
+        {
+            // Feuerwehr, Rettungsdienst und Polizei fahren nur mit eigenen Fahrzeugen. Sonst fehlt später jemand im Rettungswagen.
+            VehicleType type = Traffic.VehicleOf(vehicleId).Type;
+            var own = new List<string>();
+            foreach (string id in SelectedUnits)
+            {
+                Firefighter unit = Center.Roster.Units.FirstOrDefault(other => other.Id == id);
+                if (unit == null || (unit.IsMedical == type.IsMedical && unit.IsPolice == type.IsPolice))
+                    own.Add(id);
+                else
+                    _feedback.Refuse(id, RefusalReason.OtherService);
+            }
+
+            if (own.Count > 0)
+                Crew.Board(Operations.Release(TakeOver(own)), vehicleId);
+        }
 
         /// <summary>
         /// Beendet alle Aufträge, baut die Leitungen ab und schickt jeden zu dem Fahrzeug, mit dem er gekommen ist.

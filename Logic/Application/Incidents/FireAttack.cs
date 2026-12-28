@@ -54,6 +54,8 @@ namespace FireCommand.Application.Incidents
 
         internal bool IsOver => _squads.Count == 0
             || (!Owner.NeedsWater && (Goal != AttackGoal.Complete || !(IsPersonMissing || Owner.Incident.Fire.HasEmbers)))
+            // Einzelne Leute können nicht nachlöschen. Sie werden frei, damit wieder ganze Trupps entstehen.
+            || (!Owner.NeedsWater && _squads.All(squad => squad.UnitIds.Count < IncidentOperations.MinSquadSize))
             || (Goal == AttackGoal.Inside && (Owner.Incident.IsUnsafe || Owner.IsDefensive))
             || (Goal == AttackGoal.Shield && !Owner.CanShield);
 

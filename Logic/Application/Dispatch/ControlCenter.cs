@@ -40,6 +40,13 @@ namespace FireCommand.Application.Dispatch
     {
         private const double SecondsBetweenAttempts = 3;
         private const double SiteRadius = 80;
+        private const double FarFromPlace = 20;
+
+        /// <summary>So lange dürfen Rettungsdienst und Polizei nach einem Befehl von Hand untätig sein, dann arbeiten sie selbst weiter.</summary>
+        private const double SecondsUntilSelfReliant = 20;
+
+        /// <summary>Weiter entfernt fährt ein untätiges Fahrzeug zuerst an die Einsatzstelle heran.</summary>
+        private const double MaxDistanceToWork = 160;
 
         /// <summary>Länger soll niemand warten, wenn alle Fahrzeuge zurück sind und nichts zu tun ist.</summary>
         private const double MaxQuietSeconds = 20;
@@ -353,6 +360,8 @@ namespace FireCommand.Application.Dispatch
         private void Advance(string id, Assignment assignment, double seconds)
         {
             assignment.SecondsToNextAttempt -= seconds;
+            if (assignment.Mission == VehicleMission.None)
+                CarryOnAlone(id, assignment, seconds);
             if (assignment.Mission == VehicleMission.None || assignment.SecondsToNextAttempt > 0)
                 return;
 
@@ -397,6 +406,23 @@ namespace FireCommand.Application.Dispatch
                     Return(id, assignment);
                     break;
             }
+        }
+
+        /// <summary>Hat der Spieler Rettungsdienst oder Streife von Hand geführt und dann vergessen, arbeiten sie von selbst weiter.</summary>
+        private void CarryOnAlone(string id, Assignment assignment, double seconds)
+        {
+            Vehicle vehicle = _traffic.VehicleOf(id);
+            IncidentOperations operations = assignment.Operations;
+            bool hasWork = operations?.Incident.Phase == IncidentPhase.Active
+                && (vehicle.Type.IsMedical ? operations.IsPatientHere : vehicle.Type.IsPolice && !operations.Incident.IsCordoned);
+            bool isIdle = hasWork && !_traffic.IsMoving(id) && !_crew.IsBoarding(id)
+                && MembersOf(id).All(unitId => Roster.TaskOf(unitId) == null && _crewOrders.LatestOrderOf(unitId)?.IsFinished != false);
+            assignment.IdleSeconds = isIdle ? assignment.IdleSeconds + seconds : 0;
+            if (assignment.IdleSeconds < SecondsUntilSelfReliant)
+                return;
+
+            bool isNear = _traffic.PoseOf(id).Position.DistanceTo(operations.Incident.Entrance) < MaxDistanceToWork;
+            assignment.Begin(isNear ? VehicleMission.OnScene : VehicleMission.Turnout, operations);
         }
 
         private void CareForPatient(string vehicleId, IncidentOperations operations)
@@ -544,6 +570,7 @@ namespace FireCommand.Application.Dispatch
 
             if (missing.Count > 0)
             {
+                MakeRoom(vehicleId);
                 List<string> idle = ReleaseCrew(missing).Where(id => _crewOrders.LatestOrderOf(id)?.IsFinished != false).ToList();
                 if (idle.Count > 0)
                     _crew.Board(idle, vehicleId);
@@ -559,6 +586,22 @@ namespace FireCommand.Application.Dispatch
             if (ladder == LadderState.Raised || ladder == LadderState.Raising)
                 _ladders.Toggle(vehicleId);
             return ladder == LadderState.Stowed && !Water.HasHoses(vehicleId) && _crew.CrewOf(vehicleId).Count > 0;
+        }
+
+        /// <summary>Sitzen Gäste auf den Plätzen der eigenen Besatzung, steigen sie aus und gehören wieder zu ihrem Fahrzeug.</summary>
+        private void MakeRoom(string vehicleId)
+        {
+            List<string> members = MembersOf(vehicleId).ToList();
+            int surplus = members.Count - _traffic.VehicleOf(vehicleId).Type.Seats;
+            if (surplus <= 0)
+                return;
+
+            int place = 0;
+            foreach (string guest in members.Where(id => _regularVehicle.TryGetValue(id, out string regular) && regular != vehicleId).Take(surplus))
+            {
+                _crew.LeaveAlone(guest, place++);
+                _homeVehicle[guest] = _regularVehicle[guest];
+            }
         }
 
         private void ReleaseCrew(string vehicleId) =>
@@ -610,8 +653,18 @@ namespace FireCommand.Application.Dispatch
                 _plans.Add(operations, plan);
             }
 
+            // Wer abgezogen wurde oder noch auf der Wache steht, hält keinen Platz mehr frei.
+            plan.Release(_assignments.Where(entry => entry.Value.WasSent && entry.Key != vehicleId && (entry.Value.Operations != operations
+                || entry.Value.Mission == VehicleMission.None && _traffic.IsAtStation(entry.Key))).Select(entry => entry.Key));
             MapPoint near = plan.PlaceFor(_traffic.VehicleOf(vehicleId));
-            return _traffic.CanReach(vehicleId, near) ? near : _traffic.PositionOfNode(incident.Site.RoadNodeId);
+            MapPoint node = _traffic.PositionOfNode(incident.Site.RoadNodeId);
+            if (!_traffic.CanReach(vehicleId, near))
+                return node;
+
+            // Ist der vorgesehene Platz zugestellt, zählt nur noch, wo man der Einsatzstelle am nächsten kommt.
+            if (!(_traffic.StopNear(vehicleId, near) is MapPoint stop) || stop.DistanceTo(near) < FarFromPlace || stop.DistanceTo(node) < SiteRadius)
+                return near;
+            return _traffic.StopNear(vehicleId, node) is MapPoint other && other.DistanceTo(node) < stop.DistanceTo(node) ? node : near;
         }
 
         /// <summary>
@@ -655,10 +708,16 @@ namespace FireCommand.Application.Dispatch
         {
             public VehicleMission Mission { get; set; }
             public IncidentOperations Operations { get; private set; }
+
+            /// <summary>War in diesem Dienst schon einmal eingeteilt.</summary>
+            public bool WasSent { get; private set; }
             public double SecondsToNextAttempt { get; set; }
 
             /// <summary>Abschnitt des Pendelverkehrs.</summary>
             public ShuttleStep Step { get; set; }
+
+            /// <summary>So lange steht ein von Hand geführtes Fahrzeug schon ohne Arbeit da.</summary>
+            public double IdleSeconds { get; set; }
 
             /// <summary>Die Fahrt zur Wache ist schon beauftragt.</summary>
             public bool IsHeadingHome { get; set; }
@@ -667,9 +726,11 @@ namespace FireCommand.Application.Dispatch
             {
                 Mission = mission;
                 Operations = operations;
+                WasSent |= operations != null;
                 IsHeadingHome = false;
                 Step = ShuttleStep.GettingReady;
                 SecondsToNextAttempt = 0;
+                IdleSeconds = 0;
             }
         }
     }
