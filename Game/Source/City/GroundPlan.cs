@@ -172,6 +172,15 @@ public sealed class GroundPlan
     /// <summary>Vor einer Häuserzeile reicht das Pflaster vom Haus bis zur Straße.</summary>
     private MapArea FrontOf(Building house)
     {
+        if (house.IsTurned)
+        {
+            double street = NearestRoadLine(_layout, house);
+            double curb = _layout.RoadWidth / 2 - 0.5;
+            return street < house.Center.X
+                ? Between(street + curb, house.Area.East + 2, house.Area.South, house.Area.North)
+                : Between(house.Area.West - 2, street - curb, house.Area.South, house.Area.North);
+        }
+
         (double road, bool southward) = NearestRoad(house);
         return southward ? Between(house.Area.West, house.Area.East, road, house.Area.North + 2) : Between(house.Area.West, house.Area.East, house.Area.South - 2, road);
     }
@@ -209,10 +218,20 @@ public sealed class GroundPlan
         return southward ? Between(west, west + 3.2, road, house.Center.Z + 3) : Between(west, west + 3.2, house.Center.Z - 3, road);
     }
 
-    /// <summary>Liegt die nächste Straße in Ost-West-Richtung südlich des Gebäudes?</summary>
-    public static bool IsRoadSouthOf(CityLayout layout, Building building) => NearestRoadLine(layout, building) < building.Center.Z;
+    /// <summary>Liegt die nächste Straße vor dem Gebäude südlich, bei einem gedrehten Haus östlich davon?</summary>
+    public static bool IsRoadSouthOf(CityLayout layout, Building building) => building.IsTurned
+        ? NearestRoadLine(layout, building) > building.Center.X
+        : NearestRoadLine(layout, building) < building.Center.Z;
 
-    private static double NearestRoadLine(CityLayout layout, Building building) => layout.Roads.Segments
+    /// <summary>Lage der nächsten Straße, an der das Gebäude steht: Z einer Straße von West nach Ost, bei gedrehten Häusern X.</summary>
+    private static double NearestRoadLine(CityLayout layout, Building building) => building.IsTurned
+        ? layout.Roads.Segments.Where(segment => !segment.IsDriveway)
+            .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
+            .Where(ends => Math.Abs(ends.From.X - ends.To.X) < 0.1
+                && Math.Min(ends.From.Z, ends.To.Z) <= building.Center.Z && Math.Max(ends.From.Z, ends.To.Z) >= building.Center.Z)
+            .Select(ends => ends.From.X)
+            .MinBy(x => Math.Abs(x - building.Center.X))
+        : layout.Roads.Segments
         .Where(segment => !segment.IsDriveway)
         .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
         .Where(ends => Math.Abs(ends.From.Z - ends.To.Z) < 0.1

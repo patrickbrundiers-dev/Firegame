@@ -109,7 +109,7 @@ void fragment() {
 		float fade = clamp(1.4 - fwidth(t.y) * 1.6, 0.0, 1.0);
 		float joint = max(line(t.x, 0.03), line(t.y, 0.08));
 		c *= mix(1.0, 0.75 + 0.45 * hash(floor(t)), fade) * (0.85 + 0.25 * texture(rauschen, UV * 0.08).r);
-		c = mix(c, vec3(0.32, 0.30, 0.27), joint * 0.7);
+		c = mix(c, vec3(0.32, 0.30, 0.27), joint * 0.7 * fade);
 		h = -joint * 0.004;
 	}
 	ALBEDO = c;

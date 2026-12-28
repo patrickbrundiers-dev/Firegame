@@ -24,44 +24,147 @@ public sealed partial class BuildingBuilder
             return;
         }
 
-        Material wall = _variant % 6 == 0 ? CityMaterials.Brick : CityMaterials.TownWall(_variant);
-        var open = new List<Facade> { South, North };
-        if (!_isAttachedEast) open.Add(East);
-        if (!_isAttachedWest) open.Add(West);
-        AddWalls(wall, open.ToArray());
-        AddPlinth(0.5f, open.ToArray());
+        if (!_isSite && _variant % 7 == 3)
+        {
+            BuildInfill();
+            return;
+        }
 
+        bool isBrick = _variant % 6 == 0;
+        Material wall = isBrick ? CityMaterials.Brick : CityMaterials.TownWall(_variant);
         Facade front = _facesNorth ? North : South;
         Facade back = _facesNorth ? South : North;
+        List<Facade> gables = FreeGables();
+        Facade[] open = new[] { South, North }.Concat(gables).ToArray();
+        AddWalls(wall, open);
+        AddPlinth(0.5f, open);
+
+        // An Einsatzorten müssen alle Fenster zum Brandmodell passen, deshalb ohne Laden.
+        bool hasShop = !_isSite && _variant % 5 != 2;
         float ground = _plan.FloorHeight;
-        foreach (Facade side in new[] { front, back })
+        foreach (Facade side in open)
         {
-            // An Einsatzorten müssen alle Fenster zum Brandmodell passen, deshalb ohne Laden.
-            bool hasShop = side.Normal == front.Normal && !_isSite && _variant % 5 != 2;
-            for (int floor = hasShop ? 1 : 0; floor < _plan.Floors; floor++)
+            bool isFront = side.Normal == front.Normal;
+            bool isGable = side.Normal.X != 0;
+            bool isShop = hasShop && isFront;
+            float[] columns = isGable ? new[] { -_depth * 0.28f, 0, _depth * 0.28f } : _plan.LongSide(_width).ToArray();
+            for (int floor = isShop ? 1 : 0; floor < _plan.Floors; floor++)
             {
                 float y = (floor + FacadePlan.WindowShare) * ground;
-                foreach (float x in _plan.LongSide(_width))
+                foreach (float x in columns)
                 {
-                    if (floor == 0 && Mathf.Abs(x) < 1.6f)
+                    if (floor == 0 && !isGable && Mathf.Abs(x) < 1.6f)
                         continue;
                     AddWindow(side, x, y, _plan.WindowSize, CityMaterials.White, 0, true);
                     Box(side, CityMaterials.Trim, x, y + _plan.WindowSize.Y / 2 + 0.16f, 0.07f, _plan.WindowSize.X + 0.36f, 0.14f, 0.14f);
+
+                    // Im ersten Stock tragen die Fenster eine Verdachung.
+                    if (floor == 1 && !isBrick && (isFront || isGable))
+                        Box(side, CityMaterials.Trim, x, y + _plan.WindowSize.Y / 2 + 0.42f, 0.14f, _plan.WindowSize.X + 0.6f, 0.12f, 0.28f);
                 }
             }
 
-            Box(side, CityMaterials.Trim, 0, ground, 0.08f, _width, 0.24f, 0.16f);
-            Box(side, CityMaterials.Trim, 0, _walls - 0.18f, 0.12f, _width, 0.36f, 0.24f);
-            if (hasShop)
+            Box(side, CityMaterials.Trim, 0, ground, 0.08f, side.Width + 0.2f, 0.24f, 0.16f);
+            Box(side, CityMaterials.Trim, 0, _walls - 0.18f, 0.12f, side.Width + 0.4f, 0.36f, 0.24f);
+            if (isShop)
                 AddShopFront(side);
+            else if (!isBrick && (isFront || isGable))
+                AddRustication(side, ground);
         }
 
+        if (!_isSite && !isBrick && _variant % 4 == 1)
+            AddOriel(front, wall);
         AddDoorAt(front, 0, CityMaterials.Door);
         AddDoorAt(back, 0, CityMaterials.Door);
-        AddGables(wall, open.Skip(2));
-        AddPitchedRoof(wall, CityMaterials.Roof(_variant), 0);
-        AddChimney(_width * (_variant % 2 == 0 ? 0.32f : -0.32f), 0.8f);
+        bool hasMansard = !_isSite && _variant % 3 == 1;
+        AddTownRoof(wall, hasMansard ? CityMaterials.Slate : CityMaterials.Roof(_variant), hasMansard);
+        AddChimney(_width * (_variant % 2 == 0 ? 0.28f : -0.28f), 0.8f);
         AddDormers(_variant % 3 == 0 ? 3 : 2);
+    }
+
+    /// <summary>Seiten, an die kein Nachbarhaus anschließt.</summary>
+    private List<Facade> FreeGables()
+    {
+        var gables = new List<Facade>();
+        if (!_isAttachedEast) gables.Add(East);
+        if (!_isAttachedWest) gables.Add(West);
+        return gables;
+    }
+
+    /// <summary>Waagerechte Fugen im Putz des Erdgeschosses.</summary>
+    private void AddRustication(Facade side, float ground)
+    {
+        for (float y = 0.95f; y < ground - 0.3f; y += 0.55f)
+            Box(side, CityMaterials.Trim, 0, y, 0.012f, side.Width, 0.05f, 0.03f);
+    }
+
+    /// <summary>Erker über dem Eingang vom ersten bis zum dritten Stock.</summary>
+    private void AddOriel(Facade side, Material wall)
+    {
+        const float width = 3.4f;
+        const float depth = 0.9f;
+        float bottom = _plan.FloorHeight + 0.35f;
+        float top = _walls - _plan.FloorHeight * 0.25f;
+        Box(side, wall, 0, (bottom + top) / 2, depth / 2, width, top - bottom, depth);
+        Box(side, CityMaterials.Trim, 0, bottom, depth / 2, width + 0.2f, 0.3f, depth + 0.2f);
+        Box(side, CityMaterials.Copper, 0, top + 0.1f, depth / 2, width + 0.3f, 0.2f, depth + 0.3f);
+        for (int floor = 1; floor < _plan.Floors; floor++)
+        {
+            foreach (float x in new[] { -0.8f, 0.8f })
+                AddWindow(side, x, (floor + FacadePlan.WindowShare) * _plan.FloorHeight - 0.1f, new Vector2(1.2f, 1.8f), CityMaterials.White, depth, true);
+        }
+    }
+
+    /// <summary>
+    /// Dach einer Häuserzeile, als Satteldach oder Mansarddach. An freien Enden fällt es auch zur Seite ab,
+    /// zum Nachbarn hin schließt eine Brandwand.
+    /// </summary>
+    private void AddTownRoof(Material wall, Material tiles, bool hasMansard)
+    {
+        _surfaces = _roof;
+        float rise = (float)_building.Height - _walls;
+        float half = _depth / 2;
+        float eave = _walls - RoofOverhang * rise / half;
+        (float Inset, float Y)[] levels = hasMansard
+            ? new[] { (-0.35f, _walls), (1.15f, _walls + rise * 0.76f), (half, _walls + rise) }
+            : new[] { (-RoofOverhang, eave), (half, _walls + rise) };
+        bool hipsEast = !_isAttachedEast && !_isSite;
+        bool hipsWest = !_isAttachedWest && !_isSite;
+        for (int i = 0; i + 1 < levels.Length; i++)
+        {
+            (float low, float lowY) = levels[i];
+            (float high, float highY) = levels[i + 1];
+            Material material = hasMansard && i > 0 ? CityMaterials.RoofFelt : tiles;
+            float East(float inset) => _width / 2 - (hipsEast ? inset : 0);
+            float West(float inset) => -_width / 2 + (hipsWest ? inset : 0);
+            Vector3 Corner(bool isHigh, bool isEast, float side)
+            {
+                float inset = isHigh ? high : low;
+                return new Vector3(isEast ? East(inset) : West(inset), isHigh ? highY : lowY, side * (half - inset));
+            }
+
+            _surfaces.Quad(material, Corner(false, false, 1), Corner(false, true, 1), Corner(true, true, 1), Corner(true, false, 1));
+            _surfaces.Quad(material, Corner(false, true, -1), Corner(false, false, -1), Corner(true, false, -1), Corner(true, true, -1));
+            _surfaces.Quad(hipsEast ? material : wall, Corner(false, true, 1), Corner(false, true, -1), Corner(true, true, -1), Corner(true, true, 1));
+            _surfaces.Quad(hipsWest ? material : wall, Corner(false, false, -1), Corner(false, false, 1), Corner(true, false, 1), Corner(true, false, -1));
+            if (i > 0)
+                continue;
+
+            // Traufe von unten und Regenrinne
+            _surfaces.Quad(CityMaterials.White, Corner(false, false, -1), Corner(false, true, -1), Corner(false, true, 1), Corner(false, false, 1));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Vector3 middle = (Corner(false, false, side) + Corner(false, true, side)) / 2;
+                _surfaces.Box(CityMaterials.Metal, middle, new Vector3(East(low) - West(low), 0.14f, 0.14f));
+            }
+
+            if (hipsEast)
+                _surfaces.Box(CityMaterials.Metal, new Vector3(East(low), lowY, 0), new Vector3(0.14f, 0.14f, _depth - low * 2));
+            if (hipsWest)
+                _surfaces.Box(CityMaterials.Metal, new Vector3(West(low), lowY, 0), new Vector3(0.14f, 0.14f, _depth - low * 2));
+        }
+
+        _surfaces = _shell;
     }
 
     /// <summary>Reihenhaus mit Vordach vorn und Terrasse mit Sichtschutz zum Garten.</summary>
@@ -105,15 +208,6 @@ public sealed partial class BuildingBuilder
         AddDoor(side, x, width, height, material, canopy: false, offset);
     }
 
-    private void AddGables(Material wall, IEnumerable<Facade> sides)
-    {
-        foreach (Facade side in sides)
-        {
-            for (int floor = 1; floor < _plan.Floors; floor++)
-                AddWindow(side, 0, (floor + FacadePlan.WindowShare) * _plan.FloorHeight, _plan.WindowSize, CityMaterials.White, 0, true);
-        }
-    }
-
     private void AddShopFront(Facade side)
     {
         float half = _width / 2 - 0.5f;
@@ -155,7 +249,7 @@ public sealed partial class BuildingBuilder
                 float y = _walls + 1.15f;
                 Box(side, CityMaterials.Trim, x, y + 0.35f, -0.9f - back / 2, 1.7f, 1.7f, back);
                 AddWindow(side, x, y + 0.45f, new Vector2(1.05f, 1.15f), CityMaterials.White, -0.9f, false);
-                Box(side, _variant % 4 == 0 ? CityMaterials.Copper : CityMaterials.Anthracite, x, y + 1.28f, -0.8f - back / 2, 2.0f, 0.16f, back + 0.3f);
+                Box(side, _variant % 9 == 0 ? CityMaterials.Copper : CityMaterials.Zinc, x, y + 1.28f, -0.8f - back / 2, 2.0f, 0.16f, back + 0.3f);
             }
         }
 

@@ -33,6 +33,7 @@ public static class CityBuilder
             AddRoofCollider(body, building, walls);
             Node3D shell = BuildingBuilder.Build(layout, building);
             shell.Position = Vector3.Down * walls / 2;
+            shell.RotationDegrees = Vector3.Up * (building.IsTurned ? 90 : 0);
             body.AddChild(shell);
         }
 
@@ -72,7 +73,9 @@ public static class CityBuilder
             float height = rise * share;
             body.AddChild(new CollisionShape3D
             {
-                Shape = new BoxShape3D { Size = new Vector3((float)building.Width, height, (float)building.Depth * depth) },
+                Shape = new BoxShape3D { Size = building.IsTurned
+                    ? new Vector3((float)building.Width * depth, height, (float)building.Depth)
+                    : new Vector3((float)building.Width, height, (float)building.Depth * depth) },
                 Position = Vector3.Up * (walls + height) / 2
             });
         }

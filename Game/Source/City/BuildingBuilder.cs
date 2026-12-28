@@ -37,17 +37,22 @@ public sealed partial class BuildingBuilder
         _surfaces = _shell;
         _building = building;
         _plan = FacadePlan.Of(layout, building);
-        _width = (float)building.Width;
-        _depth = (float)building.Depth;
+        _width = (float)(building.IsTurned ? building.Depth : building.Width);
+        _depth = (float)(building.IsTurned ? building.Width : building.Depth);
         _walls = FacadePlan.WallHeightOf(building);
         _variant = (int)Math.Abs(building.Center.X * 7 + building.Center.Z * 3);
-        _isAttachedEast = layout.Buildings.Any(other => IsSameRow(other) && Math.Abs(other.Area.West - building.Area.East) < 0.1);
-        _isAttachedWest = layout.Buildings.Any(other => IsSameRow(other) && Math.Abs(other.Area.East - building.Area.West) < 0.1);
+        // Ein gedrehtes Haus steht mit seiner Ostseite nach Norden.
+        _isAttachedEast = layout.Buildings.Any(other => building.IsTurned ? IsNextInColumn(building, other) : IsSameRow(other) && Math.Abs(other.Area.West - building.Area.East) < 0.1);
+        _isAttachedWest = layout.Buildings.Any(other => building.IsTurned ? IsNextInColumn(other, building) : IsSameRow(other) && Math.Abs(other.Area.East - building.Area.West) < 0.1);
         _facesNorth = !GroundPlan.IsRoadSouthOf(layout, building);
         _isSite = layout.IncidentSites.Any(site => site.BuildingId == building.Id);
     }
 
-    private bool IsSameRow(Building other) => other.Kind == _building.Kind && Math.Abs(other.Center.Z - _building.Center.Z) < 0.1;
+    /// <summary>Stößt das nördliche Haus an das südliche? Auch eine Eckzeile quer dazu schließt an.</summary>
+    private static bool IsNextInColumn(Building south, Building north) => south.Kind == north.Kind && Math.Abs(north.Area.South - south.Area.North) < 0.1
+        && north.Area.West < south.Center.X + 1 && north.Area.East > south.Center.X - 1;
+
+    private bool IsSameRow(Building other) => other.Kind == _building.Kind && !other.IsTurned && Math.Abs(other.Center.Z - _building.Center.Z) < 0.1;
 
     private Facade South => new(new Vector3(0, 0, _depth / 2), Vector3.Right, _width);
     private Facade North => new(new Vector3(0, 0, -_depth / 2), Vector3.Left, _width);
@@ -63,7 +68,10 @@ public sealed partial class BuildingBuilder
                 builder.BuildHouse();
                 break;
             case BuildingKind.ApartmentBlock:
-                builder.BuildApartments();
+                if (builder._isSite)
+                    builder.BuildApartments();
+                else
+                    builder.BuildModernFlats();
                 break;
             case BuildingKind.FireStation:
                 builder.BuildStation();
@@ -460,43 +468,6 @@ public sealed partial class BuildingBuilder
         AddVent(new Vector3(-_width * 0.3f, 0, -_depth * 0.25f), 2.4f);
         AddVent(new Vector3(-_width * 0.2f, 0, -_depth * 0.25f), 2.4f);
         AddVent(new Vector3(_width * 0.32f, 0, _depth * 0.25f), 1.8f);
-    }
-
-    private void BuildOffice()
-    {
-        AddWalls(CityMaterials.OfficeWall);
-        AddPlinth(0.5f);
-        AddFlatRoof(CityMaterials.Anthracite);
-        foreach (Facade side in new[] { South, North, East, West })
-        {
-            int panes = Mathf.RoundToInt(side.Width / 1.7f) - 1;
-            for (int floor = 0; floor < _plan.Floors; floor++)
-            {
-                float y = (floor + FacadePlan.WindowShare) * _plan.FloorHeight;
-                Box(side, CityMaterials.Anthracite, 0, y, 0.03f, panes * 1.7f + 0.2f, 2.0f, 0.06f);
-                for (int i = 0; i < panes; i++)
-                {
-                    float x = (i - (panes - 1) / 2f) * 1.7f;
-                    if (floor > 0 || side.Normal.Z == 0 || Mathf.Abs(x) > 1.6f)
-                        AddPane(side, x, y, new Vector2(1.56f, 1.84f), 0.07f, shop: floor == 0);
-                }
-            }
-        }
-
-        AddDoor(South, 0, 2.0f, 2.5f, CityMaterials.Anthracite, canopy: true);
-        AddDoor(North, 0, 2.0f, 2.5f, CityMaterials.Anthracite, canopy: true);
-        if (_building.Sign != null)
-        {
-            foreach (Facade side in new[] { South, North })
-            {
-                Box(side, CityMaterials.White, 0, _walls + 1.55f, -0.05f, _building.Sign.Length * 1.9f, 2.4f, 0.12f);
-                AddSign(side, _building.Sign, 0, _walls + 1.55f, 1.9f, new Color(0.80f, 0.10f, 0.07f), 0.05f);
-            }
-        }
-
-        AddVent(new Vector3(-_width * 0.2f, 0, 0), 3.2f);
-        AddVent(new Vector3(_width * 0.15f, 0, -_depth * 0.2f), 2.4f);
-        AddSkylights(1, 6);
     }
 
     private static Facade[] Sides(Vector3 center, float size)

@@ -57,7 +57,7 @@ namespace FireCommand.Domain.World
     /// <summary>Rechteckiges, an den Achsen ausgerichtetes Gebäude. Alle Maße in Metern.</summary>
     public sealed class Building
     {
-        public Building(string id, BuildingKind kind, MapPoint center, double width, double depth, double height, string sign = null)
+        public Building(string id, BuildingKind kind, MapPoint center, double width, double depth, double height, string sign = null, bool isTurned = false)
         {
             Id = id;
             Kind = kind;
@@ -66,6 +66,7 @@ namespace FireCommand.Domain.World
             Depth = depth;
             Height = height;
             Sign = sign;
+            IsTurned = isTurned;
         }
 
         public string Id { get; }
@@ -77,6 +78,9 @@ namespace FireCommand.Domain.World
 
         /// <summary>Eigene Aufschrift, null für die übliche dieser Gebäudeart.</summary>
         public string Sign { get; }
+
+        /// <summary>Steht das Haus an einer Straße von Süd nach Nord? Eingang und Traufe weisen dann nach Osten oder Westen.</summary>
+        public bool IsTurned { get; }
 
         public MapArea Area => new MapArea(Center, Width, Depth);
     }

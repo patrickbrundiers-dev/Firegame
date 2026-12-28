@@ -40,7 +40,7 @@ public sealed class FacadePlan
         MapLocation site = layout.IncidentSites.FirstOrDefault(s => s.BuildingId == building.Id);
         IncidentScenario scenario = site == null ? null : IncidentCatalog.All.FirstOrDefault(s => s.SiteId == site.Id);
         (int floors, int columns) = scenario != null ? (scenario.Floors, scenario.Columns) : DefaultGrid(building);
-        float spacing = Mathf.Min(MaxSpacing, (float)building.Width / columns / 2);
+        float spacing = Mathf.Min(MaxSpacing, (float)(building.IsTurned ? building.Depth : building.Width) / columns / 2);
         Vector2 size = building.Kind switch
         {
             BuildingKind.House => new Vector2(1.25f, 1.30f),
@@ -52,6 +52,8 @@ public sealed class FacadePlan
             BuildingKind.Barn => new Vector2(1.50f, 1.00f),
             _ => new Vector2(2.20f, 1.60f)
         };
+        if (building.Kind == BuildingKind.ApartmentBlock && scenario == null)
+            size = new Vector2(1.5f, 1.55f);
         return new FacadePlan(floors, columns, WallHeightOf(building) / floors, spacing, size);
     }
 
@@ -107,7 +109,7 @@ public sealed class FacadePlan
         BuildingKind.House when IsBungalow(building) => (1, 3),
         BuildingKind.House when IsVilla(building) => (2, 3),
         BuildingKind.House => (2, 2),
-        BuildingKind.ApartmentBlock => (3, 4),
+        BuildingKind.ApartmentBlock => (4, 4),
         BuildingKind.Commercial when building.Height > 12 => (5, 5),
         BuildingKind.FireStation => (2, 6),
         BuildingKind.Clinic => (3, 6),
