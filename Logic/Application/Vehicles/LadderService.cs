@@ -50,6 +50,25 @@ namespace FireCommand.Application.Vehicles
         /// <summary>Punkt an der Fassade, auf den die Leiter zeigt.</summary>
         public MapPoint TargetOf(string vehicleId) => _ladders[vehicleId].Target;
 
+        /// <summary>Geschoss, vor dem der Korb steht, null für die übliche Höhe.</summary>
+        public int? FloorOf(string vehicleId) => _ladders.TryGetValue(vehicleId, out Ladder ladder) ? ladder.Floor : null;
+
+        /// <summary>Fährt die Leiter vor ein Fenster aus oder schwenkt sie dorthin. Die Dauer des Schwenks bestimmt der Auftraggeber.</summary>
+        internal void Aim(string vehicleId, MapPoint facade, int floor)
+        {
+            if (StateOf(vehicleId) is LadderState.Stowed or LadderState.Lowering)
+                _ladders[vehicleId] = new Ladder(facade, ProgressOf(vehicleId));
+            _ladders[vehicleId].Target = facade;
+            _ladders[vehicleId].Floor = floor;
+        }
+
+        /// <summary>Fährt die Leiter ein, falls sie ausgefahren ist.</summary>
+        internal void Lower(string vehicleId)
+        {
+            if (StateOf(vehicleId) is LadderState.Raised or LadderState.Raising)
+                _ladders[vehicleId].State = LadderState.Lowering;
+        }
+
         /// <summary>Richtet die Leiter auf das nächste Gebäude aus oder fährt sie wieder ein.</summary>
         public void Toggle(string vehicleId)
         {
@@ -116,7 +135,8 @@ namespace FireCommand.Application.Vehicles
                 State = LadderState.Raising;
             }
 
-            public MapPoint Target { get; }
+            public MapPoint Target { get; set; }
+            public int? Floor { get; set; }
             public double Progress { get; set; }
             public LadderState State { get; set; }
         }

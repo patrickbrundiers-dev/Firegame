@@ -33,15 +33,20 @@ namespace FireCommand.Application.Tests
         protected List<RefusalReason> Refusals { get; private set; }
         protected List<IncidentNotice> Notices { get; private set; }
 
+        /// <summary>Dürfen Fahrzeuge wie im Spiel über Höfe und Wiesen fahren?</summary>
+        protected virtual bool HasOpenGround => false;
+
         protected Incident Incident => Commands.Operations.Incident;
         protected WaterSupply Water => Commands.Operations.Water;
 
         /// <summary>Beginnt einen Einsatz mit Fahrzeugen, die schon in der Nähe stehen.</summary>
-        protected void Begin(IncidentScenario scenario, string engineNode, string ladderNode, ulong seed = 1)
+        protected void Begin(IncidentScenario scenario, string engineNode, string ladderNode, ulong seed = 1, IReadOnlyList<Firefighter> members = null)
         {
             _layout = City.Create();
             World = new TestWorld();
             var traffic = new RoadTraffic(_layout.Roads);
+            if (HasOpenGround)
+                traffic.Ground = new OpenGround(_layout, Array.Empty<MapArea>());
             traffic.Add(StarterFleet.Engine, engineNode, 0);
             traffic.Add(StarterFleet.Ladder, ladderNode, 0);
             var feedback = new CommandFeedback();
@@ -49,7 +54,7 @@ namespace FireCommand.Application.Tests
             var crew = new CrewService(orders, traffic, World, feedback);
             var ladders = new LadderService(_layout, traffic, crew, feedback);
             var vehicleOrders = new OrderService(traffic);
-            var deployment = new Deployment(StarterCrew.Members, new[] { StarterFleet.Engine, StarterFleet.Ladder }, seed, scenario);
+            var deployment = new Deployment(members ?? StarterCrew.Members, new[] { StarterFleet.Engine, StarterFleet.Ladder }, seed, scenario);
             var center = new ControlCenter(_layout, deployment, orders, vehicleOrders, World, traffic, crew, ladders, feedback);
             Commands = new TacticalCommands(
                 new UnitSelection(StarterCrew.Members.Select(m => m.Id).Append(Engine).Append(Ladder)), orders,

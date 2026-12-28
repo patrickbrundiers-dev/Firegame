@@ -64,6 +64,8 @@ namespace FireCommand.Application
         public void Move(MapPoint target)
         {
             Center.TakeOver(Selection.UnitIds);
+            foreach (string id in SelectedVehicles.Where(id => Ladders.StateOf(id) == LadderState.Stowed))
+                StopLadderAttack(id);
             List<string> walking = SelectedUnits.Where(id => !RefuseIf(Crew.VehicleOf(id) != null, id, RefusalReason.UnitAboard)).ToList();
             walking = Operations.Release(walking);
             Order(walking, _ => true, units => CrewOrders.Move(units.ToList(), target));
@@ -83,12 +85,14 @@ namespace FireCommand.Application
         /// Schickt die ausgewählten Fahrzeuge über Höfe und Wiesen bis vor das Gebäude: Löschfahrzeuge in die Nähe des
         /// Eingangs, Drehleitern vor den gefährdeten Gebäudeteil.
         /// </summary>
-        public void DriveCloser()
+        public void DriveCloser() => DriveCloser(Operations, SelectedVehicles);
+
+        private void DriveCloser(IncidentOperations operations, IEnumerable<string> vehicles)
         {
-            Incident incident = Operations.Incident;
-            foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
+            Incident incident = operations.Incident;
+            foreach (string id in vehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
             {
-                Center.Assign(id, Operations);
+                Center.Assign(id, operations);
                 bool hasLadder = Traffic.VehicleOf(id).Type.HasLadder;
                 FireCell cell = incident.Casualty?.State == CasualtyState.Located
                     ? incident.Casualty.Cell
@@ -160,7 +164,10 @@ namespace FireCommand.Application
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
                 Crew.Board(crew, crew.Key);
             foreach (string id in _vehicleIds.Where(id => !Center.HasCalls || Center.AssignmentOf(id) == Operations))
+            {
+                StopLadderAttack(id);
                 Operations.Water.PackUp(id);
+            }
         }
 
         /// <summary>
@@ -170,6 +177,18 @@ namespace FireCommand.Application
         public void StartFireAttack()
         {
             List<string> vehicles = SelectedVehicles.Where(id => Traffic.VehicleOf(id).Type.IsFireService).ToList();
+            List<string> ladders = vehicles.Where(CanAttackFromLadder).ToList();
+            if (ladders.Count > 0)
+            {
+                Selection.Set(Selection.UnitIds.Except(ladders).ToList());
+                bool isAlone = Selection.UnitIds.Count == 0;
+                if (!isAlone)
+                    StartFireAttack();
+                Selection.Set(isAlone ? ladders : Selection.UnitIds.Concat(ladders).ToList());
+                ladders.ForEach(AttackFromLadder);
+                return;
+            }
+
             if (vehicles.Count > 0)
             {
                 if (RefuseIf(!Operations.CanReachFire, vehicles[0], RefusalReason.NoPumpNearby))
@@ -192,6 +211,67 @@ namespace FireCommand.Application
 
             if (Selection.UnitIds.Count > 0)
                 Order(TakeOverUnits(), unit => unit.IsFireService, Operations.StartFireAttack);
+        }
+
+        /// <summary>Beginnt oder beendet den Löschangriff über die ausgewählten Drehleitern.</summary>
+        public void ToggleLadderAttack()
+        {
+            foreach (string id in SelectedVehicles)
+            {
+                if (LadderAttackOf(id) != null)
+                    ToggleLadder(id);
+                else
+                    AttackFromLadder(id);
+            }
+        }
+
+        /// <summary>Eine Drehleiter mit Besatzung löscht aus dem Korb, statt dass ihre Leute zu Fuß mitmachen.</summary>
+        private bool CanAttackFromLadder(string id) => Traffic.VehicleOf(id).Type.HasLadder && Operations.NeedsDistributor
+            && Operations.Incident.Phase == IncidentPhase.Active && Operations.NeedsWater
+            && (Crew.CrewOf(id).Count > 0 || Center.MembersOf(id).Any(unitId => Crew.VehicleOf(unitId) == null && !Center.Volunteers.IsAway(unitId)));
+
+        private void AttackFromLadder(string id)
+        {
+            if (LadderAttackOf(id) != null)
+                return;
+
+            Operations.StartLadderAttack(id);
+            if (LadderAttackOf(id) == null)
+                return;
+
+            Center.TakeOver(new[] { id });
+            Center.Assign(id, Operations);
+            if (Crew.CrewOf(id).Count == 0)
+                Crew.Board(Operations.Release(Center.MembersOf(id).Where(unitId => Crew.VehicleOf(unitId) == null && !Center.Volunteers.IsAway(unitId)).ToList()), id);
+        }
+
+        /// <summary>
+        /// Wer den Löschangriff über die Leiter begonnen hat und von seinem Platz aus nicht jeden Brandraum erreicht, fährt
+        /// einmal näher heran, bevor die Leiter ausfährt.
+        /// </summary>
+        private void PositionLadders()
+        {
+            foreach (IncidentOperations operations in Center.All)
+            {
+                foreach (LadderAttack attack in operations.LadderAttacks.Where(attack => !attack.IsPositioned).ToList())
+                {
+                    string id = attack.VehicleId;
+                    if (Crew.CrewOf(id).Count == 0 || Crew.IsBoarding(id) || Traffic.IsMoving(id))
+                        continue;
+
+                    attack.IsPositioned = true;
+                    if (Ladders.StateOf(id) == LadderState.Stowed && !operations.LadderReachesFire(id))
+                        DriveCloser(operations, new[] { id });
+                }
+            }
+        }
+
+        private LadderAttack LadderAttackOf(string vehicleId) => Center.All.Select(operations => operations.LadderAttackOf(vehicleId)).FirstOrDefault(attack => attack != null);
+
+        private void StopLadderAttack(string vehicleId)
+        {
+            foreach (IncidentOperations operations in Center.All)
+                operations.StopLadderAttack(vehicleId);
         }
 
         public void Explore() => Order(TakeOverUnits(), unit => unit.IsFireService || unit.IsLeader, Operations.Explore);
@@ -253,7 +333,10 @@ namespace FireCommand.Application
             foreach (string id in SelectedVehicles)
             {
                 if (!RefuseIf(Operations.RescueLadder == id, id, RefusalReason.LadderBusy))
+                {
+                    StopLadderAttack(id);
                     Crew.Leave(id);
+                }
             }
 
             List<string> outside = crew.Where(id => Crew.VehicleOf(id) == null).ToList();
@@ -274,10 +357,18 @@ namespace FireCommand.Application
         public void ToggleLadder()
         {
             foreach (string id in SelectedVehicles)
-            {
-                if (!RefuseIf(Operations.RescueLadder == id, id, RefusalReason.LadderBusy))
-                    Ladders.Toggle(id);
-            }
+                ToggleLadder(id);
+        }
+
+        private void ToggleLadder(string id)
+        {
+            if (RefuseIf(Center.All.Any(operations => operations.RescueLadder == id), id, RefusalReason.LadderBusy))
+                return;
+
+            bool wasWaiting = LadderAttackOf(id) != null && Ladders.StateOf(id) is LadderState.Stowed or LadderState.Lowering;
+            StopLadderAttack(id);
+            if (!wasWaiting)
+                Ladders.Toggle(id);
         }
 
         public void Cancel()
@@ -287,6 +378,7 @@ namespace FireCommand.Application
                 Center.StandDown(id);
             CrewOrders.Cancel(Operations.Release(SelectedUnits));
             VehicleOrders.Cancel(SelectedVehicles);
+            SelectedVehicles.ForEach(StopLadderAttack);
         }
 
         public void Tick(double seconds)
@@ -295,6 +387,7 @@ namespace FireCommand.Application
             CrewOrders.Tick(seconds);
             VehicleOrders.Tick(seconds);
             Ladders.Tick(seconds);
+            PositionLadders();
             Center.Tick(seconds);
         }
 
