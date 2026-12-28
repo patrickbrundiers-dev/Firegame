@@ -150,6 +150,9 @@ public sealed class GroundPlan
 
     private MapArea ForecourtOf(StationSite station)
     {
+        if (station.Forecourt is { } court)
+            return court;
+
         MapArea area = _layout.Buildings.Single(b => b.Id == (station.HallId ?? station.BuildingId)).Area;
         MapPoint road = _layout.Roads.PositionOf(station.RoadNodeId);
         double edge = _layout.RoadWidth / 2 - 0.5;

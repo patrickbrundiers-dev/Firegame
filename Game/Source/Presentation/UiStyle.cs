@@ -13,6 +13,8 @@ public static class UiStyle
     public static readonly Color Muted = new(0.68f, 0.72f, 0.78f);
     public static readonly Color Accent = new(0.80f, 0.15f, 0.11f);
 
+    public const int IconButtonSize = 46;
+
     private static readonly Color PanelColor = new(0.055f, 0.070f, 0.095f, 0.88f);
     private static readonly Color ButtonColor = new(0.17f, 0.21f, 0.27f, 0.95f);
     private static readonly NumberFormatInfo German = new() { NumberGroupSeparator = ".", NegativeSign = "-" };
@@ -74,6 +76,37 @@ public static class UiStyle
         button.Pressed += onPressed;
         parent.AddChild(button);
         return button;
+    }
+
+    /// <summary>Kleiner Knopf nur mit Icon. Der Text erscheint erst, wenn die Maus darauf stehen bleibt.</summary>
+    public static Button AddIconButton(Container parent, Texture2D icon, string text, Action onPressed)
+    {
+        Button button = AddButton(parent, string.Empty, onPressed);
+        button.Icon = icon;
+        button.ExpandIcon = true;
+        button.IconAlignment = HorizontalAlignment.Center;
+        button.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
+        button.CustomMinimumSize = new Vector2(IconButtonSize, IconButtonSize);
+        button.TooltipText = text;
+        button.AccessibilityName = text;
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+            button.GetThemeStylebox(state).SetContentMarginAll(5);
+        return button;
+    }
+
+    /// <summary>Gut lesbare Hinweise im Stil der Tafeln für alles unterhalb der Tafel.</summary>
+    public static Theme CreateTooltipTheme()
+    {
+        var box = new StyleBoxFlat { BgColor = PanelColor with { A = 0.97f }, BorderColor = new Color(1, 1, 1, 0.25f) };
+        box.SetBorderWidthAll(1);
+        box.SetCornerRadiusAll(4);
+        box.ContentMarginLeft = box.ContentMarginRight = 10;
+        box.ContentMarginTop = box.ContentMarginBottom = 5;
+        var theme = new Theme();
+        theme.SetStylebox("panel", "TooltipPanel", box);
+        theme.SetFontSize("font_size", "TooltipLabel", 16);
+        theme.SetColor("font_color", "TooltipLabel", Colors.White);
+        return theme;
     }
 
     /// <summary>Großer Knopf für Menüs.</summary>

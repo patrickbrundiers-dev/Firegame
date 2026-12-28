@@ -158,7 +158,7 @@ public partial class DispatchTest : SceneTest
         .MinBy(figure => figure.GlobalPosition.DistanceTo(operations.Incident.PatientPlace.ToWorld()));
 
     private Button ButtonOf(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(b => b.IsVisibleInTree() && b.Text.StartsWith(text, StringComparison.Ordinal));
+        .FirstOrDefault(b => b.IsVisibleInTree() && NameOf(b).StartsWith(text, StringComparison.Ordinal));
 
     private async Task ClickButton(string text)
     {

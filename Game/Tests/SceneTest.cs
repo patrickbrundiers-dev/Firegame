@@ -86,7 +86,10 @@ public abstract partial class SceneTest : Node
     }
 
     protected Button ButtonNamed(string text) => Scene.FindChildren("*", nameof(Button), true, false).Cast<Button>()
-        .FirstOrDefault(button => button.IsVisibleInTree() && button.Text == text && !button.IsQueuedForDeletion());
+        .FirstOrDefault(button => button.IsVisibleInTree() && NameOf(button) == text && !button.IsQueuedForDeletion());
+
+    /// <summary>Knöpfe mit Icon tragen ihren Namen nur im Hinweis.</summary>
+    protected static string NameOf(Button button) => button.Text.Length > 0 ? button.Text : button.TooltipText;
 
     protected void Press(string text)
     {

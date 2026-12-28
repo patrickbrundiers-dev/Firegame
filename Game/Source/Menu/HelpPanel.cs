@@ -18,6 +18,7 @@ public partial class HelpPanel : Control
         ("Mausrad", "Heran- und herauszoomen"),
         ("Mittlere Taste ziehen", "Ansicht drehen"),
         ("Leertaste", "Pause, Befehle bleiben möglich"),
+        ("Maus auf einem Icon ruhen lassen", "Name des Befehls anzeigen"),
         ("V, L, X", "Absitzen, Drehleiter, Auftrag abbrechen"),
         ("Esc", "Auswahl aufheben, danach Menü"),
         ("F1", "Diese Hilfe")
