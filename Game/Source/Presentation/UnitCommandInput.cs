@@ -23,6 +23,7 @@ public partial class UnitCommandInput : Control
 {
     private const float DragThreshold = 6;
     private const float MinPickRadius = 18;
+    private const ulong MillisecondsForJump = 400;
     private const float UnitCenterHeight = 0.9f;
     private const double PatientRadius = 3;
     private const double GatePickRadius = 4;
@@ -40,6 +41,9 @@ public partial class UnitCommandInput : Control
     private StrategyCamera _strategyCamera;
     private CityLayout _layout;
     private ContextMenu _menu;
+    private SelectionGroups _groups;
+    private int _lastGroup;
+    private ulong _lastGroupAt;
     private Vector2? _dragStart;
     private Vector2 _dragEnd;
     private bool _dragging;
@@ -58,6 +62,7 @@ public partial class UnitCommandInput : Control
         _units = units;
         _vehicles = vehicles;
         _commands = commands;
+        _groups = new SelectionGroups(commands.Selection);
         _strategyCamera = strategyCamera;
         _layout = layout;
         _menu = menu;
@@ -68,6 +73,32 @@ public partial class UnitCommandInput : Control
     }
 
     private UnitSelection Selection => _commands.Selection;
+
+    /// <summary>Strg und Ziffer merkt sich die Auswahl, die Ziffer allein holt sie zurück, zweimal kurz nacheinander springt die Kamera hin.</summary>
+    private void UseGroup(int number, bool store)
+    {
+        if (store)
+        {
+            _groups.Store(number);
+            return;
+        }
+
+        if (!_groups.Recall(number))
+            return;
+        ulong now = Time.GetTicksMsec();
+        if (_lastGroup == number && now - _lastGroupAt < MillisecondsForJump)
+            LookAt(Selection.UnitIds[0]);
+        _lastGroup = number;
+        _lastGroupAt = now;
+    }
+
+    private void LookAt(string id)
+    {
+        Node3D node = (Node3D)_units.FirstOrDefault(unit => unit.Unit.Id == id && unit.Visible)
+            ?? _vehicles.FirstOrDefault(vehicle => vehicle.Vehicle.Id == (_commands.Crew.VehicleOf(id) ?? id));
+        if (node != null)
+            _strategyCamera.LookAt(node.GlobalPosition.ToMap());
+    }
 
     public override void _Input(InputEvent input)
     {
@@ -161,6 +192,14 @@ public partial class UnitCommandInput : Control
                 break;
             case InputEventKey { Pressed: true, Echo: false, Keycode: Key.L }:
                 _commands.ToggleLadder();
+                break;
+            case InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab }:
+                if (_commands.Center.FocusNext() is { } next)
+                    _strategyCamera.LookAt(next.Incident.Entrance);
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.Key1 and <= Key.Key9 } digit:
+                UseGroup((int)(digit.Keycode - Key.Key0), digit.CtrlPressed);
                 break;
         }
     }

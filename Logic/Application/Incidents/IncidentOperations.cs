@@ -81,6 +81,10 @@ namespace FireCommand.Application.Incidents
         /// <summary>Gilt für die ganze Leitstelle, nicht nur für diesen Einsatz.</summary>
         AlarmLevelRaised,
         AlarmLevelLowered,
+        /// <summary>In der Notaufnahme ist kein Platz frei, der Rettungswagen wartet davor.</summary>
+        ClinicFull,
+        /// <summary>Der Rettungswagen wird nach der Übergabe desinfiziert.</summary>
+        AmbulanceCleaning,
         /// <summary>Gas oder Ruß hat sich entzündet, weil niemand rechtzeitig fertig war.</summary>
         GasIgnited,
         /// <summary>Schaulustige behindern die Arbeit.</summary>
@@ -141,6 +145,9 @@ namespace FireCommand.Application.Incidents
         /// <summary>Seitlich versetzt, damit vor dem Auto Platz für das Rettungsgerät bleibt.</summary>
         private const double DistanceToSecure = 3;
         private const double SecondsToExplore = 8;
+
+        /// <summary>Wer vor Ort war, erspart dem Trupp einen Teil der Erkundung.</summary>
+        private const double SecondsToAskWitness = 5;
 
         /// <summary>So weit neben und vor dem Eingang sieht sich der zweite bei der Erkundung um.</summary>
         private const double SecondLooksAside = 6;
@@ -997,7 +1004,7 @@ namespace FireCommand.Application.Incidents
             switch (task.Kind)
             {
                 case CrewTaskKind.Explore:
-                    task.SecondsLeft = SecondsToExplore;
+                    task.SecondsLeft = Incident.IsWitnessWaiting ? SecondsToAskWitness : SecondsToExplore;
                     break;
                 case CrewTaskKind.ConnectHydrant:
                     // Je weiter der Hydrant, desto mehr Schläuche sind zu kuppeln.

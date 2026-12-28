@@ -19,7 +19,7 @@ namespace FireCommand.Application.Vehicles
     {
         public static RadioStatus Of(string vehicleId, RoadTraffic traffic, ControlCenter center)
         {
-            if (center.Heat.IsWrecked(vehicleId))
+            if (center.Heat.IsWrecked(vehicleId) || center.EmergencyRoom.IsCleaning(vehicleId))
                 return RadioStatus.NotReady;
             if (center.PatientIn(vehicleId) != null)
                 return RadioStatus.PatientAboard;

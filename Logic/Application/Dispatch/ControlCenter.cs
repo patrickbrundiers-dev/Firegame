@@ -61,6 +61,11 @@ namespace FireCommand.Application.Dispatch
         private readonly HashSet<string> _used = new HashSet<string>();
         private const double AirSupplyRadius = 60;
 
+        /// <summary>Eigene Zufallsfolgen, damit neue Regeln die Einsätze eines Dienstes nicht verändern.</summary>
+        private const ulong SeedOfClinic = 0x4B4C494E494BUL;
+        private const ulong SeedOfWitnesses = 0x5A455547454EUL;
+        private const double ChanceOfWitness = 0.6;
+
         private readonly RoadGraph _roads;
         private readonly IReadOnlyList<Hydrant> _hydrants;
         private readonly Dictionary<IncidentOperations, ScenePlan> _plans = new Dictionary<IncidentOperations, ScenePlan>();
@@ -111,12 +116,17 @@ namespace FireCommand.Application.Dispatch
 
             bool withRescueService = deployment.Vehicles.Any(vehicle => vehicle.Type.CarriesPatients);
             ulong seed = deployment.Seed;
+            EmergencyRoom = new EmergencyRoom(new SeededRandom(seed ^ SeedOfClinic));
+            EmergencyRoom.Full += id => Notified?.Invoke(Focused, IncidentNotice.ClinicFull, id);
+            EmergencyRoom.CleaningStarted += id => Notified?.Invoke(Focused, IncidentNotice.AmbulanceCleaning, id);
+            var witnesses = new SeededRandom(seed ^ SeedOfWitnesses);
             foreach (PlannedCall call in deployment.Calls)
             {
                 MapLocation site = layout.IncidentSites.Single(s => s.Id == call.Scenario.SiteId);
                 var incident = new Incident(call.Scenario, site, new SeededRandom(seed++), call.StartsAt, withRescueService, call.Report);
                 foreach (Building building in layout.Buildings.Where(building => building.Id != site.BuildingId))
                     incident.Surroundings.Add(site.Area, new Exposure(building.Id, ExposureKind.House, building.Area));
+                incident.HasWitness = call.ViaControlCenter && call.Scenario.CanHaveWitness && witnesses.NextDouble() < ChanceOfWitness;
                 if (call.CanWait)
                     _canWait.Add(incident);
                 var operations = new IncidentOperations(
@@ -155,6 +165,7 @@ namespace FireCommand.Application.Dispatch
         public CrewRoster Roster { get; }
         public WaterSupply Water { get; }
         public HeatDamage Heat { get; }
+        public EmergencyRoom EmergencyRoom { get; }
 
         /// <summary>Freiwillige, die erst nach dem Alarm zum Gerätehaus kommen.</summary>
         public VolunteerTurnout Volunteers { get; }
@@ -192,6 +203,19 @@ namespace FireCommand.Application.Dispatch
 
         public bool IsAnswered(IncidentOperations operations) => _answered.Contains(operations);
 
+        /// <summary>Wechselt zum nächsten angenommenen Einsatz, der noch läuft.</summary>
+        /// <returns>Der jetzt betrachtete Einsatz oder null, wenn keiner läuft.</returns>
+        public IncidentOperations FocusNext()
+        {
+            List<IncidentOperations> running = Active.Where(IsAnswered).ToList();
+            if (running.Count == 0)
+                return null;
+
+            IncidentOperations next = running[(running.IndexOf(Focused) + 1) % running.Count];
+            Focus(next);
+            return next;
+        }
+
         public void Answer(IncidentOperations operations)
         {
             if (operations.Incident.Phase == IncidentPhase.Waiting)
@@ -211,7 +235,7 @@ namespace FireCommand.Application.Dispatch
         public bool IsFree(string vehicleId)
         {
             Assignment assignment = _assignments[vehicleId];
-            return IsOnDuty(vehicleId) && !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && (IsManned(vehicleId) || SquadFor(vehicleId).Count > 0)
+            return IsOnDuty(vehicleId) && !_aboard.ContainsKey(vehicleId) && !Heat.IsWrecked(vehicleId) && !EmergencyRoom.IsCleaning(vehicleId) && (IsManned(vehicleId) || SquadFor(vehicleId).Count > 0)
                 && (assignment.Operations == null || assignment.Mission == VehicleMission.Returning);
         }
 
@@ -316,6 +340,7 @@ namespace FireCommand.Application.Dispatch
             SkipQuietTime();
             TickConditions(seconds);
             Water.Tick(seconds);
+            EmergencyRoom.Tick(seconds);
             Volunteers.Tick(seconds);
             Workload.Tick(_operations, _assignments.Count(entry => entry.Value.Mission != VehicleMission.None), seconds);
             foreach (IncidentOperations operations in _operations)
@@ -521,8 +546,14 @@ namespace FireCommand.Application.Dispatch
             assignment.IsHeadingHome = false;
             if (_traffic.IsAtStation(id))
             {
-                if (_aboard.Remove(id, out Patient patient))
+                if (_aboard.TryGetValue(id, out Patient patient))
+                {
+                    if (!EmergencyRoom.HandOver(id, patient))
+                        return;
+                    _aboard.Remove(id);
                     patient.Deliver();
+                }
+
                 if (_crew.CrewOf(id).Count > 0)
                     _crew.Leave(id);
                 List<string> members = MembersOf(id).ToList();

@@ -228,6 +228,12 @@ namespace FireCommand.Domain.Incidents
         public IncidentPhase Phase { get; private set; }
         public bool IsExplored { get; private set; }
 
+        /// <summary>Jemand aus dem Haus steht davor und weiß, ob noch jemand drin ist.</summary>
+        public bool HasWitness { get; set; }
+
+        /// <summary>Der Zeuge winkt, bis ihn jemand befragt hat.</summary>
+        public bool IsWitnessWaiting => HasWitness && Phase == IncidentPhase.Active && !IsExplored;
+
         /// <summary>Auslaufender Kraftstoff kann sich noch entzünden.</summary>
         public bool HasFuelLeak { get; private set; }
 

@@ -232,6 +232,50 @@ namespace FireCommand.Application.Tests
         }
 
         [Test]
+        public void NextIncident_GoesRound_ThroughAnsweredCalls()
+        {
+            Begin(new PlannedCall(1, Fracture), new PlannedCall(2, IncidentCatalog.First), new PlannedCall(3, Accident));
+            Run(5);
+            Assert.That(Center.FocusNext(), Is.Null, "Noch ist kein Notruf angenommen");
+            IncidentOperations[] calls = Center.Reported.ToArray();
+            Center.Answer(calls[0]);
+            Center.Answer(calls[2]);
+            Assert.That(Center.FocusNext(), Is.SameAs(calls[0]));
+            Assert.That(Center.FocusNext(), Is.SameAs(calls[2]), "Der offene Notruf wird übersprungen");
+            Assert.That(Center.Focused, Is.SameAs(calls[2]));
+        }
+
+        [Test]
+        public void Witness_WaitsOnlyAtHomes_AndShortensTheExploration()
+        {
+            double SecondsToExplore(bool hasWitness)
+            {
+                Begin(new PlannedCall(1, IncidentCatalog.First));
+                Run(2);
+                IncidentOperations fire = Center.Reported.Single();
+                fire.Incident.HasWitness = hasWitness;
+                Center.Answer(fire);
+                Center.Dispatch(new[] { StarterFleet.Engine.Id }, fire);
+                RunUntil(() => Center.MissionOf(StarterFleet.Engine.Id) == VehicleMission.OnScene, 200);
+                _commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+                _commands.Leave();
+                Run(1);
+                _commands.Selection.Set(Center.MembersOf(StarterFleet.Engine.Id).Where(id => Center.Roster[id].SquadId == "squad.attack"));
+                _commands.Explore();
+                RunUntil(() => fire.Tasks.Any(task => task.Kind == CrewTaskKind.Explore && task.Phase == CrewTaskPhase.Working), 400);
+                Assert.That(fire.Incident.IsWitnessWaiting, Is.EqualTo(hasWitness));
+                double started = _seconds;
+                RunUntil(() => fire.Incident.IsExplored, 30);
+                Assert.That(fire.Incident.IsWitnessWaiting, Is.False);
+                return _seconds - started;
+            }
+
+            Assert.That(SecondsToExplore(true), Is.LessThan(SecondsToExplore(false) - 2));
+            Assert.That(Fracture.CanHaveWitness, Is.False);
+            Assert.That(Accident.CanHaveWitness, Is.False);
+        }
+
+        [Test]
         public void SeverePatient_NeedsDoctor_ForFullCare()
         {
             double Outcome(params string[] vehicles)

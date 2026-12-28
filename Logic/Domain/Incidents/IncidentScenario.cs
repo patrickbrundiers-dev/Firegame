@@ -85,6 +85,9 @@ namespace FireCommand.Domain.Incidents
         public bool HasObjects => Kind is IncidentKind.VehicleFire or IncidentKind.BinFire
             or IncidentKind.FieldFire or IncidentKind.ContainerFire or IncidentKind.GarageFire or IncidentKind.PersonUnderLoad || IsCrash;
 
+        /// <summary>In Wohnhäusern kennt jemand die Nachbarn und wartet vor der Tür auf die Feuerwehr.</summary>
+        public bool CanHaveWitness => Kind is IncidentKind.ApartmentFire or IncidentKind.HouseFire or IncidentKind.RoofFire;
+
         /// <summary>Unfall mit Autos auf der Straße, vor dem Notruf ist davon nichts zu sehen.</summary>
         public bool IsCrash => Kind is IncidentKind.TrafficAccident or IncidentKind.RearEndCollision or IncidentKind.SidewalkCrash or IncidentKind.BusAccident;
 

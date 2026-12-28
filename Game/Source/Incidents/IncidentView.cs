@@ -24,6 +24,7 @@ public partial class IncidentView : Node3D
     private static readonly Vector3 MonitorPlace = new(0, 3.3f, -1.5f);
     private const float ObjectHeight = 1.2f;
 
+    private const float LightOfMast = 2.2f;
     private OmniLight3D _floodlight;
     private readonly Dictionary<FireCell, CellEffects> _cells = new();
     private readonly Dictionary<string, (CpuParticles3D Jet, CpuParticles3D Spray)> _jets = new();
@@ -100,6 +101,8 @@ public partial class IncidentView : Node3D
 
     private IncidentOperations _operations;
 
+    public IncidentOperations Operations => _operations;
+
     private Incident Incident => _operations.Incident;
 
     public void Initialize(
@@ -142,6 +145,8 @@ public partial class IncidentView : Node3D
 
         AddFloodlight();
         AddCasualty();
+        if (Incident.HasWitness)
+            AddChild(Witness.Create(Incident, layout));
         AddChild(SiteProps.Create(Incident, _building));
         foreach (Exposure exposure in Incident.Surroundings.All)
         {
@@ -166,22 +171,26 @@ public partial class IncidentView : Node3D
         _operations.Notified += OnNotified;
     }
 
-    /// <summary>Lichtmast der Feuerwehr über der Einsatzstelle.</summary>
-    public void ShowFloodlight(bool isDark) => _floodlight.Visible = isDark && Incident.Phase == IncidentPhase.Active
-        && _commands.Center.VehiclesAt(_operations).Any(vehicle => vehicle.Type.IsFireService
-            && !_commands.Traffic.IsMoving(vehicle.Id) && IncidentGuide.IsAtIncident(_commands, vehicle, _operations));
+    /// <summary>Licht vom Mast eines Löschfahrzeugs. Es kommt von dort, wo der Mast steht.</summary>
+    /// <param name="mast">null, solange an diesem Einsatzort kein Mast leuchtet.</param>
+    public void ShowFloodlight(LightMast mast)
+    {
+        _floodlight.Visible = mast != null;
+        if (mast == null)
+            return;
+
+        _floodlight.GlobalPosition = mast.Head + Vector3.Up * 0.4f;
+        _floodlight.LightEnergy = LightOfMast * mast.Light;
+    }
 
     private void AddFloodlight()
     {
-        MapPoint entrance = Incident.Entrance;
         _floodlight = new OmniLight3D
         {
-            Position = new MapPoint(entrance.X, entrance.Z - 4).ToWorld() + Vector3.Up * 9,
             LightColor = new Color(0.95f, 0.97f, 1f),
-            LightEnergy = 1.5f,
-            OmniRange = 30,
-            OmniAttenuation = 0.8f,
-            ShadowEnabled = true,
+            // Ohne Schatten bleibt der Vorplatz hell, auch wenn das Löschfahrzeug um die Ecke steht. Auf Grafik im Prozessor spart das viel.
+            OmniRange = 60,
+            OmniAttenuation = 0.65f,
             Visible = false
         };
         AddChild(_floodlight);

@@ -1,5 +1,13 @@
 # Changelog
 
+## Weitere Ideen aus Emergency 4 (zur Abnahme)
+- Im Dunkeln stellt das nächste Löschfahrzeug seinen Lichtmast auf: Der Stromerzeuger läuft an, der Mast fährt aus, dann geht das Licht an. Beim Losfahren ist er wieder unten. Das unsichtbare Flutlicht über der Einsatzstelle entfällt.
+- Löschfahrzeuge an der Einsatzstelle warnen mit einem gelben Lauflicht am Heck.
+- Vor manchem brennenden Wohnhaus winkt ein Zeuge. Er sagt dem erkundenden Trupp, ob noch jemand drin ist, das spart drei Sekunden.
+- Die Notaufnahme hat drei Plätze, die Anzeige oben nennt die freien. Ist sie belegt, warten Rettungswagen davor, Lebensgefahr geht vor. Nach einem Teil der Fahrten wird der Wagen eine Minute lang desinfiziert (Status 6).
+- Tab springt zum nächsten laufenden Einsatz. Strg und 1 bis 9 merkt sich eine Gruppe, die Ziffer wählt sie wieder aus, zweimal kurz nacheinander springt die Kamera hin.
+- Hintergrund und Quellen: `Docs/REFERENZEN.md`.
+
 ## Unfall auf dem Gehweg (zur Abnahme)
 - Neuer Einsatz am Marktplatz: Ein Auto ist auf den Gehweg geraten und hat einen Fußgänger erfasst. Der Wagen steht mit Warnblinker quer, das Verkehrszeichen ist umgefahren.
 - Beim Verkehrsunfall und auf dem Gehweg fehlt einem Wagen das Vorderrad, es liegt daneben.

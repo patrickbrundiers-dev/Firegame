@@ -118,9 +118,9 @@ public partial class MenuTest : SceneTest
         Check(map.GetGlobalRect().End.X <= GetViewport().GetVisibleRect().Size.X, "Die Übersichtskarte liegt im Bild");
 
         string engine = district.Vehicles.Keys.First();
-        await Until(() => district.Commands.Operations.Incident.Phase == IncidentPhase.Active, 20);
-        await Frames(2);
-        Check(((InterfaceSound)district.FindChild("Meldetoene", true, false)).LastPlayed == "notruf", "Der Notruf klingelt");
+        // Der Notruf kann schon früher eingegangen sein, wenn das Wegenetz lange braucht. Dann ist zuletzt ein Klick zu hören, bis es wieder klingelt.
+        var sound = (InterfaceSound)district.FindChild("Meldetoene", true, false);
+        Check(await Until(() => district.Commands.Operations.Incident.Phase == IncidentPhase.Active && sound.LastPlayed == "notruf", 20), "Der Notruf klingelt");
         await ClickButton("Annehmen");
         Check(district.Commands.Center.IsAnswered(district.Commands.Operations), "Die Leitstelle nimmt den Notruf an");
         await ClickButton("Schließen");
