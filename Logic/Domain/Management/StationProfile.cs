@@ -30,7 +30,10 @@ namespace FireCommand.Domain.Management
         {
             StationSite site = layout.Stations.Single(s => s.Id == Id);
             int number = Vehicles.ToList().IndexOf(vehicle);
-            return number >= 0 ? (site, site.Bays[number]) : (site.Reserve, site.Reserve.Bays[Reserve.ToList().IndexOf(vehicle)]);
+            if (number >= 0)
+                return (site, site.Bays[number]);
+            int reserve = Reserve.ToList().IndexOf(vehicle);
+            return site.Reserve == null ? (site, site.Bays[Vehicles.Count + reserve]) : (site.Reserve, site.Reserve.Bays[reserve]);
         }
 
         /// <summary>Plätze für Einsatzkräfte.</summary>
@@ -69,8 +72,8 @@ namespace FireCommand.Domain.Management
 
         public static readonly IReadOnlyList<StationProfile> All = new[] { Main, East };
 
-        /// <summary>Alle Standorte in der Stadt, auch Rettungswache und Polizei.</summary>
-        public static IEnumerable<StationProfile> WithPartners => All.Append(RescueService.Station).Append(PoliceService.Station);
+        /// <summary>Alle Standorte in der Stadt, auch Rettungswache, Polizei und die Freiwilligen im Dorf.</summary>
+        public static IEnumerable<StationProfile> WithPartners => All.Append(RescueService.Station).Append(PoliceService.Station).Append(VolunteerService.Station);
 
         public static StationProfile OfSquad(string squadId) =>
             WithPartners.Single(station => station.Squads.Any(squad => squad.Id == squadId));

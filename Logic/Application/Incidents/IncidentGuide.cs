@@ -26,6 +26,8 @@ namespace FireCommand.Application.Incidents
         SecureFuel,
         FreeTrapped,
         RescuePerson,
+        /// <summary>Die Person kann selbst auf eine tragbare Leiter steigen.</summary>
+        RescueByWindow,
         ConnectHydrant,
         /// <summary>Alle Trupps den Löschangriff aufbauen lassen.</summary>
         StartFireAttack,
@@ -73,9 +75,11 @@ namespace FireCommand.Application.Incidents
             if (pump == null)
                 return StepToIncident(commands);
             if (operations.CompleteAttack != null)
-                return GuideStep.WaitForCrews;
+                return incident.Fire.IsBurning && HasCrewWaitingInEngine(commands) ? GuideStep.StartFireAttack : GuideStep.WaitForCrews;
+            if (SituationReport.Of(operations)?.Advice is TacticalAdvice.RescueByLadder or TacticalAdvice.RescueByCushion && FreeSquads(commands).Any())
+                return GuideStep.RescueByWindow;
             if (operations.NeedsDistributor && incident.Fire.IsBurning
-                && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside)
+                && !IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield)
                 && (commands.Crew.CrewOf(pump).Count > 0 || FreeSquads(commands).Any()))
                 return GuideStep.StartFireAttack;
             if (operations.Tasks.Count == 0 && commands.Crew.CrewOf(pump).Count > 0)
@@ -84,6 +88,12 @@ namespace FireCommand.Application.Incidents
                 return StepAtIncident(commands);
             return IsRunning(operations, CrewTaskKind.Explore) ? GuideStep.WaitForCrews : GuideStep.Explore;
         }
+
+        /// <summary>Ein später eingetroffenes Löschfahrzeug steht da, seine Mannschaft sitzt aber noch darin.</summary>
+        private static bool HasCrewWaitingInEngine(TacticalCommands commands) =>
+            commands.Center.HasCalls && commands.Center.VehiclesAt(commands.Operations).Any(vehicle => vehicle.Type.TankLiters > 0
+                && (commands.Center.MissionOf(vehicle.Id) is VehicleMission.OnScene or VehicleMission.None)
+                && !commands.Traffic.IsMoving(vehicle.Id) && commands.Crew.CrewOf(vehicle.Id).Count > 0);
 
         private static GuideStep StepToIncident(TacticalCommands commands)
         {
@@ -122,7 +132,7 @@ namespace FireCommand.Application.Incidents
             IncidentOperations operations = commands.Operations;
             Incident incident = operations.Incident;
             Casualty person = incident.Casualty;
-            bool attacking = IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside);
+            bool attacking = IsRunning(operations, CrewTaskKind.AttackInside, CrewTaskKind.AttackOutside, CrewTaskKind.Shield);
 
             if (incident.HasFuelLeak && !IsRunning(operations, CrewTaskKind.Secure))
                 return GuideStep.SecureFuel;
@@ -133,7 +143,8 @@ namespace FireCommand.Application.Incidents
                 if (!IsRunning(operations, CrewTaskKind.FreeTrapped))
                     return GuideStep.FreeTrapped;
             }
-            else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !IsRunning(operations, CrewTaskKind.RescueInside))
+            else if (person?.State == CasualtyState.Located && !incident.IsUnsafe && !operations.IsDefensive
+                && !operations.IsWindowRescueRunning && !IsRunning(operations, CrewTaskKind.RescueInside))
             {
                 return GuideStep.RescuePerson;
             }
@@ -169,7 +180,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Trupps am Boden, die gerade keinen Auftrag haben.</summary>
         public static IEnumerable<string> FreeSquads(TacticalCommands commands)
         {
-            return commands.Operations.Units.GroupBy(unit => unit.SquadId)
+            return commands.Operations.Units.Where(unit => !commands.Center.Volunteers.IsAway(unit.Id)).GroupBy(unit => unit.SquadId)
                 .Where(squad => squad.All(unit => unit.IsFireService
                     && (!commands.Center.HasCalls || commands.Center.AssignmentOfUnit(unit.Id) == commands.Operations)
                     && commands.Crew.VehicleOf(unit.Id) == null && commands.Operations.TaskOf(unit.Id) == null)

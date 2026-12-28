@@ -129,7 +129,7 @@ public partial class DistrictSound : Node3D
         IncidentNotice.PersonRescued or IncidentNotice.FireOut or IncidentNotice.EmbersOut or IncidentNotice.PatientLoaded => "erfolg",
         IncidentNotice.PersonLost or IncidentNotice.PatientDied => "verlust",
         IncidentNotice.CollapseImminent or IncidentNotice.RoofCollapsed or IncidentNotice.VehicleTooClose or IncidentNotice.DoctorNeeded or IncidentNotice.FuelIgnited or IncidentNotice.Rekindled or IncidentNotice.Flashover or IncidentNotice.SmokeIgnited or IncidentNotice.TankEmpty or IncidentNotice.RetreatHeat or IncidentNotice.RetreatLowAir
-            or IncidentNotice.AirCheckLate or IncidentNotice.SafetySquadMissing or IncidentNotice.RescueWithoutLine => "warnung",
+            or IncidentNotice.AirCheckLate or IncidentNotice.SafetySquadMissing or IncidentNotice.RescueWithoutLine or IncidentNotice.RetreatOrdered or IncidentNotice.PersonTooWeak or IncidentNotice.FanFeedsFire => "warnung",
         _ => "funk"
     });
 

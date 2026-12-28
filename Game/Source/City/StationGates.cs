@@ -64,13 +64,15 @@ public partial class StationGates : Node3D
             .Select((bay, index) => ((gates.Transform.AffineInverse() * roads.PositionOf(bay).ToWorld()).Z, index)).ToList();
         if (hall.Kind == BuildingKind.FireStation)
             places.Add((0, -1));
+        // Das Gerätehaus im Dorf hat Tore, die bis auf den Sockel verglast sind.
+        bool isGlazed = site.Id == VillageDistrict.StationId;
         Mesh plain = BuildPanel(withWindows: false);
         Mesh glazed = BuildPanel(withWindows: true);
         foreach ((float place, int bay) in places)
         {
             var panels = new Node3D[PanelCount];
             for (int row = 0; row < PanelCount; row++)
-                gates.AddChild(panels[row] = new MeshInstance3D { Mesh = row is 2 or 3 ? glazed : plain });
+                gates.AddChild(panels[row] = new MeshInstance3D { Mesh = row is 2 or 3 || (isGlazed && row > 0) ? glazed : plain });
             gates._gates.Add((panels, place, bay));
             if (bay < 0)
                 continue;

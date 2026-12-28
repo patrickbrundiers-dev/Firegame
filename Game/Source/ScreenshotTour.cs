@@ -86,6 +86,8 @@ public partial class ScreenshotTour : Node
             await ShowRescue();
         if (IsWanted("innen"))
             await ShowInterior();
+        if (IsWanted("taktik"))
+            await ShowTactics();
         if (IsWanted("gelaende"))
             await ShowGround();
         if (IsWanted("unfall"))
@@ -98,6 +100,10 @@ public partial class ScreenshotTour : Node
             await ShowStationLife(ready);
         if (IsWanted("polizei"))
             await ShowPolice(ready);
+        if (IsWanted("dorf"))
+            await ShowVillage(ready);
+        if (IsWanted("aufstellung"))
+            await ShowPlaces(ready);
         if (IsWanted("schaden"))
             await ShowDamage();
         GetTree().Quit();
@@ -307,6 +313,79 @@ public partial class ScreenshotTour : Node
         await Save("luefter");
     }
 
+    /// <summary>Lagebeurteilung, Rettung über Steckleiter und Sprungpolster, danach Rückzug und Riegelstellung.</summary>
+    private async Task ShowTactics()
+    {
+        foreach (bool byLadder in new[] { true, false })
+        {
+            Deployment starter = Deployment.Starter();
+            await ArriveAtApartments(starter);
+            TacticalCommands commands = _district.Commands;
+            IncidentOperations operations = commands.Operations;
+            commands.Selection.Set(CrewOf(starter, "squad.attack"));
+            commands.Explore();
+            await PlayUntil(() => operations.Incident.IsExplored, step: 0.5);
+            await Play(1);
+            MapPoint window = operations.Incident.SouthSideOf(operations.Incident.Casualty.Cell);
+            _district.StrategyCamera.Rotate(50);
+            LookAtSetup(new MapPoint(window.X - 1, window.Z - 1), 21);
+            if (byLadder)
+                await Save("lagebeurteilung");
+            commands.Selection.Set(CrewOf(starter, "squad.water").Concat(byLadder ? CrewOf(starter, "squad.attack") : Array.Empty<string>()));
+            if (byLadder)
+                commands.RescueByLadder();
+            else
+                commands.RescueByCushion();
+            CrewTask task = operations.Tasks.Single();
+            string name = byLadder ? "steckleiter" : "sprungpolster";
+            await PlayUntil(() => task.HasEquipment, step: 0.2);
+            await Play(2);
+            await Save(name + "-tragen");
+            await PlayUntil(() => task.RescueStage == WindowRescueStage.SettingUp && task.WayShare > 0.6, step: 0.1);
+            await Save(name + "-aufbau");
+            await PlayUntil(() => task.RescueStage == WindowRescueStage.ComingDown && task.WayShare > 0.35, step: 0.1);
+            await Save(name);
+            await PlayUntil(() => operations.Incident.Casualty.State == CasualtyState.Rescued, step: 0.2);
+            await Play(1);
+            await Save(name + "-danach");
+            if (byLadder)
+                continue;
+
+            commands.Selection.Set(new[] { StarterFleet.Engine.Id });
+            commands.StartFireAttack();
+            await PlayUntil(() => operations.Tasks.Any(crew => crew.IsInside) || !operations.Incident.Fire.IsBurning, step: 0.25);
+            await Play(1);
+            commands.OrderRetreat();
+            await Play(2.5);
+            _district.StrategyCamera.Rotate(-50);
+            LookAtSetup(new MapPoint(operations.Incident.Entrance.X - 8, operations.Incident.Entrance.Z - 1), 34);
+            await Save("rueckzug");
+            commands.Selection.Set(CrewOf(starter, "squad.water").Concat(CrewOf(starter, "squad.attack")));
+            commands.Shield();
+            await PlayUntil(() => operations.Tasks.Any(crew => crew.Kind == CrewTaskKind.Shield && crew.IsSpraying) || !operations.Incident.Fire.IsBurning, step: 0.25);
+            await Play(5);
+            await Save("riegelstellung");
+        }
+    }
+
+    /// <summary>Beide Fahrzeuge stehen vor dem Wohnhaus, die Besatzungen sind abgesessen.</summary>
+    private async Task ArriveAtApartments(Deployment starter)
+    {
+        await Load(starter, "incident.apartments-01");
+        TacticalCommands commands = _district.Commands;
+        await PlayUntil(() => commands.Operations.Incident.Phase == IncidentPhase.Active);
+        BoardStarters(starter);
+        await PlayUntil(() => _district.Units.Values.All(unit => !unit.Visible));
+        string[] vehicles = { StarterFleet.Engine.Id, StarterFleet.Ladder.Id };
+        commands.Selection.Set(vehicles);
+        commands.DriveToIncident();
+        await Play(1);
+        await PlayUntil(() => vehicles.All(id => !commands.Traffic.IsMoving(id)));
+        commands.Leave();
+        await Play(1);
+        await _district.Walkable.WaitUntilReady();
+    }
+
     /// <summary>Fahrzeuge auf der Wiese vor dem Haus und der Schnellangriff vom Löschfahrzeug.</summary>
     private async Task ShowGround()
     {
@@ -395,7 +474,6 @@ public partial class ScreenshotTour : Node
         await Save("oststadt");
     }
 
-    /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
     /// <summary>Alltag in den drei Wachen, danach ein Alarm mit Umziehen und Aufsitzen.</summary>
     private async Task ShowStationLife(Deployment ready)
     {
@@ -434,6 +512,61 @@ public partial class ScreenshotTour : Node
         await Save("wache-aufsitzen");
     }
 
+    /// <summary>Freiwillige Feuerwehr: vom Alarm über die eigenen Autos bis zur Aufstellung am Brandort.</summary>
+    private async Task ShowVillage(Deployment ready)
+    {
+        await Load(ready, "incident.house-03");
+        ControlCenter center = _district.Commands.Center;
+        IncidentOperations fire = _district.Commands.Operations;
+        await PlayUntil(() => fire.Incident.Phase == IncidentPhase.Active);
+        center.Answer(fire);
+        _district.StrategyCamera.LookAt(VolunteerPlace);
+        _district.StrategyCamera.Rotate(180);
+        Zoom(42);
+        string[] engines = { VolunteerService.Engine.Id, VolunteerService.SmallEngine.Id, VolunteerService.Tanker.Id };
+        center.Dispatch(engines, fire);
+        await PlayUntil(() => VolunteerService.Crew.Count(unit => center.Volunteers.StateOf(unit.Id) == VolunteerState.WalkingToStation) >= 2, 0.5);
+        await Save("dorf-anfahrt");
+        await PlayUntil(() => engines.Any(id => center.MissionOf(id) == VehicleMission.Driving));
+        await Play(2.5);
+        await Save("dorf-ausruecken");
+        await PlayUntil(() => engines.All(id => center.MissionOf(id) == VehicleMission.OnScene));
+        await SavePlaces(fire, "dorf-einsatz");
+    }
+
+    private static readonly MapPoint VolunteerPlace = new MapPoint(-355, 0);
+
+    private async Task ShowPlaces(Deployment ready)
+    {
+        await ShowPlacesAt(ready, "incident.townhouse-01", "aufstellung-brand");
+        await ShowPlacesAt(ready, "incident.accident-01", "aufstellung-unfall");
+    }
+
+    private async Task ShowPlacesAt(Deployment ready, string scenarioId, string name)
+    {
+        await Load(ready, scenarioId);
+        ControlCenter center = _district.Commands.Center;
+        IncidentOperations operations = _district.Commands.Operations;
+        await PlayUntil(() => operations.Incident.Phase == IncidentPhase.Active);
+        center.Answer(operations);
+        string[] sent =
+        {
+            StarterFleet.Engine.Id, StarterFleet.EastEngine.Id, StarterFleet.Ladder.Id, RescueService.Ambulance1.Id, PoliceService.Patrol1.Id
+        };
+        center.Dispatch(sent, operations);
+        await PlayUntil(() => sent.All(id => center.MissionOf(id) == VehicleMission.OnScene));
+        await SavePlaces(operations, name);
+    }
+
+    private async Task SavePlaces(IncidentOperations operations, string name)
+    {
+        _district.StrategyCamera.LookAt(_district.Commands.Traffic.PositionOfNode(operations.Incident.Site.RoadNodeId));
+        Zoom(62);
+        await Play(1);
+        await Save(name);
+    }
+
+    /// <summary>Zwei Einsätze zugleich: Brand mit geretteter Person und ein Notfall für Rettungswagen und Notarzt.</summary>
     private async Task ShowControlCenter(Deployment ready)
     {
         IncidentScenario fire = IncidentCatalog.All.Single(s => s.Id == "incident.house-01");

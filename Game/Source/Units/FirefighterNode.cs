@@ -21,6 +21,8 @@ public partial class FirefighterNode : PersonWalker
     private FigureModel _figure;
     private FigureModel _offDuty;
     private bool _wearsGear = true;
+    private FigureModel _otherClothes;
+    private bool _wearsCivilianClothes;
     private float _heading;
     private float _speed;
     private Vector3? _focus;
@@ -38,6 +40,29 @@ public partial class FirefighterNode : PersonWalker
     {
         get => _ring.Visible;
         set => _ring.Visible = value;
+    }
+
+    /// <summary>Freiwillige kommen in Alltagskleidung und ziehen sich erst am Gerätehaus um.</summary>
+    public bool WearsCivilianClothes
+    {
+        get => _wearsCivilianClothes;
+        set
+        {
+            if (value == _wearsCivilianClothes)
+                return;
+
+            _wearsCivilianClothes = value;
+            EndTransfer();
+            if (_otherClothes == null)
+            {
+                _otherClothes = FigureModel.CreateCivilian(Unit.Id[^1]);
+                AddChild(_otherClothes);
+            }
+
+            (_figure, _otherClothes) = (_otherClothes, _figure);
+            _figure.Visible = true;
+            _otherClothes.Visible = false;
+        }
     }
 
     public static FirefighterNode Create(Firefighter unit, Vector3 position)
@@ -141,6 +166,9 @@ public partial class FirefighterNode : PersonWalker
         to.Visible = true;
     }
 
+    /// <summary>Lage der Figur auf einer Leiter. Für die Spiellogik steht die Einsatzkraft solange an deren Fuß. null am Boden.</summary>
+    public Transform3D? OnLadder { get; set; }
+
     /// <summary>Lage der Figur in der Welt, beim Ein- und Aussteigen abweichend von der Position der Einsatzkraft.</summary>
     public Transform3D FigureTransform => _figure.GlobalTransform;
 
@@ -209,7 +237,15 @@ public partial class FirefighterNode : PersonWalker
         Vector3 direction = moving ? GlobalPosition - before : (_focus ?? GlobalPosition) - GlobalPosition;
         if (new Vector2(direction.X, direction.Z).LengthSquared() > 0.0001f)
             _heading = Mathf.LerpAngle(_heading, Mathf.Atan2(direction.X, direction.Z), 1 - Mathf.Exp(-TurnPerSecond * (float)delta));
+        _figure.Position = Vector3.Zero;
         _figure.Rotation = new Vector3(0, _heading, 0);
+        if (OnLadder is { } place)
+        {
+            _figure.GlobalTransform = place;
+            _figure.Animate(FigureActivity.Climb, 0, (float)delta);
+            return;
+        }
+
         _figure.Animate(Activity, moving ? MetersPerSecond : 0, (float)delta);
     }
 

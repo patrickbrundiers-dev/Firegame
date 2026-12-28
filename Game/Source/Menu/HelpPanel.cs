@@ -30,6 +30,7 @@ public partial class HelpPanel : Control
         "Danach steht der Wassertrupp als Sicherheitstrupp vor dem Eingang und kommt Trupps in Not entgegen. Der Angriffstrupp geht mit Rohr vor und hängt einen Rauchvorhang in die Tür. In einen Raum mit eigenem Trupp kommt kein Wasser von außen.",
         "Droht einer Person der Tod, geht der Trupp sofort ohne Rohr hinein. Trupps mit Fortbildung erkennen das früher und kommen im Rauch schneller voran.",
         "Der „Schnellangriff“ spart den Verteiler: Ein Trupp löscht gleich mit der Leitung am Fahrzeug, aber mit weniger Wasser. Das Löschfahrzeug muss dafür höchstens 50 Meter vom Eingang stehen.",
+        "Am Einsatzort stellen sich die Fahrzeuge selbst auf: Löschfahrzeuge vor und hinter dem Gebäude, die Drehleiter davor, der Rettungsdienst mit freier Abfahrt. Von Hand umgestellte Fahrzeuge bleiben stehen.",
         "Fahrzeuge fahren mit Rechtsklick auch über Höfe und Wiesen. „Nah heranfahren“ bringt sie vor das Gebäude, mit Abstand zur Hitze.",
         "Jeder andere Befehl nimmt einen Trupp aus dem Löschangriff heraus. An einen Verteiler passen drei Rohre. Der Rettungsdienst versorgt Patienten selbstständig.",
         "In die Klinik geht es erst auf deinen Befehl. Bei Lebensgefahr gehört ein Notarzt dazu.",
@@ -42,6 +43,9 @@ public partial class HelpPanel : Control
         "Bei einem Unfall zuerst den Brandschutz sicherstellen, sonst kann sich auslaufender Kraftstoff entzünden.",
         "Funkstatus der Fahrzeuge: 1 frei unterwegs, 2 auf der Wache, 3 auf Anfahrt, 4 am Einsatzort, 6 nicht einsatzbereit, 7 Patient an Bord.",
         "Brennt es lange, stürzt das Dach ein. Fahrzeuge direkt am Feuer nehmen Schaden und müssen in die Werkstatt.",
+        "Links steht nach der Erkundung die Lagebeurteilung: größte Gefahr, geschätzte Zeit und ein Vorschlag. Entscheiden musst du.",
+        "Wer am Fenster noch klettern kann, kommt über die Steckleiter heraus, vier Kräfte sind schneller als zwei. Das Sprungpolster geht am schnellsten, die Person verletzt sich aber. Beides geht ohne Atemschutz.",
+        "Bei der Riegelstellung kühlt ein Trupp, was neben dem Brand noch heil ist. „Rückzug“ holt alle rechtzeitig heraus und kostet anders als ein Notrückzug keine Punkte.",
         "Notrückzüge kosten Punkte, Zeit zählt am wenigsten."
     };
 

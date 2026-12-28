@@ -18,23 +18,33 @@ public sealed class GroundPlan
     public GroundPlan(CityLayout layout)
     {
         _layout = layout;
-        Lots = layout.IncidentSites.Where(site => site.BuildingId == null).Select(LotOf).ToList();
+        Lots = layout.IncidentSites.Where(site => site.BuildingId == null && !IsPaved(site)).Select(LotOf).ToList();
+        _paved.AddRange(layout.Grounds.Where(ground => ground.Kind != GroundKind.Park).Select(ground => ground.Area));
         Forecourts = layout.BayGroups.Select(ForecourtOf).ToList();
         _paved.AddRange(Lots);
         _paved.AddRange(Forecourts);
         foreach (Building building in layout.Buildings)
         {
-            if (building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock)
+            if (building.Kind is BuildingKind.House or BuildingKind.ApartmentBlock or BuildingKind.Farmhouse)
                 Paths.Add(PathOf(building));
+            if (building.Kind == BuildingKind.Townhouse)
+                Paths.Add(FrontOf(building));
             if (building.Kind == BuildingKind.House)
                 Driveways.Add(DrivewayOf(building));
-            if (building.Kind is BuildingKind.Commercial or BuildingKind.Industrial)
+            if (building.Kind is BuildingKind.Commercial or BuildingKind.Industrial or BuildingKind.Barn)
                 Yards.AddRange(YardOf(building));
         }
 
+        foreach (GroundArea park in layout.Grounds.Where(ground => ground.Kind == GroundKind.Park))
+            Paths.AddRange(PathsThrough(park.Area));
         _paved.AddRange(Paths);
         _paved.AddRange(Driveways);
         _paved.AddRange(Yards);
+        foreach (Building building in layout.Buildings.Where(HasGarden))
+        {
+            if (GardenOf(building) is { } garden)
+                Gardens.Add(garden);
+        }
     }
 
     /// <summary>Asphaltierte Plätze an Einsatzorten im Freien, bis zur Straße reichend.</summary>
@@ -47,6 +57,16 @@ public sealed class GroundPlan
     /// <summary>Befestigter Hof um Gewerbebauten samt Zufahrt.</summary>
     public List<MapArea> Yards { get; } = new();
 
+
+    /// <summary>Gärten hinter Wohnhäusern mit der Seite, an der das Haus liegt.</summary>
+    public List<(MapArea Area, bool HouseIsSouth)> Gardens { get; } = new();
+
+    /// <summary>Hält einen Platz für ein Bauwerk frei, das nicht als Gebäude zählt.</summary>
+    public void Reserve(MapArea area) => _paved.Add(area);
+
+    /// <summary>Liegt der Einsatzort auf einem Platz oder Parkplatz, der ohnehin befestigt ist?</summary>
+    public bool IsPaved(MapLocation site) =>
+        _layout.Grounds.Any(ground => ground.Kind is GroundKind.Plaza or GroundKind.CarPark && Contains(ground.Area, site.Area.Center, 0));
 
     /// <summary>Ist der Punkt frei von Straßen, Gebäuden, Wegen und den Arbeitsflächen vor Einsatzorten?</summary>
     public bool IsFree(MapPoint point, float roadDistance, float buildingDistance)
@@ -72,6 +92,44 @@ public sealed class GroundPlan
 
     private static MapArea Between(double west, double east, double south, double north) =>
         new(new MapPoint((west + east) / 2, (south + north) / 2), east - west, north - south);
+
+    /// <summary>An Einsatzorten versperrt keine Hecke den Weg um das Haus.</summary>
+    private bool HasGarden(Building building) =>
+        (building.Kind == BuildingKind.House || FacadePlan.IsTerrace(building)) && _layout.IncidentSites.All(site => site.BuildingId != building.Id);
+
+    /// <summary>Grundstück auf der von der Straße abgewandten Seite, so tief, wie Platz ist. null, wenn er nicht reicht.</summary>
+    private (MapArea, bool)? GardenOf(Building house)
+    {
+        bool isSouth = IsRoadSouthOf(_layout, house);
+        double[] sides = FacadePlan.IsTerrace(house) ? new[] { 0.0 } : new[] { 3, 1.5, 0 };
+        const double gap = 0.4;
+        foreach ((double side, double depth) in sides.SelectMany(side => new[] { 16, 14, 12, 10, 8.5, 7 }.Select(depth => (side, depth))).OrderByDescending(size => size.side * 2 + size.depth))
+        {
+            MapArea garden = isSouth
+                ? Between(house.Area.West - side, house.Area.East + side, house.Area.North + gap, house.Area.North + gap + depth)
+                : Between(house.Area.West - side, house.Area.East + side, house.Area.South - gap - depth, house.Area.South - gap);
+            bool isFree = garden.South > _layout.Area.South && garden.North < _layout.Area.North
+                && _paved.Concat(Gardens.Select(other => other.Area)).Concat(_layout.IncidentSites.Select(WorkingAreaOf))
+                    .Concat(_layout.Buildings.Where(other => other != house).Select(other => other.Area))
+                    .Concat(_layout.Grounds.Select(ground => ground.Area)).All(area => !Overlaps(garden, area))
+                && _layout.Hydrants.All(hydrant => !Contains(garden, hydrant.Position, 2))
+                && _layout.Roads.Segments.All(segment => !Overlaps(garden, RoadAreaOf(segment)));
+            if (isFree)
+                return (garden, isSouth);
+        }
+
+        return null;
+    }
+
+    private MapArea RoadAreaOf(RoadSegment segment)
+    {
+        MapPoint a = _layout.Roads.PositionOf(segment.FromId);
+        MapPoint b = _layout.Roads.PositionOf(segment.ToId);
+        double half = _layout.RoadWidth / 2 + SidewalkWidth;
+        return Between(Math.Min(a.X, b.X) - half, Math.Max(a.X, b.X) + half, Math.Min(a.Z, b.Z) - half, Math.Max(a.Z, b.Z) + half);
+    }
+
+    private static bool Overlaps(MapArea a, MapArea b) => a.West < b.East - 0.01 && b.West < a.East - 0.01 && a.South < b.North - 0.01 && b.South < a.North - 0.01;
 
     /// <summary>Südlich des Einsatzorts arbeiten die Trupps, dort soll nichts die Sicht nehmen.</summary>
     private static MapArea WorkingAreaOf(MapLocation site) =>
@@ -111,6 +169,38 @@ public sealed class GroundPlan
         return southward ? Between(x - 0.8, x + 0.8, road, house.Area.South) : Between(x - 0.8, x + 0.8, house.Area.North, road);
     }
 
+    /// <summary>Vor einer Häuserzeile reicht das Pflaster vom Haus bis zur Straße.</summary>
+    private MapArea FrontOf(Building house)
+    {
+        if (house.IsTurned)
+        {
+            double street = NearestRoadLine(_layout, house);
+            double curb = _layout.RoadWidth / 2 - 0.5;
+            return street < house.Center.X
+                ? Between(street + curb, house.Area.East + 2, house.Area.South, house.Area.North)
+                : Between(house.Area.West - 2, street - curb, house.Area.South, house.Area.North);
+        }
+
+        (double road, bool southward) = NearestRoad(house);
+        return southward ? Between(house.Area.West, house.Area.East, road, house.Area.North + 2) : Between(house.Area.West, house.Area.East, house.Area.South - 2, road);
+    }
+
+    /// <summary>Rundweg im Park mit Anschluss an die Straßen im Norden und Osten.</summary>
+    private static IEnumerable<MapArea> PathsThrough(MapArea park)
+    {
+        const double inset = 16;
+        const double half = 1.3;
+        double west = park.West + inset;
+        double east = park.East - inset;
+        double south = park.South + inset * 1.5;
+        double north = park.North - inset * 1.5;
+        yield return Between(west - half, park.East + 6, south - half, south + half);
+        yield return Between(west - half, park.East + 6, north - half, north + half);
+        yield return Between(west - half, west + half, south + half, north - half);
+        yield return Between(east - half, east + half, south + half, north - half);
+        yield return Between(east - half, east + half, north + half, park.North + 4);
+    }
+
     private IEnumerable<MapArea> YardOf(Building building)
     {
         const double margin = 4.5;
@@ -128,15 +218,31 @@ public sealed class GroundPlan
         return southward ? Between(west, west + 3.2, road, house.Center.Z + 3) : Between(west, west + 3.2, house.Center.Z - 3, road);
     }
 
+    /// <summary>Liegt die nächste Straße vor dem Gebäude südlich, bei einem gedrehten Haus östlich davon?</summary>
+    public static bool IsRoadSouthOf(CityLayout layout, Building building) => building.IsTurned
+        ? NearestRoadLine(layout, building) > building.Center.X
+        : NearestRoadLine(layout, building) < building.Center.Z;
+
+    /// <summary>Lage der nächsten Straße, an der das Gebäude steht: Z einer Straße von West nach Ost, bei gedrehten Häusern X.</summary>
+    private static double NearestRoadLine(CityLayout layout, Building building) => building.IsTurned
+        ? layout.Roads.Segments.Where(segment => !segment.IsDriveway)
+            .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
+            .Where(ends => Math.Abs(ends.From.X - ends.To.X) < 0.1
+                && Math.Min(ends.From.Z, ends.To.Z) <= building.Center.Z && Math.Max(ends.From.Z, ends.To.Z) >= building.Center.Z)
+            .Select(ends => ends.From.X)
+            .MinBy(x => Math.Abs(x - building.Center.X))
+        : layout.Roads.Segments
+        .Where(segment => !segment.IsDriveway)
+        .Select(segment => (From: layout.Roads.PositionOf(segment.FromId), To: layout.Roads.PositionOf(segment.ToId)))
+        .Where(ends => Math.Abs(ends.From.Z - ends.To.Z) < 0.1
+            && Math.Min(ends.From.X, ends.To.X) <= building.Center.X && Math.Max(ends.From.X, ends.To.X) >= building.Center.X)
+        .Select(ends => ends.From.Z)
+        .MinBy(z => Math.Abs(z - building.Center.Z));
+
     /// <returns>Rand der nächsten Straße in Ost-West-Richtung und ob sie südlich des Hauses liegt.</returns>
     private (double Edge, bool Southward) NearestRoad(Building house)
     {
-        double road = _layout.Roads.Segments
-            .Where(segment => !segment.IsDriveway)
-            .Select(segment => (From: _layout.Roads.PositionOf(segment.FromId), To: _layout.Roads.PositionOf(segment.ToId)))
-            .Where(ends => Math.Abs(ends.From.Z - ends.To.Z) < 0.1)
-            .Select(ends => ends.From.Z)
-            .MinBy(z => Math.Abs(z - house.Center.Z));
+        double road = NearestRoadLine(_layout, house);
         bool southward = road < house.Center.Z;
         double edge = _layout.RoadWidth / 2 - 0.5;
         return (southward ? road + edge : road - edge, southward);

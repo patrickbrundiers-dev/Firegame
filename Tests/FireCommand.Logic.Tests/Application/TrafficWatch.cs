@@ -27,7 +27,7 @@ namespace FireCommand.Application.Tests
 
         public void Tick(double seconds)
         {
-            List<string> ids = _traffic.Vehicles.Select(vehicle => vehicle.Id).ToList();
+            List<string> ids = _traffic.Vehicles.Concat(_traffic.PrivateCars).Select(vehicle => vehicle.Id).ToList();
             for (int i = 0; i < ids.Count; i++)
             {
                 if (IsSliding(ids[i]))

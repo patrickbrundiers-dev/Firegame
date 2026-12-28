@@ -41,15 +41,20 @@ public sealed class CityDecoration
         furniture.Free();
     }
 
-    public static Node3D Build(CityLayout layout, GroundPlan plan)
+    /// <param name="solids">Bauwerke und Gewässer, um die Personen und Fahrzeuge herum müssen.</param>
+    public static Node3D Build(CityLayout layout, GroundPlan plan, IEnumerable<MapArea> solids)
     {
         var decoration = new CityDecoration(layout, plan);
+        foreach (MapArea solid in solids)
+            decoration.Block(solid.Center.ToWorld(), (float)solid.Width, (float)solid.Depth);
         foreach (Hydrant hydrant in layout.Hydrants)
             decoration._scatter.Add("Hydrant", hydrant.Position.ToWorld(), decoration.AnyAngle());
         decoration.LineRoads();
         decoration.PlantGardens();
         decoration.PlantBuildings();
         decoration.PlantSurroundings();
+        decoration.PlantForests();
+        decoration.FurnishParks();
         foreach (MapArea lot in plan.Lots)
         {
             Vector3 place = new MapPoint(lot.West - 0.6, lot.Center.Z).ToWorld();
@@ -104,11 +109,17 @@ public sealed class CityDecoration
 
     private void PlantGardens()
     {
-        for (int i = 0; i < 900; i++)
+        // Gleiche Dichte, egal wie groß die Stadt ist
+        Plant(_layout.Area, (int)(_layout.Area.Width * _layout.Area.Depth / 170));
+        foreach (GroundArea park in _layout.Grounds.Where(ground => ground.Kind == GroundKind.Park))
+            Plant(park.Area, 260);
+    }
+
+    private void Plant(MapArea area, int attempts)
+    {
+        for (int i = 0; i < attempts; i++)
         {
-            var point = new MapPoint(
-                Mathf.Lerp(_layout.Area.West, _layout.Area.East, _random.NextDouble()),
-                Mathf.Lerp(_layout.Area.South, _layout.Area.North, _random.NextDouble()));
+            var point = new MapPoint(Mathf.Lerp(area.West, area.East, _random.NextDouble()), Mathf.Lerp(area.South, area.North, _random.NextDouble()));
             if (_trees.Any(tree => tree.DistanceTo(point) < 8.5) || !_plan.IsFree(point, 12, 5))
                 continue;
 
@@ -158,7 +169,8 @@ public sealed class CityDecoration
             var point = new MapPoint(
                 area.West - ForestDepth + _random.NextDouble() * (area.Width + ForestDepth * 2),
                 area.South - ForestDepth + _random.NextDouble() * (area.Depth + ForestDepth * 2));
-            if (GroundPlan.Contains(area, point, 6))
+            if (GroundPlan.Contains(area, point, 6)
+                || _layout.Grounds.Any(ground => ground.CrossesMap && point.Z > ground.Area.South - 5 && point.Z < ground.Area.North + 5))
                 continue;
 
             Vector3 place = point.ToWorld();
@@ -166,6 +178,44 @@ public sealed class CityDecoration
                 continue;
 
             _scatter.Add(Trees[_random.Next(Trees.Length)], place, AnyAngle(), Range(0.95f, 1.4f));
+        }
+    }
+
+    private void PlantForests()
+    {
+        const double spacing = 6.5;
+        foreach (MapArea forest in _layout.Grounds.Where(ground => ground.Kind == GroundKind.Forest).Select(ground => ground.Area))
+        {
+            for (double x = forest.West + 2; x < forest.East - 1; x += spacing)
+            {
+                for (double z = forest.South + 2; z < forest.North - 1; z += spacing)
+                {
+                    var place = new MapPoint(x + Range(0, 3.6f), z + Range(0, 3.6f));
+                    _scatter.Add(Trees[_random.Next(Trees.Length)], place.ToWorld(), AnyAngle(), Range(0.95f, 1.45f));
+                }
+            }
+        }
+    }
+
+    private void FurnishParks()
+    {
+        foreach (GroundArea park in _layout.Grounds.Where(ground => ground.Kind == GroundKind.Park))
+        {
+            foreach (MapArea path in _plan.Paths.Where(path => GroundPlan.Contains(park.Area, path.Center, 0)))
+            {
+                bool alongX = path.Width > path.Depth;
+                double length = Math.Max(path.Width, path.Depth);
+                for (double at = 9 - length / 2; at < length / 2 - 6; at += 19)
+                {
+                    MapPoint bench = alongX ? new MapPoint(path.Center.X + at, path.North + 0.7) : new MapPoint(path.East + 0.7, path.Center.Z + at);
+                    MapPoint lamp = alongX ? new MapPoint(bench.X + 5, path.South - 0.5) : new MapPoint(path.West - 0.5, bench.Z + 5);
+                    float angle = alongX ? 0 : Mathf.Pi / 2;
+                    _scatter.Add("Bank", bench.ToWorld(), angle);
+                    _scatter.Add("Laterne", lamp.ToWorld(), alongX ? Mathf.Pi : -Mathf.Pi / 2);
+                    Block(bench.ToWorld(), alongX ? 1.7f : 0.5f, alongX ? 0.5f : 1.7f);
+                    Block(lamp.ToWorld(), 0.2f, 0.2f);
+                }
+            }
         }
     }
 

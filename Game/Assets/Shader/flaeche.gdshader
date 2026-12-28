@@ -3,7 +3,7 @@ shader_type spatial;
 uniform sampler2D rauschen : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform vec3 farbe : source_color = vec3(0.6);
 uniform float rauheit = 0.9;
-uniform int muster = 0; // 0 Putz, 1 Dachziegel, 2 Asphalt, 3 Platten, 4 Gras, 5 Trapezblech, 6 Kies, 7 Klinker
+uniform int muster = 0; // 0 Putz, 1 Dachziegel, 2 Asphalt, 3 Platten, 4 Gras, 5 Trapezblech, 6 Kies, 7 Klinker, 8 Kopfsteine, 9 Gehwegplatten
 varying vec3 world;
 
 void vertex() {
@@ -83,13 +83,33 @@ void fragment() {
 	} else if (muster == 6) {
 		c *= 0.70 + 0.35 * texture(rauschen, g * 0.04).r + 0.30 * texture(rauschen, g * 1.7).b * clamp(1.5 - fwidth(g.x) * 9.0, 0.0, 1.0);
 		h = texture(rauschen, g * 1.7).b * 0.01;
+	} else if (muster == 8) {
+		// Segmentbogen: Reihen kleiner Steine, die in flachen Bögen liegen
+		vec2 p = g * 1.0;
+		p.y += 0.28 * cos(p.x * 6.2832 / 1.9);
+		vec2 t = p * vec2(7.0, 7.4);
+		t.x += 0.5 * mod(floor(t.y), 2.0);
+		float fade = clamp(1.5 - fwidth(t.y) * 1.8, 0.0, 1.0);
+		vec2 cell = abs(fract(t) - 0.5);
+		float stone = 1.0 - smoothstep(0.34, 0.49, max(cell.x, cell.y));
+		c *= mix(1.0, 0.72 + 0.50 * hash(floor(t)), fade) * (0.80 + 0.36 * texture(rauschen, g * 0.03).r);
+		c *= mix(0.92, 0.55 + 0.47 * stone, fade);
+		h = stone * 0.012 * fade;
+	} else if (muster == 9) {
+		vec2 t = g * vec2(1.65, 2.5);
+		t.x += 0.5 * mod(floor(t.y), 2.0);
+		float joint = max(line(t.x, 0.015), line(t.y, 0.02));
+		vec3 warm = mix(vec3(1.0), vec3(1.12, 0.95, 0.84), step(0.55, hash(floor(t) + 3.0)));
+		c *= (0.84 + 0.18 * hash(floor(t)) + 0.16 * texture(rauschen, g * 0.05).r) * warm;
+		c *= 1.0 - 0.38 * joint;
+		h = -joint * 0.006;
 	} else {
 		vec2 t = UV * vec2(4.0, 13.0);
 		t.x += 0.5 * mod(floor(t.y), 2.0);
 		float fade = clamp(1.4 - fwidth(t.y) * 1.6, 0.0, 1.0);
 		float joint = max(line(t.x, 0.03), line(t.y, 0.08));
 		c *= mix(1.0, 0.75 + 0.45 * hash(floor(t)), fade) * (0.85 + 0.25 * texture(rauschen, UV * 0.08).r);
-		c = mix(c, vec3(0.32, 0.30, 0.27), joint * 0.7);
+		c = mix(c, vec3(0.32, 0.30, 0.27), joint * 0.7 * fade);
 		h = -joint * 0.004;
 	}
 	ALBEDO = c;

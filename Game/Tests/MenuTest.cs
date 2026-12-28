@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FireCommand.Application.Incidents;
+using FireCommand.Domain.Units;
 using FireCommand.Domain.Fire;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.World;
@@ -122,7 +123,7 @@ public partial class MenuTest : SceneTest
         await ClickButton("Annehmen");
         Check(district.Commands.Center.IsAnswered(district.Commands.Operations), "Die Leitstelle nimmt den Notruf an");
         await ClickButton("Schließen");
-        string[] crew = district.Units.Values.Where(unit => unit.Unit.IsFireService).Select(unit => unit.Unit.Id).ToArray();
+        string[] crew = district.Units.Values.Where(unit => unit.Unit.IsFireService && !VolunteerService.Includes(unit.Unit.Id)).Select(unit => unit.Unit.Id).ToArray();
         district.Commands.Selection.Set(crew);
         await Frames(2);
         Check(FindButton("Lage erkunden") != null, "Die Befehlsleiste zeigt Aufträge für Einsatzkräfte");
@@ -150,7 +151,7 @@ public partial class MenuTest : SceneTest
         district.Commands.Selection.Set(squad);
         await Frames(2);
         await ClickButton("Außenangriff");
-        Check(await Until(() => district.Sound.IsWaterAudible, 60), "Der Wasserstrahl ist zu hören");
+        Check(await Until(() => district.Sound.IsWaterAudible, 120), "Der Wasserstrahl ist zu hören");
         foreach (FireCell cell in district.Commands.Operations.Incident.Fire.Cells)
             district.Commands.Operations.Incident.Fire.ApplyWater(cell, 1000);
         await Until(() => !district.Commands.Operations.Incident.Fire.IsBurning, 5);

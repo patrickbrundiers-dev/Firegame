@@ -21,6 +21,12 @@ namespace FireCommand.Application.Incidents
         RescueInside,
         /// <summary>Als Sicherheitstrupp mit Atemschutz vor dem Eingang bereitstehen.</summary>
         StandBy,
+        /// <summary>Riegelstellung: unversehrte Teile neben dem Brand von außen kühlen.</summary>
+        Shield,
+        /// <summary>Person über Steckleiter oder Schiebleiter aus dem Fenster holen.</summary>
+        RescueByLadder,
+        /// <summary>Person in das Sprungpolster springen lassen.</summary>
+        RescueByCushion,
         /// <summary>Lüfter vor den Eingang stellen.</summary>
         Ventilate,
         /// <summary>Glutnester im Gebäude suchen und ablöschen.</summary>
@@ -43,6 +49,18 @@ namespace FireCommand.Application.Incidents
         Seat,
         /// <summary>Kurze Sprühstöße in die Rauchschicht.</summary>
         SmokeCooling
+    }
+
+    /// <summary>Fortschritt einer Rettung durch das Fenster.</summary>
+    public enum WindowRescueStage
+    {
+        None,
+        /// <summary>Leiter aufrichten oder Sprungpolster aufblasen.</summary>
+        SettingUp,
+        /// <summary>Eine Einsatzkraft steigt zur Person hinauf.</summary>
+        Climbing,
+        /// <summary>Die Person kommt herunter.</summary>
+        ComingDown
     }
 
     public enum CrewTaskPhase
@@ -112,7 +130,7 @@ namespace FireCommand.Application.Incidents
         /// <summary>Sucht der Trupp gerade ein Glutnest ab?</summary>
         public bool IsMoppingUp => IsInside && Phase == CrewTaskPhase.Working && Cell.Embers > 0;
 
-        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside || (Kind == CrewTaskKind.RescueInside && TakesLine);
+        public bool UsesNozzle => Kind is CrewTaskKind.AttackInside or CrewTaskKind.AttackOutside or CrewTaskKind.Shield || (Kind == CrewTaskKind.RescueInside && TakesLine);
 
         /// <summary>Im Löschangriff geht der Trupp auch zur Rettung mit Strahlrohr vor.</summary>
         internal bool TakesLine { get; set; }
@@ -141,12 +159,20 @@ namespace FireCommand.Application.Incidents
         /// <summary>Der Trupp ist mit der Trage auf dem Weg zum Rettungswagen.</summary>
         public bool CarriesStretcher { get; internal set; }
 
+        /// <summary>Rettung durch das Fenster ohne Drehleiter.</summary>
+        public bool IsWindowRescue => Kind is CrewTaskKind.RescueByLadder or CrewTaskKind.RescueByCushion;
+
+        public WindowRescueStage RescueStage { get; internal set; }
+
+        /// <summary>Auf dem Weg zum Aufstellplatz des Lüfters öffnet der Trupp hier ein Fenster für den Rauch, sonst null.</summary>
+        internal FireCell ExhaustCell { get; set; }
+
         internal double SecondsLeft { get; set; }
 
-        /// <summary>Dauer des laufenden Wegs im Gebäude.</summary>
+        /// <summary>Dauer des laufenden Wegs im Gebäude oder des laufenden Schritts am Fenster.</summary>
         internal double SecondsOnWay { get; set; }
 
-        /// <summary>Zurückgelegter Anteil des laufenden Wegs im Gebäude, 0 bis 1.</summary>
+        /// <summary>Erledigter Anteil des laufenden Wegs im Gebäude oder des Schritts am Fenster, 0 bis 1.</summary>
         public double WayShare => SecondsOnWay <= 0 ? 1 : Math.Clamp(1 - SecondsLeft / SecondsOnWay, 0, 1);
 
         /// <summary>Einheit, aus der der Trupp gerade kommt. null, wenn er von draußen kommt.</summary>

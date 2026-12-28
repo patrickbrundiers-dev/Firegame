@@ -46,7 +46,16 @@ namespace FireCommand.Application.Vehicles
         BurningAtPerson,
         NoSmoke,
         StillBurning,
-        NoEmbers
+        NoEmbers,
+        /// <summary>Der Spieler hat alle Trupps aus dem Gebäude befohlen.</summary>
+        RetreatOrdered,
+        NothingToShield,
+        /// <summary>Im Erdgeschoss braucht es weder Leiter noch Sprungpolster.</summary>
+        PersonAtGroundFloor,
+        /// <summary>Die Person kann nicht selbst auf die Leiter steigen oder springen.</summary>
+        PersonTooWeak,
+        LadderNeedsFour,
+        NoCushionNearby
     }
 
     /// <summary>Meldet dem Spieler, warum ein Befehl nicht ausgeführt wird.</summary>

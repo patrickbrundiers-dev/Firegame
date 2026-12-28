@@ -13,19 +13,18 @@ namespace FireCommand.Game.City;
 /// </summary>
 public sealed class StreetBuilder
 {
-    /// <summary>Straßen am Kartenrand laufen sichtbar so weit weiter.</summary>
-    private const float Extension = 260;
-
     private const float PathTop = 0.012f;
     private const float SidewalkTop = 0.022f;
     private const float CurbTop = 0.034f;
     private const float RoadTop = 0.046f;
-    private const float CrossRoadTop = 0.056f;
     private const float MarkingTop = 0.068f;
-    private const float CurbWidth = 0.22f;
+    public const float CurbWidth = 0.22f;
     private const float DashLength = 3f;
     private const float DashSpacing = 8f;
-    private const float StripeWidth = 0.5f;
+
+    /// <summary>So weit vor einer Kreuzung ist die Mittellinie durchgezogen.</summary>
+    private const float SolidLine = 14;
+    private const float ParkingBay = 5.8f;
 
     private readonly SurfaceBuilder _surfaces = new();
     private readonly CityLayout _layout;
@@ -40,60 +39,219 @@ public sealed class StreetBuilder
     public static Node3D Build(CityLayout layout, GroundPlan plan)
     {
         var builder = new StreetBuilder(layout, plan);
-        foreach (RoadSegment segment in layout.Roads.Segments.Where(segment => !segment.IsDriveway))
-            builder.AddRoad(segment);
+        var streets = new StreetPlan(layout);
+        foreach (StreetPlan.Street street in streets.Streets)
+            builder.AddStreet(street);
+        foreach (StreetPlan.Junction junction in streets.Junctions)
+            builder.AddJunction(junction);
+        foreach (Vector2 end in streets.DeadEnds)
+            builder.AddTurningCircle(end);
         builder.AddPavedAreas();
-        builder.AddCrossings();
         MeshInstance3D mesh = builder._surfaces.Build("Strassen");
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         return mesh;
     }
 
     /// <summary>Straßenenden am Kartenrand samt Richtung nach außen.</summary>
-    public static IEnumerable<(Vector3 End, Vector3 Outward)> MapExits(CityLayout layout)
-    {
-        IEnumerable<string> ends = layout.Roads.Segments.Where(segment => !segment.IsDriveway)
-            .SelectMany(segment => new[] { segment.FromId, segment.ToId });
-        foreach (string id in ends.GroupBy(id => id).Where(group => group.Count() == 1).Select(group => group.Key))
-        {
-            MapPoint point = layout.Roads.PositionOf(id);
-            if (GroundPlan.Contains(layout.Area, point, -12))
-                continue;
+    public static IEnumerable<(Vector3 End, Vector3 Outward)> MapExits(CityLayout layout) => new StreetPlan(layout).MapExits
+        .Select(exit => (World(exit.End, 0), World(exit.Outward, 0)));
 
-            RoadSegment segment = layout.Roads.Segments.First(s => s.FromId == id || s.ToId == id);
-            MapPoint inner = layout.Roads.PositionOf(segment.FromId == id ? segment.ToId : segment.FromId);
-            yield return (point.ToWorld(), (point.ToWorld() - inner.ToWorld()).Normalized());
+    private static Material RoadMaterial(RoadKind kind) => kind switch
+    {
+        RoadKind.OldTown => CityMaterials.Setts,
+        RoadKind.Pedestrian => CityMaterials.Slabs,
+        _ => CityMaterials.Asphalt
+    };
+
+    private void AddStreet(StreetPlan.Street street)
+    {
+        RoadKind kind = street.Kind;
+        float begin = street.Begin;
+        float end = street.End;
+        float road = StreetPlan.SizeOf(kind, StreetPlan.Layer.Road).Half;
+        float sidewalk = StreetPlan.SizeOf(kind, StreetPlan.Layer.Sidewalk).Half;
+        void Both(Material material, float top, float inner, float outer)
+        {
+            Band(street, material, top, begin, end, inner, outer);
+            Band(street, material, top, begin, end, -outer, -inner);
+        }
+
+        Band(street, RoadMaterial(kind), RoadTop, begin, end, -road, road);
+        Both(kind == RoadKind.Country ? CityMaterials.Shoulder : CityMaterials.Paving, SidewalkTop, 0, sidewalk);
+        switch (kind)
+        {
+            case RoadKind.Main:
+                Both(CityMaterials.Curb, CurbTop, road, road + CurbWidth);
+                // Radfahrstreifen am Rand, vor Kreuzungen rot
+                Both(CityMaterials.CyclePath, RoadTop + 0.006f, 4.35f, 5.75f);
+                Both(CityMaterials.Marking, MarkingTop, 4.15f, 4.31f);
+                Dashes(street, 0, begin + SolidLine, end - SolidLine, DashLength, DashSpacing, 0.16f);
+                Band(street, CityMaterials.Marking, MarkingTop, begin + 2.5f, Mathf.Min(begin + SolidLine, end), -0.08f, 0.08f);
+                Band(street, CityMaterials.Marking, MarkingTop, Mathf.Max(end - SolidLine, begin), end - 2.5f, -0.08f, 0.08f);
+                break;
+            case RoadKind.Side:
+                Both(CityMaterials.Curb, CurbTop + 0.002f, 6, 6 + CurbWidth);
+                Both(CityMaterials.Setts, CurbTop, road, 6);
+                Both(CityMaterials.Curb, CurbTop + 0.002f, road, road + 0.16f);
+                for (float at = begin + 6; at < end - 6; at += ParkingBay)
+                {
+                    foreach (float side in new[] { -1f, 1f })
+                        Strip(street, CityMaterials.Marking, CurbTop + 0.006f, at, 0.12f, side * 4.2f, side * 5.95f);
+                }
+
+                foreach ((float at, bool reverse) in new[] { (begin + 9, false), (end - 9, true) })
+                {
+                    if (end - begin > 40)
+                        SpeedLimit(street, at, reverse);
+                }
+
+                break;
+            case RoadKind.OldTown:
+                Both(CityMaterials.Curb, CurbTop, road, road + CurbWidth);
+                Both(CityMaterials.Slabs, RoadTop + 0.004f, 4.2f, road);
+                Both(CityMaterials.Curb, RoadTop + 0.008f, 4.0f, 4.2f);
+                break;
+            case RoadKind.Pedestrian:
+                foreach (float side in new[] { -3f, 3f })
+                    Band(street, CityMaterials.Setts, RoadTop + 0.004f, begin, end, side - 0.3f, side + 0.3f);
+                break;
+            case RoadKind.Country:
+                Both(CityMaterials.Marking, MarkingTop, 4.0f, 4.14f);
+                Dashes(street, 0, begin + 4, end - 4, DashLength, DashSpacing, 0.14f);
+                break;
         }
     }
 
-    private void AddRoad(RoadSegment segment)
+    /// <summary>Streifen längs der Straße zwischen zwei Abständen von der Mittellinie.</summary>
+    private void Band(StreetPlan.Street street, Material material, float top, float from, float to, float right, float left)
     {
-        Vector3 from = _layout.Roads.PositionOf(segment.FromId).ToWorld();
-        Vector3 to = _layout.Roads.PositionOf(segment.ToId).ToWorld();
-        foreach ((Vector3 end, Vector3 outward) in MapExits(_layout))
+        if (to - from < 0.05f)
+            return;
+        float[] steps = street.Steps(from, to).ToArray();
+        for (int i = 1; i < steps.Length; i++)
         {
-            if (end.IsEqualApprox(from)) from += outward * Extension;
-            if (end.IsEqualApprox(to)) to += outward * Extension;
+            _surfaces.Quad(material, World(street.At(steps[i - 1], right), top), World(street.At(steps[i], right), top),
+                World(street.At(steps[i], left), top), World(street.At(steps[i - 1], left), top));
         }
-
-        var width = (float)_layout.RoadWidth;
-        Vector3 center = (from + to) / 2;
-        float length = from.DistanceTo(to);
-        bool alongX = Math.Abs(to.X - from.X) > Math.Abs(to.Z - from.Z);
-        void Layer(Material material, float top, float extra)
-        {
-            float across = width + extra;
-            _surfaces.Floor(material, center + Vector3.Up * top, alongX ? length + across : across, alongX ? across : length + across);
-        }
-
-        Layer(CityMaterials.Paving, SidewalkTop + (alongX ? 0.003f : 0), GroundPlan.SidewalkWidth * 2);
-        Layer(CityMaterials.Curb, CurbTop + (alongX ? 0.003f : 0), CurbWidth * 2);
-        Layer(CityMaterials.Asphalt, alongX ? CrossRoadTop : RoadTop, 0);
-
-        Vector3 direction = (to - from).Normalized();
-        for (float at = width * 1.2f; at <= length - width * 1.2f; at += DashSpacing)
-            Mark(from + direction * at, alongX ? DashLength : 0.16f, alongX ? 0.16f : DashLength);
     }
+
+    /// <summary>Streifen quer zur Straße.</summary>
+    private void Strip(StreetPlan.Street street, Material material, float top, float at, float width, float from, float to) =>
+        Band(street, material, top, at - width / 2, at + width / 2, Mathf.Min(from, to), Mathf.Max(from, to));
+
+    private void Dashes(StreetPlan.Street street, float aside, float from, float to, float length, float spacing, float width)
+    {
+        int count = Mathf.FloorToInt((to - from + spacing - length) / spacing);
+        float start = (from + to - (count - 1) * spacing - length) / 2;
+        for (int i = 0; i < count; i++)
+            Band(street, CityMaterials.Marking, MarkingTop, start + i * spacing, start + i * spacing + length, aside - width / 2, aside + width / 2);
+    }
+
+    /// <summary>Aufgemalte 30 auf der rechten Spur.</summary>
+    private void SpeedLimit(StreetPlan.Street street, float at, bool reverse)
+    {
+        Vector2 ahead = street.DirectionAt(at) * (reverse ? -1 : 1);
+        var right = new Vector2(ahead.Y, -ahead.X);
+        Vector2 center = street.At(at) + right * 2;
+        foreach ((float x, float y, float width, float height) in Thirty)
+        {
+            Vector2 a = center + right * (x - width / 2) + ahead * (y - height / 2);
+            _surfaces.Quad(CityMaterials.Marking, World(a, MarkingTop), World(a + right * width, MarkingTop),
+                World(a + right * width + ahead * height, MarkingTop), World(a + ahead * height, MarkingTop));
+        }
+    }
+
+    /// <summary>Striche der Ziffern 3 und 0: Mitte, Breite, Höhe.</summary>
+    private static readonly (float X, float Y, float Width, float Height)[] Thirty =
+    {
+        (-0.65f, 1.35f, 0.9f, 0.3f), (-0.60f, 0, 0.8f, 0.3f), (-0.65f, -1.35f, 0.9f, 0.3f), (-0.29f, 0, 0.18f, 2.4f),
+        (0.65f, 1.35f, 0.9f, 0.3f), (0.65f, -1.35f, 0.9f, 0.3f), (0.29f, 0, 0.18f, 2.4f), (1.01f, 0, 0.18f, 2.4f)
+    };
+
+    private void AddJunction(StreetPlan.Junction junction)
+    {
+        void Fill(Material material, StreetPlan.Layer layer, float top)
+        {
+            List<Vector2> outline = junction.OutlineOf(layer);
+            for (int i = 0; i < outline.Count; i++)
+            {
+                Vector2 a = outline[i];
+                Vector2 b = outline[(i + 1) % outline.Count];
+                if (a.DistanceSquaredTo(b) > 0.0001f)
+                    _surfaces.Quad(material, World(junction.Center, top), World(a, top), World(b, top), World(b, top));
+            }
+        }
+
+        bool isCountry = junction.Arms.All(arm => arm.Kind == RoadKind.Country);
+        RoadKind kind = junction.Arms.Select(arm => arm.Kind).OrderBy(k => k is RoadKind.OldTown or RoadKind.Pedestrian ? 1 : 0).First();
+        Fill(RoadMaterial(kind), StreetPlan.Layer.Road, RoadTop);
+        Fill(CityMaterials.Curb, StreetPlan.Layer.Curb, CurbTop);
+        Fill(isCountry ? CityMaterials.Shoulder : CityMaterials.Paving, StreetPlan.Layer.Sidewalk, SidewalkTop);
+        if (junction.Arms.Count < 3)
+            return;
+
+        bool hasSignals = HasSignals(junction);
+        foreach (StreetPlan.Arm arm in junction.Arms)
+        {
+            if (hasSignals)
+                AddSignalCrossing(junction, arm);
+            else if (arm.Kind != RoadKind.Pedestrian && junction.Arms.Any(other => other.Kind == RoadKind.Main) && arm.Kind != RoadKind.Main)
+                AddGiveWay(junction, arm);
+        }
+    }
+
+    /// <summary>Ampeln stehen, wo sich Hauptstraßen treffen.</summary>
+    public static bool HasSignals(StreetPlan.Junction junction) => junction.Arms.Count(arm => arm.Kind == RoadKind.Main) >= 3;
+
+    /// <summary>Fußgängerfurt aus zwei unterbrochenen Linien und die Haltlinie davor, wie an deutschen Ampelkreuzungen.</summary>
+    private void AddSignalCrossing(StreetPlan.Junction junction, StreetPlan.Arm arm)
+    {
+        float half = StreetPlan.SizeOf(arm.Kind, StreetPlan.Layer.Road).Half;
+        Vector2 At(float along, float left) => junction.Center + arm.Direction * along + arm.Left * left;
+        void Patch(float along, float left, float depth, float width) => _surfaces.Quad(CityMaterials.Marking,
+            World(At(along - depth / 2, left - width / 2), MarkingTop + 0.004f), World(At(along + depth / 2, left - width / 2), MarkingTop + 0.004f),
+            World(At(along + depth / 2, left + width / 2), MarkingTop + 0.004f), World(At(along - depth / 2, left + width / 2), MarkingTop + 0.004f));
+
+        foreach (float line in new[] { arm.Cut - 3.6f, arm.Cut - 0.2f })
+        {
+            for (float left = -half + 0.5f; left < half; left += 1)
+                Patch(line, left, 0.14f, 0.5f);
+        }
+
+        // Wer zur Kreuzung fährt, hat die Fahrbahnmitte links von sich.
+        Patch(arm.Cut + 1.2f, half / 2, 0.45f, half - 0.3f);
+    }
+
+    /// <summary>Wartelinie aus kurzen Balken an Einmündungen in die Hauptstraße.</summary>
+    private void AddGiveWay(StreetPlan.Junction junction, StreetPlan.Arm arm)
+    {
+        for (float left = 0.5f; left < 4; left += 0.9f)
+        {
+            Vector2 a = junction.Center + arm.Direction * (arm.Cut - 1) + arm.Left * left;
+            _surfaces.Quad(CityMaterials.Marking, World(a, MarkingTop), World(a + arm.Direction * 0.4f, MarkingTop),
+                World(a + arm.Direction * 0.4f + arm.Left * 0.55f, MarkingTop), World(a + arm.Left * 0.55f, MarkingTop));
+        }
+    }
+
+    /// <summary>Wendeplatz am Ende einer Sackgasse.</summary>
+    private void AddTurningCircle(Vector2 center)
+    {
+        foreach ((Material material, float top, float radius) in new[]
+        {
+            (CityMaterials.Asphalt, RoadTop + 0.002f, 9f), (CityMaterials.Curb, CurbTop + 0.002f, 9 + CurbWidth), (CityMaterials.Paving, SidewalkTop + 0.002f, 11f)
+        })
+        {
+            const int parts = 36;
+            for (int i = 0; i < parts; i++)
+            {
+                Vector2 a = center + Vector2.FromAngle(Mathf.Tau * i / parts) * radius;
+                Vector2 b = center + Vector2.FromAngle(Mathf.Tau * (i + 1) / parts) * radius;
+                _surfaces.Quad(material, World(center, top), World(a, top), World(b, top), World(b, top));
+            }
+        }
+    }
+
+    private static Vector3 World(Vector2 point, float top) => new MapPoint(point.X, point.Y).ToWorld(top);
 
     private void AddPavedAreas()
     {
@@ -117,7 +275,7 @@ public sealed class StreetBuilder
             Floor(CityMaterials.Lot, driveway, SidewalkTop + 0.008f, 0);
 
         // Parkbuchten und Stellplätze der Feuerwehr
-        foreach (MapLocation site in _layout.IncidentSites.Where(site => site.BuildingId == null))
+        foreach (MapLocation site in _layout.IncidentSites.Where(site => site.BuildingId == null && !_plan.IsPaved(site)))
         {
             for (double x = site.Area.West - 3.5; x <= site.Area.East + 3.6; x += 3.5)
                 Mark(new MapPoint(x, site.Area.Center.Z).ToWorld(), 0.12f, 5.2f);
@@ -145,37 +303,6 @@ public sealed class StreetBuilder
                     Mark(place + ahead * (start + end) / 2 + ahead.Cross(Vector3.Up) * side, alongX ? end - start : 0.14f, alongX ? 0.14f : end - start);
             }
         }
-    }
-
-    private void AddCrossings()
-    {
-        foreach (string id in _layout.Roads.Segments.Where(segment => !segment.IsDriveway)
-            .SelectMany(segment => new[] { segment.FromId, segment.ToId }).Distinct())
-        {
-            Vector3 node = _layout.Roads.PositionOf(id).ToWorld();
-            List<Vector3> arms = _layout.Roads.Segments
-                .Where(segment => !segment.IsDriveway && (segment.FromId == id || segment.ToId == id))
-                .Select(segment => (_layout.Roads.PositionOf(segment.FromId == id ? segment.ToId : segment.FromId).ToWorld() - node).Normalized())
-                .ToList();
-            if (arms.Count < 3)
-                continue;
-
-            foreach (Vector3 arm in arms)
-                AddZebra(node, arm);
-        }
-    }
-
-    private void AddZebra(Vector3 node, Vector3 arm)
-    {
-        var width = (float)_layout.RoadWidth;
-        Vector3 across = arm.Cross(Vector3.Up);
-        bool alongX = Math.Abs(arm.X) > 0.5f;
-        Vector3 center = node + arm * (width / 2 + 3.2f);
-        for (float at = -width / 2 + 0.75f; at < width / 2; at += StripeWidth * 2)
-            Mark(center + across * at, alongX ? 3 : StripeWidth, alongX ? StripeWidth : 3);
-        // Haltlinie auf der Spur, die zur Kreuzung führt (Rechtsverkehr)
-        Vector3 stop = node + arm * (width / 2 + 5.8f) - across * (width / 4);
-        Mark(stop, alongX ? 0.4f : width / 2 - 0.4f, alongX ? width / 2 - 0.4f : 0.4f);
     }
 
     private void Mark(Vector3 center, float width, float depth) =>

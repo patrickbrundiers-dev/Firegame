@@ -87,13 +87,13 @@ public partial class StationTest : SceneTest
     private async Task RespondWithReadyCrew()
     {
         string[] expected = Department.Members.Where(m => m.IsDeployable).Select(m => m.Id)
-            .Concat(RescueService.Crew.Concat(PoliceService.Crew).Select(unit => unit.Id)).ToArray();
+            .Concat(RescueService.Crew.Concat(PoliceService.Crew).Concat(VolunteerService.Crew).Select(unit => unit.Id)).ToArray();
         await ClickButton("Dienst beginnen");
         await _main.District.Walkable.WaitUntilReady();
         Check(!_main.Station.Visible, "Die Wache macht dem Einsatz Platz");
         Check(_main.District.Units.Keys.SequenceEqual(expected), "Nur einsatzbereite Kräfte rücken aus");
-        int expectedVehicles = new[] { StationCatalog.Main, RescueService.Station, PoliceService.Station }.Sum(station => station.AllVehicles.Count());
-        Check(_main.District.Vehicles.Count == expectedVehicles, "Alle Fahrzeuge stehen bereit, auch Reserve und Polizei");
+        int expectedVehicles = new[] { StationCatalog.Main, RescueService.Station, PoliceService.Station, VolunteerService.Station }.Sum(station => station.AllVehicles.Count());
+        Check(_main.District.Vehicles.Count == expectedVehicles, "Alle Fahrzeuge stehen bereit, auch Reserve, Polizei und Freiwillige");
     }
 
     private async Task ReturnToStation()

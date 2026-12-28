@@ -60,6 +60,7 @@ public partial class IncidentView : Node3D
     private readonly HoseView _hoses = new() { Name = "Schlaeuche" };
     private readonly HashSet<string> _busy = new();
     private readonly Blower _blower = Blower.Create();
+    private WindowRescueView _windowRescue;
     private InteriorView _interior;
     private GameSettings _settings;
     private MeshInstance3D _shell;
@@ -116,6 +117,8 @@ public partial class IncidentView : Node3D
         AddChild(_hoses);
         AddChild(_distributor);
         AddChild(_blower);
+        if (Incident.Scenario.HasInterior)
+            AddChild(_windowRescue = WindowRescueView.Create());
         _operations.Notified += OnNotified;
     }
 
@@ -145,6 +148,8 @@ public partial class IncidentView : Node3D
             _casualty.Visible = false;
         _casualtyLabel.Visible = person?.State == CasualtyState.Located;
         ShowAtWindow(person);
+        CrewTask atWindow = _operations.Tasks.FirstOrDefault(task => task.IsWindowRescue);
+        _windowRescue?.Show(atWindow, atWindow == null ? default : SouthWindowOf(atWindow.Cell), _plan, _units, Incident.Phase == IncidentPhase.Closed);
 
         // Die Haustür bleibt offen, solange ein Trupp oder eine Leitung hindurch muss.
         if (_door != null)
@@ -158,7 +163,8 @@ public partial class IncidentView : Node3D
         ShowJets();
         ShowActivities();
         ShowBlower();
-        _interior?.Show(_settings.ShowInterior, (float)delta);
+        // An einer offenen Fassade könnte keine Leiter lehnen.
+        _interior?.Show(_settings.ShowInterior && !IsAtWindowNow, (float)delta);
         ShowCasualty((float)delta);
         ShowSquadsInside();
     }
@@ -180,6 +186,11 @@ public partial class IncidentView : Node3D
             {
                 _figure.Transform = Transform3D.Identity;
                 _casualty.Position = ladder.GlobalPosition + ladder.GlobalBasis.X * 3;
+            }
+            else if (_windowRescue?.Landing is { } landing)
+            {
+                _figure.Transform = Transform3D.Identity;
+                _casualty.Position = landing;
             }
             else
             {
@@ -205,6 +216,14 @@ public partial class IncidentView : Node3D
             _figure.GlobalTransform = _vehicles[ladderId].BasketPlace;
             _figure.Visible = true;
             _casualty.Visible = true;
+        }
+        else if (_windowRescue?.Person is { } place)
+        {
+            _casualty.Position = Vector3.Zero;
+            _figure.GlobalTransform = place;
+            _figure.Visible = true;
+            _casualty.Visible = true;
+            activity = _windowRescue.IsJumping ? FigureActivity.BeCarried : FigureActivity.Climb;
         }
         else if (_carrier != null)
         {
@@ -296,21 +315,37 @@ public partial class IncidentView : Node3D
         }
 
         string ladder = _operations.RescueLadder == null && _interior.OpenFloor == null ? _operations.LadderAtCasualty : null;
-        _isAtWindow = ladder != null;
-        _opening.Visible = _isAtWindow;
+        _isAtWindow = person.State == CasualtyState.Located && (ladder != null || IsAtWindowNow);
+        _opening.Visible = _isAtWindow || IsAtWindowNow;
         if (_operations.RescueLadder == null)
             _figure.Visible = _isAtWindow;
+        if (!_opening.Visible)
+        {
+            _civilian.HideBelow(null);
+            return;
+        }
+
+        Transform3D window = IsAtWindowNow ? SouthWindowOf(person.Cell) : NearestWindowOf(person.Cell, _vehicles[ladder].BasketPlace.Origin);
+        float sill = window.Origin.Y - _plan.WindowSize.Y / 2;
+        _opening.GlobalTransform = window.TranslatedLocal(new Vector3(0, 0, 0.06f));
         if (!_isAtWindow)
         {
             _civilian.HideBelow(null);
             return;
         }
 
-        Transform3D window = NearestWindowOf(person.Cell, _vehicles[ladder].BasketPlace.Origin);
-        float sill = window.Origin.Y - _plan.WindowSize.Y / 2;
-        _opening.GlobalTransform = window.TranslatedLocal(new Vector3(0, 0, 0.06f));
         _civilian.HideBelow(sill + 0.04f);
         _figure.GlobalTransform = window.TranslatedLocal(new Vector3(0, -_plan.WindowSize.Y / 2 - HeightBelowSill, 0.12f));
+    }
+
+    /// <summary>Lehnt gerade eine Leiter am Fenster oder liegt das Sprungpolster darunter?</summary>
+    private bool IsAtWindowNow => _operations.Tasks.Any(task => task.RescueStage != WindowRescueStage.None && task.Phase == CrewTaskPhase.Working);
+
+    /// <summary>Fenster auf der Südseite, an dem tragbare Leitern und Sprungpolster stehen.</summary>
+    private Transform3D SouthWindowOf(FireCell cell)
+    {
+        Vector3 south = SouthSideOf(cell);
+        return NearestWindowOf(cell, south + new Vector3(-_plan.Spacing, 0, 1));
     }
 
     /// <summary>Mitte des Fensters einer Einheit, das einem Punkt am nächsten liegt. +Z zeigt nach draußen.</summary>
@@ -323,7 +358,7 @@ public partial class IncidentView : Node3D
         var active = new HashSet<string>();
         foreach (CrewTask task in _operations.Tasks)
         {
-            if (task.Kind != CrewTaskKind.AttackOutside || !task.IsSpraying)
+            if (task.Kind is not (CrewTaskKind.AttackOutside or CrewTaskKind.Shield) || !task.IsSpraying)
                 continue;
 
             active.Add(task.SquadId);
@@ -371,7 +406,9 @@ public partial class IncidentView : Node3D
         _ when task.Phase == CrewTaskPhase.Equipping => (FigureActivity.Kneel, FigureActivity.Kneel, FocusWhileEquipping(task)),
         CrewTaskKind.PlaceDistributor or CrewTaskKind.LayMainLine or CrewTaskKind.LayAttackLines =>
             (FigureActivity.Kneel, FigureActivity.Kneel, Incident.Entrance.ToWorld()),
-        CrewTaskKind.AttackOutside => (FigureActivity.Spray, FigureActivity.BraceHose,
+        CrewTaskKind.RescueByLadder => (FigureActivity.UseTool, FigureActivity.BraceHose, SouthSideOf(task.Cell)),
+        CrewTaskKind.RescueByCushion => (FigureActivity.Idle, FigureActivity.Idle, SouthSideOf(task.Cell)),
+        CrewTaskKind.AttackOutside or CrewTaskKind.Shield => (FigureActivity.Spray, FigureActivity.BraceHose,
             task.Cell == null ? Incident.Area.Center.ToWorld() : SouthSideOf(task.Cell)),
         CrewTaskKind.ConnectHydrant => (FigureActivity.Kneel, FigureActivity.BraceHose, task.Hydrant.Position.ToWorld()),
         CrewTaskKind.Secure => (FigureActivity.Spray, FigureActivity.BraceHose, Incident.Area.Center.ToWorld()),

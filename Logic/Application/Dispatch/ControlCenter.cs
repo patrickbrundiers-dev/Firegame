@@ -48,6 +48,9 @@ namespace FireCommand.Application.Dispatch
         private readonly HashSet<string> _used = new HashSet<string>();
         private const double AirSupplyRadius = 60;
 
+        private readonly RoadGraph _roads;
+        private readonly Dictionary<IncidentOperations, ScenePlan> _plans = new Dictionary<IncidentOperations, ScenePlan>();
+
         /// <summary>Fahrzeug, mit dem eine Einsatzkraft gerade fährt oder fahren soll.</summary>
         private readonly Dictionary<string, string> _homeVehicle;
 
@@ -69,6 +72,7 @@ namespace FireCommand.Application.Dispatch
             _crewOrders = crewOrders;
             _vehicleOrders = vehicleOrders;
             _traffic = traffic;
+            _roads = layout.Roads;
             _traffic.HasPriority = IsOnEmergencyRun;
             _crew = crew;
             _ladders = ladders;
@@ -76,6 +80,10 @@ namespace FireCommand.Application.Dispatch
             Roster = new CrewRoster(deployment.Crew);
             Water = new WaterSupply(traffic);
             Heat = new HeatDamage(traffic);
+            Volunteers = new VolunteerTurnout(layout, deployment.Crew, traffic, crewOrders, placement, deployment.Seed)
+            {
+                IsNeeded = id => _traffic.IsAtStation(_homeVehicle[id])
+            };
             _homeVehicle = AssignHomeVehicles(deployment);
             _regularVehicle = new Dictionary<string, string>(_homeVehicle);
             crew.Changed += OnCrewChanged;
@@ -104,8 +112,9 @@ namespace FireCommand.Application.Dispatch
             }
 
             Focused = _operations[0];
+            _ladders.IsOnFire = buildingId => _operations.Any(o => o.Incident.Site.BuildingId == buildingId && o.Incident.Phase == IncidentPhase.Active);
             if (HasCalls)
-                Life = new StationLife(layout, deployment, crewOrders, traffic, crew, placement);
+                Life = new StationLife(layout, deployment, crewOrders, traffic, crew, placement, without: new[] { VillageDistrict.StationId });
         }
 
         /// <summary>Meldung von einem Einsatzort, dazu der betroffene Trupp oder das Fahrzeug.</summary>
@@ -117,6 +126,9 @@ namespace FireCommand.Application.Dispatch
         public CrewRoster Roster { get; }
         public WaterSupply Water { get; }
         public HeatDamage Heat { get; }
+
+        /// <summary>Freiwillige, die erst nach dem Alarm zum Gerätehaus kommen.</summary>
+        public VolunteerTurnout Volunteers { get; }
 
         /// <summary>Notrufe laufen über die Leitstelle. Ohne sie rückt der Spieler wie in einem Einzeleinsatz selbst aus.</summary>
         public bool HasCalls { get; }
@@ -208,7 +220,11 @@ namespace FireCommand.Application.Dispatch
                 else if (!IsFree(id))
                     _feedback.Refuse(id, RefusalReason.VehicleBusy);
                 else
+                {
                     _assignments[id].Begin(VehicleMission.Turnout, operations);
+                    if (VolunteerService.Owns(id) && _traffic.IsAtStation(id))
+                        Volunteers.Alarm(id, MembersOf(id));
+                }
             }
         }
 
@@ -252,7 +268,8 @@ namespace FireCommand.Application.Dispatch
                 return false;
             if (_aboard.TryGetValue(vehicleId, out Patient patient))
                 return patient.IsSevere;
-            Assignment assignment = _assignments[vehicleId];
+            if (!_assignments.TryGetValue(vehicleId, out Assignment assignment))
+                return false;
             return assignment.Mission != VehicleMission.Returning && (assignment.Operations ?? Focused).Incident.Phase == IncidentPhase.Active;
         }
 
@@ -260,6 +277,7 @@ namespace FireCommand.Application.Dispatch
         {
             SkipQuietTime();
             Water.Tick(seconds);
+            Volunteers.Tick(seconds);
             foreach (IncidentOperations operations in _operations)
             {
                 bool wasWaiting = operations.Incident.Phase == IncidentPhase.Waiting;
@@ -303,8 +321,9 @@ namespace FireCommand.Application.Dispatch
                     if (IsReadyToDrive(id))
                     {
                         _used.Add(id);
-                        _vehicleOrders.Move(new[] { id }, StopFor(id, assignment.Operations.Incident));
+                        _vehicleOrders.Move(new[] { id }, StopFor(id, assignment.Operations));
                         assignment.Mission = VehicleMission.Driving;
+                        Volunteers.Release(MembersOf(id).Where(unitId => _crew.VehicleOf(unitId) == null).ToList());
                     }
 
                     break;
@@ -312,7 +331,10 @@ namespace FireCommand.Application.Dispatch
                     OrderStatus? status = _vehicleOrders.LatestOrderOf(id)?.Status;
                     if (status == OrderStatus.Completed)
                         assignment.Mission = VehicleMission.OnScene;
-                    else if (status == OrderStatus.Failed || status == OrderStatus.Cancelled)
+                    else if (status == OrderStatus.Cancelled)
+                        // Der Spieler hat angehalten und bestimmt ab jetzt selbst, wo das Fahrzeug steht.
+                        assignment.Mission = VehicleMission.OnScene;
+                    else if (status == OrderStatus.Failed)
                         assignment.Mission = VehicleMission.Turnout;
                     break;
                 case VehicleMission.OnScene:
@@ -425,7 +447,9 @@ namespace FireCommand.Application.Dispatch
                     patient.Deliver();
                 if (_crew.CrewOf(id).Count > 0)
                     _crew.Leave(id);
-                foreach (string unitId in MembersOf(id).ToList())
+                List<string> members = MembersOf(id).ToList();
+                Volunteers.Release(members);
+                foreach (string unitId in members)
                 {
                     StandDown(unitId);
                     _homeVehicle[unitId] = _regularVehicle.TryGetValue(unitId, out string regular) ? regular : id;
@@ -456,7 +480,7 @@ namespace FireCommand.Application.Dispatch
             if (Heat.IsWrecked(vehicleId))
                 return false;
 
-            List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null).ToList();
+            List<string> missing = MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !Volunteers.IsAway(id)).ToList();
             if (missing.Count > 0 && _traffic.IsMoving(vehicleId))
                 return false;
             if (missing.Count > 0)
@@ -467,6 +491,10 @@ namespace FireCommand.Application.Dispatch
                 return false;
             }
 
+            if (_traffic.IsAtStation(vehicleId)
+                && Volunteers.MustWait(vehicleId, MembersOf(vehicleId).ToList(), _crew.CrewOf(vehicleId).Count, SecondsBetweenAttempts))
+                return false;
+
             Water.PackUp(vehicleId);
             LadderState ladder = _ladders.StateOf(vehicleId);
             if (ladder == LadderState.Raised || ladder == LadderState.Raising)
@@ -475,7 +503,7 @@ namespace FireCommand.Application.Dispatch
         }
 
         private void ReleaseCrew(string vehicleId) =>
-            ReleaseCrew(MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null).ToList());
+            ReleaseCrew(MembersOf(vehicleId).Where(id => _crew.VehicleOf(id) == null && !Volunteers.IsAway(id)).ToList());
 
         /// <summary>Beendet nur wirklich laufende Aufträge, damit der Weg zum Fahrzeug nicht abbricht.</summary>
         private List<string> ReleaseCrew(List<string> unitIds) => Focused.Release(unitIds);
@@ -510,9 +538,20 @@ namespace FireCommand.Application.Dispatch
             _assignments[vehicleId].Begin(VehicleMission.Returning, null);
         }
 
-        private MapPoint StopFor(string vehicleId, Incident incident)
+        /// <summary>Vorgesehener Halteplatz dieses Fahrzeugs an der Einsatzstelle.</summary>
+        public MapPoint StopFor(string vehicleId, IncidentOperations operations)
         {
-            MapPoint near = incident.Scenario.IsMedical ? incident.Entrance : _traffic.PositionOfNode(incident.Site.RoadNodeId);
+            Incident incident = operations.Incident;
+            if (!_plans.TryGetValue(operations, out ScenePlan plan))
+            {
+                VehiclePose pose = _traffic.PoseOf(vehicleId);
+                IReadOnlyList<RoadLeg> way = _roads.FindPath(
+                    _roads.NearestTo(pose.Position), _roads.NearestTo(_traffic.PositionOfNode(incident.Site.RoadNodeId), skipDriveways: true), pose.HeadingDegrees, 0);
+                plan = new ScenePlan(incident, _roads, way.Count > 0 ? way[way.Count - 1].HeadingDegrees : pose.HeadingDegrees);
+                _plans.Add(operations, plan);
+            }
+
+            MapPoint near = plan.PlaceFor(_traffic.VehicleOf(vehicleId));
             return _traffic.CanReach(vehicleId, near) ? near : _traffic.PositionOfNode(incident.Site.RoadNodeId);
         }
 
@@ -545,6 +584,8 @@ namespace FireCommand.Application.Dispatch
         private static Vehicle PreferredVehicle(StationProfile station, List<Vehicle> vehicles, string squadId)
         {
             int squad = station.Squads.ToList().FindIndex(s => s.Id == squadId);
+            if (station == VolunteerService.Station)
+                return vehicles.Find(vehicle => vehicle == VolunteerService.VehicleOf(squadId));
             if (!StationCatalog.All.Contains(station))
                 return vehicles.Find(vehicle => vehicle == station.Vehicles[squad]);
             bool isLast = squad == station.Squads.Count - 1;

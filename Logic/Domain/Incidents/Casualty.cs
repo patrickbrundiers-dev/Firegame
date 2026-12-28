@@ -19,6 +19,8 @@ namespace FireCommand.Domain.Incidents
         private const double SecondsInDenseSmoke = 200;
         private const double SecondsInFire = 30;
         private const double SecondsWithInjury = 480;
+        private const double HealthToClimb = 0.35;
+        private const double LeastHealthAfterFall = 0.05;
 
         /// <param name="isTrapped">Eingeklemmt und verletzt, die Zeit drängt auch ohne Feuer.</param>
         public Casualty(FireCell cell, bool isTrapped = false)
@@ -34,6 +36,9 @@ namespace FireCommand.Domain.Incidents
 
         /// <summary>1 unverletzt, 0 verstorben.</summary>
         public double Health { get; private set; } = 1;
+
+        /// <summary>Kann die Person selbst auf eine Leiter steigen oder springen?</summary>
+        public bool CanHelpItself => Health > HealthToClimb;
 
         public bool IsWaiting => State == CasualtyState.Missing || State == CasualtyState.Located;
         public bool IsResolved => State == CasualtyState.Rescued || State == CasualtyState.Lost;
@@ -57,6 +62,9 @@ namespace FireCommand.Domain.Incidents
                 throw new InvalidOperationException($"Person kann im Zustand {State} nicht übergeben werden.");
             State = CasualtyState.Rescued;
         }
+
+        /// <summary>Verletzung während der Rettung, etwa beim Sprung. Sie ist nie tödlich.</summary>
+        public void Hurt(double amount) => Health = Math.Max(Math.Min(Health, LeastHealthAfterFall), Health - amount);
 
         /// <summary>Mit einer Fluchthaube ist die Person auf dem Rettungsweg geschützt.</summary>
         public void Tick(double seconds)

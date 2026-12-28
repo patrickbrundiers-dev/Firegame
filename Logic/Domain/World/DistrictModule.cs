@@ -12,6 +12,7 @@ namespace FireCommand.Domain.World
         public string Id { get; init; }
         public MapArea Area { get; init; }
         public IReadOnlyList<Building> Buildings { get; init; } = Array.Empty<Building>();
+        public IReadOnlyList<GroundArea> Grounds { get; init; } = Array.Empty<GroundArea>();
         public IReadOnlyList<Hydrant> Hydrants { get; init; } = Array.Empty<Hydrant>();
         public IReadOnlyList<StationSite> Stations { get; init; } = Array.Empty<StationSite>();
         public IReadOnlyList<MapLocation> IncidentSites { get; init; } = Array.Empty<MapLocation>();
@@ -39,6 +40,9 @@ namespace FireCommand.Domain.World
     /// <summary>Alle Stadtteile des Spiels.</summary>
     public static class City
     {
-        public static CityLayout Create() => new CityLayout(new[] { StarterDistrict.CreateModule(), EastDistrict.CreateModule() });
+        public static CityLayout Create() => new CityLayout(new[]
+        {
+            StarterDistrict.CreateModule(), EastDistrict.CreateModule(), NorthDistrict.CreateModule(), VillageDistrict.CreateModule()
+        });
     }
 }

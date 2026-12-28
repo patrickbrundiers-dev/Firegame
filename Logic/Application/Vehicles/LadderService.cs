@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FireCommand.Domain.Vehicles;
 using FireCommand.Domain.World;
 
@@ -31,6 +32,9 @@ namespace FireCommand.Application.Vehicles
             _crew = crew;
             _feedback = feedback;
         }
+
+        /// <summary>Brennt es in diesem Gebäude? Dann zeigt die Leiter dorthin, auch wenn ein anderes näher steht.</summary>
+        public Func<string, bool> IsOnFire { get; set; } = _ => false;
 
         public LadderState StateOf(string vehicleId)
         {
@@ -81,10 +85,13 @@ namespace FireCommand.Application.Vehicles
             }
         }
 
-        private MapPoint? NearestFacade(MapPoint from, double reach)
+        private MapPoint? NearestFacade(MapPoint from, double reach) =>
+            NearestFacade(from, reach, _layout.Buildings.Where(building => IsOnFire(building.Id))) ?? NearestFacade(from, reach, _layout.Buildings);
+
+        private static MapPoint? NearestFacade(MapPoint from, double reach, IEnumerable<Building> buildings)
         {
             MapPoint? nearest = null;
-            foreach (Building building in _layout.Buildings)
+            foreach (Building building in buildings)
             {
                 var facade = new MapPoint(
                     Math.Clamp(from.X, building.Center.X - building.Width / 2, building.Center.X + building.Width / 2),

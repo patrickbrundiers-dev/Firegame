@@ -5,8 +5,8 @@ using FireCommand.Application;
 using FireCommand.Application.Dispatch;
 using FireCommand.Application.Incidents;
 using FireCommand.Application.Orders;
-using FireCommand.Application.Vehicles;
 using FireCommand.Application.Units;
+using FireCommand.Application.Vehicles;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Orders;
 using FireCommand.Domain.Units;
@@ -31,6 +31,7 @@ public partial class CommandHud : CanvasLayer
     private const int PanelPadding = 24;
 
     private readonly Dictionary<string, Button> _buttons = new();
+    private readonly Dictionary<Button, List<string>> _squadButtons = new();
     private readonly Dictionary<string, List<string>> _newMessages = new();
     private readonly List<string> _messages = new();
     private List<string> _shownMessages = new();
@@ -106,7 +107,10 @@ public partial class CommandHud : CanvasLayer
             int crew = _commands.Crew.CrewOf(vehicle.Id).Count;
             int status = (int)RadioStatusReport.Of(vehicle.Id, _commands.Traffic, _commands.Center);
             // Unbesetzte Reserve in der Halle braucht keinen Platz in der Liste.
-            _buttons[vehicle.Id].Visible = _commands.Center.MembersOf(vehicle.Id).Any() || !_commands.Traffic.IsAtStation(vehicle.Id);
+            // Dasselbe gilt für die Freiwillige Feuerwehr, solange niemand sie alarmiert hat.
+            _buttons[vehicle.Id].Visible = !_commands.Traffic.IsAtStation(vehicle.Id) || (VolunteerService.Owns(vehicle.Id)
+                ? _commands.Center.MissionOf(vehicle.Id) != VehicleMission.None
+                : _commands.Center.MembersOf(vehicle.Id).Any());
             ShowEntry(vehicle.Id, $"{vehicle.CallSign} · {vehicle.Type.Name} [{crew}/{vehicle.Type.Seats}]\nStatus {status} – {DescribeVehicle(vehicle.Id)}{DescribeDamage(vehicle.Id)}");
         }
 
@@ -117,6 +121,14 @@ public partial class CommandHud : CanvasLayer
                 ? DescribeUnit(unit.Id)
                 : $"im {NameOf(vehicleId)}";
             ShowEntry(unit.Id, $"{unit.Name} – {state}");
+            _buttons[unit.Id].Visible = !IsOffDuty(unit.Id);
+            _buttons[unit.Id].Disabled = Volunteers.IsAway(unit.Id);
+        }
+
+        foreach ((Button button, List<string> members) in _squadButtons)
+        {
+            button.Visible = !members.All(IsOffDuty);
+            button.Disabled = members.All(Volunteers.IsAway);
         }
 
         // Mit zwei Wachen kann die Liste höher werden als das Fenster, dann lässt sie sich scrollen.
@@ -124,6 +136,12 @@ public partial class CommandHud : CanvasLayer
         _scroll.CustomMinimumSize = new Vector2(PanelWidth, Math.Min(_list.GetCombinedMinimumSize().Y, available));
         ShowNewMessages();
     }
+
+    private VolunteerTurnout Volunteers => _commands.Center.Volunteers;
+
+    /// <summary>Freiwillige erscheinen erst in der Liste, wenn sie auf dem Weg zum Dienst sind.</summary>
+    private bool IsOffDuty(string id) => Volunteers.StateOf(id) is VolunteerState.Home or VolunteerState.Absent
+        or VolunteerState.ChangingBack or VolunteerState.WalkingToCar or VolunteerState.DrivingHome;
 
     private void ShowEntry(string id, string text)
     {
@@ -186,12 +204,13 @@ public partial class CommandHud : CanvasLayer
             List<string> members = _units.Where(unit => unit.SquadId == squad.Id).Select(unit => unit.Id).ToList();
             Button squadButton = UiStyle.AddButton(list, squad.Name, () => Select(members));
             squadButton.Name = squad.Id.Replace('.', '_');
+            _squadButtons.Add(squadButton, members);
             // Rettungsdienst und Polizei arbeiten selbstständig, ein Knopf je Besatzung genügt.
             if (_units.First(unit => unit.SquadId == squad.Id).IsFireService)
                 members.ForEach(id => AddEntry(list, id));
         }
 
-        UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id)));
+        UiStyle.AddButton(list, "Alle Einsatzkräfte auswählen", () => _commands.Selection.Set(_units.Select(unit => unit.Id).Where(id => !Volunteers.IsAway(id))));
         UiStyle.AddButton(list, "Alle abbauen und aufsitzen", _commands.RecallAll);
         return panel;
     }
@@ -205,8 +224,9 @@ public partial class CommandHud : CanvasLayer
         _buttons.Add(id, button);
     }
 
-    private void Select(IReadOnlyCollection<string> ids)
+    private void Select(IReadOnlyCollection<string> all)
     {
+        List<string> ids = all.Where(id => !Volunteers.IsAway(id)).ToList();
         if (Input.IsKeyPressed(Key.Ctrl))
             _commands.Selection.Add(ids);
         else
@@ -274,7 +294,7 @@ public partial class CommandHud : CanvasLayer
             return $"{partner.Type.Name} {partner.CallSign}";
         return _units.FirstOrDefault(unit => unit.Id == id)?.Name 
             ?? _squads.FirstOrDefault(squad => squad.Id == id)?.Name
-            ?? _commands.Traffic.VehicleOf(id).Type.Name;
+            ?? _commands.Traffic.VehicleOf(id).Type.Name + (VolunteerService.Owns(id) ? " Wiesenbrück" : string.Empty);
     }
 
     private void ReportNotice(IncidentOperations operations, IncidentNotice notice, string id)
@@ -291,8 +311,24 @@ public partial class CommandHud : CanvasLayer
         _messages.Add(id == null ? text : $"{text} ({NameOf(id)})");
     }
 
+    /// <summary>So viele Freiwillige sind schon umgezogen und so viele werden erwartet.</summary>
+    private string DescribeTurnout(string vehicleId)
+    {
+        List<string> coming = _commands.Center.MembersOf(vehicleId).Where(id => !IsOffDuty(id)).ToList();
+        int ready = coming.Count(id => !Volunteers.IsAway(id));
+        return ready < coming.Count ? $"alarmiert, {ready} von {coming.Count} da" : "rückt aus";
+    }
+
     private string DescribeUnit(string id)
     {
+        switch (Volunteers.StateOf(id))
+        {
+            case VolunteerState.Alerted: return "Melder ausgelöst";
+            case VolunteerState.DrivingToStation: return "fährt zum Gerätehaus";
+            case VolunteerState.WalkingToStation: return "am Gerätehaus angekommen";
+            case VolunteerState.Changing: return "zieht sich um";
+        }
+
         CrewTask task = _commands.Center.Roster.TaskOf(id);
         if (task == null)
         {
@@ -317,6 +353,15 @@ public partial class CommandHud : CanvasLayer
             CrewTaskKind.AttackOutside => "Außenangriff",
             CrewTaskKind.AttackInside when task.IsMoppingUp => "löscht Glutnester ab",
             CrewTaskKind.AttackInside => "Innenangriff",
+            CrewTaskKind.Shield => "Riegelstellung, kühlt die Nachbarn",
+            CrewTaskKind.RescueByLadder => task.RescueStage switch
+            {
+                WindowRescueStage.None => "holt die Steckleiter",
+                WindowRescueStage.SettingUp => "richtet die Leiter auf",
+                WindowRescueStage.Climbing => "steigt zur Person auf",
+                _ => "hilft der Person herunter"
+            },
+            CrewTaskKind.RescueByCushion => task.RescueStage == WindowRescueStage.None ? "holt das Sprungpolster" : "Sprungpolster",
             CrewTaskKind.Ventilate => "stellt den Lüfter auf",
             CrewTaskKind.MopUp => "löscht Glutnester ab",
             CrewTaskKind.StandBy => "Sicherheitstrupp",
@@ -352,7 +397,7 @@ public partial class CommandHud : CanvasLayer
         _ when _commands.Center.Heat.IsWrecked(id) => "ausgebrannt",
         _ when _commands.Center.All.Any(operations => operations.RescueLadder == id) => "rettet Person",
         _ when _commands.Center.PatientIn(id) != null => "Fahrt in die Klinik",
-        _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => "rückt aus",
+        _ when _commands.Center.MissionOf(id) == VehicleMission.Turnout => DescribeTurnout(id),
         _ when _commands.Center.MissionOf(id) == VehicleMission.Returning => "kehrt zurück",
         LadderState.Raising => "Leiter fährt aus",
         LadderState.Raised => "Leiter in Stellung",
@@ -404,6 +449,11 @@ public partial class CommandHud : CanvasLayer
         IncidentNotice.RescueWithoutLine => "! Lebensgefahr: Trupp geht sofort ohne Rohr zur Rettung vor",
         IncidentNotice.Flashover => "! Durchzündung: Ein ganzer Raum steht in Flammen",
         IncidentNotice.SmokeIgnited => "! Rauchgase haben durchgezündet",
+        IncidentNotice.RetreatOrdered => "! Rückzug befohlen: Alle Trupps verlassen das Gebäude, gelöscht wird von außen",
+        IncidentNotice.EntryAllowed => "Innenangriff ist wieder freigegeben",
+        IncidentNotice.ShieldOver => "Riegelstellung beendet, nichts ist mehr bedroht",
+        IncidentNotice.PersonTooWeak => "! Die Person ist zu schwach für Leiter und Sprungpolster",
+        IncidentNotice.FanFeedsFire => "! Der Lüfter facht das Feuer an, solange dort kein Trupp löscht",
         IncidentNotice.VehicleTooClose => "! Fahrzeug steht zu nah am Feuer und nimmt Schaden",
         _ => throw new ArgumentOutOfRangeException(nameof(notice))
     };
@@ -451,6 +501,12 @@ public partial class CommandHud : CanvasLayer
         RefusalReason.PatientAboard => "Ein Patient ist an Bord, die Fahrt geht in die Klinik",
         RefusalReason.VehicleBusy => "Das Fahrzeug ist schon im Einsatz",
         RefusalReason.VehicleWrecked => "Das Fahrzeug ist ausgebrannt",
+        RefusalReason.RetreatOrdered => "Rückzug ist befohlen, erst den Innenangriff wieder freigeben",
+        RefusalReason.NothingToShield => "Hier droht das Feuer nicht überzuspringen",
+        RefusalReason.PersonAtGroundFloor => "Im Erdgeschoss braucht es weder Leiter noch Sprungpolster",
+        RefusalReason.PersonTooWeak => "Die Person ist zu schwach, ein Trupp muss sie holen",
+        RefusalReason.LadderNeedsFour => "Für die Schiebleiter ins 3. OG braucht es vier Kräfte",
+        RefusalReason.NoCushionNearby => "Weder HLF noch Drehleiter stehen mit Sprungpolster in der Nähe",
         RefusalReason.PersonOutOfReach => "Die Leiter reicht nicht bis zur Person",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };

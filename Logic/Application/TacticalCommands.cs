@@ -59,7 +59,7 @@ namespace FireCommand.Application
 
         private List<string> SelectedVehicles => Selection.UnitIds.Where(_vehicleIds.Contains).ToList();
 
-        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id)).ToList();
+        private List<string> SelectedUnits => Selection.UnitIds.Where(id => !_vehicleIds.Contains(id) && !Center.Volunteers.IsAway(id)).ToList();
 
         public void Move(MapPoint target)
         {
@@ -75,7 +75,8 @@ namespace FireCommand.Application
         {
             foreach (string id in SelectedVehicles.Where(id => Center.PatientIn(id) == null))
                 Center.Assign(id, Operations);
-            Drive(Traffic.PositionOfNode(Operations.Incident.Site.RoadNodeId));
+            foreach (string id in SelectedVehicles.OrderByDescending(id => Traffic.VehicleOf(id).Type.HasLadder).ToList())
+                Drive(Center.StopFor(id, Operations), new[] { id });
         }
 
         /// <summary>
@@ -135,7 +136,7 @@ namespace FireCommand.Application
         public void RecallAll()
         {
             List<string> outside = Operations.Units.Select(unit => unit.Id)
-                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null)
+                .Where(id => Crew.VehicleOf(id) == null && Crew.LastVehicleOf(id) != null && !Center.Volunteers.IsAway(id))
                 .Where(id => !Center.HasCalls || Center.AssignmentOfUnit(id) == Operations).ToList();
             Center.TakeOver(outside);
             foreach (var crew in Operations.Release(outside).GroupBy(Crew.LastVehicleOf).ToList())
@@ -158,10 +159,10 @@ namespace FireCommand.Application
 
                 List<string> units = SelectedUnits;
                 units.AddRange(vehicles.SelectMany(Crew.CrewOf));
-                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id))));
+                units.AddRange(Operations.Units.Select(unit => unit.Id).Where(id => Crew.VehicleOf(id) == null && vehicles.Contains(Crew.LastVehicleOf(id)) && !Center.Volunteers.IsAway(id)));
                 // Liegt der Brand gleich neben der Wache, ist die Mannschaft vielleicht noch gar nicht eingestiegen.
                 if (units.Count == 0)
-                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
+                    units.AddRange(Operations.Units.Where(unit => unit.IsFireService && !Center.Volunteers.IsAway(unit.Id) && Crew.VehicleOf(unit.Id) == null && Crew.LastVehicleOf(unit.Id) == null)
                         .Select(unit => unit.Id));
                 if (RefuseIf(units.Count == 0, vehicles[0], RefusalReason.NoCrew))
                     return;
@@ -182,6 +183,18 @@ namespace FireCommand.Application
         public void AttackInside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.AttackInside);
 
         public void RescueInside() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueInside);
+
+        /// <summary>Riegelstellung: kühlt von außen, was neben dem Brand noch nicht brennt.</summary>
+        public void Shield() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Shield);
+
+        public void RescueByLadder() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueByLadder);
+
+        public void RescueByCushion() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.RescueByCushion);
+
+        /// <summary>Holt alle Trupps aus dem Gebäude. Gilt ohne Auswahl für den ganzen Einsatzort.</summary>
+        public void OrderRetreat() => Operations.OrderRetreat();
+
+        public void AllowEntry() => Operations.AllowEntry();
 
         public void Ventilate() => Order(TakeOverUnits(), unit => unit.IsFireService, Operations.Ventilate);
 

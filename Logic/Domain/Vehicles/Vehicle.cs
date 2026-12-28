@@ -34,6 +34,9 @@ namespace FireCommand.Domain.Vehicles
         /// <summary>Löschwasser an Bord, 0 ohne Pumpe.</summary>
         public double TankLiters { get; }
 
+        /// <summary>Tanklöschfahrzeug, das vor allem Wasser bringt.</summary>
+        public bool IsTanker => TankLiters >= 3000;
+
         /// <summary>Hydraulisches Rettungsgerät für eingeklemmte Personen.</summary>
         public bool HasRescueTools { get; }
 

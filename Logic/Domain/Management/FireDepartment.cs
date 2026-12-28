@@ -256,9 +256,11 @@ namespace FireCommand.Domain.Management
 
             ulong seed = _random.NextUInt64();
             return new Deployment(
-                _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).Concat(RescueService.Crew).Concat(PoliceService.Crew).ToList(),
+                _members.Where(m => m.IsDeployable).Select(m => m.ToFirefighter()).Concat(RescueService.Crew).Concat(PoliceService.Crew)
+                    .Concat(VolunteerService.Crew).ToList(),
                 _vehicles.Where(v => v.IsDeployable).Select(v => v.Vehicle).Concat(_stations.SelectMany(station => station.Reserve))
-                    .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles).ToList(),
+                    .Concat(RescueService.Station.Vehicles).Concat(PoliceService.Station.Vehicles)
+                    .Concat(VolunteerService.Station.AllVehicles).ToList(),
                 seed, ShiftPlan.Create(IncidentCount / IncidentsPerLevel, _stations.Count, LastScenarioId, seed));
         }
 

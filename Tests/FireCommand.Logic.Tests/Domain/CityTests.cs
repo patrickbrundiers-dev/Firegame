@@ -75,6 +75,26 @@ namespace FireCommand.Domain.Tests
         }
 
         [Test]
+        public void Water_AndTracks_AreOnlyCrossedOnBridges()
+        {
+            GroundArea river = _layout.Grounds.Single(ground => ground.Kind == GroundKind.River);
+            Assert.That(_layout.BridgesOver(river).Count(), Is.EqualTo(5));
+            foreach (MapArea barrier in _layout.Barriers)
+            {
+                foreach (Building building in _layout.Buildings)
+                    Assert.That(Overlaps(building, barrier.Center, barrier.Width, barrier.Depth), Is.False, building.Id);
+                foreach (RoadSegment segment in _layout.Roads.Segments)
+                {
+                    MapPoint a = _layout.Roads.PositionOf(segment.FromId);
+                    MapPoint b = _layout.Roads.PositionOf(segment.ToId);
+                    bool crosses = Math.Abs((a.X + b.X) / 2 - barrier.Center.X) < (Math.Abs(a.X - b.X) + _layout.RoadWidth + barrier.Width) / 2
+                        && Math.Abs((a.Z + b.Z) / 2 - barrier.Center.Z) < (Math.Abs(a.Z - b.Z) + _layout.RoadWidth + barrier.Depth) / 2;
+                    Assert.That(crosses, Is.False, segment.FromId);
+                }
+            }
+        }
+
+        [Test]
         public void Scenarios_FitTheirSites()
         {
             Assert.That(IncidentCatalog.All.Select(s => s.Id), Is.Unique);

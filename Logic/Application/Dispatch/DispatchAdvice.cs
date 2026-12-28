@@ -24,8 +24,6 @@ namespace FireCommand.Application.Dispatch
             return chosen;
         }
 
-        private static bool IsReserve(Vehicle vehicle) => StationCatalog.OfVehicle(vehicle.Id).Reserve.Contains(vehicle);
-
         private static IEnumerable<System.Func<Vehicle, bool>> NeedsOf(IncidentScenario scenario)
         {
             if (scenario.IsMedical)
@@ -41,11 +39,11 @@ namespace FireCommand.Application.Dispatch
             if (scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.HasRescueTools && vehicle.Type.TankLiters > 0;
             else
-                yield return vehicle => vehicle.Type.TankLiters > 0 && !IsReserve(vehicle);
+                yield return vehicle => vehicle.Type.TankLiters > 0 && !vehicle.Type.IsTanker;
             if (scenario.Kind == IncidentKind.ApartmentFire)
                 yield return vehicle => vehicle.Type.HasLadder;
             if (scenario.Kind == IncidentKind.CommercialFire)
-                yield return vehicle => vehicle.Type.TankLiters > 0 && IsReserve(vehicle);
+                yield return vehicle => vehicle.Type.IsTanker;
             if (scenario.IsCasualtyTrapped)
                 yield return vehicle => vehicle.Type.HasHeavyRescueTools;
             yield return vehicle => vehicle.Type.IsPolice;

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using FireCommand.Domain.Incidents;
 using FireCommand.Domain.Management;
+using FireCommand.Domain.Units;
 using NUnit.Framework;
 
 namespace FireCommand.Infrastructure.Tests
@@ -39,7 +40,7 @@ namespace FireCommand.Infrastructure.Tests
             LoadedGame loaded = _store.Load(1);
             Assert.That(loaded.FromBackup, Is.False);
             AssertSame(loaded.Department, _department);
-            Assert.That(loaded.Department.CreateDeployment().Vehicles.Count(v => v.Type.IsFireService && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(1), "Die DLK bleibt in der Werkstatt");
+            Assert.That(loaded.Department.CreateDeployment().Vehicles.Count(v => v.Type.IsFireService && !VolunteerService.Owns(v.Id) && !StationCatalog.Main.Reserve.Contains(v)), Is.EqualTo(1), "Die DLK bleibt in der Werkstatt");
 
             _department.CreateDeployment();
             _department.EndDay();

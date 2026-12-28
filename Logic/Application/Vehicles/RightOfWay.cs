@@ -19,6 +19,7 @@ namespace FireCommand.Application.Vehicles
         private const double StopMargin = 2.5;
         private const double ReverseMargin = 4;
         private const double LaneWidth = 3;
+        private const double MergeDegrees = 20;
 
         /// <summary>Danach fährt auch der Wartende weiter, damit sich nie zwei Fahrzeuge für immer blockieren.</summary>
         private const double MaxSecondsYielding = 15;
@@ -37,10 +38,22 @@ namespace FireCommand.Application.Vehicles
                 {
                     Driver a = driving[i];
                     Driver b = driving[j];
+                    // Wer zurücksetzt oder den anderen vorbeilässt, hat sich schon mit ihm geeinigt.
+                    if (a.HoldsFor == b || b.HoldsFor == a)
+                        continue;
                     double? gapToB = GapTo(a, plans[a], b);
                     double? gapToA = GapTo(b, plans[b], a);
                     bool aFollows = gapToB != null && gapToA == null;
                     bool bFollows = gapToA != null && gapToB == null;
+                    if (gapToA != null && gapToB != null)
+                    {
+                        // Dicht beieinander beim Einfädeln: Wer weiter vorn ist, fährt zuerst weg.
+                        bool isBAhead = RoadTraffic.ForwardDistance(a.Pose, b.Pose.Position) > 0;
+                        bool isAAhead = RoadTraffic.ForwardDistance(b.Pose, a.Pose.Position) > 0;
+                        aFollows = isBAhead && !isAAhead;
+                        bFollows = isAAhead && !isBAhead;
+                    }
+
                     if (aFollows)
                         KeepDistance(a, b, gapToB.Value);
                     if (bFollows)
@@ -56,7 +69,7 @@ namespace FireCommand.Application.Vehicles
                         continue;
 
                     bool aYields = aFollows || (!bFollows
-                        && MustYield(a, conflict.MetersA, conflict.SecondsA, b, conflict.MetersB, conflict.SecondsB, hasPriority));
+                        && MustYield(a, plans[a], b, plans[b], conflict, hasPriority));
                     Driver waiting = aYields ? a : b;
                     if (waiting.SecondsYielding > MaxSecondsYielding)
                         continue;
@@ -115,18 +128,31 @@ namespace FireCommand.Application.Vehicles
         private static void KeepDistance(Driver driver, Driver ahead, double gap)
         {
             double room = Math.Max(0, gap - StopMargin - 1);
+            // Beim Einfädeln von der Seite hilft es nicht, gleich schnell zu fahren: erst vorbeilassen, dann dahinter.
+            bool isMerging = Math.Abs(RoadTraffic.AngleBetween(driver.Pose.HeadingDegrees, ahead.Pose.HeadingDegrees)) > MergeDegrees;
+            double carry = isMerging ? 0 : ahead.Speed * ahead.Speed * 0.6;
             driver.YieldSpeed = Math.Min(
-                driver.YieldSpeed, Math.Sqrt(ahead.Speed * ahead.Speed * 0.6 + 2 * RoadTraffic.Acceleration * room));
+                driver.YieldSpeed, Math.Sqrt(carry + 2 * RoadTraffic.Acceleration * room));
         }
 
-        private static bool MustYield(
-            Driver a, double metersA, double secondsA, Driver b, double metersB, double secondsB, Func<string, bool> hasPriority)
+        private static bool MustYield(Driver a, List<Sample> planA, Driver b, List<Sample> planB, Conflict conflict, Func<string, bool> hasPriority)
         {
+            double metersA = conflict.MetersA;
+            double metersB = conflict.MetersB;
             // Wer schon in der Engstelle steht oder nicht mehr halten kann, räumt sie.
             bool canStopA = metersA > 0 && metersA >= BrakingDistance(a);
             bool canStopB = metersB > 0 && metersB >= BrakingDistance(b);
+
+            // Halb in der Kreuzung zu halten, versperrt sie auch einem Einsatzfahrzeug. Dann lieber zügig weiter.
+            bool blocksA = canStopA && metersB > 0 && BlocksWhenStopped(a, planA, metersA, b, planB);
+            bool blocksB = canStopB && metersA > 0 && BlocksWhenStopped(b, planB, metersB, a, planA);
+            if (blocksA != blocksB)
+                return !blocksA;
             if (canStopA != canStopB)
                 return canStopA;
+            // Können beide nicht mehr halten, fährt weiter, wer schon in der Engstelle steht. Der andere bremst, so gut es geht.
+            if (metersA > 0 != metersB > 0)
+                return metersA > 0;
 
             bool priorityA = hasPriority(a.Vehicle.Id);
             if (priorityA != hasPriority(b.Vehicle.Id))
@@ -135,7 +161,15 @@ namespace FireCommand.Application.Vehicles
                 return true;
             if (b.YieldsTo == a)
                 return false;
-            return secondsA > secondsB;
+            return conflict.SecondsA > conflict.SecondsB;
+        }
+
+        /// <summary>Stünde das Fahrzeug dem anderen auch dann im Weg, wenn es vor der Engstelle hielte?</summary>
+        private static bool BlocksWhenStopped(Driver driver, List<Sample> plan, double meters, Driver other, List<Sample> planOther)
+        {
+            double stop = Math.Max(BrakingDistance(driver), meters - StopMargin);
+            VehiclePose pose = plan.Last(sample => sample.Meters <= stop).Pose;
+            return planOther.Any(sample => Overlap(driver, pose, other, sample.Pose));
         }
 
         private static double BrakingDistance(Driver driver) => driver.Speed * driver.Speed / (2 * RoadTraffic.Acceleration);
@@ -205,10 +239,11 @@ namespace FireCommand.Application.Vehicles
             return samples;
         }
 
-        private static bool Overlap(Driver a, VehiclePose poseA, Driver b, VehiclePose poseB)
+        /// <param name="margin">Zusätzlicher Abstand rund um das erste Fahrzeug.</param>
+        internal static bool Overlap(Driver a, VehiclePose poseA, Driver b, VehiclePose poseB, double margin = SideMargin)
         {
-            double lengthA = a.Vehicle.Type.Length / 2 + SideMargin;
-            double widthA = a.Vehicle.Type.Width / 2 + SideMargin;
+            double lengthA = a.Vehicle.Type.Length / 2 + margin;
+            double widthA = a.Vehicle.Type.Width / 2 + margin;
             double lengthB = b.Vehicle.Type.Length / 2;
             double widthB = b.Vehicle.Type.Width / 2;
             double x = poseB.Position.X - poseA.Position.X;

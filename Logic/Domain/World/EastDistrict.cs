@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using System.Linq;
 
 namespace FireCommand.Domain.World
 {
     /// <summary>
-    /// Oststadt: Mehrfamilienhaus und Bürohaus im Westen, Einkaufsmarkt und zweite Wache in der Mitte,
-    /// Gewerbegebiet im Osten, Einfamilienhäuser im Süden.
+    /// Oststadt: Mehrfamilienhaus, Bürohaus und Tankstelle im Westen, Einkaufsmarkt und zweite Wache in der Mitte,
+    /// Gewerbegebiet im Osten, Einfamilienhäuser im Süden, Reihenhäuser an der Uferstraße.
     /// </summary>
     public static class EastDistrict
     {
@@ -17,7 +18,7 @@ namespace FireCommand.Domain.World
 
         public static DistrictModule CreateModule()
         {
-            var buildings = new[]
+            var buildings = new List<Building>
             {
                 new Building("building.station-02", BuildingKind.FireStation, new MapPoint(360, -17), 40, 24, 8),
                 new Building("building.apartments-02", BuildingKind.ApartmentBlock, new MapPoint(295, 67), 44, 14, 15),
@@ -25,16 +26,30 @@ namespace FireCommand.Domain.World
                 new Building("building.commercial-02", BuildingKind.Commercial, new MapPoint(295, -17), 40, 24, 6),
                 new Building("building.industrial-01", BuildingKind.Industrial, new MapPoint(455, 67), 60, 36, 9),
                 new Building("building.industrial-02", BuildingKind.Industrial, new MapPoint(455, -17), 56, 30, 8),
-                new Building("building.house-e-03", BuildingKind.House, new MapPoint(195, 80), 12, 10, 8),
-                new Building("building.house-e-04", BuildingKind.House, new MapPoint(226, 80), 12, 10, 8),
-                new Building("building.house-e-05", BuildingKind.House, new MapPoint(365, 67), 12, 10, 8),
-                new Building("building.house-e-06", BuildingKind.House, new MapPoint(200, -86), 12, 10, 8),
-                new Building("building.house-e-07", BuildingKind.House, new MapPoint(285, -86), 12, 10, 8),
-                new Building("building.house-e-08", BuildingKind.House, new MapPoint(325, -86), 12, 10, 8),
-                new Building("building.house-e-09", BuildingKind.House, new MapPoint(365, -86), 12, 10, 8),
-                new Building("building.house-e-10", BuildingKind.House, new MapPoint(435, -86), 12, 10, 8),
-                new Building("building.house-e-11", BuildingKind.House, new MapPoint(475, -86), 12, 10, 8)
+                Houses.House("building.house-e-03", 195, 86),
+                Houses.House("building.house-e-04", 226, 86),
+                Houses.House("building.house-e-05", 355, 41),
+                Houses.House("building.house-e-06", 200, -86),
+                Houses.House("building.house-e-07", 285, -86),
+                Houses.House("building.house-e-08", 325, -86),
+                Houses.House("building.house-e-09", 365, -86),
+                Houses.House("building.house-e-10", 435, -86),
+                Houses.House("building.house-e-11", 475, -86),
+                new Building("building.fuel-01", BuildingKind.Commercial, new MapPoint(231, 54), 14, 8, 4.5, "TANKSTELLE"),
+                Houses.Bungalow("building.house-e-12", 334, 42),
+                Houses.Villa("building.house-e-13", 378, 43),
+                Houses.Cottage("building.house-e-14", 183, 47),
+                Houses.Villa("building.house-e-15", 182, -84),
+                Houses.Bungalow("building.house-e-16", 224, -82),
+                Houses.Cottage("building.house-e-17", 266, -80),
+                Houses.Villa("building.house-e-18", 305, -90),
+                Houses.Bungalow("building.house-e-19", 345.5, -84),
+                Houses.Cottage("building.house-e-20", 384, -81),
+                Houses.Villa("building.house-e-21", 416, -84),
+                Houses.Cottage("building.house-e-22", 455, -81),
+                Houses.Bungalow("building.house-e-23", 494, -84)
             };
+            buildings.AddRange(Houses.Terrace("c", 328, 87, 8));
 
             var hydrants = new[]
             {
@@ -44,7 +59,9 @@ namespace FireCommand.Domain.World
                 new Hydrant("hydrant.08", new MapPoint(408, -48)),
                 new Hydrant("hydrant.09", new MapPoint(480, 30)),
                 new Hydrant("hydrant.10", new MapPoint(185, 30)),
-                new Hydrant("hydrant.11", new MapPoint(345, -64))
+                new Hydrant("hydrant.11", new MapPoint(345, -64)),
+                new Hydrant("hydrant.16", new MapPoint(257.7, 99.3)),
+                new Hydrant("hydrant.17", new MapPoint(407.7, 99.3))
             };
 
             Building BuildingOf(string id) => buildings.Single(b => b.Id == id);
@@ -53,11 +70,19 @@ namespace FireCommand.Domain.World
                 Id = "district.east",
                 Area = new MapArea(new MapPoint(340, 0), 330, 226),
                 Buildings = buildings,
+                Grounds = new[]
+                {
+                    new GroundArea("ground.fuel-station", GroundKind.FuelStation, new MapPoint(233, 38), 22, 20),
+                    new GroundArea("ground.office-parking", GroundKind.CarPark, new MapPoint(210, -41.5), 66, 17),
+                    new GroundArea("ground.market-parking", GroundKind.CarPark, new MapPoint(263, -14), 14, 44),
+                    new GroundArea("ground.apartments-parking-02", GroundKind.CarPark, new MapPoint(295, 92.4), 44, 17)
+                },
                 Hydrants = hydrants,
                 AddRoads = AddRoads,
                 Links = new[]
                 {
                     new RoadLink("road.edge-east-n", "road.accident-01"),
+                    new RoadLink("road.river-edge", "road.east-edge-north"),
                     new RoadLink("road.edge-east-s", "road.east-crossing-sw")
                 },
                 Stations = new[]
@@ -87,7 +112,9 @@ namespace FireCommand.Domain.World
             roads.AddNode("road.east-crossing-sw", new MapPoint(WestRoad, SouthRoad));
             roads.AddNode("road.east-crossing-se", new MapPoint(EastRoad, SouthRoad));
 
-            roads.AddNode("road.east-edge-north", new MapPoint(WestRoad, 107));
+            roads.AddNode("road.east-edge-north", new MapPoint(WestRoad, StarterDistrict.RiverRoad));
+            roads.AddNode("road.east-river-east", new MapPoint(EastRoad, StarterDistrict.RiverRoad));
+            roads.AddNode("road.east-river-edge", new MapPoint(499, StarterDistrict.RiverRoad));
             roads.AddNode("road.east-edge-south-w", new MapPoint(WestRoad, -107));
             roads.AddNode("road.east-edge-south-e", new MapPoint(EastRoad, -107));
             roads.AddNode("road.east-edge-east-n", new MapPoint(499, NorthRoad));
@@ -106,11 +133,15 @@ namespace FireCommand.Domain.World
 
             Join(roads, "road.accident-01", "road.east-crossing-nw", "road.east-crossing-ne", "road.industrial-01", "road.east-edge-east-n");
             Join(roads, "road.east-crossing-sw", "road.parking-02", "road.house-02", "road.east-crossing-se", "road.east-edge-east-s");
+            Join(roads, "road.east-edge-north", "road.east-river-east", "road.east-river-edge");
             Join(roads, "road.east-edge-north", "road.apartments-02", "road.east-crossing-nw", "road.east-crossing-sw", "road.east-edge-south-w");
             Join(roads, "road.east-crossing-ne", "road.station-02-exit-1", "road.station-02", "road.station-02-exit-2",
                 "road.east-crossing-se", "road.east-edge-south-e");
             roads.Connect("road.station-02-exit-1", "road.station-02-bay-1", isDriveway: true);
             roads.Connect("road.station-02-exit-2", "road.station-02-bay-2", isDriveway: true);
+            roads.SetKind(RoadKind.Main, "road.accident-01", "road.east-crossing-nw", "road.east-crossing-ne", "road.industrial-01", "road.east-edge-east-n");
+            roads.SetKind(RoadKind.Main, "road.quay-east", "road.east-edge-north", "road.apartments-02", "road.east-crossing-nw", "road.east-crossing-sw",
+                "road.east-edge-south-w");
         }
 
         private static void Join(RoadGraph roads, params string[] nodes)
